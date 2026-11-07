@@ -11,12 +11,12 @@ export function getExpectedStart(
     isLinkedToLoaded: boolean;
     offset: number;
     mode: OffsetMode;
-    /** how far the show started from its planned start, the absolute minus the relative offset */
-    showStartOffset: number;
+    /** how late playback started compared to the event it started from, the absolute offset minus the relative */
+    startShift: number;
   },
 ): number {
   const { timeStart, dayOffset, delay } = event;
-  const { currentDay, totalGap, isLinkedToLoaded, offset, mode, showStartOffset } = state;
+  const { currentDay, totalGap, isLinkedToLoaded, offset, mode, startShift } = state;
 
   //How many days from the currently running event to this one
   const relativeDayOffset = dayOffset - currentDay;
@@ -26,9 +26,8 @@ export function getExpectedStart(
   //The normalised start time of this event relative to the currently running event
   const normalisedTimeStart = delayedStart + relativeDayOffset * dayInMs;
 
-  // in relative mode, the schedule moves with the show start
-  const relativeStartOffset = mode === OffsetMode.Relative ? showStartOffset : 0;
-
+  // in relative mode, the schedule moves with the start of playback
+  const relativeStartOffset = mode === OffsetMode.Relative ? startShift : 0;
   const scheduledStartTime = normalisedTimeStart + relativeStartOffset;
 
   const offsetStartTime = scheduledStartTime + offset;
