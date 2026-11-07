@@ -195,14 +195,15 @@ export function skippedOutOfEvent(state: RuntimeState, previousTime: number, ski
 
 export type RuntimeOffsetInput = {
   clock: TimeOfDay;
-  event: Maybe<{ countToEnd: boolean; timeStart: TimeOfDay }>;
+  event: Maybe<{ countToEnd: boolean; timeStart: TimeOfDay; dayOffset: Day }>;
   startedAt: Maybe<TimeOfDay>;
   current: Maybe<Duration>;
   addedTime: Duration;
   pausedAt: Maybe<TimeOfDay>;
-  /** day the rundown started on, relative to its first event */
+  /** day playback started on, relative to the rundown's first event */
   startDayOffset: Maybe<Day>;
-  plannedStart: Maybe<TimeOfDay>;
+  /** planned position of the event playback started from: its start plus its day offset */
+  startPlanned: MaybeNumber;
   actualStart: Maybe<TimeOfDay>;
 };
 
@@ -212,25 +213,24 @@ export type RuntimeOffsetInput = {
  * Negative offset is under time / ahead of schedule
  */
 export function getRuntimeOffset(input: RuntimeOffsetInput): { absolute: Duration; relative: Duration } {
-  const { clock, event, startedAt, current, addedTime, pausedAt, startDayOffset, plannedStart, actualStart } = input;
+  const { clock, event, startedAt, current, addedTime, pausedAt, startDayOffset, startPlanned, actualStart } = input;
   // nothing to calculate if there are no loaded events or if we havent started
   if (event === null || startedAt === null || startDayOffset === null) {
     return { absolute: 0 as Duration, relative: 0 as Duration };
   }
 
-  const { countToEnd, timeStart } = event;
+  const { countToEnd, timeStart, dayOffset } = event;
 
   // eslint-disable-next-line no-unused-labels -- dev code path
   DEV: {
     // we know current exists as long as eventNow exists
     if (current === null) throw new Error('timerUtils.getRuntimeOffset: current must be set');
-    if (plannedStart === null) throw new Error('timerUtils.getRuntimeOffset: plannedStart must be set');
+    if (startPlanned === null) throw new Error('timerUtils.getRuntimeOffset: startPlanned must be set');
     if (actualStart === null) throw new Error('timerUtils.getRuntimeOffset: actualStart must be set');
   }
 
   // difference between planned event start and actual event start (will be positive if we started behind)
-  // the event started on the day nearest its schedule, not necessarily the day playback started
-  const eventStartOffset = startedAt + findDayOffset(timeStart, startedAt) * dayInMs - timeStart;
+  const eventStartOffset = startedAt + startDayOffset * dayInMs - (timeStart + dayOffset * dayInMs);
 
   // how long has the event been running over (is a negative number when in over timer so inverted before adding to offset)
   const overtime = Math.abs(Math.min(current, 0));
@@ -242,8 +242,9 @@ export function getRuntimeOffset(input: RuntimeOffsetInput): { absolute: Duratio
   // in case of count to end, the absolute offset is overtime and added time
   const absolute = countToEnd ? overtime + addedTime : eventStartOffset + overtime + pausedTime + addedTime;
 
-  // the relative offset is the same as the absolute but adjusted relative to the actual start time
-  const relative = absolute + plannedStart - actualStart - startDayOffset * dayInMs;
+  // the relative offset discounts how late or early playback started, compared to the event it started from
+  const startShift = actualStart + startDayOffset * dayInMs - startPlanned;
+  const relative = absolute - startShift;
 
   return { absolute: absolute as Duration, relative: relative as Duration };
 }
@@ -313,7 +314,7 @@ export function getExpectedTimes(
       currentDay,
       mode,
       offset: mode === OffsetMode.Absolute ? offset.absolute : offset.relative,
-      showStartOffset: offset.absolute - offset.relative,
+      startShift: offset.absolute - offset.relative,
       totalGap: accumulatedGap,
       isLinkedToLoaded,
     });

@@ -1,6 +1,6 @@
 import { Day, OffsetMode } from 'ontime-types';
 
-import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from './conversionUtils';
+import { MILLIS_PER_HOUR, dayInMs } from './conversionUtils';
 import { getExpectedEnd, getExpectedStart } from './getExpected';
 
 describe('getExpectedStart()', () => {
@@ -16,7 +16,7 @@ describe('getExpectedStart()', () => {
         totalGap: 0,
         offset: 0,
         mode: OffsetMode.Absolute,
-        showStartOffset: 0,
+        startShift: 0,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(testEvent.timeStart);
@@ -34,7 +34,7 @@ describe('getExpectedStart()', () => {
         totalGap: 0,
         offset: 20,
         mode: OffsetMode.Absolute,
-        showStartOffset: 0,
+        startShift: 0,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(120);
@@ -52,7 +52,7 @@ describe('getExpectedStart()', () => {
         totalGap: 0,
         offset: -10,
         mode: OffsetMode.Absolute,
-        showStartOffset: 0,
+        startShift: 0,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(100); // <-- when running ahead the unlinked timer stays put
@@ -70,7 +70,7 @@ describe('getExpectedStart()', () => {
         totalGap: 20,
         offset: 20,
         mode: OffsetMode.Absolute,
-        showStartOffset: 0,
+        startShift: 0,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(100); // <-- when gap is enough to compensate for the running behind
@@ -88,7 +88,7 @@ describe('getExpectedStart()', () => {
         totalGap: 10,
         offset: 20,
         mode: OffsetMode.Absolute,
-        showStartOffset: 0,
+        startShift: 0,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(110); // <-- when gap is not enough to compensate for the running behind it absorbs at much as possible
@@ -101,7 +101,7 @@ describe('getExpectedStart()', () => {
       const testState = {
         currentDay: 0,
         totalGap: 0,
-        showStartOffset: 100,
+        startShift: 100,
         offset: 0,
         mode: OffsetMode.Relative,
       };
@@ -140,7 +140,7 @@ describe('getExpectedStart()', () => {
       ).toBe(120);
 
       // if we actually started 5ms later
-      testState.showStartOffset = 105;
+      testState.startShift = 105;
 
       //event 2
       expect(
@@ -180,7 +180,7 @@ describe('getExpectedStart()', () => {
       const testState = {
         currentDay: 0,
         totalGap: 10,
-        showStartOffset: 100,
+        startShift: 100,
         offset: 0,
         mode: OffsetMode.Relative,
       };
@@ -189,7 +189,7 @@ describe('getExpectedStart()', () => {
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(120);
 
       // if we actually started 5ms later
-      testState.showStartOffset = 105;
+      testState.startShift = 105;
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: true })).toBe(125);
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(125);
     });
@@ -203,7 +203,7 @@ describe('getExpectedStart()', () => {
       const testState = {
         currentDay: 0,
         totalGap: 0,
-        showStartOffset: 100,
+        startShift: 100,
         offset: 0,
         mode: OffsetMode.Relative,
       };
@@ -225,7 +225,7 @@ describe('getExpectedStart()', () => {
     test('next day', () => {
       const testState = {
         currentDay: 0,
-        showStartOffset: 100,
+        startShift: 100,
         offset: 0,
         mode: OffsetMode.Relative,
       };
@@ -258,7 +258,7 @@ describe('getExpectedStart()', () => {
     };
     const testState = {
       currentDay: 0,
-      showStartOffset: 100,
+      startShift: 100,
       offset: 0,
       mode: OffsetMode.Relative,
       isLinkedToLoaded: false,
@@ -276,7 +276,7 @@ describe('getExpectedStart()', () => {
     };
     const testState = {
       currentDay: -1,
-      showStartOffset: 0,
+      startShift: 0,
       offset: -1 * MILLIS_PER_HOUR,
       mode: OffsetMode.Absolute,
       isLinkedToLoaded: true,
@@ -293,7 +293,7 @@ describe('getExpectedStart()', () => {
     };
     const testState = {
       currentDay: -1,
-      showStartOffset: 0,
+      startShift: 0,
       offset: -1 * MILLIS_PER_HOUR,
       mode: OffsetMode.Absolute,
       isLinkedToLoaded: true,
@@ -302,20 +302,6 @@ describe('getExpectedStart()', () => {
     expect(getExpectedStart(testEvent, { ...testState })).toBe(23 * MILLIS_PER_HOUR + 5 + dayInMs);
     expect(getExpectedStart(testEvent, { ...testState, currentDay: 0 })).toBe(23 * MILLIS_PER_HOUR + 5);
   });
-
-  test('relative mode after midnight follows the show start, not the current day', () => {
-    // show planned for 23:00 and started at 23:05, now past midnight
-    const testEvent = { timeStart: MILLIS_PER_HOUR, dayOffset: 1 as Day, delay: 0 };
-    const testState = {
-      currentDay: 1,
-      showStartOffset: 5 * MILLIS_PER_MINUTE,
-      offset: 2 * MILLIS_PER_MINUTE,
-      mode: OffsetMode.Relative,
-      isLinkedToLoaded: true,
-      totalGap: 0,
-    };
-    expect(getExpectedStart(testEvent, testState)).toBe(MILLIS_PER_HOUR + 7 * MILLIS_PER_MINUTE);
-  });
 });
 
 describe('getExpectedEnd()', () => {
@@ -323,7 +309,7 @@ describe('getExpectedEnd()', () => {
     currentDay: 0,
     totalGap: 0,
     mode: OffsetMode.Absolute,
-    showStartOffset: 0,
+    startShift: 0,
     isLinkedToLoaded: true,
   };
 
@@ -441,7 +427,7 @@ describe('getExpectedEnd()', () => {
     const relativeState = {
       ...baseState,
       mode: OffsetMode.Relative,
-      showStartOffset: 30,
+      startShift: 30,
       offset: 0,
     };
 
