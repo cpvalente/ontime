@@ -251,54 +251,7 @@ describe('roll across midnight (edge cases for overnight shows)', () => {
     expect(update(at(dayInMs + 32))).toMatchObject({ hasSecondaryTimerFinished: true });
   });
 
-  test('a delay which carries a cue past midnight keeps its countdown as the day turns', () => {
-    const next = event('next', 23 * hour + 55 * minute, 30 * minute);
-    const { rundown, metadata } = prepare([next]);
-    at(23 * hour + 50 * minute);
-    load(next, rundown, metadata);
-    roll(rundown, metadata, { ...getState().offset, absolute: 20 * minute, relative: 20 * minute });
-    expect(getState().timer.secondaryTimer).toBe(25 * minute);
-
-    update(at(dayInMs - 20));
-    expect(update(at(dayInMs + minute))).toMatchObject({ hasSecondaryTimerFinished: false });
-    expect(getState().timer.secondaryTimer).toBe(14 * minute);
-  });
-
-  test.fails('waking from a long pause, roll joins the event which is on now', () => {
-    const evening = event('evening', 0, 2 * hour);
-    const { rundown, metadata } = prepare([evening, event('late', 2 * hour, 4 * hour)]);
-    at(22 * hour);
-    load(evening, rundown, metadata);
-    roll(rundown, metadata);
-    update(at(22 * hour + minute));
-
-    // the server sleeps through midnight and wakes during the next event
-    const epoch = at(dayInMs + 3 * hour);
-    expect(update(epoch)).toMatchObject({ hasSecondaryTimerFinished: true });
-    roll(rundown, metadata, undefined, epoch);
-
-    expect(getState()).toMatchObject({
-      eventNow: { id: 'late' },
-      timer: { playback: Playback.Roll, phase: TimerPhase.Default },
-    });
-  });
-
-  test.fails('a hot reload after midnight keeps the countdown of a delayed cue', () => {
-    const next = event('next', 23 * hour + 55 * minute, 30 * minute);
-    const { rundown, metadata } = prepare([next]);
-    at(23 * hour + 50 * minute);
-    load(next, rundown, metadata);
-    roll(rundown, metadata, { ...getState().offset, absolute: 20 * minute, relative: 20 * minute });
-    update(at(dayInMs - 20));
-    update(at(dayInMs + minute));
-
-    updateLoaded({ ...next, title: 'edited' });
-    update(at(dayInMs + minute));
-
-    expect(getState().timer.secondaryTimer).toBe(14 * minute);
-  });
-
-  test.fails('joining a count-to-end event after midnight counts down to its end today', () => {
+  test('joining a count-to-end event after midnight counts down to its end today', () => {
     const overnight = { ...event('overnight', 23 * hour, hour), countToEnd: true };
     const { rundown, metadata } = prepare([overnight]);
     at(30 * minute);

@@ -62,6 +62,7 @@ Pass time/state explicitly to keep rules deterministic and unit-testable.
 Runtime state owns roll transitions: it decides what loads and starts, the runtime service only reports what happened.
 
 The roll spec is kept outside this repo. Read it from your Home Repo's `specs/roll.md` before changing roll, and update it, and the tests it names, with any change to roll behaviour.
+Pausing gives the running event time, the same as added time: a paused countdown holds and its end moves later. A count-to-end event aims at its planned end plus the time given to it.
 
 ## Lifecycle events
 
