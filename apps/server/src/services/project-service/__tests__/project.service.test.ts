@@ -63,10 +63,6 @@ vi.mock('../../teleprompter-service/teleprompter.service.js', () => ({
   applyTeleprompterSettings: vi.fn(),
 }));
 
-/**
- * tests only assert errors since the
- * controller depend on these to send the right responses
- */
 describe('deleteProjectFile', () => {
   it('throws an error if the project file does not exist', async () => {
     (isLastLoadedProject as Mock).mockResolvedValue(false);
@@ -119,7 +115,7 @@ describe('loadProjectFile', () => {
     (parseDatabaseModel as Mock).mockReturnValue({
       data: {
         rundowns: { default: rundown },
-        customFields: {},
+        customFields: [],
         settings: { auxTimerNames: ['Speaker', 'Break', 'Q&A'] },
       },
       migrated: false,
@@ -131,13 +127,16 @@ describe('loadProjectFile', () => {
     expect(auxTimerService.loadNames).toHaveBeenCalledWith(['Speaker', 'Break', 'Q&A']);
     expect(initRundown).toHaveBeenCalled();
   });
-
   it('reloads the loaded project from its file with every change saved', async () => {
     const rundown = { id: 'default', title: '', order: [], flatOrder: [], entries: {}, revision: 0 };
     (doesProjectExist as Mock).mockReturnValue('/projects/show.json');
     (parseJsonFile as Mock).mockResolvedValue({});
     (parseDatabaseModel as Mock).mockReturnValue({
-      data: { rundowns: { default: rundown }, customFields: {}, settings: { auxTimerNames: ['', '', ''] } },
+      data: {
+        rundowns: { default: rundown },
+        customFields: [],
+        settings: { auxTimerNames: ['', '', ''] },
+      },
       migrated: false,
       errors: [],
     });
@@ -154,7 +153,7 @@ describe('patchCurrentProject', () => {
   const dataProvider = {
     mergeIntoData: vi.fn(),
     setRundown: vi.fn(),
-    getCustomFields: vi.fn(() => ({})),
+    getCustomFields: vi.fn(() => []),
     getSettings: vi.fn(() => makeNewProject().settings),
     getData: vi.fn(),
   };
@@ -173,7 +172,7 @@ describe('patchCurrentProject', () => {
 
   beforeEach(() => {
     (getDataProvider as Mock).mockReturnValue(dataProvider);
-    rundownCache.init(makeRundown({ id: 'loaded' }), {});
+    rundownCache.init(makeRundown({ id: 'loaded' }), []);
     // setup calls are not part of the patch
     vi.clearAllMocks();
   });
@@ -215,7 +214,7 @@ describe('patchCurrentProject', () => {
 
     expect(initRundown).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: 'loaded', title: 'patched' }),
-      {},
+      [],
       true,
     );
   });
