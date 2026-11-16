@@ -9,6 +9,7 @@ import Input from '../../../common/components/input/input/Input';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import useRundown from '../../../common/hooks-query/useRundown';
+import useAppSettingsNavigation from '../../app-settings/useAppSettingsNavigation';
 import { orderEntries } from '../rundown.utils';
 import { useEventSelection } from '../useEventSelection';
 
@@ -23,6 +24,8 @@ export default function RenumberCuesDialog() {
   const { scopeId } = useRundownScope();
   const onClose = useRenumberCuesDialogStore((state) => state.onClose);
   const isOpen = useRenumberCuesDialogStore((state) => state.openScopeId === scopeId);
+  // the dialog renders outside the editor, which the settings only hide
+  const { isOpen: isSettingsOpen } = useAppSettingsNavigation();
   const { renumberCues } = useEntryActionsContext();
   const selectedEvents = useEventSelection((state) => state.selectedEvents);
 
@@ -49,7 +52,7 @@ export default function RenumberCuesDialog() {
 
   return (
     <Dialog
-      isOpen={isOpen}
+      isOpen={isOpen && !isSettingsOpen}
       onClose={onClose}
       title='Renumber cues'
       showCloseButton

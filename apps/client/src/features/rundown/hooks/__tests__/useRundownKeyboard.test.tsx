@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { useRundownKeyboard } from '../useRundownKeyboard';
 
 vi.mock('../../useEventSelection', () => ({ useEventSelection: () => vi.fn() }));
+vi.mock('../../../app-settings/useAppSettingsNavigation', () => ({ default: () => ({ isOpen: false }) }));
 
 const cloneEntry = vi.fn();
 
