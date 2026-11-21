@@ -214,15 +214,12 @@ describe('getCardData()', () => {
 });
 
 describe('getTimerSpots()', () => {
-  it('keeps the timer in the main spot without swap', () => {
-    expect(getTimerSpots('10:00', 'Q&A', false)).toEqual({ main: '10:00', secondary: 'Q&A', isSwapped: false });
-  });
-
-  it('swaps the timer and the secondary content', () => {
-    expect(getTimerSpots('10:00', 'Q&A', true)).toEqual({ main: 'Q&A', secondary: '10:00', isSwapped: true });
-  });
-
-  it('keeps the timer in the main spot when there is nothing to swap with', () => {
-    expect(getTimerSpots('10:00', undefined, true)).toEqual({ main: '10:00', secondary: undefined, isSwapped: false });
+  it.each([
+    ['keeps the timer without swap', 'Q&A', false, true, ['10:00', 'Q&A', false, false]],
+    ['shows a message instead, fitted to the spot', 'Q&A', true, true, ['Q&A', '10:00', true, true]],
+    ['shows an auxiliary timer instead, sized as the timer', '05:00', true, false, ['05:00', '10:00', true, false]],
+    ['keeps the timer when there is nothing to swap with', undefined, true, true, ['10:00', undefined, false, false]],
+  ])('the main spot %s', (_name, content, swap, isMessage, [main, secondary, isSwapped, fitMain]) => {
+    expect(getTimerSpots('10:00', content, swap, isMessage)).toEqual({ main, secondary, isSwapped, fitMain });
   });
 });
