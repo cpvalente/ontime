@@ -50,7 +50,7 @@ export function PipTimer({ viewSettings, inline }: PipTimerProps) {
   const stageTimer = getTimerByType(false, timerTypeNow, clock, time, timerTypeNow);
   const display = getFormattedTimer(stageTimer, timerTypeNow, 'min', {
     removeSeconds: false,
-    removeLeadingZero: false,
+    removeLeadingZero: true,
   });
 
   const currentAux = getCurrentAux(message, auxTimer);
@@ -96,7 +96,7 @@ export function PipTimer({ viewSettings, inline }: PipTimerProps) {
           {spots.main}
         </div>
         <div className={cx(['secondary', !spots.secondary && 'secondary--hidden'])}>
-          <FitText mode='multi' min={12} max={256}>
+          <FitText mode='multi' min={6} max={256}>
             {spots.secondary}
           </FitText>
         </div>
