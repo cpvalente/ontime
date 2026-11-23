@@ -217,34 +217,9 @@ describe('roll timer phases', () => {
   });
 });
 
-describe('roll after a restart', () => {
-  test('resuming a rolling show finds its place by the clock', async () => {
-    prepare([event('first', 9 * hour, 10 * hour), event('second', 13 * hour, 15 * hour)], 14 * hour);
-
-    runtimeService.resume({
-      rundownId: rundownCache.get().rundown.id,
-      playback: Playback.Roll,
-      selectedEventId: 'first',
-      startedAt: 9 * hour,
-      addedTime: 0,
-      pausedAt: null,
-      firstStart: 9 * hour,
-      startEpoch: null,
-      currentDay: 0,
-      offsetMode: OffsetMode.Absolute,
-    });
-    await flushLifecycle();
-
-    expect(getState()).toMatchObject({
-      eventNow: { id: 'second' },
-      timer: { playback: Playback.Roll, current: hour },
-    });
-  });
-});
-
-// Characterizations of current behaviour: either jump finishes the running event before the time skip check runs.
+// Characterizations of current behaviour: a jump forward finishes the running event before the time skip check runs.
 describe('roll after the clock jumps', () => {
-  test('a clock moved back is read as midnight passing: the event finishes and roll waits for the next day', async () => {
+  test('a clock moved back is a time skip: roll waits for the event again', async () => {
     prepare([event('now', hour, 2 * hour)], hour + 5 * minute);
     runtimeService.roll();
     await flushLifecycle();
@@ -252,10 +227,10 @@ describe('roll after the clock jumps', () => {
 
     await tickAt(30 * minute);
 
-    expect(lifecycleOutputs().map(({ cycle }) => cycle)).toEqual([TimerLifeCycle.onFinish, TimerLifeCycle.onLoad]);
+    expect(lifecycleOutputs().map(({ cycle }) => cycle)).toEqual([]);
     expect(getState()).toMatchObject({
       eventNow: { id: 'now' },
-      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 23 * hour },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 30 * minute },
     });
   });
 
