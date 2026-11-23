@@ -89,6 +89,8 @@ export default defineConfig({
   test: {
     globals: true,
     dom: true,
+    // test files share happy-dom globals and module state, suspect this first if tests become flaky
+    isolate: false,
   },
   build: {
     outDir: './build',
