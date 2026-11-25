@@ -71,6 +71,8 @@ export function makeFieldList(customFields: CustomFields): SelectableField[] {
       value: `eventNext.custom.${key}`,
       label: `Next custom: ${label}`,
     })),
+    // TODO: added for the reset offset recipe, decide whether every automation should offer it as a filter
+    { value: 'rundown.selectedEventIndex', label: 'Event index (from 0)' },
   ];
 }
 
