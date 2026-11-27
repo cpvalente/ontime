@@ -10,24 +10,28 @@ import Select from '../../../../common/components/select/Select';
 import useSettings, { useUpdateSettings } from '../../../../common/hooks-query/useSettings';
 import { preventEscape } from '../../../../common/utils/keyEvent';
 import * as Panel from '../../panel-utils/PanelUtils';
-import GeneralPinInput from './composite/GeneralPinInput';
 
 const TranslationModal = lazy(() => import('./composite/CustomTranslationModal'));
 
-export default function GeneralSettings() {
+type DisplayFields = Pick<Settings, 'timeFormat' | 'language'>;
+
+function toDisplayFields(settings: Settings): DisplayFields {
+  return { timeFormat: settings.timeFormat, language: settings.language };
+}
+
+export default function DisplaySettings() {
   const { data, status } = useSettings();
   const { updateSettings } = useUpdateSettings();
   const {
     handleSubmit,
-    register,
     reset,
     setError,
     watch,
     setValue,
     formState: { isSubmitting, isDirty, isValid, errors },
-  } = useForm<Settings>({
+  } = useForm<DisplayFields>({
     mode: 'onChange',
-    defaultValues: data,
+    defaultValues: toDisplayFields(data),
     resetOptions: {
       keepDirtyValues: true,
     },
@@ -38,11 +42,11 @@ export default function GeneralSettings() {
   // update form if we get new data from server
   useEffect(() => {
     if (data) {
-      reset(data);
+      reset(toDisplayFields(data));
     }
   }, [data, reset]);
 
-  const onSubmit = async (formData: Settings) => {
+  const onSubmit = async (formData: DisplayFields) => {
     try {
       await updateSettings(formData);
     } catch (error) {
@@ -55,7 +59,7 @@ export default function GeneralSettings() {
   const disableSubmit = isSubmitting || !isDirty || !isValid;
 
   const onReset = () => {
-    reset(data);
+    reset(toDisplayFields(data));
   };
 
   const isLoading = status === 'pending';
@@ -67,19 +71,19 @@ export default function GeneralSettings() {
         as='form'
         onSubmit={handleSubmit(onSubmit)}
         onKeyDown={(event) => preventEscape(event, onReset)}
-        id='app-settings'
+        id='display-settings'
       >
         <Panel.Card>
           <Panel.SubHeader>
-            General settings
+            Display
             <Panel.InlineElements>
               <Button disabled={!isDirty || isSubmitting} variant='ghosted' onClick={onReset}>
                 Revert to saved
               </Button>
               <Button
                 type='submit'
-                form='app-settings'
-                name='general-settings-submit'
+                form='display-settings'
+                name='display-settings-submit'
                 loading={isSubmitting}
                 disabled={disableSubmit}
                 variant='primary'
@@ -94,22 +98,6 @@ export default function GeneralSettings() {
             <Info>Changes to the views language does not affect the editor view</Info>
             <Panel.Loader isLoading={isLoading} />
             <Panel.ListGroup>
-              <Panel.ListItem>
-                <Panel.Field
-                  title='Editor pin code'
-                  description='Protect the editor view with a pin code'
-                  error={errors.editorKey?.message}
-                />
-                <GeneralPinInput register={register} formName='editorKey' disabled={disableInputs} />
-              </Panel.ListItem>
-              <Panel.ListItem>
-                <Panel.Field
-                  title='Operator pin code'
-                  description='Protect the operator and cuesheet views with a pin code'
-                  error={errors.operatorKey?.message}
-                />
-                <GeneralPinInput register={register} formName='operatorKey' disabled={disableInputs} />
-              </Panel.ListItem>
               <Panel.ListItem>
                 <Panel.Field
                   title='Time format'

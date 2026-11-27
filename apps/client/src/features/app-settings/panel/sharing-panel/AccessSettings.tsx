@@ -1,17 +1,21 @@
 import { Settings } from 'ontime-types';
-import { auxTimerNameMaxLength } from 'ontime-utils';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
-import Info from '../../../../common/components/info/Info';
-import Input from '../../../../common/components/input/input/Input';
 import useSettings, { useUpdateSettings } from '../../../../common/hooks-query/useSettings';
 import { preventEscape } from '../../../../common/utils/keyEvent';
 import * as Panel from '../../panel-utils/PanelUtils';
+import GeneralPinInput from './composite/GeneralPinInput';
 
-export default function AuxTimerSettings() {
+type AccessFields = Pick<Settings, 'editorKey' | 'operatorKey'>;
+
+function toAccessFields(settings: Settings): AccessFields {
+  return { editorKey: settings.editorKey, operatorKey: settings.operatorKey };
+}
+
+export default function AccessSettings() {
   const { data, status } = useSettings();
   const { updateSettings } = useUpdateSettings();
   const {
@@ -19,21 +23,23 @@ export default function AuxTimerSettings() {
     register,
     reset,
     setError,
-    formState: { isSubmitting, isDirty, errors },
-  } = useForm<Settings>({
-    defaultValues: data,
+    formState: { isSubmitting, isDirty, isValid, errors },
+  } = useForm<AccessFields>({
+    mode: 'onChange',
+    defaultValues: toAccessFields(data),
     resetOptions: {
       keepDirtyValues: true,
     },
   });
 
+  // update form if we get new data from server
   useEffect(() => {
     if (data) {
-      reset(data);
+      reset(toAccessFields(data));
     }
   }, [data, reset]);
 
-  const onSubmit = async (formData: Settings) => {
+  const onSubmit = async (formData: AccessFields) => {
     try {
       await updateSettings(formData);
     } catch (error) {
@@ -42,8 +48,11 @@ export default function AuxTimerSettings() {
     }
   };
 
+  const disableInputs = status === 'pending';
+  const disableSubmit = isSubmitting || !isDirty || !isValid;
+
   const onReset = () => {
-    reset(data);
+    reset(toAccessFields(data));
   };
 
   const isLoading = status === 'pending';
@@ -53,37 +62,47 @@ export default function AuxTimerSettings() {
       as='form'
       onSubmit={handleSubmit(onSubmit)}
       onKeyDown={(event) => preventEscape(event, onReset)}
-      id='aux-timer-settings'
+      id='access-settings'
     >
       <Panel.Card>
         <Panel.SubHeader>
-          Aux timers
+          Access
           <Panel.InlineElements>
             <Button disabled={!isDirty || isSubmitting} variant='ghosted' onClick={onReset}>
               Revert to saved
             </Button>
-            <Button type='submit' loading={isSubmitting} disabled={!isDirty} variant='primary'>
+            <Button
+              type='submit'
+              form='access-settings'
+              name='access-settings-submit'
+              loading={isSubmitting}
+              disabled={disableSubmit}
+              variant='primary'
+            >
               Save
             </Button>
           </Panel.InlineElements>
         </Panel.SubHeader>
+        {errors.root && <Panel.Error>{errors.root.message}</Panel.Error>}
         <Panel.Divider />
         <Panel.Section>
-          <Info>Give the aux timers custom names. Names are shown across the editor controls and views.</Info>
           <Panel.Loader isLoading={isLoading} />
-          <Panel.Error>{errors.root?.message}</Panel.Error>
           <Panel.ListGroup>
             <Panel.ListItem>
-              <Panel.Field title='Aux timer 1' description='Custom name for aux timer 1' />
-              <Input maxLength={auxTimerNameMaxLength} placeholder='Aux 1' {...register('auxTimerNames.0')} />
+              <Panel.Field
+                title='Editor pin code'
+                description='Protect the editor view with a pin code'
+                error={errors.editorKey?.message}
+              />
+              <GeneralPinInput register={register} formName='editorKey' disabled={disableInputs} />
             </Panel.ListItem>
             <Panel.ListItem>
-              <Panel.Field title='Aux timer 2' description='Custom name for aux timer 2' />
-              <Input maxLength={auxTimerNameMaxLength} placeholder='Aux 2' {...register('auxTimerNames.1')} />
-            </Panel.ListItem>
-            <Panel.ListItem>
-              <Panel.Field title='Aux timer 3' description='Custom name for aux timer 3' />
-              <Input maxLength={auxTimerNameMaxLength} placeholder='Aux 3' {...register('auxTimerNames.2')} />
+              <Panel.Field
+                title='Operator pin code'
+                description='Protect the operator and cuesheet views with a pin code'
+                error={errors.operatorKey?.message}
+              />
+              <GeneralPinInput register={register} formName='operatorKey' disabled={disableInputs} />
             </Panel.ListItem>
           </Panel.ListGroup>
         </Panel.Section>
