@@ -57,7 +57,7 @@ describe('useEntryActions()', () => {
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    // new entries read the placeholder rundown defaults, the settings fetch must never settle
+    // never resolves: the hook only needs a settings query it can read the placeholder from
     vi.spyOn(axios, 'get').mockReturnValue(new Promise(() => {}));
   });
 
