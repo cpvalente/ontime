@@ -48,7 +48,7 @@ describe('RundownScopeProvider', () => {
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    // the project rundown list is seeded, a fetch must never settle and overwrite it
+    // the project rundown list is seeded and the settings stay as placeholders, a fetch must never settle and overwrite them
     vi.spyOn(axios, 'get').mockReturnValue(new Promise(() => {}));
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     queryClient.setQueryData(PROJECT_RUNDOWNS, { loaded: 'loaded', rundowns: [] });
