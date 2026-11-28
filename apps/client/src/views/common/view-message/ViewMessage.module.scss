@@ -1,6 +1,6 @@
 @use '@/theme/viewerDefs' as *;
 
-.notFound {
+.page {
   display: grid;
   min-height: 100dvh;
   place-items: start center;
@@ -20,7 +20,7 @@
   opacity: 0.6;
 }
 
-h1 {
+.title {
   margin: 0;
   color: var(--color-override, $viewer-color);
   font-size: clamp(1rem, 1.55vw, 1.5rem);
@@ -28,7 +28,7 @@ h1 {
   line-height: 1.35;
 }
 
-.content > p {
+.description {
   margin-top: 0.5rem;
   color: var(--secondary-color-override, $viewer-secondary-color);
 }
