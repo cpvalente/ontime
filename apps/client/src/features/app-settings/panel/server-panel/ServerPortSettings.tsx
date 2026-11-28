@@ -5,7 +5,6 @@ import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import Info from '../../../../common/components/info/Info';
 import Input from '../../../../common/components/input/input/Input';
-import Tag from '../../../../common/components/tag/Tag';
 import useServerPort from '../../../../common/hooks-query/useServerPort';
 import { preventEscape } from '../../../../common/utils/keyEvent';
 import * as Panel from '../../panel-utils/PanelUtils';
@@ -33,10 +32,6 @@ export default function ServerPortSettings() {
   }, [data.pendingRestart, data.port, reset]);
 
   const onSubmit = async (formData: ServerPortForm) => {
-    if (formData.serverPort < 1024 || formData.serverPort > 65535) {
-      setError('serverPort', { message: 'Port must be within range 1024 - 65535' });
-      return;
-    }
     try {
       clearErrors('root');
       await mutateAsync(formData.serverPort);
@@ -70,7 +65,6 @@ export default function ServerPortSettings() {
         <Panel.SubHeader>
           Server port
           <Panel.InlineElements>
-            <Tag>Ontime server</Tag>
             <Button disabled={!isDirty || isSubmitting} variant='ghosted' onClick={onReset}>
               Revert to saved
             </Button>
@@ -96,8 +90,8 @@ export default function ServerPortSettings() {
           <Panel.ListGroup>
             <Panel.ListItem>
               <Panel.Field
-                title='Ontime server port'
-                description='Port ontime server listens in. Defaults to 4001 (needs app restart)'
+                title='Server port'
+                description='Defaults to 4001. Needs a restart'
                 error={errors.serverPort?.message}
               />
               <Input

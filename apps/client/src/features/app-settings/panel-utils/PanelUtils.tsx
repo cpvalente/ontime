@@ -88,10 +88,7 @@ export function TableEmpty(props: EmptyStateProps) {
   );
 }
 
-/**
- * Outlines a field holding a change that is not saved yet
- * Takes the field's entry in react-hook-form dirtyFields, which nests for object and array values
- */
+/** Takes the field's entry in react-hook-form dirtyFields, which nests for object and array values */
 export function pendingClass(dirtyField: unknown): string | undefined {
   return hasDirtyLeaf(dirtyField) ? style.pending : undefined;
 }
@@ -118,7 +115,7 @@ export function Field({
   descriptionTone = 'default',
 }: {
   title: ReactNode;
-  description: ReactNode;
+  description?: ReactNode;
   error?: string;
   descriptionTone?: 'default' | 'warning';
 }) {
