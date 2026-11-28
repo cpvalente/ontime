@@ -3,6 +3,7 @@ import { PropsWithChildren, Suspense } from 'react';
 import useCssOverride from '../common/hooks-query/useCssOverride';
 import useViewSettings from '../common/hooks-query/useViewSettings';
 import Loader from './common/loader/Loader';
+import { makeColourString } from './common/viewUtils';
 
 const scriptTagId = 'ontime-stylesheet-override';
 
@@ -21,7 +22,8 @@ export default function ViewLoader({ children }: PropsWithChildren) {
   'use memo';
   // we need to be able to override the background colour with the key param
   const searchParams = new URLSearchParams(window.location.search);
-  const colourFromParams = searchParams.get('keyColour') ?? '#101010';
+  // the editor stores colours without the leading #
+  const colourFromParams = makeColourString(searchParams.get('keyColour')) ?? '#101010';
 
   return (
     <>
