@@ -31,6 +31,7 @@ import {
   pause,
   resume,
   roll,
+  setOffsetMode,
   start,
   stop,
   update,
@@ -313,6 +314,32 @@ describe('mutation on runtimeState', () => {
       state = getState();
       expect(state.timer.current).toBe(110 * MILLIS_PER_MINUTE);
       expect(state.timer.elapsed).toBe(10 * MILLIS_PER_MINUTE);
+    });
+
+    test('an event after midnight started late gives the same expected end in both offset modes', async () => {
+      clearState();
+      const first = { ...mockEvent, id: 'first', timeStart: 23 * MILLIS_PER_HOUR, timeEnd: MILLIS_PER_HOUR };
+      const last = { ...mockEvent, id: 'last', timeStart: MILLIS_PER_HOUR, timeEnd: 2 * MILLIS_PER_HOUR };
+      first.duration = 2 * MILLIS_PER_HOUR;
+      last.duration = MILLIS_PER_HOUR;
+      await initTestRundown(makeRundown({ entries: { first, last }, order: ['first', 'last'] }));
+      const { metadata, rundown } = rundownCache.get();
+
+      vi.setSystemTime('jan 1 23:00');
+      load(first, rundown, metadata);
+      start();
+
+      vi.setSystemTime('jan 2 01:05');
+      update();
+      load(last, rundown, metadata);
+      start();
+      update();
+      expect(getState().offset.absolute).toBe(5 * MILLIS_PER_MINUTE);
+      expect(getState().offset.expectedRundownEnd).toBe(2 * MILLIS_PER_HOUR + 5 * MILLIS_PER_MINUTE);
+
+      setOffsetMode(OffsetMode.Relative);
+      expect(getState().offset.expectedRundownEnd).toBe(2 * MILLIS_PER_HOUR + 5 * MILLIS_PER_MINUTE);
+      setOffsetMode(OffsetMode.Absolute);
     });
   });
 
