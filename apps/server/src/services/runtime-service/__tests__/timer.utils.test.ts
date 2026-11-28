@@ -629,7 +629,7 @@ test('normaliseEndTime()', () => {
 
 const makeRuntimeOffsetInput = (patch: Partial<RuntimeOffsetInput>): RuntimeOffsetInput => ({
   clock: tod(0),
-  event: { countToEnd: false, timeStart: tod(100), dayOffset: 0 as Day },
+  event: { countToEnd: false, timeStart: tod(100) },
   startedAt: null,
   current: dur(0),
   addedTime: dur(0),
@@ -700,7 +700,7 @@ describe('getRuntimeOffset()', () => {
     const { absolute, relative } = getRuntimeOffset(
       makeRuntimeOffsetInput({
         clock: actualStart,
-        event: { countToEnd: false, timeStart: plannedStart, dayOffset: 0 as Day },
+        event: { countToEnd: false, timeStart: plannedStart },
         startedAt: actualStart,
         current: dur(MILLIS_PER_HOUR),
         startDayOffset: 1 as Day,
@@ -712,11 +712,27 @@ describe('getRuntimeOffset()', () => {
     expect(relative).toBe(0);
   });
 
+  it('places an event on the day nearest its schedule, not the day playback started', () => {
+    // playback started at 23:00, then a 00:05 cue on the next day started early, before midnight
+    const { absolute } = getRuntimeOffset(
+      makeRuntimeOffsetInput({
+        clock: tod(23 * MILLIS_PER_HOUR + 56 * MILLIS_PER_MINUTE), // 23:56
+        event: { countToEnd: false, timeStart: tod(5 * MILLIS_PER_MINUTE) }, // 00:05
+        startedAt: tod(23 * MILLIS_PER_HOUR + 55 * MILLIS_PER_MINUTE), // 23:55
+        current: dur(29 * MILLIS_PER_MINUTE),
+        startDayOffset: 0 as Day,
+        plannedStart: tod(23 * MILLIS_PER_HOUR),
+        actualStart: tod(23 * MILLIS_PER_HOUR),
+      }),
+    );
+    expect(absolute).toBe(-10 * MILLIS_PER_MINUTE);
+  });
+
   it('offset doesnt exist if we havent started', () => {
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({
         clock: tod(78480789),
-        event: { countToEnd: false, timeStart: tod(77400000), dayOffset: 0 as Day },
+        event: { countToEnd: false, timeStart: tod(77400000) },
         current: dur(3600000),
         startedAt: null,
         plannedStart: tod(77400000),
@@ -730,7 +746,7 @@ describe('getRuntimeOffset()', () => {
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({
         clock: tod(80000000), // 22:13:20
-        event: { countToEnd: true, timeStart: tod(77400000), dayOffset: 0 as Day }, // 21:30:00
+        event: { countToEnd: true, timeStart: tod(77400000) }, // 21:30:00
         current: dur(1600000),
         startedAt: tod(78000000),
         plannedStart: tod(77400000), // 21:30:00
@@ -744,7 +760,7 @@ describe('getRuntimeOffset()', () => {
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({
         clock: tod(82000000), // 22:46:40
-        event: { countToEnd: true, timeStart: tod(77400000), dayOffset: 0 as Day }, // 21:30:00
+        event: { countToEnd: true, timeStart: tod(77400000) }, // 21:30:00
         addedTime: dur(-200000),
         current: dur(-400000),
         startedAt: tod(78000000),
@@ -759,7 +775,7 @@ describe('getRuntimeOffset()', () => {
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({
         clock: tod(80000000), // 22:13:20
-        event: { countToEnd: true, timeStart: tod(77400000), dayOffset: 0 as Day }, // 21:30:00
+        event: { countToEnd: true, timeStart: tod(77400000) }, // 21:30:00
         current: dur(1000000),
         startedAt: tod(78000000),
         pausedAt: tod(79000000),
@@ -806,7 +822,7 @@ describe('getRuntimeOffset()', () => {
 describe('getRuntimeOffset() relative', () => {
   const makeInput = (timeStart: number, startedAt: number) =>
     makeRuntimeOffsetInput({
-      event: { countToEnd: false, timeStart: tod(timeStart), dayOffset: 0 as Day },
+      event: { countToEnd: false, timeStart: tod(timeStart) },
       startedAt: tod(startedAt),
       plannedStart: tod(timeStart),
       actualStart: tod(startedAt),
@@ -936,8 +952,6 @@ describe('getExpectedTimes()', () => {
   const makeInput = (patch: Partial<ExpectedTimesInput>): ExpectedTimesInput => ({
     mode: OffsetMode.Absolute,
     offset: absoluteOffset(0),
-    plannedStart: tod(MILLIS_PER_HOUR),
-    actualStart: tod(MILLIS_PER_HOUR),
     currentDay: 0 as Day,
     group: null,
     flag: null,
@@ -973,20 +987,22 @@ describe('getExpectedTimes()', () => {
   });
 
   it('shifts the schedule to the actual start in relative mode', () => {
-    const { expectedRundownEnd } = getExpectedTimes(
-      makeInput({
-        mode: OffsetMode.Relative,
-        actualStart: tod(MILLIS_PER_HOUR + 5 * MILLIS_PER_MINUTE),
-        end: linked,
-      }),
-    );
+    // the show started 5 minutes late and has not drifted since
+    const offset = { absolute: dur(5 * MILLIS_PER_MINUTE), relative: dur(0) };
+    const { expectedRundownEnd } = getExpectedTimes(makeInput({ mode: OffsetMode.Relative, offset, end: linked }));
     expect(expectedRundownEnd).toBe(3 * MILLIS_PER_HOUR + 5 * MILLIS_PER_MINUTE);
   });
 
-  it('applies the offset of the selected mode', () => {
-    const offset = { absolute: dur(MILLIS_PER_HOUR), relative: dur(2 * MILLIS_PER_MINUTE) };
-    const { expectedRundownEnd } = getExpectedTimes(makeInput({ mode: OffsetMode.Relative, offset, end: linked }));
-    expect(expectedRundownEnd).toBe(3 * MILLIS_PER_HOUR + 2 * MILLIS_PER_MINUTE);
+  it('lets gaps absorb only the offset of the selected mode', () => {
+    // the show started 55 minutes late and is 5 more minutes behind, with a 10 minute gap before the last event
+    const offset = { absolute: dur(MILLIS_PER_HOUR), relative: dur(5 * MILLIS_PER_MINUTE) };
+    const end = { event, accumulatedGap: 10 * MILLIS_PER_MINUTE, isLinkedToLoaded: false };
+    expect(getExpectedTimes(makeInput({ mode: OffsetMode.Relative, offset, end })).expectedRundownEnd).toBe(
+      3 * MILLIS_PER_HOUR + 55 * MILLIS_PER_MINUTE,
+    );
+    expect(getExpectedTimes(makeInput({ mode: OffsetMode.Absolute, offset, end })).expectedRundownEnd).toBe(
+      3 * MILLIS_PER_HOUR + 50 * MILLIS_PER_MINUTE,
+    );
   });
 
   it('places events after midnight relative to the current day', () => {

@@ -191,8 +191,7 @@ const selectExpectedScheduleData = (state: RuntimeStore) => ({
   offset: state.offset.mode === OffsetMode.Absolute ? state.offset.absolute : state.offset.relative,
   mode: state.offset.mode,
   currentDay: state.rundown.currentDay ?? 0,
-  actualStart: state.rundown.actualStart,
-  plannedStart: state.rundown.plannedStart,
+  showStartOffset: state.offset.absolute - state.offset.relative,
 });
 
 /** Expected schedule times change with the offset, independently of clock ticks. */
