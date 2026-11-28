@@ -3,6 +3,7 @@ import {
   type AutomationOutput,
   type FilterRule,
   LogOrigin,
+  type RuntimeStore,
   TimerLifeCycle,
   isHTTPOutput,
   isOSCOutput,
@@ -31,12 +32,13 @@ const periodicCycles = new Set<TimerLifeCycle>([TimerLifeCycle.onUpdate, TimerLi
 
 /**
  * Exposes a method for triggering actions based on a TimerLifeCycle event
+ * @param carried - store keys as they were when the cycle happened, laid over the store read on delivery
  */
-export function triggerAutomations(cycle: TimerLifeCycle) {
+export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<RuntimeStore> = {}) {
   if (!getAutomationsEnabled()) {
     return;
   }
-  const store = toAutomationState(eventStore.poll());
+  const store = toAutomationState({ ...eventStore.poll(), ...carried });
 
   let triggers = getAutomationTriggers();
 

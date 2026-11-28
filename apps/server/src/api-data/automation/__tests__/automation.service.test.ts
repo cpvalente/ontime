@@ -1,4 +1,4 @@
-import { PlayableEvent, TimerLifeCycle } from 'ontime-types';
+import { PlayableEvent, RuntimeStore, TimerLifeCycle } from 'ontime-types';
 
 import { makeRuntimeStoreData } from '../../../stores/__mocks__/runtimeStore.mocks.js';
 import { eventStore } from '../../../stores/EventStore.js';
@@ -115,6 +115,32 @@ describe('triggerAction()', () => {
     testOutput(makeOSCAction());
 
     expect(oscSpy).not.toBeCalled();
+  });
+
+  it('filters runtime keys on the carried state and other keys on the store', async () => {
+    eventStore.init(
+      makeRuntimeStoreData({
+        eventNow: makeOntimeEvent({ id: 'next' }),
+        message: { timer: { text: 'from the store' } } as RuntimeStore['message'],
+      }),
+    );
+    onTestFinished(() => eventStore.init(makeRuntimeStoreData()));
+
+    const automation = await addAutomation({
+      title: 'test-carried',
+      filterRule: 'all',
+      filters: [
+        { field: 'eventNow.id', operator: 'equals', value: 'finished' },
+        { field: 'message.timer.text', operator: 'equals', value: 'from the store' },
+      ],
+      outputs: [makeHTTPAction()],
+    });
+    await addTrigger({ title: 'test-carried', trigger: TimerLifeCycle.onStart, automationId: automation.id });
+
+    triggerAutomations(TimerLifeCycle.onStart, { eventNow: makeOntimeEvent({ id: 'finished' }) });
+
+    expect(httpSpy).toHaveBeenCalledTimes(1);
+    expect(httpSpy.mock.calls[0][1].eventNow?.id).toBe('finished');
   });
 
   describe('logging', () => {
