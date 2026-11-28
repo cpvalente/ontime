@@ -193,6 +193,7 @@ export function getURLSearchParamsFromObj(paramsObj: ViewParamsObj, paramFields:
 
 /**
  * Extracts search params that are not managed by the view params editor
+ * The preset alias is dropped: once the settings change, the view no longer shows that preset
  * @param currentParams - The current URL search params
  * @param paramFields - The view options that define the managed parameters
  * @returns A new URLSearchParams object with preserved params
@@ -207,7 +208,7 @@ export function getPreservedSearchParams(currentParams: URLSearchParams, paramFi
 
   const preserved = new URLSearchParams();
   currentParams.forEach((value, key) => {
-    if (!managedParamIds.has(key)) {
+    if (!managedParamIds.has(key) && key !== 'alias') {
       preserved.append(key, value);
     }
   });
