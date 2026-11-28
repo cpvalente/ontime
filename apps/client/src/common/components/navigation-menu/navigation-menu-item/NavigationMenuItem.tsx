@@ -23,6 +23,7 @@ export default function NavigationMenuItem({
       className={cx([style.link, active && style.current, className])}
       tabIndex={0}
       role='button'
+      aria-current={active ? 'page' : undefined}
       onClick={onClick}
       onKeyDown={(event) => {
         if (isKeyEnter(event) || isKeySpace(event)) {
