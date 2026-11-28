@@ -253,7 +253,7 @@ describe('roll after the clock jumps', () => {
 
 // `.fails` keeps known bugs executable; remove it with the corresponding fix.
 describe('roll automation bugs', () => {
-  test.fails('finish automations receive the event that finished when rolling into the next event', async () => {
+  test('finish automations receive the event that finished when rolling into the next event', async () => {
     prepare([event('first', hour, 2 * hour), event('next', 2 * hour, 3 * hour)], 2 * hour - 100);
     runtimeService.roll();
     await flushLifecycle();
@@ -268,7 +268,7 @@ describe('roll automation bugs', () => {
     ]);
   });
 
-  test.fails("a cue's own finish automation is sent when roll advances to the next cue", async () => {
+  test("a cue's own finish automation is sent when roll advances to the next cue", async () => {
     const automation = await addAutomation({
       title: 'Event finish',
       filters: [],
@@ -288,6 +288,25 @@ describe('roll automation bugs', () => {
     await tickAt(2 * hour);
 
     expect(lifecycleOutputs()).toContainEqual({ cycle: 'event-finish', eventId: 'first' });
+  });
+
+  test('clock automations on the tick roll advances report the event it advanced to', async () => {
+    const automation = await addAutomation({
+      title: TimerLifeCycle.onClock,
+      filters: [],
+      filterRule: 'all',
+      outputs: [{ type: 'http', url: TimerLifeCycle.onClock }],
+    });
+    await addTrigger({ title: TimerLifeCycle.onClock, trigger: TimerLifeCycle.onClock, automationId: automation.id });
+    prepare([event('first', 4 * hour, 5 * hour), event('next', 5 * hour, 6 * hour)], 5 * hour - 100);
+    runtimeService.roll();
+    await flushLifecycle();
+    vi.mocked(httpClient.emitHTTP).mockClear();
+
+    await tickAt(5 * hour);
+
+    expect(lifecycleOutputs()).toContainEqual({ cycle: TimerLifeCycle.onClock, eventId: 'next' });
+    expect(lifecycleOutputs()).not.toContainEqual({ cycle: TimerLifeCycle.onClock, eventId: 'first' });
   });
 });
 
