@@ -57,6 +57,8 @@ describe('useEntryActions()', () => {
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    // new entries read the placeholder rundown defaults, the settings fetch must never settle
+    vi.spyOn(axios, 'get').mockReturnValue(new Promise(() => {}));
   });
 
   afterEach(async () => {
