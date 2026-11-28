@@ -187,7 +187,7 @@ export function skippedOutOfEvent(state: RuntimeState, previousTime: number, ski
 
 export type RuntimeOffsetInput = {
   /** the delay the offset is measured from, see docs/agent-guides/domain-invariants.md#delays */
-  event: Maybe<{ countToEnd: boolean; timeStart: TimeOfDay; dayOffset: Day; delay: Duration }>;
+  event: Maybe<{ countToEnd: boolean; timeStart: TimeOfDay; delay: Duration }>;
   startedAt: Maybe<TimeOfDay>;
   current: Maybe<Duration>;
   addedTime: Duration;
@@ -212,7 +212,7 @@ export function getRuntimeOffset(input: RuntimeOffsetInput): { absolute: Duratio
     return { absolute: 0 as Duration, relative: 0 as Duration };
   }
 
-  const { countToEnd, dayOffset } = event;
+  const { countToEnd } = event;
 
   // eslint-disable-next-line no-unused-labels -- dev code path
   DEV: {
@@ -221,7 +221,9 @@ export function getRuntimeOffset(input: RuntimeOffsetInput): { absolute: Duratio
   }
 
   // difference between delayed event start and actual event start (will be positive if we started behind)
-  const eventStartOffset = startedAt + startDayOffset * dayInMs - (getDelayedStart(event) + dayOffset * dayInMs);
+  // the event started on the day nearest its schedule, not necessarily the day playback started
+  const delayedStart = getDelayedStart(event);
+  const eventStartOffset = startedAt + findDayOffset(delayedStart, startedAt) * dayInMs - delayedStart;
 
   // how long has the event been running over (is a negative number when in over timer so inverted before adding to offset)
   const overtime = Math.abs(Math.min(current, 0));

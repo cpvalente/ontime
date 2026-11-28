@@ -705,8 +705,8 @@ export function update(epoch: Instant = timeCore.now()): UpdateResult {
       }
     }
 
-    // account for offset
-    const offsetClock = runtimeState.clock + runtimeState.offset.absolute;
+    // account for delays, but running ahead never starts an event before its scheduled time
+    const offsetClock = runtimeState.clock - Math.max(runtimeState.offset.absolute, 0);
     runtimeState.timer.phase = TimerPhase.Pending;
 
     if (hasCrossedMidnight) {
@@ -1025,7 +1025,6 @@ function runtimeOffsetInput(state: RuntimeState): RuntimeOffsetInput {
     event: eventNow && {
       countToEnd: eventNow.countToEnd,
       timeStart: eventNow.timeStart as TimeOfDay,
-      dayOffset: eventNow.dayOffset,
       // roll starts events on their planned time, so its offset ignores delays until roll follows them
       delay: (timer.playback === Playback.Roll ? 0 : eventNow.delay) as Duration,
     },

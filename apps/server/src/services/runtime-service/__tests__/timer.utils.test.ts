@@ -621,7 +621,7 @@ test('normaliseEndTime()', () => {
 });
 
 const makeRuntimeOffsetInput = (patch: Partial<RuntimeOffsetInput>): RuntimeOffsetInput => ({
-  event: { countToEnd: false, timeStart: tod(100), dayOffset: 0 as Day, delay: dur(0) },
+  event: { countToEnd: false, timeStart: tod(100), delay: dur(0) },
   startedAt: null,
   current: dur(0),
   addedTime: dur(0),
@@ -674,7 +674,7 @@ describe('getRuntimeOffset()', () => {
     const actualStart = tod(5 * MILLIS_PER_MINUTE); // 00:05 the day after
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({
-        event: { countToEnd: false, timeStart: plannedStart, dayOffset: 0 as Day, delay: dur(0) },
+        event: { countToEnd: false, timeStart: plannedStart, delay: dur(0) },
         startedAt: actualStart,
         current: dur(MILLIS_PER_HOUR),
         startDayOffset: 1 as Day,
@@ -683,10 +683,23 @@ describe('getRuntimeOffset()', () => {
     expect(absolute).toBe(15 * MILLIS_PER_MINUTE);
   });
 
+  it('places an event on the day nearest its schedule, not the day playback started', () => {
+    // playback started at 23:00, then a 00:05 cue on the next day started early, before midnight
+    const { absolute } = getRuntimeOffset(
+      makeRuntimeOffsetInput({
+        event: { countToEnd: false, timeStart: tod(5 * MILLIS_PER_MINUTE), delay: dur(0) }, // 00:05
+        startedAt: tod(23 * MILLIS_PER_HOUR + 55 * MILLIS_PER_MINUTE), // 23:55
+        current: dur(29 * MILLIS_PER_MINUTE),
+        startDayOffset: 0 as Day,
+      }),
+    );
+    expect(absolute).toBe(-10 * MILLIS_PER_MINUTE);
+  });
+
   it('offset doesnt exist if we havent started', () => {
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({
-        event: { countToEnd: false, timeStart: tod(77400000), dayOffset: 0 as Day, delay: dur(0) },
+        event: { countToEnd: false, timeStart: tod(77400000), delay: dur(0) },
         current: dur(3600000),
         startedAt: null,
       }),
@@ -697,7 +710,7 @@ describe('getRuntimeOffset()', () => {
   it('with time-to-end, offsets dont exist if we are not in overtime', () => {
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({
-        event: { countToEnd: true, timeStart: tod(77400000), dayOffset: 0 as Day, delay: dur(0) }, // 21:30:00
+        event: { countToEnd: true, timeStart: tod(77400000), delay: dur(0) }, // 21:30:00
         current: dur(1600000),
         startedAt: tod(78000000),
       }),
@@ -708,7 +721,7 @@ describe('getRuntimeOffset()', () => {
   it('with time-to-end, offset is the overtime', () => {
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({
-        event: { countToEnd: true, timeStart: tod(77400000), dayOffset: 0 as Day, delay: dur(0) }, // 21:30:00
+        event: { countToEnd: true, timeStart: tod(77400000), delay: dur(0) }, // 21:30:00
         addedTime: dur(-200000),
         current: dur(-400000),
         startedAt: tod(78000000),
@@ -720,7 +733,7 @@ describe('getRuntimeOffset()', () => {
   it('with time-to-end, paused time is offset, as added time is', () => {
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({
-        event: { countToEnd: true, timeStart: tod(77400000), dayOffset: 0 as Day, delay: dur(0) }, // 21:30:00
+        event: { countToEnd: true, timeStart: tod(77400000), delay: dur(0) }, // 21:30:00
         current: dur(1000000),
         startedAt: tod(78000000),
         pausedTime: dur(1000000),
@@ -765,7 +778,7 @@ describe('getRuntimeOffset() with delays', () => {
   it('measures from the delayed start, so an event started on its delayed time is on time', () => {
     const { absolute, relative } = getRuntimeOffset(
       makeRuntimeOffsetInput({
-        event: { countToEnd: false, timeStart: tod(100), dayOffset: 0 as Day, delay: dur(10) },
+        event: { countToEnd: false, timeStart: tod(100), delay: dur(10) },
         startedAt: tod(110),
       }),
     );
@@ -776,7 +789,7 @@ describe('getRuntimeOffset() with delays', () => {
   it('is ahead when an event starts on its planned time despite a delay', () => {
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({
-        event: { countToEnd: false, timeStart: tod(100), dayOffset: 0 as Day, delay: dur(10) },
+        event: { countToEnd: false, timeStart: tod(100), delay: dur(10) },
         startedAt: tod(100),
       }),
     );
@@ -787,7 +800,7 @@ describe('getRuntimeOffset() with delays', () => {
     const offsetWith = (delay: number) =>
       getRuntimeOffset(
         makeRuntimeOffsetInput({
-          event: { countToEnd: true, timeStart: tod(100), dayOffset: 0 as Day, delay: dur(delay) },
+          event: { countToEnd: true, timeStart: tod(100), delay: dur(delay) },
           startedAt: tod(120),
           current: dur(-7), // in overtime
           addedTime: dur(5),
