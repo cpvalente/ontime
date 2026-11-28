@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { OptionTitle } from '../constants';
 import type { ViewOption } from '../viewParams.types';
-import { getURLSearchParamsFromObj, makeOptionsFromCustomFields } from '../viewParams.utils';
+import { getPreservedSearchParams, getURLSearchParamsFromObj, makeOptionsFromCustomFields } from '../viewParams.utils';
 
 describe('makeOptionsFromCustomFields()', () => {
   const testCustomFields: CustomFields = [
@@ -234,5 +234,16 @@ describe('getURLSearchParamsFromObj()', () => {
     const result = getURLSearchParamsFromObj(params, mockOptionsWithBooleans);
     expect(result.get('bool1')).toBe('false');
     expect(result.get('bool2')).toBe('true');
+  });
+});
+
+describe('getPreservedSearchParams()', () => {
+  const options: ViewOption[] = [
+    { title: 'Test', options: [{ id: 'hideClock', title: 'Hide clock', type: 'boolean', defaultValue: false }] },
+  ];
+
+  it('keeps params the editor does not manage, except the preset alias', () => {
+    const current = new URLSearchParams('hideClock=true&token=secret&n=1&alias=stage');
+    expect(getPreservedSearchParams(current, options).toString()).toBe('token=secret&n=1');
   });
 });
