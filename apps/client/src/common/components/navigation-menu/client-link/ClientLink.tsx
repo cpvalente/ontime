@@ -67,7 +67,7 @@ function BrowserNavigationItem({ current, to, postAction, children }: PropsWithC
    * restoring any params previously saved for the target view.
    */
   const resolveDestination = () => {
-    const currentView = location.pathname.replace(/^\//, '');
+    const currentView = location.pathname.replace(/^\/|\/$/g, '');
     save(currentView, stripReservedParams(location.search));
     const restored = savedParams[to];
     return `${to}${restored ? `?${restored}` : ''}`;
