@@ -1,5 +1,14 @@
-import { type Day, type Duration, EndAction, type Instant, Playback, type PlayableEvent } from 'ontime-types';
+import {
+  type Day,
+  type Duration,
+  EndAction,
+  type Instant,
+  Playback,
+  type PlayableEvent,
+  TimerLifeCycle,
+} from 'ontime-types';
 
+import { triggerAutomations } from '../../../api-data/automation/automation.service.js';
 import { makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { getCurrentRundownId } from '../../../api-data/rundown/rundown.dao.js';
 import { initRundown } from '../../../api-data/rundown/rundown.service.js';
@@ -101,6 +110,24 @@ describe('runtime service playback', () => {
 
   afterEach(() => {
     runtimeService.stop();
+  });
+
+  it('starting an event sends load with the event armed, then start with it playing', async () => {
+    await loadRundown(makeEvent('direct-start'));
+    vi.mocked(triggerAutomations).mockClear();
+
+    runtimeService.startById('direct-start');
+    await new Promise<void>((resolve) => process.nextTick(resolve));
+
+    const carried = Object.fromEntries(vi.mocked(triggerAutomations).mock.calls);
+    expect(carried[TimerLifeCycle.onLoad]).toMatchObject({
+      eventNow: { id: 'direct-start' },
+      timer: { playback: Playback.Armed, startedAt: null },
+    });
+    expect(carried[TimerLifeCycle.onStart]).toMatchObject({
+      eventNow: { id: 'direct-start' },
+      timer: { playback: Playback.Play, startedAt: expect.any(Number) },
+    });
   });
 
   it('observes the end of an event ahead of its nominal end', async () => {

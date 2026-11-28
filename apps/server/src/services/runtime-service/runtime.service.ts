@@ -169,17 +169,20 @@ class RuntimeService {
       }
     }
 
+    // a roll transition above may have loaded another event, the ticks carry the state after it
+    const tickState = runtimeState.getState();
+
     // 4. find if we need to update the timer
     const shouldUpdateTimer = isNewSecond(this.lastIntegrationTimerValue, newState.timer.current);
     if (shouldUpdateTimer) {
-      emitLifecycle({ cycle: TimerLifeCycle.onUpdate, state: newState });
+      emitLifecycle({ cycle: TimerLifeCycle.onUpdate, state: tickState });
       this.lastIntegrationTimerValue = newState.timer.current ?? -1;
     }
 
     // 5. find if we need to update the clock
     const shouldUpdateClock = getShouldClockUpdate(this.lastIntegrationClockUpdate, newState.clock);
     if (shouldUpdateClock) {
-      emitLifecycle({ cycle: TimerLifeCycle.onClock, state: newState });
+      emitLifecycle({ cycle: TimerLifeCycle.onClock, state: tickState });
       this.lastIntegrationClockUpdate = newState.clock;
     }
   }
@@ -722,9 +725,10 @@ type LifecycleEvent = {
  * Reports a playback cycle to reports and automations
  * Delivery waits for the current call to finish, so the runtime has committed and broadcast its state,
  * events are delivered once, in the order they were emitted
- * Automations still read the store when the event is delivered, rather than the state it carries
+ * Automations read the runtime keys as they were at emit, other store keys (eg: message) as they are at delivery
  */
 function emitLifecycle({ cycle, state, unloaded }: LifecycleEvent) {
+  const carried = toCarriedStore(state);
   process.nextTick(() => {
     // a failing consumer must not break playback
     try {
@@ -734,11 +738,25 @@ function emitLifecycle({ cycle, state, unloaded }: LifecycleEvent) {
       if (cycle === TimerLifeCycle.onStart) {
         triggerReportEntry(TimerLifeCycle.onStart, state);
       }
-      triggerAutomations(cycle);
+      triggerAutomations(cycle, carried);
     } catch (error) {
       logger.error(LogOrigin.Playback, 'Lifecycle delivery failed', { cycle, error: getErrorMessage(error) });
     }
   });
+}
+
+/** the store keys the runtime owns, taken from a state snapshot (getState copies) */
+function toCarriedStore(state: Readonly<RuntimeState>): Partial<RuntimeStore> {
+  return {
+    clock: state.clock,
+    timer: state.timer,
+    rundown: state.rundown,
+    offset: state.offset,
+    eventNow: state.eventNow,
+    eventNext: state.eventNext,
+    eventFlag: state.eventFlag,
+    groupNow: state.groupNow,
+  };
 }
 
 /** identifies an event as users know it, by cue and title, with the id only when both are empty */
