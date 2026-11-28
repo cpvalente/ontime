@@ -195,7 +195,7 @@ export function skippedOutOfEvent(state: RuntimeState, previousTime: number, ski
 
 export type RuntimeOffsetInput = {
   clock: TimeOfDay;
-  event: Maybe<{ countToEnd: boolean; timeStart: TimeOfDay; dayOffset: Day }>;
+  event: Maybe<{ countToEnd: boolean; timeStart: TimeOfDay }>;
   startedAt: Maybe<TimeOfDay>;
   current: Maybe<Duration>;
   addedTime: Duration;
@@ -218,7 +218,7 @@ export function getRuntimeOffset(input: RuntimeOffsetInput): { absolute: Duratio
     return { absolute: 0 as Duration, relative: 0 as Duration };
   }
 
-  const { countToEnd, timeStart, dayOffset } = event;
+  const { countToEnd, timeStart } = event;
 
   // eslint-disable-next-line no-unused-labels -- dev code path
   DEV: {
@@ -229,7 +229,8 @@ export function getRuntimeOffset(input: RuntimeOffsetInput): { absolute: Duratio
   }
 
   // difference between planned event start and actual event start (will be positive if we started behind)
-  const eventStartOffset = startedAt + startDayOffset * dayInMs - (timeStart + dayOffset * dayInMs);
+  // the event started on the day nearest its schedule, not necessarily the day playback started
+  const eventStartOffset = startedAt + findDayOffset(timeStart, startedAt) * dayInMs - timeStart;
 
   // how long has the event been running over (is a negative number when in over timer so inverted before adding to offset)
   const overtime = Math.abs(Math.min(current, 0));
@@ -293,8 +294,6 @@ export type ExpectedMetadata = {
 export type ExpectedTimesInput = {
   mode: OffsetMode;
   offset: { absolute: Duration; relative: Duration };
-  plannedStart: Maybe<TimeOfDay>;
-  actualStart: Maybe<TimeOfDay>;
   currentDay: Day;
   group: Maybe<ExpectedMetadata>;
   flag: Maybe<ExpectedMetadata>;
@@ -307,15 +306,14 @@ export type ExpectedTimesInput = {
 export function getExpectedTimes(
   input: ExpectedTimesInput,
 ): Pick<Offset, 'expectedGroupEnd' | 'expectedFlagStart' | 'expectedRundownEnd'> {
-  const { mode, offset, plannedStart, actualStart, currentDay, group, flag, end } = input;
+  const { mode, offset, currentDay, group, flag, end } = input;
 
   const getLookaheadStart = ({ event, accumulatedGap, isLinkedToLoaded }: ExpectedMetadata) =>
     getExpectedStart(event, {
       currentDay,
       mode,
       offset: mode === OffsetMode.Absolute ? offset.absolute : offset.relative,
-      plannedStart,
-      actualStart,
+      showStartOffset: offset.absolute - offset.relative,
       totalGap: accumulatedGap,
       isLinkedToLoaded,
     });

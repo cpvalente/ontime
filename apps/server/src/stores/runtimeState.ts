@@ -633,8 +633,8 @@ export function update(epoch: Instant = timeCore.now()): UpdateResult {
       }
     }
 
-    // account for offset
-    const offsetClock = runtimeState.clock + runtimeState.offset.absolute;
+    // account for delays, but running ahead never starts an event before its scheduled time
+    const offsetClock = runtimeState.clock - Math.max(runtimeState.offset.absolute, 0);
     runtimeState.timer.phase = TimerPhase.Pending;
 
     if (hasCrossedMidnight) {
@@ -876,8 +876,6 @@ function updateExpectedTimes(state = runtimeState) {
   const expectedTimes = getExpectedTimes({
     mode: offset.mode,
     offset: { absolute: offset.absolute as Duration, relative: offset.relative as Duration },
-    plannedStart: rundown.plannedStart as Maybe<TimeOfDay>,
-    actualStart: rundown.actualStart as Maybe<TimeOfDay>,
     currentDay: rundown.currentDay! as Day,
     group: state.groupNow ? state._group : null,
     flag: state.eventFlag ? state._flag : null,
@@ -942,7 +940,6 @@ function runtimeOffsetInput(state: RuntimeState): RuntimeOffsetInput {
     event: eventNow && {
       countToEnd: eventNow.countToEnd,
       timeStart: eventNow.timeStart as TimeOfDay,
-      dayOffset: eventNow.dayOffset,
     },
     startedAt: timer.startedAt as Maybe<TimeOfDay>,
     current: timer.current as Maybe<Duration>,
