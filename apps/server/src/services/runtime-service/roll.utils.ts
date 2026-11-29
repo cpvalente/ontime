@@ -6,7 +6,9 @@ import { getTimedIndexFromPlayableIndex } from '../../api-data/rundown/rundown.u
 import { normaliseEndTime } from './timer.utils.js';
 
 /**
- * Finds current event in a rolling rundown
+ * Finds where roll starts in a rundown, by the clock
+ * roll spec "Roll starts in the first day": only the events of the rundown's first day are considered,
+ * the event on now is loaded, otherwise the next one, and after the first day the first event of the rundown
  */
 export function loadRoll(
   rundown: Rundown,
@@ -23,9 +25,10 @@ export function loadRoll(
     return { event: null, index: null };
   }
 
-  // we know we are in the middle of the rundown and we need to find the current event
-  // account for number of times we went over midnight
-  let daySpan = 0;
+  // the clock carries the offset, so it can fall on the day before or after: compare in a single day
+  timeNow = ((timeNow % dayInMs) + dayInMs) % dayInMs;
+
+  let previous: PlayableEvent | null = null;
 
   for (let i = 0; i < metadata.playableEventOrder.length; i++) {
     const eventId = metadata.playableEventOrder[i];
@@ -36,12 +39,13 @@ export function loadRoll(
       continue;
     }
 
-    const correctedDays = dayInMs * daySpan;
-    const correctedStart = event.timeStart + correctedDays;
-    const correctedEnd = event.timeEnd + correctedDays;
+    if (previous && isNextRollDay(previous, event)) {
+      break;
+    }
+    previous = event;
 
     /**
-     * there are 3 possible states for an event
+     * there are 4 possible states for an event
      * 1. event is already finished
      * 2. event is running
      * 3. event is running (midnight edge case)
@@ -50,29 +54,28 @@ export function loadRoll(
 
     // 1. event is already finished
     // when does the event end (handle midnight)
-    const normalEnd = normaliseEndTime(correctedStart, correctedEnd);
+    const normalEnd = normaliseEndTime(event.timeStart, event.timeEnd);
     if (normalEnd <= timeNow) {
-      // keep track of day progress
-      if (event.timeStart > event.timeEnd) {
-        daySpan++;
-      }
       continue;
     }
 
     // 2. event is running and is the first event in our time slot
-    const isFromDayBefore = normalEnd > dayInMs && timeNow < event.timeEnd;
+    const isFromDayBefore = event.timeEnd < event.timeStart && timeNow < event.timeEnd;
     const hasStarted = isFromDayBefore || timeNow >= event.timeStart;
     if (hasStarted) {
       return { event, index: getTimedIndexFromPlayableIndex(metadata, i) };
     }
 
-    // 3. check if an overnight event that comes later is currently playing
+    // 3. check if an overnight event that comes later in the first day is currently playing
+    let futurePrevious = event;
     for (let j = i + 1; j < metadata.playableEventOrder.length; j++) {
       const futureEventId = metadata.playableEventOrder[j];
       if (!futureEventId) continue;
 
       const futureEvent = rundown.entries[futureEventId] as PlayableEvent;
       if (!futureEvent || futureEvent.duration === 0) continue;
+      if (isNextRollDay(futurePrevious, futureEvent)) break;
+      futurePrevious = futureEvent;
 
       const crossesMidnight = futureEvent.timeStart > futureEvent.timeEnd;
       if (!crossesMidnight) continue;
@@ -88,8 +91,18 @@ export function loadRoll(
     return { event, index: getTimedIndexFromPlayableIndex(metadata, i), isPending: true };
   }
 
-  // in case we were unable to find anything, we load the first event
+  // the first day is over, or nothing could be found: we wait for the first event
   return { event: rundown.entries[firstEventId] as PlayableEvent, index: 0, isPending: true };
+}
+
+/**
+ * roll spec "Roll counts its own days": an event is on roll's next day if the previous crossed midnight,
+ * or if it starts earlier in the day
+ * This is not the rundown's dayOffset (calculateDayOffset, checkIsNextDay): here events which start together overlap,
+ * and zero-duration events are never the previous event
+ */
+function isNextRollDay(previous: PlayableEvent, event: PlayableEvent): boolean {
+  return previous.timeEnd < previous.timeStart || event.timeStart < previous.timeStart;
 }
 
 /**
