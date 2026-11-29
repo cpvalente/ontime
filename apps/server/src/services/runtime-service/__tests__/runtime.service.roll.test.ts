@@ -2,7 +2,6 @@ import { join } from 'node:path';
 
 import {
   EndAction,
-  OffsetMode,
   OntimeEntry,
   PlayableEvent,
   Playback,

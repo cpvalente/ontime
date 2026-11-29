@@ -688,12 +688,10 @@ describe('getRuntimeOffset()', () => {
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({
         clock: tod(23 * MILLIS_PER_HOUR + 56 * MILLIS_PER_MINUTE), // 23:56
-        event: { countToEnd: false, timeStart: tod(5 * MILLIS_PER_MINUTE) }, // 00:05
+        event: { countToEnd: false, timeStart: tod(5 * MILLIS_PER_MINUTE), dayOffset: 1 as Day, delay: dur(0) }, // 00:05 the day after
         startedAt: tod(23 * MILLIS_PER_HOUR + 55 * MILLIS_PER_MINUTE), // 23:55
         current: dur(29 * MILLIS_PER_MINUTE),
         startDayOffset: 0 as Day,
-        plannedStart: tod(23 * MILLIS_PER_HOUR),
-        actualStart: tod(23 * MILLIS_PER_HOUR),
       }),
     );
     expect(absolute).toBe(-10 * MILLIS_PER_MINUTE);
