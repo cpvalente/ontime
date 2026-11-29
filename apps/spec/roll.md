@@ -30,6 +30,10 @@ Change this spec with any change to roll behaviour.
 - `roll.utils.test.ts` > `should ignore events with 0 duration`
 - `roll.utils.test.ts` > `loadRoll() should not roll skipped events`
 - `roll.utils.test.ts` > `findNextRollEvent()`
+- `runtimeState.roll.test.ts` > `a leading zero-duration placeholder is skipped when preparing the next show`
+- `runtimeState.roll.test.ts` > `an opening cue marked as skipped stays unloaded when preparing the next show`
+- `runtimeState.roll.test.ts` > `after the first day, roll waits for the first event when a skipped event comes before it`
+- `runtimeState.roll.test.ts` > `after the first day, roll waits for the first event with a duration`
 
 **Roll starts in the first day.** From a stop, roll looks only at the events of the rundown's first day: those before the first event which "Roll counts its own days" puts on a later day.
 
@@ -120,9 +124,6 @@ Change this spec with any change to roll behaviour.
 
 These are kept executable as `test.fails`, so each one fails loudly once fixed. When you fix one, turn it into a plain test and move it to the rule it now satisfies.
 
-- A zero-duration or skipped first event is loaded when roll waits for the start of the rundown:
-  - `runtimeState.roll.test.ts` > `a leading zero-duration placeholder is skipped when preparing the next show`
-  - `runtimeState.roll.test.ts` > `an opening cue marked as skipped stays unloaded when preparing the next show`
 - Joining a count-to-end event after midnight does not count down to its end today: `runtimeState.roll.test.ts` > `joining a count-to-end event after midnight counts down to its end today`
 - Starting a delayed event loses its shifted finish time: `runtimeState.roll.test.ts` > `starting a delayed cue preserves its shifted finish time`
 - Finish automations are not always sent for, or with, the event which finished: `runtime.service.roll.test.ts` > `roll automation bugs`

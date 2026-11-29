@@ -134,6 +134,33 @@ describe('starting roll', () => {
     expect(roll(rundown, metadata)).toMatchObject({ eventId: 'day 2', didStart: true });
   });
 
+  test('after the first day, roll waits for the first event when a skipped event comes before it', () => {
+    const skipped = { ...event('skipped', 7 * hour, 8 * hour), skip: true };
+    const { rundown, metadata } = prepare([skipped, event('A', 9 * hour, 10 * hour), event('B', 8 * hour, 12 * hour)]);
+    at(11 * hour);
+
+    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'A', didStart: false });
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'A' },
+      timer: { phase: TimerPhase.Pending, secondaryTimer: 22 * hour },
+    });
+  });
+
+  test('after the first day, roll waits for the first event with a duration', () => {
+    const { rundown, metadata } = prepare([
+      event('P', 9 * hour, 9 * hour),
+      event('A', 9 * hour, 10 * hour),
+      event('B', 8 * hour, 12 * hour),
+    ]);
+    at(11 * hour);
+
+    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'A', didStart: false });
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'A' },
+      timer: { phase: TimerPhase.Pending, secondaryTimer: 22 * hour },
+    });
+  });
+
   test('a rolling rundown loops, day after day', () => {
     const { rundown, metadata } = dailyShow();
     const starts: string[] = [];
@@ -376,7 +403,7 @@ describe('roll carrying a runtime delay', () => {
 });
 
 describe('starting roll after the show has finished (edge cases for repeated rundowns)', () => {
-  test.fails('a leading zero-duration placeholder is skipped when preparing the next show', () => {
+  test('a leading zero-duration placeholder is skipped when preparing the next show', () => {
     const { rundown, metadata } = prepare([event('zero', hour, hour), event('next', hour, 2 * hour)]);
     at(3 * hour);
 
@@ -388,7 +415,7 @@ describe('starting roll after the show has finished (edge cases for repeated run
     });
   });
 
-  test.fails('an opening cue marked as skipped stays unloaded when preparing the next show', () => {
+  test('an opening cue marked as skipped stays unloaded when preparing the next show', () => {
     const skipped = { ...event('skipped', 0, hour), skip: true };
     const { rundown, metadata } = prepare([skipped, event('next', hour, 2 * hour)]);
     at(3 * hour);
