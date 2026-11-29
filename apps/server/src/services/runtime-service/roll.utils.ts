@@ -91,8 +91,16 @@ export function loadRoll(
     return { event, index: getTimedIndexFromPlayableIndex(metadata, i), isPending: true };
   }
 
-  // the first day is over, or nothing could be found: we wait for the first event
-  return { event: rundown.entries[firstEventId] as PlayableEvent, index: 0, isPending: true };
+  // the first day is over, or nothing could be found: we wait for the first event roll can play
+  const firstRollEvent = findNextRollEvent(rundown, metadata, undefined);
+  if (!firstRollEvent) {
+    return {
+      event: rundown.entries[firstEventId] as PlayableEvent,
+      index: getTimedIndexFromPlayableIndex(metadata, 0),
+      isPending: true,
+    };
+  }
+  return { event: firstRollEvent, index: metadata.timedEventOrder.indexOf(firstRollEvent.id), isPending: true };
 }
 
 /**
