@@ -6,6 +6,7 @@ import {
   Day,
   EntryId,
   OntimeEntry,
+  OntimeGroup,
   PlayableEvent,
   ProjectRundowns,
   Rundown,
@@ -66,14 +67,36 @@ export function parseRundowns(
   return parsedRundowns;
 }
 
+/** A change the parser made to an entry while repairing a rundown */
+export type RundownRepair = {
+  entryId: string;
+  message: string;
+};
+
 /**
  * Parses and validates a single project rundown along with given project custom fields
+ * Reports each repair made to the rundown through the error emitter
  */
 export function parseRundown(
   rundown: Rundown,
   parsedCustomFields: Readonly<CustomFields>,
   emitError?: ErrorEmitter,
 ): Rundown {
+  const { rundown: parsedRundown, repairs } = repairRundown(rundown, parsedCustomFields);
+  for (const repair of repairs) {
+    emitError?.(`${repair.message}: ${repair.entryId}`);
+  }
+  return parsedRundown;
+}
+
+/**
+ * Builds a valid rundown from a given one, without reporting
+ * Returns the repaired rundown along with the repairs made to its entries
+ */
+export function repairRundown(
+  rundown: Rundown,
+  parsedCustomFields: Readonly<CustomFields>,
+): { rundown: Rundown; repairs: RundownRepair[] } {
   const knownFields = getCustomFieldsByKey(parsedCustomFields);
   const parsedRundown: Rundown = {
     id: rundown.id || generateId(),
@@ -84,21 +107,25 @@ export function parseRundown(
     flatOrder: [],
     revision: rundown.revision ?? 1,
   };
+  const repairs: RundownRepair[] = [];
+  // entries referenced from the order, or from a group in it
+  const visited = new Set<string>();
 
   let eventIndex = 0;
 
   for (let i = 0; i < rundown.order.length; i++) {
     const entryId = rundown.order[i];
     const event = rundown.entries[entryId];
+    visited.add(String(entryId));
 
     if (!event) {
-      emitError?.('Could not find referenced event, skipping');
+      repairs.push({ entryId, message: 'Could not find referenced event, skipping' });
       continue;
     }
 
     // an entry has one place in the rundown, the first one found
     if (Object.hasOwn(parsedRundown.entries, entryId) || Object.hasOwn(parsedRundown.entries, event.id)) {
-      emitError?.('ID collision on event import, skipping');
+      repairs.push({ entryId, message: 'ID collision on event import, skipping' });
       continue;
     }
 
@@ -110,7 +137,7 @@ export function parseRundown(
       newEvent = createEvent(event, eventIndex);
       // skip if event is invalid
       if (newEvent == null) {
-        emitError?.('Skipping event without payload');
+        repairs.push({ entryId, message: 'Skipping event without payload' });
         continue;
       }
 
@@ -121,16 +148,13 @@ export function parseRundown(
     } else if (isOntimeMilestone(event)) {
       newEvent = createMilestone({ ...event, id });
       cleanupCustomFields(newEvent.custom, knownFields);
-      /**
-       * We leave here an entry point for blocks for the alpha testers, should remove this after a while
-       */
-      // @ts-expect-error -- we are checking a legacy type
-    } else if (event.type === 'block' || isOntimeGroup(event)) {
+    } else if (isGroupLike(event)) {
       for (let i = 0; i < event.entries.length; i++) {
         const nestedEventId = event.entries[i];
         const nestedEvent = rundown.entries[nestedEventId];
+        visited.add(String(nestedEventId));
         if (Object.hasOwn(parsedRundown.entries, nestedEventId)) {
-          emitError?.('ID collision on event import, skipping');
+          repairs.push({ entryId: nestedEventId, message: 'ID collision on event import, skipping' });
           continue;
         }
         let newNestedEvent: OntimeEntry | null = null;
@@ -140,7 +164,7 @@ export function parseRundown(
 
           // skip if event is invalid
           if (newNestedEvent == null) {
-            emitError?.('Skipping event without payload');
+            repairs.push({ entryId: nestedEventId, message: 'Skipping event without payload' });
             continue;
           }
 
@@ -154,6 +178,8 @@ export function parseRundown(
           newNestedEvent = createMilestone({ ...nestedEvent, id: nestedEventId });
           newNestedEvent.parent = event.id;
           cleanupCustomFields(newNestedEvent.custom, knownFields);
+        } else {
+          repairs.push({ entryId: nestedEventId, message: describeDroppedNestedEntry(nestedEvent, id) });
         }
 
         if (newNestedEvent) {
@@ -168,7 +194,7 @@ export function parseRundown(
       // ensure custom fields are valid
       cleanupCustomFields(newEvent.custom, knownFields);
     } else {
-      emitError?.('Unknown event type, skipping');
+      repairs.push({ entryId, message: 'Unknown event type, skipping' });
       continue;
     }
 
@@ -180,7 +206,33 @@ export function parseRundown(
     }
   }
 
-  return parsedRundown;
+  for (const entryId of Object.keys(rundown.entries ?? {})) {
+    if (!visited.has(entryId)) {
+      repairs.push({ entryId, message: 'Entry is not reachable from the rundown order, skipping' });
+    }
+  }
+
+  return { rundown: parsedRundown, repairs };
+}
+
+/**
+ * Whether an entry is a group, including the legacy block type
+ * We leave here an entry point for blocks for the alpha testers, should remove this after a while
+ */
+function isGroupLike(entry: OntimeEntry): entry is OntimeGroup {
+  // @ts-expect-error -- we are checking a legacy type
+  return entry.type === 'block' || isOntimeGroup(entry);
+}
+
+/** Explains why an entry listed in a group was left out of it */
+function describeDroppedNestedEntry(nestedEntry: OntimeEntry | undefined, groupId: EntryId): string {
+  if (!nestedEntry) {
+    return `Could not find referenced event in group ${groupId}, skipping`;
+  }
+  if (isGroupLike(nestedEntry)) {
+    return `Groups cannot be nested, removing from group ${groupId}`;
+  }
+  return `Unknown event type in group ${groupId}, skipping`;
 }
 
 export type ProcessedRundownMetadata = RundownMetadata & {

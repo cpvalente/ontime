@@ -91,4 +91,25 @@ describe('project persistence', { timeout: 15_000 }, () => {
     expect(response.status).toBe(400);
     expect(await readdir(projectsDir())).not.toContain('broken import.json');
   });
+
+  test('an imported project which the parser repairs is set aside and loaded recovered, logging the repair', async () => {
+    const server = await startTestServer();
+    onTestFinished(() => server.stop());
+    const project = await loadedProject(server);
+    const data: DatabaseModel = JSON.parse(await readFile(join(projectsDir(), `${project}.json`), 'utf-8'));
+    const rundown = Object.values(data.rundowns)[0];
+    rundown.entries.orphan = { ...rundown.entries[rundown.order[0]], id: 'orphan' };
+    const body = new FormData();
+    body.append('project', new Blob([JSON.stringify(data)], { type: 'application/json' }), 'repaired import.json');
+
+    const response = await server.request('/data/db/upload', { method: 'POST', body });
+
+    expect(response.status).toBe(201);
+    expect(await loadedProject(server)).toBe('repaired import (recovered)');
+    expect(await readdir(corruptDir())).toContain('repaired import.json');
+    const logs: { text: string }[] = await (await server.get('/data/logs/entries')).json();
+    expect(logs.map(({ text }) => text)).toContain(
+      'Project parse failed section=Rundowns error="Entry is not reachable from the rundown order, skipping: orphan"',
+    );
+  });
 });

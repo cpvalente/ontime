@@ -2,7 +2,7 @@ import { CustomFields, OntimeEvent, OntimeGroup, Rundown, SupportedEntry } from 
 
 import { makeNewRundown } from '../../../models/dataModel.js';
 import { makeOntimeEvent, makeOntimeGroup, makeOntimeMilestone } from '../__mocks__/rundown.mocks.js';
-import { parseRundown, parseRundowns } from '../rundown.parser.js';
+import { parseRundown, parseRundowns, repairRundown } from '../rundown.parser.js';
 
 describe('parseRundowns()', () => {
   it('returns a default project rundown if nothing is given', () => {
@@ -324,6 +324,48 @@ describe('parseRundown()', () => {
     });
   });
 
+  it('emits each repair with its entry id', () => {
+    const errorEmitter = vi.fn();
+    const rundown = {
+      id: 'test',
+      title: '',
+      order: ['missing', '1', '1'],
+      flatOrder: [],
+      entries: {
+        '1': makeOntimeEvent({ id: '1' }),
+      },
+      revision: 1,
+    } as Rundown;
+
+    parseRundown(rundown, [], errorEmitter);
+    expect(errorEmitter.mock.calls).toStrictEqual([
+      ['Could not find referenced event, skipping: missing'],
+      ['ID collision on event import, skipping: 1'],
+    ]);
+  });
+});
+
+describe('repairRundown()', () => {
+  it('drops entries which are in no list', () => {
+    const rundown = {
+      id: 'test',
+      title: '',
+      order: ['1'],
+      flatOrder: [],
+      entries: {
+        '1': makeOntimeEvent({ id: '1' }),
+        orphan: makeOntimeEvent({ id: 'orphan' }),
+      },
+      revision: 1,
+    } as Rundown;
+
+    const { rundown: repaired, repairs } = repairRundown(rundown, []);
+    expect(Object.keys(repaired.entries)).toStrictEqual(['1']);
+    expect(repairs).toStrictEqual([
+      { entryId: 'orphan', message: 'Entry is not reachable from the rundown order, skipping' },
+    ]);
+  });
+
   it('drops group references to entries which were not parsed', () => {
     const rundown = {
       id: 'test',
@@ -331,15 +373,64 @@ describe('parseRundown()', () => {
       order: ['group'],
       flatOrder: [],
       entries: {
-        group: makeOntimeGroup({ id: 'group', entries: ['1', 'nested'] }),
+        group: makeOntimeGroup({ id: 'group', entries: ['1', 'nested', 'missing', 'unknown'] }),
         '1': makeOntimeEvent({ id: '1' }),
-        nested: makeOntimeGroup({ id: 'nested' }),
+        nested: makeOntimeGroup({ id: 'nested', entries: ['2'] }),
+        '2': makeOntimeEvent({ id: '2', parent: 'nested' }),
+        unknown: { id: 'unknown', type: 'unknown' },
       },
       revision: 1,
     } as Rundown;
 
-    const parsedRundown = parseRundown(rundown, []);
-    expect(parsedRundown.entries.group).toMatchObject({ entries: ['1'] });
-    expect(parsedRundown.entries).not.toHaveProperty('nested');
+    const { rundown: repaired, repairs } = repairRundown(rundown, []);
+    expect(repaired.flatOrder).toStrictEqual(['group', '1']);
+    expect(repaired.entries.group).toMatchObject({ entries: ['1'] });
+    expect(Object.keys(repaired.entries)).toStrictEqual(['1', 'group']);
+    expect(repairs).toStrictEqual([
+      { entryId: 'nested', message: 'Groups cannot be nested, removing from group group' },
+      { entryId: 'missing', message: 'Could not find referenced event in group group, skipping' },
+      { entryId: 'unknown', message: 'Unknown event type in group group, skipping' },
+      // only the nested group listed it
+      { entryId: '2', message: 'Entry is not reachable from the rundown order, skipping' },
+    ]);
+  });
+
+  it('keeps a group nested in another group where the order lists it', () => {
+    const rundown = {
+      id: 'test',
+      title: '',
+      order: ['group', 'nested'],
+      flatOrder: [],
+      entries: {
+        group: makeOntimeGroup({ id: 'group', entries: ['nested'] }),
+        nested: makeOntimeGroup({ id: 'nested', entries: ['1'] }),
+        '1': makeOntimeEvent({ id: '1', parent: 'nested' }),
+      },
+      revision: 1,
+    } as Rundown;
+
+    const { rundown: repaired, repairs } = repairRundown(rundown, []);
+    expect(repaired.flatOrder).toStrictEqual(['group', 'nested', '1']);
+    expect(repaired.entries.group).toMatchObject({ entries: [] });
+    expect(repairs).toStrictEqual([
+      { entryId: 'nested', message: 'Groups cannot be nested, removing from group group' },
+    ]);
+  });
+
+  it('reports nothing for a valid rundown', () => {
+    const rundown = {
+      id: 'test',
+      title: '',
+      order: ['1', 'group'],
+      flatOrder: ['1', 'group', '2'],
+      entries: {
+        '1': makeOntimeEvent({ id: '1' }),
+        group: makeOntimeGroup({ id: 'group', entries: ['2'] }),
+        '2': makeOntimeMilestone({ id: '2', parent: 'group' }),
+      },
+      revision: 1,
+    } as Rundown;
+
+    expect(repairRundown(rundown, []).repairs).toStrictEqual([]);
   });
 });
