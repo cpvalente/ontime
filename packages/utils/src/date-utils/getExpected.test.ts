@@ -1,6 +1,6 @@
 import { Day, Duration } from 'ontime-types';
 
-import { MILLIS_PER_HOUR, dayInMs } from './conversionUtils';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from './conversionUtils';
 import { getDelayedEnd, getDelayedStart, getExpectedEnd, getExpectedStart } from './getExpected';
 
 describe('getExpectedStart()', () => {
@@ -291,14 +291,13 @@ describe('getExpectedStart()', () => {
     expect(getExpectedStart(testEvent, { ...testState, currentDay: 0 })).toBe(23 * MILLIS_PER_HOUR + 5);
   });
 
-  test('relative mode after midnight follows the show start, not the current day', () => {
+  test('the schedule shift follows the show start, not the current day', () => {
     // show planned for 23:00 and started at 23:05, now past midnight
     const testEvent = { timeStart: MILLIS_PER_HOUR, dayOffset: 1 as Day, delay: 0 };
     const testState = {
       currentDay: 1,
-      showStartOffset: 5 * MILLIS_PER_MINUTE,
+      scheduleShift: (5 * MILLIS_PER_MINUTE) as Duration,
       offset: 2 * MILLIS_PER_MINUTE,
-      mode: OffsetMode.Relative,
       isLinkedToLoaded: true,
       totalGap: 0,
     };
