@@ -6,7 +6,6 @@ import {
   Day,
   EntryId,
   OntimeEntry,
-  OntimeGroup,
   PlayableEvent,
   ProjectRundowns,
   Rundown,
@@ -148,7 +147,7 @@ export function repairRundown(
     } else if (isOntimeMilestone(event)) {
       newEvent = createMilestone({ ...event, id });
       cleanupCustomFields(newEvent.custom, knownFields);
-    } else if (isGroupLike(event)) {
+    } else if (isOntimeGroup(event)) {
       for (let i = 0; i < event.entries.length; i++) {
         const nestedEventId = event.entries[i];
         const nestedEvent = rundown.entries[nestedEventId];
@@ -215,21 +214,12 @@ export function repairRundown(
   return { rundown: parsedRundown, repairs };
 }
 
-/**
- * Whether an entry is a group, including the legacy block type
- * We leave here an entry point for blocks for the alpha testers, should remove this after a while
- */
-function isGroupLike(entry: OntimeEntry): entry is OntimeGroup {
-  // @ts-expect-error -- we are checking a legacy type
-  return entry.type === 'block' || isOntimeGroup(entry);
-}
-
 /** Explains why an entry listed in a group was left out of it */
 function describeDroppedNestedEntry(nestedEntry: OntimeEntry | undefined, groupId: EntryId): string {
   if (!nestedEntry) {
     return `Could not find referenced event in group ${groupId}, skipping`;
   }
-  if (isGroupLike(nestedEntry)) {
+  if (isOntimeGroup(nestedEntry)) {
     return `Groups cannot be nested, removing from group ${groupId}`;
   }
   return `Unknown event type in group ${groupId}, skipping`;
