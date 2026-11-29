@@ -356,7 +356,7 @@ describe('loadRoll() only considers the first day', () => {
           },
         },
       }),
-      {},
+      [],
     );
     vi.runAllTimers();
     vi.useRealTimers();
@@ -388,7 +388,7 @@ describe('loadRoll() only considers the first day', () => {
           },
         },
       }),
-      {},
+      [],
     );
     vi.runAllTimers();
     vi.useRealTimers();
@@ -414,7 +414,7 @@ describe('loadRoll() with a clock on another day', () => {
           '1': { ...mockEvent, id: '1', timeStart, timeEnd, duration: (timeEnd - timeStart + dayInMs) % dayInMs },
         },
       }),
-      {},
+      [],
     );
     vi.runAllTimers();
     vi.useRealTimers();

@@ -910,6 +910,10 @@ export function roll(
 export function rollNext(rundown: Rundown, metadata: RundownMetadata, epoch: Instant = timeCore.now()): RollResult {
   const offset = { ...runtimeState.offset };
   const next = findNextRollEvent(rundown, metadata, runtimeState.eventNow?.id);
+  // looping back to an earlier event starts a new run, measured from its own start
+  if (next === null || next.dayOffset < (runtimeState.eventNow?.dayOffset ?? 0)) {
+    clearStartAnchor();
+  }
   if (next && load(next, rundown, metadata)) {
     return { ...roll(rundown, metadata, offset, epoch), didLoad: true };
   }
@@ -1032,9 +1036,19 @@ function runtimeOffsetInput(state: RuntimeState): RuntimeOffsetInput {
     current: timer.current as Maybe<Duration>,
     addedTime: timer.addedTime as Duration,
     pausedTime: pausedTime(state),
-    startDayOffset: state._startDayOffset,
+    startDayOffset: startedAtDay(state),
     offsetBaseline: state._offsetBaseline,
   };
+}
+
+/** The day the current event started on, relative to the rundown's first event: the show's start day plus the days playback ran since */
+function startedAtDay(state: RuntimeState): Maybe<Day> {
+  const { _startDayOffset, _startEpoch } = state;
+  const startedAt = state._timer.startedAt;
+  if (_startDayOffset === null || _startEpoch === null || startedAt === null) {
+    return _startDayOffset;
+  }
+  return (_startDayOffset + Math.max(0, timeCore.daysSinceStart(_startEpoch, startedAt))) as Day;
 }
 
 function timerPhaseInput(state: RuntimeState): TimerPhaseInput {
