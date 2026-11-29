@@ -333,6 +333,98 @@ describe('loadRoll() handle edge cases with midnight', () => {
   });
 });
 
+describe('loadRoll() only considers the first day', () => {
+  it('does not join an event of the second day which is on now', async () => {
+    vi.useFakeTimers();
+    await initRundown(
+      makeRundown({
+        order: ['first day', 'second day'],
+        entries: {
+          'first day': {
+            ...mockEvent,
+            id: 'first day',
+            timeStart: 9 * MILLIS_PER_HOUR,
+            timeEnd: 10 * MILLIS_PER_HOUR,
+            duration: 1 * MILLIS_PER_HOUR,
+          },
+          'second day': {
+            ...mockEvent,
+            id: 'second day',
+            timeStart: 8 * MILLIS_PER_HOUR,
+            timeEnd: 12 * MILLIS_PER_HOUR,
+            duration: 4 * MILLIS_PER_HOUR,
+          },
+        },
+      }),
+      {},
+    );
+    vi.runAllTimers();
+    vi.useRealTimers();
+
+    const { rundown, metadata } = rundownCache.get();
+    const state = loadRoll(rundown, metadata, 11 * MILLIS_PER_HOUR);
+    expect(state).toStrictEqual({ event: rundown.entries['first day'], index: 0, isPending: true });
+  });
+
+  it('counts the event after one which crosses midnight as the next day', async () => {
+    vi.useFakeTimers();
+    await initRundown(
+      makeRundown({
+        order: ['overnight', 'after'],
+        entries: {
+          overnight: {
+            ...mockEvent,
+            id: 'overnight',
+            timeStart: 22 * MILLIS_PER_HOUR,
+            timeEnd: 30 * MILLIS_PER_MINUTE,
+            duration: 150 * MILLIS_PER_MINUTE,
+          },
+          after: {
+            ...mockEvent,
+            id: 'after',
+            timeStart: 23 * MILLIS_PER_HOUR,
+            timeEnd: 3 * MILLIS_PER_HOUR,
+            duration: 4 * MILLIS_PER_HOUR,
+          },
+        },
+      }),
+      {},
+    );
+    vi.runAllTimers();
+    vi.useRealTimers();
+
+    // at 01:00 the overnight event is over, the event after it is on, but on the next day
+    const { rundown, metadata } = rundownCache.get();
+    const state = loadRoll(rundown, metadata, 1 * MILLIS_PER_HOUR);
+    expect(state).toStrictEqual({ event: rundown.entries.overnight, index: 0, isPending: true });
+  });
+});
+
+describe('loadRoll() with a clock on another day', () => {
+  // the clock roll passes carries the offset, eg: 00:30 with a 2:30 delay reads as 22:00 the day before
+  it.each([
+    { case: 'an event which ends at midnight', timeStart: 23 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE, timeEnd: 0 },
+    { case: 'an overnight event', timeStart: 23 * MILLIS_PER_HOUR, timeEnd: 2 * MILLIS_PER_HOUR },
+  ])('waits for $case which has not started', async ({ timeStart, timeEnd }) => {
+    vi.useFakeTimers();
+    await initRundown(
+      makeRundown({
+        order: ['1'],
+        entries: {
+          '1': { ...mockEvent, id: '1', timeStart, timeEnd, duration: (timeEnd - timeStart + dayInMs) % dayInMs },
+        },
+      }),
+      {},
+    );
+    vi.runAllTimers();
+    vi.useRealTimers();
+
+    const { rundown, metadata } = rundownCache.get();
+    const state = loadRoll(rundown, metadata, -2 * MILLIS_PER_HOUR);
+    expect(state).toStrictEqual({ event: rundown.entries['1'], index: 0, isPending: true });
+  });
+});
+
 describe('loadRoll() handle rundowns with several days', () => {
   it('should find the correct event, when we have many days', async () => {
     vi.useFakeTimers();

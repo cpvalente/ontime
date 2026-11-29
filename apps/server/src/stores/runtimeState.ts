@@ -362,6 +362,7 @@ export function updateLoaded(event?: PlayableEvent): string | undefined {
 
     // handle edge cases with roll
     if (runtimeState.timer.playback === Playback.Roll) {
+      // roll spec "Running ahead never starts an event early", known gap: uses the raw offset, so running ahead reads as a negative wait until the next tick
       const offsetClock = runtimeState.clock - runtimeState.offset.absolute;
       // if waiting to roll, we update the targets and potentially start the timer
       if (runtimeState._timer.secondaryTarget !== null) {
@@ -633,17 +634,14 @@ export function update(epoch: Instant = timeCore.now()): UpdateResult {
       }
     }
 
-    // account for delays, but running ahead never starts an event before its scheduled time
+    // roll spec "A delay moves the wait", "Running ahead never starts an event early"
     const offsetClock = runtimeState.clock - Math.max(runtimeState.offset.absolute, 0);
     runtimeState.timer.phase = TimerPhase.Pending;
 
     if (hasCrossedMidnight) {
-      // if we crossed midnight, we need to update the target
-      // this is the same logic from the roll function
-      runtimeState._timer.secondaryTarget = normaliseRollStart(
-        runtimeState.eventNow.timeStart,
-        offsetClock,
-      ) as TimeOfDay;
+      // roll spec "A waiting event starts on time, also across midnight":
+      // the clock started a new day, move the target with it, a cue which fell due as the day turned stays due
+      runtimeState._timer.secondaryTarget = (runtimeState._timer.secondaryTarget! - dayInMs) as TimeOfDay;
     }
 
     runtimeState.timer.secondaryTimer = runtimeState._timer.secondaryTarget! - offsetClock;
@@ -699,7 +697,7 @@ export function roll(
         : runtimeState.eventNow.timeEnd;
     runtimeState.timer.expectedFinish = normalisedEndTime;
 
-    // account for offset
+    // roll spec "Running ahead never starts an event early", known gap: uses the raw offset, so running ahead by more than the gap starts the event early
     const offsetClock = runtimeState.clock - runtimeState.offset.absolute;
 
     // state catch up
@@ -713,6 +711,7 @@ export function roll(
       /**
        * If we are starting an event in roll mode
        * we backtrace all the start times to the supposed start time of the event
+       * roll spec target "A late event plays its full duration": today a late start shortens every event here
        */
       const plannedStart = runtimeState.eventNow.timeStart;
       runtimeState.timer.startedAt = plannedStart;

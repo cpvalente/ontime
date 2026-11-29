@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import {
   EndAction,
+  OffsetMode,
   OntimeEntry,
   PlayableEvent,
   Playback,
@@ -213,6 +214,31 @@ describe('roll timer phases', () => {
       { cycle: TimerLifeCycle.onWarning, eventId: 'now' },
       { cycle: TimerLifeCycle.onDanger, eventId: 'now' },
     ]);
+  });
+});
+
+describe('roll after a restart', () => {
+  test('resuming a rolling show finds its place by the clock', async () => {
+    prepare([event('first', 9 * hour, 10 * hour), event('second', 13 * hour, 15 * hour)], 14 * hour);
+
+    runtimeService.resume({
+      rundownId: rundownCache.get().rundown.id,
+      playback: Playback.Roll,
+      selectedEventId: 'first',
+      startedAt: 9 * hour,
+      addedTime: 0,
+      pausedAt: null,
+      firstStart: 9 * hour,
+      startEpoch: null,
+      currentDay: 0,
+      offsetMode: OffsetMode.Absolute,
+    });
+    await flushLifecycle();
+
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'second' },
+      timer: { playback: Playback.Roll, current: hour },
+    });
   });
 });
 

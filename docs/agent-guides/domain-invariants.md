@@ -56,6 +56,8 @@ Pass time/state explicitly to keep rules deterministic and unit-testable.
 
 Runtime state owns roll transitions: it decides what loads and starts, the runtime service only reports what happened.
 
+Roll behaviour is specified in [the roll spec](../../apps/spec/roll.md): read it before changing roll, and update it, and the tests it names, with any change to roll behaviour.
+
 ## Lifecycle events
 
 - Playback cycles (load, start, finish, phases, pause, stop) reach reports and automations once each, in the order they happened, after the runtime has committed its state. They are never merged, unlike data changes.

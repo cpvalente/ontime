@@ -3,7 +3,18 @@ import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent, dayInMs } from 'ontime
 
 import { makeOntimeDelay, makeRundown } from '../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { processRundown } from '../../api-data/rundown/rundown.dao.js';
-import { clearState, getState, load, roll, rollNext, update, updateRundownData } from '../runtimeState.js';
+import {
+  clearState,
+  getState,
+  load,
+  pause,
+  roll,
+  rollNext,
+  start,
+  update,
+  updateLoaded,
+  updateRundownData,
+} from '../runtimeState.js';
 
 const minute = MILLIS_PER_MINUTE;
 const hour = MILLIS_PER_HOUR;
@@ -71,6 +82,88 @@ describe('roll schedule', () => {
   });
 });
 
+// a day show, then an evening show which starts at midnight
+const dailyShow = () =>
+  prepare([
+    event('day 1', 14 * hour, 15 * hour),
+    event('day 2', 15 * hour, 17 * hour),
+    event('evening 1', 0, 2 * hour),
+    event('evening 2', 2 * hour, 4 * hour),
+  ]);
+
+describe('starting roll', () => {
+  test.each([
+    { case: 'before the rundown', clock: 13 * hour, secondaryTimer: hour },
+    { case: 'after the first day', clock: 18 * hour, secondaryTimer: 20 * hour },
+    { case: 'during the second day', clock: dayInMs + hour, secondaryTimer: 13 * hour },
+  ])('starting roll $case waits for the start of the rundown', ({ clock, secondaryTimer }) => {
+    const { rundown, metadata } = dailyShow();
+    at(clock);
+
+    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'day 1', didStart: false });
+    expect(getState()).toMatchObject({ timer: { phase: TimerPhase.Pending, secondaryTimer } });
+  });
+
+  test('starting roll during the first day joins the event which is on now', () => {
+    const { rundown, metadata } = dailyShow();
+    at(15 * hour + 30 * minute);
+
+    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'day 2', didStart: true });
+    update();
+    expect(getState()).toMatchObject({ timer: { current: 90 * minute }, offset: { absolute: 0 } });
+  });
+
+  test('roll takes over a playing event without loading it again', () => {
+    const { rundown, metadata } = dailyShow();
+    at(15 * hour + 30 * minute);
+    load(rundown.entries['day 2'] as PlayableEvent, rundown, metadata);
+    start();
+
+    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'day 2', didLoad: false });
+    expect(getState().timer.playback).toBe(Playback.Roll);
+  });
+
+  test('roll from a pause finds its place by the clock', () => {
+    const { rundown, metadata } = dailyShow();
+    at(14 * hour + 30 * minute);
+    load(rundown.entries['day 1'] as PlayableEvent, rundown, metadata);
+    start();
+    pause();
+
+    at(15 * hour + 30 * minute);
+    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'day 2', didStart: true });
+  });
+
+  test('a rolling rundown loops, day after day', () => {
+    const { rundown, metadata } = dailyShow();
+    const starts: string[] = [];
+    // drives roll as the runtime service does, every minute on time, except the tick at midnight which lands late
+    const run = (from: number, to: number) => {
+      for (let clock = from; clock <= to; clock += minute) {
+        const epoch = at(clock % dayInMs === 0 ? clock + 30 : clock);
+        const { hasTimerFinished, hasSecondaryTimerFinished } = update(epoch);
+        const result = hasSecondaryTimerFinished
+          ? roll(rundown, metadata, undefined, epoch)
+          : hasTimerFinished
+            ? rollNext(rundown, metadata, epoch)
+            : null;
+        if (result?.didStart) {
+          update(epoch);
+          const { eventNow, offset } = getState();
+          starts.push(`${eventNow?.id} at ${new Date(epoch).getHours()}h, offset ${offset.absolute}`);
+        }
+      }
+    };
+
+    at(13 * hour);
+    roll(rundown, metadata);
+    run(13 * hour, 2 * dayInMs + 5 * hour);
+
+    const day = ['day 1 at 14h', 'day 2 at 15h', 'evening 1 at 0h', 'evening 2 at 2h'];
+    expect(starts).toEqual([...day, ...day].map((start) => `${start}, offset 0`));
+  });
+});
+
 // `.fails` keeps known bugs executable; remove it with the corresponding fix.
 describe('roll across midnight (edge cases for overnight shows)', () => {
   test('a midnight cue becomes due when the clock reaches its scheduled start', () => {
@@ -121,7 +214,7 @@ describe('roll across midnight (edge cases for overnight shows)', () => {
     });
   });
 
-  test.fails('a late update just after midnight still marks the midnight cue as due', () => {
+  test('a late update just after midnight still marks the midnight cue as due', () => {
     const next = event('midnight', 0, hour);
     const { rundown, metadata } = prepare([next]);
     at(dayInMs - 100);
@@ -129,6 +222,53 @@ describe('roll across midnight (edge cases for overnight shows)', () => {
     roll(rundown, metadata);
 
     expect(update(at(dayInMs + 32))).toMatchObject({ hasSecondaryTimerFinished: true });
+  });
+
+  test('a delay which carries a cue past midnight keeps its countdown as the day turns', () => {
+    const next = event('next', 23 * hour + 55 * minute, 30 * minute);
+    const { rundown, metadata } = prepare([next]);
+    at(23 * hour + 50 * minute);
+    load(next, rundown, metadata);
+    roll(rundown, metadata, { ...getState().offset, absolute: 20 * minute, relative: 20 * minute });
+    expect(getState().timer.secondaryTimer).toBe(25 * minute);
+
+    update(at(dayInMs - 20));
+    expect(update(at(dayInMs + minute))).toMatchObject({ hasSecondaryTimerFinished: false });
+    expect(getState().timer.secondaryTimer).toBe(14 * minute);
+  });
+
+  test.fails('waking from a long pause, roll joins the event which is on now', () => {
+    const evening = event('evening', 0, 2 * hour);
+    const { rundown, metadata } = prepare([evening, event('late', 2 * hour, 4 * hour)]);
+    at(22 * hour);
+    load(evening, rundown, metadata);
+    roll(rundown, metadata);
+    update(at(22 * hour + minute));
+
+    // the server sleeps through midnight and wakes during the next event
+    const epoch = at(dayInMs + 3 * hour);
+    expect(update(epoch)).toMatchObject({ hasSecondaryTimerFinished: true });
+    roll(rundown, metadata, undefined, epoch);
+
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'late' },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Default },
+    });
+  });
+
+  test.fails('a hot reload after midnight keeps the countdown of a delayed cue', () => {
+    const next = event('next', 23 * hour + 55 * minute, 30 * minute);
+    const { rundown, metadata } = prepare([next]);
+    at(23 * hour + 50 * minute);
+    load(next, rundown, metadata);
+    roll(rundown, metadata, { ...getState().offset, absolute: 20 * minute, relative: 20 * minute });
+    update(at(dayInMs - 20));
+    update(at(dayInMs + minute));
+
+    updateLoaded({ ...next, title: 'edited' });
+    update(at(dayInMs + minute));
+
+    expect(getState().timer.secondaryTimer).toBe(14 * minute);
   });
 
   test.fails('joining a count-to-end event after midnight counts down to its end today', () => {
@@ -195,6 +335,29 @@ describe('roll carrying a runtime delay', () => {
       eventNow: { id: 'next' },
       timer: { phase: TimerPhase.Default, current: 57 * minute },
     });
+  });
+
+  test.fails('running ahead by more than the gap still waits for the next cue', () => {
+    const next = event('next', 11 * hour, 12 * hour);
+    const { rundown, metadata } = prepare([next]);
+    at(10 * hour + 40 * minute);
+    load(next, rundown, metadata);
+    roll(rundown, metadata, { ...getState().offset, absolute: -30 * minute, relative: -30 * minute });
+
+    expect(getState().timer).toMatchObject({ phase: TimerPhase.Pending, secondaryTimer: 20 * minute });
+  });
+
+  test.fails('a hot reload while running ahead keeps waiting for the cue', () => {
+    const next = event('next', 11 * hour, 12 * hour);
+    const { rundown, metadata } = prepare([next]);
+    at(10 * hour + 40 * minute);
+    load(next, rundown, metadata);
+    roll(rundown, metadata, { ...getState().offset, absolute: -10 * minute, relative: -10 * minute });
+    update(at(10 * hour + 55 * minute));
+
+    updateLoaded({ ...next, title: 'edited' });
+
+    expect(getState().timer).toMatchObject({ phase: TimerPhase.Pending, secondaryTimer: 5 * minute });
   });
 
   test.fails('starting a delayed cue preserves its shifted finish time', () => {
