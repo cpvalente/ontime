@@ -26,6 +26,7 @@ export function loadRoll(
   // we know we are in the middle of the rundown and we need to find the current event
   // account for number of times we went over midnight
   let daySpan = 0;
+  let previous: PlayableEvent | null = null;
 
   for (let i = 0; i < metadata.playableEventOrder.length; i++) {
     const eventId = metadata.playableEventOrder[i];
@@ -35,6 +36,13 @@ export function loadRoll(
     if (event.duration === 0) {
       continue;
     }
+
+    // an event is the day after the previous one if the previous crossed midnight, or if it starts earlier in the day
+    // events which start together overlap rather than being a day apart
+    if (previous && (previous.timeEnd < previous.timeStart || event.timeStart < previous.timeStart)) {
+      daySpan++;
+    }
+    previous = event;
 
     const correctedDays = dayInMs * daySpan;
     const correctedStart = event.timeStart + correctedDays;
@@ -52,16 +60,12 @@ export function loadRoll(
     // when does the event end (handle midnight)
     const normalEnd = normaliseEndTime(correctedStart, correctedEnd);
     if (normalEnd <= timeNow) {
-      // keep track of day progress
-      if (event.timeStart > event.timeEnd) {
-        daySpan++;
-      }
       continue;
     }
 
     // 2. event is running and is the first event in our time slot
-    const isFromDayBefore = normalEnd > dayInMs && timeNow < event.timeEnd;
-    const hasStarted = isFromDayBefore || timeNow >= event.timeStart;
+    const isFromDayBefore = event.timeEnd < event.timeStart && timeNow < event.timeEnd;
+    const hasStarted = isFromDayBefore || timeNow >= correctedStart;
     if (hasStarted) {
       return { event, index: getTimedIndexFromPlayableIndex(metadata, i) };
     }

@@ -333,6 +333,51 @@ describe('loadRoll() handle edge cases with midnight', () => {
   });
 });
 
+describe('loadRoll() handle a gap that crosses midnight', () => {
+  // a day show, then an evening show which starts after midnight
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    const show = [
+      ['day 1', 14, 15],
+      ['day 2', 15, 17],
+      ['evening 1', 0, 2],
+      ['evening 2', 2, 4],
+    ] as const;
+    await initRundown(
+      makeRundown({
+        order: show.map(([id]) => id),
+        entries: Object.fromEntries(
+          show.map(([id, start, end]) => [
+            id,
+            {
+              ...mockEvent,
+              id,
+              timeStart: start * MILLIS_PER_HOUR,
+              timeEnd: end * MILLIS_PER_HOUR,
+              duration: (end - start) * MILLIS_PER_HOUR,
+            },
+          ]),
+        ),
+      }),
+      [],
+    );
+    vi.runAllTimers();
+    vi.useRealTimers();
+  });
+
+  it('waits for the event after the gap, rather than the start of the rundown', () => {
+    const { rundown, metadata } = rundownCache.get();
+    const state = loadRoll(rundown, metadata, 18 * MILLIS_PER_HOUR);
+    expect(state).toStrictEqual({ event: rundown.entries['evening 1'], index: 2, isPending: true });
+  });
+
+  it('does not skip to the events after the gap from before the rundown start', () => {
+    const { rundown, metadata } = rundownCache.get();
+    const state = loadRoll(rundown, metadata, 1 * MILLIS_PER_HOUR);
+    expect(state).toStrictEqual({ event: rundown.entries['day 1'], index: 0, isPending: true });
+  });
+});
+
 describe('loadRoll() handle rundowns with several days', () => {
   it('should find the correct event, when we have many days', async () => {
     vi.useFakeTimers();

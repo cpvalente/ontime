@@ -683,6 +683,19 @@ describe('getRuntimeOffset()', () => {
     expect(absolute).toBe(15 * MILLIS_PER_MINUTE);
   });
 
+  it('places an event on the day nearest its schedule, not the day playback started', () => {
+    // playback started at 23:00, then a 00:05 cue on the next day started early, before midnight
+    const { absolute } = getRuntimeOffset(
+      makeRuntimeOffsetInput({
+        event: { countToEnd: false, timeStart: tod(5 * MILLIS_PER_MINUTE), dayOffset: 1 as Day, delay: dur(0) }, // 00:05
+        startedAt: tod(23 * MILLIS_PER_HOUR + 55 * MILLIS_PER_MINUTE), // 23:55
+        current: dur(29 * MILLIS_PER_MINUTE),
+        startDayOffset: 0 as Day,
+      }),
+    );
+    expect(absolute).toBe(-10 * MILLIS_PER_MINUTE);
+  });
+
   it('offset doesnt exist if we havent started', () => {
     const { absolute } = getRuntimeOffset(
       makeRuntimeOffsetInput({

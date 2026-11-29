@@ -705,17 +705,13 @@ export function update(epoch: Instant = timeCore.now()): UpdateResult {
       }
     }
 
-    // account for offset
-    const offsetClock = runtimeState.clock + runtimeState.offset.absolute;
+    // account for delays, but running ahead never starts an event before its scheduled time
+    const offsetClock = runtimeState.clock - Math.max(runtimeState.offset.absolute, 0);
     runtimeState.timer.phase = TimerPhase.Pending;
 
     if (hasCrossedMidnight) {
-      // if we crossed midnight, we need to update the target
-      // this is the same logic from the roll function
-      runtimeState._timer.secondaryTarget = normaliseRollStart(
-        runtimeState.eventNow.timeStart,
-        offsetClock,
-      ) as TimeOfDay;
+      // the clock started a new day, move the target with it: a cue which fell due as the day turned stays due
+      runtimeState._timer.secondaryTarget = (runtimeState._timer.secondaryTarget! - dayInMs) as TimeOfDay;
     }
 
     runtimeState.timer.secondaryTimer = runtimeState._timer.secondaryTarget! - offsetClock;
