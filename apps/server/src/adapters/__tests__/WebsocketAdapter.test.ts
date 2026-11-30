@@ -135,6 +135,17 @@ describe('WebsocketAdapter', () => {
     );
   });
 
+  it('tells a client its access on connect', () => {
+    authenticationMocks.reject = false;
+    authenticationMocks.scope = 'read';
+    socket.init({} as Server, null);
+    const client = new websocketMocks.FakeWebSocket();
+    websocketMocks.getConnectionHandler()?.(client, {});
+
+    const init = JSON.parse(client.send.mock.calls[0][0]);
+    expect(init).toMatchObject({ tag: MessageTag.ClientInit, payload: { access: 'read' } });
+  });
+
   it.each([
     ['read', 0],
     ['write', 1],

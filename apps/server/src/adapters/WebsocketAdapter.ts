@@ -96,7 +96,7 @@ class SocketServer implements IAdapter {
       this.lastConnection = new Date();
       logger.info(LogOrigin.Client, 'Client connected', { client: clientName, clients: this.clients.size });
 
-      sendPacket(MessageTag.ClientInit, { clientId, clientName });
+      sendPacket(MessageTag.ClientInit, { clientId, clientName, access: connectionScope });
 
       this.sendClientList();
 

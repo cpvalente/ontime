@@ -2,6 +2,8 @@
 export { MessageTag, RefetchKey } from 'ontime-types';
 export type { ApiAction, ApiActionTag, ApiResponse } from 'ontime-types';
 export type { WsPacketToClient, WsPacketToServer } from 'ontime-types';
+export { Access } from 'ontime-types';
+export type { AccessScope } from 'ontime-types';
 
 // backend response types
 export type { SessionStats } from 'ontime-types';
