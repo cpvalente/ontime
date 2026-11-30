@@ -1,0 +1,31 @@
+{
+  "entries": {
+    "welcome": {
+      "at": 480000,
+      "changed": {
+        "custom": {
+          "Video": "Walk-on music"
+        }
+      }
+    },
+    "keynote": {
+      "at": 600000,
+      "changed": {
+        "custom": {
+          "Slide": "https://example.com/keynote.png",
+          "Status": "Ready",
+          "Video": "Keynote sting"
+        }
+      }
+    }
+  },
+  "layouts": {},
+  "sections": {
+    "settings": {
+      "at": 1200000,
+      "changed": {
+        "language": "de"
+      }
+    }
+  }
+}
