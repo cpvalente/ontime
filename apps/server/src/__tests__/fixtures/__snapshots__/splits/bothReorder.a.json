@@ -1,0 +1,17 @@
+{
+  "entries": {},
+  "layouts": {
+    "main": {
+      "at": 900000,
+      "data": {
+        "order": ["doors", "welcome", "late-start", "opening", "standby", "coffee", "workshops", "lunch", "curtain", "awards", "closing"],
+        "groups": {
+          "opening": ["keynote", "keynote-done", "stage-reset", "panel", "panel-qa"],
+          "standby": [],
+          "workshops": ["workshop-a", "workshop-b", "workshop-c", "workshop-wrap"]
+        }
+      }
+    }
+  },
+  "sections": {}
+}
