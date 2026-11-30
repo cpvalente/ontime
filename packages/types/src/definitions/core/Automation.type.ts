@@ -18,6 +18,14 @@ export type Automation = {
   filterRule: FilterRule;
   filters: AutomationFilter[];
   outputs: AutomationOutput[];
+  /** set when the automation was made from a recipe, so it can be edited as one */
+  recipe?: AutomationRecipeSource;
+};
+
+/** the server stores it as given, recipes and their fields are defined by the client */
+export type AutomationRecipeSource = {
+  id: string;
+  values: Record<string, string>;
 };
 
 export type AutomationDTO = Omit<Automation, 'id'>;

@@ -32,6 +32,7 @@ export type {
   OntimeActionKey,
   Automation,
   AutomationDTO,
+  AutomationRecipeSource,
   AutomationFilter,
   AutomationSettings,
   AutomationOutput,
