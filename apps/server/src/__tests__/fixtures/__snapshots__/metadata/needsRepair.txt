@@ -1,0 +1,5 @@
+rundown main · playable nested kept · total 00:20:00 · delay 00:00:00 · days 0 · flags -
+id      type   start     end       day  delay     gap       parent
+outer   group  09:00:00  09:10:00  -    -         -         -
+nested  event  09:00:00  09:10:00  0    00:00:00  00:00:00  outer
+kept    event  09:10:00  09:20:00  0    00:00:00  00:00:00  -

@@ -1,0 +1,7 @@
+rundown main · playable a b c d e · total 29:00:00 · delay 00:00:00 · days 2 · flags -
+id  type   start     end       day  delay     gap       parent
+a   event  22:00:00  23:00:00  0    00:00:00  00:00:00  -
+b   event  23:00:00  01:00:00  0    00:00:00  00:00:00  -
+c   event  01:00:00  02:00:00  1    00:00:00  00:00:00  -
+d   event  20:00:00  01:00:00  1    00:00:00  18:00:00  -
+e   event  02:00:00  03:00:00  2    00:00:00  01:00:00  -

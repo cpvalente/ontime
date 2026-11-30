@@ -1,0 +1,27 @@
+rundown main · playable welcome keynote panel panel-qa workshop-a workshop-b workshop-c workshop-wrap lunch awards closing · total 06:15:00 · delay 00:00:00 · days 0 · flags welcome closing
+id             type       start     end       day  delay     gap       parent
+doors          milestone  -         -         -    -         -         -
+welcome        event      09:00:00  09:10:00  0    00:00:00  00:00:00  -
+late-start     delay      -         -         -    00:08:00  -         -
+opening        group      09:15:00  10:35:00  -    -         -         -
+keynote        event      09:15:00  09:45:00  0    00:03:00  00:05:00  opening
+keynote-done   milestone  -         -         -    -         -         opening
+stage-reset    delay      -         -         -    00:02:00  -         opening
+panel          event      09:45:00  10:25:00  0    00:05:00  00:00:00  opening
+panel-qa       event      10:25:00  10:35:00  0    00:05:00  00:00:00  opening
+standby        group      -         -         -    -         -         -
+coffee         event      10:40:00  11:00:00  0    00:00:00  00:00:00  -
+workshops      group      11:00:00  13:00:00  -    -         -         -
+workshop-a     event      11:00:00  11:50:00  0    00:00:00  00:25:00  workshops
+workshop-b     event      11:50:00  12:30:00  0    00:00:00  00:00:00  workshops
+workshop-c     event      12:30:00  12:55:00  0    00:00:00  00:00:00  workshops
+workshop-wrap  event      12:55:00  13:00:00  0    00:00:00  00:00:00  workshops
+lunch          event      13:30:00  14:30:00  0    00:00:00  00:30:00  -
+awards         event      14:30:00  15:00:00  0    00:00:00  00:00:00  -
+curtain        milestone  -         -         -    -         -         -
+closing        event      15:00:00  15:15:00  0    00:00:00  00:00:00  -
+
+rundown backup · playable backup-a backup-b · total 00:40:00 · delay 00:00:00 · days 0 · flags -
+id        type   start     end       day  delay     gap       parent
+backup-a  event  09:00:00  09:20:00  0    00:00:00  00:00:00  -
+backup-b  event  09:20:00  09:40:00  0    00:00:00  00:00:00  -
