@@ -1,4 +1,4 @@
-import { Automation, AutomationDTO, NormalisedAutomation, TimerLifeCycle, Trigger } from 'ontime-types';
+import { Automation, AutomationDTO, NormalisedAutomation, Trigger } from 'ontime-types';
 import { Fragment, type ReactElement, useState } from 'react';
 import { IoAdd, IoPencil, IoTrash } from 'react-icons/io5';
 
@@ -14,7 +14,7 @@ import useAutomationSettings from '../../../../common/hooks-query/useAutomationS
 import { summariseOutputs } from '../../../../common/utils/automationOutputs';
 import * as Panel from '../../panel-utils/PanelUtils';
 import AutomationForm from './AutomationForm';
-import RecipePicker from './RecipePicker';
+import RecipeEditor from './RecipeEditor';
 
 import style from './AutomationsList.module.scss';
 
@@ -23,11 +23,6 @@ const automationPlaceholder: AutomationDTO = {
   filterRule: 'all',
   filters: [],
   outputs: [],
-};
-
-type FormState = {
-  automation: Automation | AutomationDTO;
-  trigger?: TimerLifeCycle;
 };
 
 interface AutomationsListProps {
@@ -44,7 +39,7 @@ export default function AutomationsList({
   isLoading,
 }: AutomationsListProps) {
   const { refetch } = useAutomationSettings();
-  const [formState, setFormState] = useState<FormState | null>(null);
+  const [automationFormData, setAutomationFormData] = useState<Automation | AutomationDTO | null>(null);
   const [isPickingRecipe, setIsPickingRecipe] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -69,7 +64,7 @@ export default function AutomationsList({
     <DropdownMenu
       render={trigger}
       items={[
-        { type: 'item', label: 'Blank', onClick: () => setFormState({ automation: automationPlaceholder }) },
+        { type: 'item', label: 'Blank', onClick: () => setAutomationFormData(automationPlaceholder) },
         { type: 'item', label: 'From a recipe', onClick: () => setIsPickingRecipe(true) },
       ]}
     >
@@ -80,22 +75,10 @@ export default function AutomationsList({
   return (
     <Panel.Section>
       <Panel.Card>
-        {formState !== null && (
-          <AutomationForm
-            automation={formState.automation}
-            trigger={formState.trigger}
-            onClose={() => setFormState(null)}
-          />
+        {automationFormData !== null && (
+          <AutomationForm automation={automationFormData} onClose={() => setAutomationFormData(null)} />
         )}
-        {isPickingRecipe && (
-          <RecipePicker
-            onPick={(recipe) => {
-              setIsPickingRecipe(false);
-              setFormState(recipe);
-            }}
-            onClose={() => setIsPickingRecipe(false)}
-          />
-        )}
+        {isPickingRecipe && <RecipeEditor onClose={() => setIsPickingRecipe(false)} />}
         <Panel.SubHeader>
           Automations
           {newAutomationMenu(<Button />)}
@@ -153,7 +136,7 @@ export default function AutomationsList({
                         <IconButton
                           variant='ghosted-white'
                           aria-label='Edit entry'
-                          onClick={() => setFormState({ automation: automations[automationId] })}
+                          onClick={() => setAutomationFormData(automations[automationId])}
                         >
                           <IoPencil />
                         </IconButton>

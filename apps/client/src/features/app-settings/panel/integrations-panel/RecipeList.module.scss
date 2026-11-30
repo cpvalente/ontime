@@ -1,0 +1,97 @@
+// title, connection and trigger columns, shared by every row so the tags line up
+.list {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  column-gap: 0.5rem;
+  row-gap: 0.5rem;
+  padding-block: 0.5rem;
+
+  > * {
+    grid-column: 1 / -1;
+  }
+}
+
+.group,
+.recipe {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+
+.groupHeader {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.25rem;
+  border: none;
+  background: none;
+  color: $label-gray;
+  font-size: calc(1rem - 3px);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+    outline-offset: 2px;
+  }
+}
+
+.chevron {
+  transition: transform $transition-time-action;
+
+  &.closed {
+    transform: rotate(-90deg);
+  }
+}
+
+.count {
+  margin-left: auto;
+  font-weight: 400;
+}
+
+.recipe {
+  align-items: center;
+  padding: 0.5rem 0.5rem 0.5rem 1.75rem;
+  border: none;
+  border-radius: $component-border-radius-md;
+  background: none;
+  color: $ui-white;
+  font-size: calc(1rem - 1px);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color $transition-time-action;
+
+  &:hover,
+  &:focus-visible {
+    background-color: $white-3;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+    outline-offset: -2px;
+  }
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.description {
+  color: $label-gray;
+  font-size: calc(1rem - 3px);
+}
+
+.tags {
+  display: flex;
+  gap: 0.25rem;
+}
