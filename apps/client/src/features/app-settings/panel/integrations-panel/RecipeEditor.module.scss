@@ -4,6 +4,12 @@
   gap: 1rem;
 }
 
+.checkboxField {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .fields {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));

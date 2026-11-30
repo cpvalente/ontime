@@ -40,6 +40,8 @@ export type Trigger = {
   title: string;
   trigger: TimerLifeCycle;
   automationId: AutomationId;
+  /** onStart only, does not run when playback resumes from a pause */
+  skipOnResume?: boolean;
 };
 
 export type TriggerDTO = Omit<Trigger, 'id'>;

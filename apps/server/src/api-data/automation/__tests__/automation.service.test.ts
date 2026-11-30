@@ -105,6 +105,27 @@ describe('triggerAction()', () => {
     expect(httpSpy).not.toBeCalled();
   });
 
+  it('skips onStart triggers marked skipOnResume when playback resumes', async () => {
+    const goAutomation = await addAutomation({
+      title: 'go',
+      filterRule: 'all',
+      filters: [],
+      outputs: [makeHTTPAction()],
+    });
+    await addTrigger({
+      title: 'go',
+      trigger: TimerLifeCycle.onStart,
+      automationId: goAutomation.id,
+      skipOnResume: true,
+    });
+
+    triggerAutomations(TimerLifeCycle.onStart, {}, true);
+    expect(httpSpy).not.toBeCalled();
+
+    triggerAutomations(TimerLifeCycle.onStart, {}, false);
+    expect(httpSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('never sends OSC in Ontime Cloud', () => {
     environment.isOntimeCloud = true;
     onTestFinished(() => {

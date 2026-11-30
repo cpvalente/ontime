@@ -69,6 +69,7 @@ describe('RecipeEditor', () => {
       title: 'QLab: GO',
       trigger: TimerLifeCycle.onStart,
       automationId: 'new',
+      skipOnResume: true,
     });
     expect(onClose).toHaveBeenCalledTimes(1);
   });

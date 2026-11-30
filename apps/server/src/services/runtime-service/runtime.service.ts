@@ -508,7 +508,11 @@ class RuntimeService {
     logger.info(LogOrigin.Playback, 'Playback changed', { state: newState.timer.playback });
 
     if (didStart) {
-      emitLifecycle({ cycle: TimerLifeCycle.onStart, state: newState });
+      emitLifecycle({
+        cycle: TimerLifeCycle.onStart,
+        state: newState,
+        isResume: previousState.timer.playback === Playback.Pause,
+      });
     }
     return didStart;
   }
@@ -719,6 +723,8 @@ type LifecycleEvent = {
   state: Readonly<RuntimeState>;
   /** the runtime before the cycle, its event's report entry ends */
   unloaded?: Readonly<RuntimeState>;
+  /** an onStart which continues the loaded event from a pause */
+  isResume?: boolean;
 };
 
 /**
@@ -727,7 +733,7 @@ type LifecycleEvent = {
  * events are delivered once, in the order they were emitted
  * Automations read the runtime keys as they were at emit, other store keys (eg: message) as they are at delivery
  */
-function emitLifecycle({ cycle, state, unloaded }: LifecycleEvent) {
+function emitLifecycle({ cycle, state, unloaded, isResume = false }: LifecycleEvent) {
   const carried = toCarriedStore(state);
   process.nextTick(() => {
     // a failing consumer must not break playback
@@ -738,7 +744,7 @@ function emitLifecycle({ cycle, state, unloaded }: LifecycleEvent) {
       if (cycle === TimerLifeCycle.onStart) {
         triggerReportEntry(TimerLifeCycle.onStart, state);
       }
-      triggerAutomations(cycle, carried);
+      triggerAutomations(cycle, carried, isResume);
     } catch (error) {
       logger.error(LogOrigin.Playback, 'Lifecycle delivery failed', { cycle, error: getErrorMessage(error) });
     }

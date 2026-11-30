@@ -8,6 +8,12 @@
   display: block;
 }
 
+.checkboxField {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .fields {
   display: grid;
   grid-template-columns: 1fr 1fr;

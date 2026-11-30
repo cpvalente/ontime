@@ -130,6 +130,19 @@ describe('runtime service playback', () => {
     });
   });
 
+  it('sends a start after a pause as a resume, and a first start as not', async () => {
+    await loadRundown(makeEvent('resume'));
+    vi.mocked(triggerAutomations).mockClear();
+
+    runtimeService.startById('resume');
+    runtimeService.pause();
+    runtimeService.start();
+    await new Promise<void>((resolve) => process.nextTick(resolve));
+
+    const starts = vi.mocked(triggerAutomations).mock.calls.filter(([cycle]) => cycle === TimerLifeCycle.onStart);
+    expect(starts.map(([, , isResume]) => isResume)).toEqual([false, true]);
+  });
+
   it('observes the end of an event ahead of its nominal end', async () => {
     await loadRundown(makeEvent('end'));
 
