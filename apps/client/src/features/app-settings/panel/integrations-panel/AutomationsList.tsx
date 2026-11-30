@@ -14,7 +14,8 @@ import useAutomationSettings from '../../../../common/hooks-query/useAutomationS
 import { summariseOutputs } from '../../../../common/utils/automationOutputs';
 import * as Panel from '../../panel-utils/PanelUtils';
 import AutomationForm from './AutomationForm';
-import RecipePicker from './RecipePicker';
+import { type AutomationRecipe, findRecipe } from './automationRecipes';
+import RecipeEditor from './RecipeEditor';
 
 import style from './AutomationsList.module.scss';
 
@@ -40,7 +41,9 @@ export default function AutomationsList({
 }: AutomationsListProps) {
   const { refetch } = useAutomationSettings();
   const [automationFormData, setAutomationFormData] = useState<Automation | AutomationDTO | null>(null);
-  const [isPickingRecipe, setIsPickingRecipe] = useState(false);
+  const [recipeEditor, setRecipeEditor] = useState<{
+    editing?: { automation: Automation; recipe: AutomationRecipe };
+  } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
@@ -65,7 +68,7 @@ export default function AutomationsList({
       render={trigger}
       items={[
         { type: 'item', label: 'Blank', onClick: () => setAutomationFormData(automationPlaceholder) },
-        { type: 'item', label: 'From a recipe', onClick: () => setIsPickingRecipe(true) },
+        { type: 'item', label: 'From a recipe', onClick: () => setRecipeEditor({}) },
       ]}
     >
       {label} <IoAdd />
@@ -78,7 +81,16 @@ export default function AutomationsList({
         {automationFormData !== null && (
           <AutomationForm automation={automationFormData} onClose={() => setAutomationFormData(null)} />
         )}
-        {isPickingRecipe && <RecipePicker onClose={() => setIsPickingRecipe(false)} />}
+        {recipeEditor !== null && (
+          <RecipeEditor
+            editing={recipeEditor.editing}
+            onConvert={(automation) => {
+              setRecipeEditor(null);
+              setAutomationFormData(automation);
+            }}
+            onClose={() => setRecipeEditor(null)}
+          />
+        )}
         <Panel.SubHeader>
           Automations
           {newAutomationMenu(<Button />)}
@@ -115,10 +127,15 @@ export default function AutomationsList({
                 if (!Object.hasOwn(automations, automationId)) {
                   return null;
                 }
+                const automation = automations[automationId];
+                // an unknown recipe, eg: removed in a later version, is edited as a regular automation
+                const recipe = automation.recipe && findRecipe(automation.recipe.id);
                 return (
                   <Fragment key={automationId}>
                     <tr>
-                      <td>{automations[automationId].title}</td>
+                      <td>
+                        {automation.title} {recipe && <Tag>Recipe</Tag>}
+                      </td>
                       <td>
                         <Tag>{automations[automationId].filterRule}</Tag>
                       </td>
@@ -136,7 +153,11 @@ export default function AutomationsList({
                         <IconButton
                           variant='ghosted-white'
                           aria-label='Edit entry'
-                          onClick={() => setAutomationFormData(automations[automationId])}
+                          onClick={() =>
+                            recipe
+                              ? setRecipeEditor({ editing: { automation, recipe } })
+                              : setAutomationFormData(automation)
+                          }
                         >
                           <IoPencil />
                         </IconButton>

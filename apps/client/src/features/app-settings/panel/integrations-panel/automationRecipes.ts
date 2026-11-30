@@ -21,6 +21,8 @@ export type RecipeField<K extends string = string> = {
 type RecipeAutomation = Pick<AutomationDTO, 'filterRule' | 'filters' | 'outputs'>;
 
 export type AutomationRecipe<K extends string = string> = {
+  /** stored on the automations made from it, never change it */
+  id: string;
   /** names the recipe and the automation it creates */
   title: string;
   /** what the recipe does, shown in the picker and the recipe form */
@@ -99,6 +101,7 @@ export const recipeGroups: RecipeGroup[] = [
     software: 'Ontime',
     recipes: [
       recipe({
+        id: 'ontime-start-aux1',
         title: 'Start aux timer 1',
         description: 'Sets aux timer 1 to a duration and starts it when an event starts.',
         trigger: TimerLifeCycle.onStart,
@@ -110,6 +113,7 @@ export const recipeGroups: RecipeGroup[] = [
           ]),
       }),
       recipe({
+        id: 'ontime-show-message',
         title: 'Show a timer message',
         description: 'Shows a message on the timer view when an event reaches its danger time.',
         trigger: TimerLifeCycle.onDanger,
@@ -117,6 +121,7 @@ export const recipeGroups: RecipeGroup[] = [
         build: ({ message }) => unfiltered([{ type: 'ontime', action: 'message-set', text: message, visible: true }]),
       }),
       recipe({
+        id: 'ontime-hide-message',
         title: 'Hide the timer message',
         description: 'Clears and hides the timer message when an event finishes.',
         trigger: TimerLifeCycle.onFinish,
@@ -124,6 +129,7 @@ export const recipeGroups: RecipeGroup[] = [
         build: () => unfiltered([{ type: 'ontime', action: 'message-set', text: '', visible: false }]),
       }),
       recipe({
+        id: 'ontime-reset-offset-at-show-start',
         title: 'Reset the offset when the show starts',
         description: 'Resets the offset when the first event of the rundown starts, so the show starts on time.',
         trigger: TimerLifeCycle.onStart,
@@ -140,6 +146,7 @@ export const recipeGroups: RecipeGroup[] = [
     software: 'QLab',
     recipes: [
       recipe({
+        id: 'qlab-start-cue',
         title: 'QLab: fire the matching cue',
         description:
           'Starts the QLab cue numbered like the event cue, or a custom field. Events where it is empty are skipped.',
@@ -153,6 +160,7 @@ export const recipeGroups: RecipeGroup[] = [
         }),
       }),
       recipe({
+        id: 'qlab-go',
         title: 'QLab: GO',
         description: 'Sends GO to the QLab workspace, firing its next cue.',
         trigger: TimerLifeCycle.onStart,
@@ -160,6 +168,7 @@ export const recipeGroups: RecipeGroup[] = [
         build: (target) => unfiltered([osc(target, '/go')]),
       }),
       recipe({
+        id: 'qlab-panic',
         title: 'QLab: panic',
         description: 'Stops everything in the QLab workspace when playback stops.',
         trigger: TimerLifeCycle.onStop,
@@ -172,6 +181,7 @@ export const recipeGroups: RecipeGroup[] = [
     software: 'disguise',
     recipes: [
       recipe({
+        id: 'disguise-next-section',
         title: 'disguise: next section',
         description: 'Moves the disguise transport to the next section of its timeline.',
         trigger: TimerLifeCycle.onStart,
@@ -179,6 +189,7 @@ export const recipeGroups: RecipeGroup[] = [
         build: (target) => unfiltered([osc(target, '/d3/showcontrol/nextsection')]),
       }),
       recipe({
+        id: 'disguise-matching-cue',
         title: 'disguise: go to the matching cue',
         description:
           'Jumps the disguise transport to the cue numbered like the event cue, or a custom field. Events where it is empty are skipped.',
@@ -199,6 +210,7 @@ export const recipeGroups: RecipeGroup[] = [
     software: 'Companion',
     recipes: [
       recipe({
+        id: 'companion-press-button',
         title: 'Companion: press a button',
         description: 'Presses a button on a Companion page, running its actions.',
         trigger: TimerLifeCycle.onStart,
@@ -207,6 +219,7 @@ export const recipeGroups: RecipeGroup[] = [
           unfiltered([companion(target, `/press/bank/${encodeURIComponent(page)}/${encodeURIComponent(button)}`)]),
       }),
       recipe({
+        id: 'companion-title-variable',
         title: 'Companion: event title into a variable',
         description: 'Writes the event title into a Companion custom variable when an event loads.',
         trigger: TimerLifeCycle.onLoad,
@@ -223,6 +236,7 @@ export const recipeGroups: RecipeGroup[] = [
     software: 'vMix',
     recipes: [
       recipe({
+        id: 'vmix-overlay-input',
         title: 'vMix: overlay an input',
         description: 'Brings a vMix input on as overlay 1 when an event reaches its warning time.',
         trigger: TimerLifeCycle.onWarning,
@@ -231,6 +245,7 @@ export const recipeGroups: RecipeGroup[] = [
           unfiltered([vmix(target, `Function=OverlayInput1In&Input=${encodeURIComponent(input)}`)]),
       }),
       recipe({
+        id: 'vmix-cut-input',
         title: 'vMix: cut to an input',
         description: 'Cuts the vMix program to an input when an event starts.',
         trigger: TimerLifeCycle.onStart,
@@ -239,6 +254,7 @@ export const recipeGroups: RecipeGroup[] = [
           unfiltered([vmix(target, `Function=CutDirect&Input=${encodeURIComponent(input)}`)]),
       }),
       recipe({
+        id: 'vmix-title-graphic',
         title: 'vMix: event title into a graphic',
         description: 'Writes an event field into a vMix title text field, then brings that input on as overlay 1.',
         trigger: TimerLifeCycle.onStart,
@@ -265,6 +281,7 @@ export const recipeGroups: RecipeGroup[] = [
     software: 'ProPresenter',
     recipes: [
       recipe({
+        id: 'propresenter-next-slide',
         title: 'ProPresenter: next slide',
         description: 'Triggers the next slide of the active ProPresenter presentation.',
         trigger: TimerLifeCycle.onStart,
@@ -272,6 +289,7 @@ export const recipeGroups: RecipeGroup[] = [
         build: (target) => unfiltered([propresenter(target, '/presentation/active/next/trigger')]),
       }),
       recipe({
+        id: 'propresenter-macro',
         title: 'ProPresenter: trigger a macro',
         description: 'Triggers a ProPresenter macro by name, UUID or index.',
         trigger: TimerLifeCycle.onStart,
@@ -280,6 +298,7 @@ export const recipeGroups: RecipeGroup[] = [
           unfiltered([propresenter(target, `/macro/${encodeURIComponent(macro)}/trigger`)]),
       }),
       recipe({
+        id: 'propresenter-clear-slide',
         title: 'ProPresenter: clear the slide',
         description: 'Clears the ProPresenter slide layer when playback stops.',
         trigger: TimerLifeCycle.onStop,
@@ -306,6 +325,10 @@ export function forOntimeCloud(groups: RecipeGroup[]): RecipeGroup[] {
         })),
     }))
     .filter(({ recipes }) => recipes.length > 0);
+}
+
+export function findRecipe(id: string): AutomationRecipe | undefined {
+  return recipeGroups.flatMap(({ recipes }) => recipes).find((recipe) => recipe.id === id);
 }
 
 /** keeps the recipes whose software or title contains every word of the query */

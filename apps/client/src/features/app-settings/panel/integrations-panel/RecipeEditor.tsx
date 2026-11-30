@@ -1,4 +1,4 @@
-import type { AutomationDTO, TimerLifeCycle } from 'ontime-types';
+import type { Automation, AutomationDTO, TimerLifeCycle } from 'ontime-types';
 import { type FormEvent, useRef, useState } from 'react';
 
 import { addAutomation, addTrigger, editAutomation } from '../../../../common/api/automation';
@@ -23,22 +23,28 @@ import {
 import { cycles } from './automationUtils';
 import RecipeList from './RecipeList';
 
-import style from './RecipePicker.module.scss';
+import style from './RecipeEditor.module.scss';
 
 const availableGroups = isOntimeCloud ? forOntimeCloud(recipeGroups) : recipeGroups;
 const triggerOptions = [{ value: null, label: 'Nothing, I will add a trigger' }, ...cycles];
 const formId = 'recipe-form';
 
-interface RecipePickerProps {
+interface RecipeEditorProps {
+  /** an automation made from a recipe, which opens straight in that recipe's form */
+  editing?: { automation: Automation; recipe: AutomationRecipe };
+  onConvert: (automation: Automation) => void;
   onClose: () => void;
 }
 
-export default function RecipePicker({ onClose }: RecipePickerProps) {
+export default function RecipeEditor({ editing, onConvert, onClose }: RecipeEditorProps) {
   const { refetch } = useAutomationSettings();
   const { data: customFields } = useCustomFields();
-  const [recipe, setRecipe] = useState<AutomationRecipe | null>(null);
-  const [title, setTitle] = useState('');
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [recipe, setRecipe] = useState<AutomationRecipe | null>(editing?.recipe ?? null);
+  const [title, setTitle] = useState(editing?.automation.title ?? '');
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    // recipes can gain fields after an automation was made from them
+    editing ? { ...defaultValues(editing.recipe), ...editing.automation.recipe?.values } : {},
+  );
   const [trigger, setTrigger] = useState<TimerLifeCycle | null>(null);
   const [error, setError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,20 +57,22 @@ export default function RecipePicker({ onClose }: RecipePickerProps) {
     setValues(defaultValues(picked));
     setTrigger(picked.trigger);
     setError(undefined);
+    // TODO: an automation created before its trigger failed is left behind when the user goes back and picks again
     createdId.current = null;
   };
 
   /** builds the automation from the form, or shows why it cannot */
   const buildAutomation = (): AutomationDTO | null => {
     if (!recipe) return null;
-    const trimmed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()]));
+    // only the recipe's current fields, values for fields it no longer has are dropped
+    const trimmed = Object.fromEntries(recipe.fields.map(({ key }) => [key, (values[key] ?? '').trim()]));
     const invalid = title.trim() === '' ? 'Title is required' : findInvalidField(recipe, trimmed);
     if (invalid) {
       setError(invalid);
       return null;
     }
     setError(undefined);
-    return { title: title.trim(), ...recipe.build(trimmed) };
+    return { title: title.trim(), ...recipe.build(trimmed), recipe: { id: recipe.id, values: trimmed } };
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -75,6 +83,11 @@ export default function RecipePicker({ onClose }: RecipePickerProps) {
     setIsSubmitting(true);
     let isAutomationSaved = false;
     try {
+      if (editing) {
+        await editAutomation(editing.automation.id, { id: editing.automation.id, ...automation });
+        onClose();
+        return;
+      }
       if (createdId.current === null) {
         createdId.current = (await addAutomation(automation)).id;
       } else {
@@ -88,6 +101,23 @@ export default function RecipePicker({ onClose }: RecipePickerProps) {
     } catch (submitError) {
       const message = maybeAxiosError(submitError);
       setError(isAutomationSaved ? `Automation saved, but its trigger failed: ${message}` : message);
+    } finally {
+      setIsSubmitting(false);
+      refetch();
+    }
+  };
+
+  const handleConvert = async () => {
+    if (!editing) return;
+    const automation = buildAutomation();
+    if (!automation) return;
+
+    const { recipe: _recipe, ...regular } = automation;
+    setIsSubmitting(true);
+    try {
+      onConvert(await editAutomation(editing.automation.id, { id: editing.automation.id, ...regular }));
+    } catch (convertError) {
+      setError(maybeAxiosError(convertError));
     } finally {
       setIsSubmitting(false);
       refetch();
@@ -133,16 +163,23 @@ export default function RecipePicker({ onClose }: RecipePickerProps) {
                   )}
                 </label>
               ))}
-              <label>
-                <Panel.Description>Run on</Panel.Description>
-                <Select<TimerLifeCycle | null>
-                  value={trigger}
-                  onValueChange={setTrigger}
-                  options={triggerOptions}
-                  fluid
-                />
-              </label>
+              {!editing && (
+                <label>
+                  <Panel.Description>Run on</Panel.Description>
+                  <Select<TimerLifeCycle | null>
+                    value={trigger}
+                    onValueChange={setTrigger}
+                    options={triggerOptions}
+                    fluid
+                  />
+                </label>
+              )}
             </div>
+            {editing && (
+              <Panel.Description>
+                Convert it to edit its filters and outputs directly. It can no longer be edited as a recipe.
+              </Panel.Description>
+            )}
           </form>
         ) : (
           <RecipeList groups={availableGroups} onPick={pickRecipe} />
@@ -152,11 +189,22 @@ export default function RecipePicker({ onClose }: RecipePickerProps) {
         recipe ? (
           <>
             {error && <Panel.Error>{error}</Panel.Error>}
-            <Button disabled={isSubmitting} onClick={() => setRecipe(null)}>
-              Back
-            </Button>
+            {editing ? (
+              <>
+                <Button disabled={isSubmitting} onClick={handleConvert}>
+                  Convert to regular automation
+                </Button>
+                <Button disabled={isSubmitting} onClick={onClose}>
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <Button disabled={isSubmitting} onClick={() => setRecipe(null)}>
+                Back
+              </Button>
+            )}
             <Button variant='primary' type='submit' form={formId} loading={isSubmitting}>
-              Create
+              {editing ? 'Save' : 'Create'}
             </Button>
           </>
         ) : undefined

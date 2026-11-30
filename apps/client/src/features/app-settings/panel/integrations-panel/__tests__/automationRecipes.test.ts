@@ -16,9 +16,11 @@ const findRecipe = (title: string) => recipes.find((recipe) => recipe.title === 
 describe('automationRecipes', () => {
   const builtWithDefaults = recipes.map((recipe) => recipe.build(defaultValues(recipe)));
 
-  it('names every recipe uniquely', () => {
-    const titles = recipes.map(({ title }) => title);
-    expect(new Set(titles).size).toBe(titles.length);
+  it('identifies and names every recipe uniquely', () => {
+    for (const key of ['id', 'title'] as const) {
+      const keys = recipes.map((recipe) => recipe[key]);
+      expect(new Set(keys).size).toBe(keys.length);
+    }
   });
 
   it('only filters on fields the form can show', () => {
