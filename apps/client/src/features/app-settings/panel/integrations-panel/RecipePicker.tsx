@@ -1,48 +1,165 @@
+import type { AutomationDTO, TimerLifeCycle } from 'ontime-types';
+import { type FormEvent, useRef, useState } from 'react';
+
+import { addAutomation, addTrigger, editAutomation } from '../../../../common/api/automation';
+import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
+import Info from '../../../../common/components/info/Info';
+import Input from '../../../../common/components/input/input/Input';
 import Modal from '../../../../common/components/modal/Modal';
-import { lifecycleLabels } from '../../../../common/constants/timerLifecycle';
-import { capabilities } from '../../../../externals';
-import { type AutomationRecipe, recipeGroups, withoutOscRecipes } from './automationRecipes';
+import Select from '../../../../common/components/select/Select';
+import useAutomationSettings from '../../../../common/hooks-query/useAutomationSettings';
+import useCustomFields from '../../../../common/hooks-query/useCustomFields';
+import { isOntimeCloud } from '../../../../externals';
+import * as Panel from '../../panel-utils/PanelUtils';
+import {
+  type AutomationRecipe,
+  defaultValues,
+  eventFieldOptions,
+  findInvalidField,
+  forOntimeCloud,
+  recipeGroups,
+} from './automationRecipes';
+import { cycles } from './automationUtils';
+import RecipeList from './RecipeList';
 
 import style from './RecipePicker.module.scss';
 
-const availableGroups = capabilities.canUseOsc ? recipeGroups : withoutOscRecipes(recipeGroups);
+const availableGroups = isOntimeCloud ? forOntimeCloud(recipeGroups) : recipeGroups;
+const triggerOptions = [{ value: null, label: 'Nothing, I will add a trigger' }, ...cycles];
+const formId = 'recipe-form';
 
 interface RecipePickerProps {
-  onPick: (recipe: AutomationRecipe) => void;
   onClose: () => void;
 }
 
-export default function RecipePicker({ onPick, onClose }: RecipePickerProps) {
+export default function RecipePicker({ onClose }: RecipePickerProps) {
+  const { refetch } = useAutomationSettings();
+  const { data: customFields } = useCustomFields();
+  const [recipe, setRecipe] = useState<AutomationRecipe | null>(null);
+  const [title, setTitle] = useState('');
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [trigger, setTrigger] = useState<TimerLifeCycle | null>(null);
+  const [error, setError] = useState<string>();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  // a retry after the trigger failed must not create the automation twice
+  const createdId = useRef<string | null>(null);
+
+  const pickRecipe = (picked: AutomationRecipe) => {
+    setRecipe(picked);
+    setTitle(picked.title);
+    setValues(defaultValues(picked));
+    setTrigger(picked.trigger);
+    setError(undefined);
+    createdId.current = null;
+  };
+
+  /** builds the automation from the form, or shows why it cannot */
+  const buildAutomation = (): AutomationDTO | null => {
+    if (!recipe) return null;
+    const trimmed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()]));
+    const invalid = title.trim() === '' ? 'Title is required' : findInvalidField(recipe, trimmed);
+    if (invalid) {
+      setError(invalid);
+      return null;
+    }
+    setError(undefined);
+    return { title: title.trim(), ...recipe.build(trimmed) };
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const automation = buildAutomation();
+    if (!automation) return;
+
+    setIsSubmitting(true);
+    let isAutomationSaved = false;
+    try {
+      if (createdId.current === null) {
+        createdId.current = (await addAutomation(automation)).id;
+      } else {
+        await editAutomation(createdId.current, { id: createdId.current, ...automation });
+      }
+      isAutomationSaved = true;
+      if (trigger !== null) {
+        await addTrigger({ title: automation.title, trigger, automationId: createdId.current });
+      }
+      onClose();
+    } catch (submitError) {
+      const message = maybeAxiosError(submitError);
+      setError(isAutomationSaved ? `Automation saved, but its trigger failed: ${message}` : message);
+    } finally {
+      setIsSubmitting(false);
+      refetch();
+    }
+  };
+
   return (
     <Modal
       isOpen
       onClose={onClose}
       showBackdrop
       showCloseButton
-      title='New automation from a recipe'
+      size='compact'
+      title={recipe ? recipe.title : 'New automation from a recipe'}
       bodyElements={
-        <div className={style.groups}>
-          {availableGroups.map(({ software, recipes }) => (
-            <section key={software} className={style.group} aria-labelledby={`recipes-${software}`}>
-              <h3 id={`recipes-${software}`} className={style.software}>
-                {software}
-              </h3>
-              {recipes.map((recipe) => (
-                <Button
-                  key={recipe.automation.title}
-                  variant='subtle-white'
-                  fluid
-                  className={style.recipe}
-                  onClick={() => onPick(recipe)}
-                >
-                  {recipe.automation.title}
-                  <span className={style.when}>{lifecycleLabels[recipe.trigger]}</span>
-                </Button>
+        recipe ? (
+          <form id={formId} onSubmit={handleSubmit} className={style.form}>
+            <Panel.Description>{recipe.description}</Panel.Description>
+            {recipe.warning && <Info type='warning'>{recipe.warning}</Info>}
+            <label>
+              <Panel.Description>Title</Panel.Description>
+              <Input value={title} onChange={(event) => setTitle(event.target.value)} fluid autoFocus />
+            </label>
+            <div className={style.fields}>
+              {recipe.fields.map((field) => (
+                <label key={field.key}>
+                  <Panel.Description>{field.label}</Panel.Description>
+                  {field.kind === 'eventField' ? (
+                    <Select<string | null>
+                      value={values[field.key] || null}
+                      onValueChange={(value) => setValues((prev) => ({ ...prev, [field.key]: value ?? '' }))}
+                      options={eventFieldOptions(field.builtIn, customFields)}
+                      fluid
+                    />
+                  ) : (
+                    <Input
+                      value={values[field.key]}
+                      onChange={(event) => setValues((prev) => ({ ...prev, [field.key]: event.target.value }))}
+                      inputMode={field.kind === 'port' ? 'numeric' : undefined}
+                      placeholder={field.kind === 'host' ? 'eg: 192.168.1.10' : undefined}
+                      fluid
+                    />
+                  )}
+                </label>
               ))}
-            </section>
-          ))}
-        </div>
+              <label>
+                <Panel.Description>Run on</Panel.Description>
+                <Select<TimerLifeCycle | null>
+                  value={trigger}
+                  onValueChange={setTrigger}
+                  options={triggerOptions}
+                  fluid
+                />
+              </label>
+            </div>
+          </form>
+        ) : (
+          <RecipeList groups={availableGroups} onPick={pickRecipe} />
+        )
+      }
+      footerElements={
+        recipe ? (
+          <>
+            {error && <Panel.Error>{error}</Panel.Error>}
+            <Button disabled={isSubmitting} onClick={() => setRecipe(null)}>
+              Back
+            </Button>
+            <Button variant='primary' type='submit' form={formId} loading={isSubmitting}>
+              Create
+            </Button>
+          </>
+        ) : undefined
       }
     />
   );
