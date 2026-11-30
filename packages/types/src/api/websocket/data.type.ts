@@ -1,4 +1,4 @@
-import type { Client } from '../../definitions/Clients.type.js';
+import type { AccessScope, Client } from '../../definitions/Clients.type.js';
 import type { ProjectStartup } from '../../definitions/core/ProjectData.type.js';
 import type { RuntimeStore } from '../../definitions/runtime/RuntimeStore.type.js';
 import type { MaybeNumber } from '../../utils/utils.type.js';
@@ -27,7 +27,10 @@ type SetClientPathPacket = { tag: MessageTag.ClientSetPath; payload: string };
 // SERVER TO CLIENT
 // epoch: server time at reply, in milliseconds since the Unix epoch
 type PongPacket = { tag: MessageTag.Pong; payload: number; epoch: number };
-type InitClientPacket = { tag: MessageTag.ClientInit; payload: { clientId: string; clientName: string } };
+type InitClientPacket = {
+  tag: MessageTag.ClientInit;
+  payload: { clientId: string; clientName: string; access: AccessScope };
+};
 type RenameClientPacket = { tag: MessageTag.ClientRename; payload: { target: string; name: string } };
 type RedirectClientPacket = { tag: MessageTag.ClientRedirect; payload: { target: string; path: string } };
 type DialogPacket = { tag: MessageTag.Dialog; payload: { dialog: 'welcome' } & ProjectStartup };
