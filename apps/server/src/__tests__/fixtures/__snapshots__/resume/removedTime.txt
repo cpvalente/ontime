@@ -1,0 +1,11 @@
+at            playback  current        secondary  offset         relative       now  next  phase     finished  day  group start
+resume        play      00:00:01       -          -00:02:00      -00:02:00      a    b     none      no        0    -
+09:07:59      play      00:00:01       -          -00:02:00      -00:02:00      a    b     danger    no        0    -
+09:07:59.250  play      00:00:00.750   -          -00:02:00      -00:02:00      a    b     danger    no        0    -
+09:07:59.500  play      00:00:00.500   -          -00:02:00      -00:02:00      a    b     danger    no        0    -
+09:07:59.750  play      00:00:00.250   -          -00:02:00      -00:02:00      a    b     danger    no        0    -
+09:08:00      play      00:00:00       -          -00:02:00      -00:02:00      a    b     danger    yes       0    -
+09:08:00.250  play      -00:00:00.250  -          -00:01:59.750  -00:01:59.750  a    b     overtime  yes       0    -
+09:08:00.500  play      -00:00:00.500  -          -00:01:59.500  -00:01:59.500  a    b     overtime  yes       0    -
+09:08:00.750  play      -00:00:00.750  -          -00:01:59.250  -00:01:59.250  a    b     overtime  yes       0    -
+09:08:01      play      -00:00:01      -          -00:01:59      -00:01:59      a    b     overtime  yes       0    -
