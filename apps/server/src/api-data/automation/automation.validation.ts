@@ -24,6 +24,7 @@ export const validateAutomationSettings = [
   body('triggers.*.title').optional().isString().trim(),
   body('triggers.*.trigger').optional().isIn(timerLifecycleValues),
   body('triggers.*.automationId').optional().isString().trim(),
+  body('triggers.*.skipOnResume').optional().isBoolean(),
   body('automations').optional().custom(parseAutomation),
 
   requestValidationFunction,
@@ -33,6 +34,7 @@ export const validateTrigger = [
   body('title').isString().trim().notEmpty(),
   body('trigger').isIn(timerLifecycleValues),
   body('automationId').isString().trim().notEmpty(),
+  body('skipOnResume').optional().isBoolean(),
 
   requestValidationFunction,
 ];
@@ -42,6 +44,7 @@ export const validateTriggerPatch = [
   body('title').optional().isString().trim().notEmpty(),
   body('trigger').optional().isIn(timerLifecycleValues),
   body('automationId').optional().isString().trim().notEmpty(),
+  body('skipOnResume').optional().isBoolean(),
 
   requestValidationFunction,
 ];

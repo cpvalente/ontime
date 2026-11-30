@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { addTrigger, editTrigger } from '../../../../common/api/automation';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
+import Checkbox from '../../../../common/components/checkbox/Checkbox';
 import Input from '../../../../common/components/input/input/Input';
 import Modal from '../../../../common/components/modal/Modal';
 import Select from '../../../../common/components/select/Select';
@@ -36,6 +37,7 @@ export default function TriggerForm({ automations, trigger, onCancel, postSubmit
       title: trigger?.title,
       trigger: trigger?.trigger ?? (cycles[0].value as TimerLifeCycle | undefined),
       automationId: trigger?.automationId ?? automations?.[Object.keys(automations)[0]]?.id,
+      skipOnResume: trigger?.skipOnResume ?? false,
     },
     resetOptions: {
       keepDirtyValues: true,
@@ -47,7 +49,11 @@ export default function TriggerForm({ automations, trigger, onCancel, postSubmit
     setFocus('title');
   }, [setFocus]);
 
-  const onSubmit = async (values: TriggerDTO) => {
+  const onSubmit = async (formValues: TriggerDTO) => {
+    const values = {
+      ...formValues,
+      skipOnResume: formValues.trigger === TimerLifeCycle.onStart && formValues.skipOnResume,
+    };
     if (trigger) {
       try {
         await editTrigger(trigger.id, { id: trigger.id, ...values });
@@ -124,6 +130,15 @@ export default function TriggerForm({ automations, trigger, onCancel, postSubmit
               <Panel.Error>{errors.automationId?.message}</Panel.Error>
             </label>
           </div>
+          {watch('trigger') === TimerLifeCycle.onStart && (
+            <label className={style.checkboxField}>
+              <Checkbox
+                checked={watch('skipOnResume') === true}
+                onCheckedChange={(checked) => setValue('skipOnResume', checked, { shouldDirty: true })}
+              />
+              Skip when resuming from pause
+            </label>
+          )}
         </form>
       }
       footerElements={

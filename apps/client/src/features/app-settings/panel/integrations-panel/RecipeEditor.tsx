@@ -1,9 +1,10 @@
-import type { AutomationDTO, TimerLifeCycle } from 'ontime-types';
+import { type AutomationDTO, TimerLifeCycle } from 'ontime-types';
 import { type FormEvent, useRef, useState } from 'react';
 
 import { addAutomation, addTrigger, editAutomation } from '../../../../common/api/automation';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
+import Checkbox from '../../../../common/components/checkbox/Checkbox';
 import Info from '../../../../common/components/info/Info';
 import Input from '../../../../common/components/input/input/Input';
 import Modal from '../../../../common/components/modal/Modal';
@@ -40,6 +41,7 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
   const [title, setTitle] = useState('');
   const [values, setValues] = useState<Record<string, string>>({});
   const [trigger, setTrigger] = useState<TimerLifeCycle | null>(null);
+  const [skipOnResume, setSkipOnResume] = useState(true);
   const [error, setError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   // a retry after the trigger failed must not create the automation twice
@@ -50,6 +52,7 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
     setTitle(picked.title);
     setValues(defaultValues(picked));
     setTrigger(picked.trigger);
+    setSkipOnResume(true);
     setError(undefined);
     // TODO: an automation created before its trigger failed is left behind when the user goes back and picks again
     createdId.current = null;
@@ -83,7 +86,12 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
       }
       isAutomationSaved = true;
       if (trigger !== null) {
-        await addTrigger({ title: automation.title, trigger, automationId: createdId.current });
+        await addTrigger({
+          title: automation.title,
+          trigger,
+          automationId: createdId.current,
+          skipOnResume: trigger === TimerLifeCycle.onStart && skipOnResume,
+        });
       }
       onClose();
     } catch (submitError) {
@@ -144,6 +152,12 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
                 />
               </label>
             </div>
+            {trigger === TimerLifeCycle.onStart && (
+              <label className={style.checkboxField}>
+                <Checkbox checked={skipOnResume} onCheckedChange={setSkipOnResume} />
+                Skip when resuming from pause
+              </label>
+            )}
           </form>
         ) : (
           <RecipeList groups={availableGroups} onPick={pickRecipe} />

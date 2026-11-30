@@ -33,8 +33,9 @@ const periodicCycles = new Set<TimerLifeCycle>([TimerLifeCycle.onUpdate, TimerLi
 /**
  * Exposes a method for triggering actions based on a TimerLifeCycle event
  * @param carried - store keys as they were when the cycle happened, laid over the store read on delivery
+ * @param isResume - an onStart which continues the loaded event from a pause
  */
-export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<RuntimeStore> = {}) {
+export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<RuntimeStore> = {}, isResume = false) {
   if (!getAutomationsEnabled()) {
     return;
   }
@@ -48,7 +49,9 @@ export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<Runti
   }
 
   // note: there are no onStop triggers in event
-  const filteredTrigger = triggers.filter((trigger) => trigger.trigger === cycle);
+  const filteredTrigger = triggers.filter(
+    (trigger) => trigger.trigger === cycle && !(isResume && trigger.skipOnResume),
+  );
   if (filteredTrigger.length === 0) {
     return;
   }
