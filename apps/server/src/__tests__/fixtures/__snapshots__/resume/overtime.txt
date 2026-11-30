@@ -1,0 +1,5 @@
+at            playback  current        secondary  offset        relative      now  next  phase     finished  day  group start
+resume        play      -00:01:00      -          00:01:00      00:01:00      a    b     none      yes       0    -
+09:11:00      play      -00:01:00      -          00:01:00      00:01:00      a    b     overtime  yes       0    -
+09:11:00.500  play      -00:01:00.500  -          00:01:00.500  00:01:00.500  a    b     overtime  yes       0    -
+09:11:01      play      -00:01:01      -          00:01:01      00:01:01      a    b     overtime  yes       0    -

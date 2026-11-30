@@ -1,0 +1,5 @@
+at            playback  current   secondary  offset    relative  now  next  phase  finished  day   group start
+resume        armed     00:10:00  -          00:00:00  00:00:00  a    b     none   no        null  -
+09:00:00      armed     00:10:00  -          00:00:00  00:00:00  a    b     none   no        null  -
+09:00:00.500  armed     00:10:00  -          00:00:00  00:00:00  a    b     none   no        null  -
+09:00:01      armed     00:10:00  -          00:00:00  00:00:00  a    b     none   no        null  -

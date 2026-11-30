@@ -1,0 +1,5 @@
+at            playback  current       secondary  offset    relative  now  next  phase    finished  day  group start
+resume        play      00:05:30      -          00:00:30  00:00:30  a    b     none     no        0    -
+09:05:00      play      00:05:30      -          00:00:30  00:00:30  a    b     default  no        0    -
+09:05:00.500  play      00:05:29.500  -          00:00:30  00:00:30  a    b     default  no        0    -
+09:05:01      play      00:05:29      -          00:00:30  00:00:30  a    b     default  no        0    -
