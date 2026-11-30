@@ -5,6 +5,7 @@ import {
   AutomationDTO,
   AutomationFilter,
   AutomationOutput,
+  AutomationRecipeSource,
   HTTPOutput,
   OSCOutput,
   OntimeAction,
@@ -78,7 +79,24 @@ export function parseAutomation(maybeAutomation: unknown): AutomationDTO {
   assert.isArray(outputs);
   const parsedOutputs = outputs.map(parseOutput);
 
-  return { title, filterRule, filters, outputs: parsedOutputs };
+  if (!('recipe' in maybeAutomation) || maybeAutomation.recipe === undefined) {
+    return { title, filterRule, filters, outputs: parsedOutputs };
+  }
+  return { title, filterRule, filters, outputs: parsedOutputs, recipe: parseRecipeSource(maybeAutomation.recipe) };
+}
+
+function parseRecipeSource(maybeRecipe: unknown): AutomationRecipeSource {
+  assert.isObject(maybeRecipe);
+  assert.hasKeys(maybeRecipe, ['id', 'values']);
+  const { id, values } = maybeRecipe;
+  assert.isString(id);
+  assert.isObject(values);
+  const parsedValues: Record<string, string> = {};
+  for (const [key, value] of Object.entries(values)) {
+    assert.isString(value);
+    parsedValues[key] = value;
+  }
+  return { id, values: parsedValues };
 }
 
 function validateFilters(filters: Array<unknown>): asserts filters is AutomationFilter[] {

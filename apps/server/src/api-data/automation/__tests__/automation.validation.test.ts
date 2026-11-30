@@ -6,6 +6,15 @@ describe('parseAutomation', () => {
       parseAutomation({ title: 'Definition', filterRule: 'all', filters: [], outputs: [], triggers: [] }),
     ).toThrow('Automation definitions cannot include triggers');
   });
+
+  it('keeps the recipe an automation was made from, and leaves it out when there is none', () => {
+    const automation = { title: 'QLab: GO', filterRule: 'all', filters: [], outputs: [] };
+    const recipe = { id: 'qlab-go', values: { host: '127.0.0.1', port: '53000' } };
+
+    expect(parseAutomation({ ...automation, recipe })).toEqual({ ...automation, recipe });
+    expect(parseAutomation(automation)).not.toHaveProperty('recipe');
+    expect(() => parseAutomation({ ...automation, recipe: { id: 'qlab-go', values: { port: 53000 } } })).toThrow();
+  });
 });
 
 describe('parseOutput', () => {
