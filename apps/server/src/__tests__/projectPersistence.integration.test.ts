@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { DatabaseModel, OntimeEvent, Rundown, SupportedEntry } from 'ontime-types';
+import { DatabaseModel, Rundown, SupportedEntry } from 'ontime-types';
 
 import { type TestServer, startTestServer } from './testServer.js';
 
@@ -36,17 +36,23 @@ describe('project persistence', { timeout: 15_000 }, () => {
       title: 'Edited before restart',
     });
     expect(response.status).toBe(200);
+    const edited: Rundown = await (await firstRun.get('/data/rundowns/current')).json();
     await firstRun.stop();
 
     const projectFile = join(process.env.ONTIME_DATA!, 'projects', 'demo project.json');
     const saved: DatabaseModel = JSON.parse(await readFile(projectFile, 'utf-8'));
-    expect((saved.rundowns[rundown.id].entries[eventId!] as OntimeEvent).title).toBe('Edited before restart');
+    const savedEvent = saved.rundowns[rundown.id].entries[eventId!];
+    expect(savedEvent).toMatchObject({ title: 'Edited before restart' });
+    // the file stores only user input, loading derives the rest
+    expect(saved.rundowns[rundown.id]).not.toHaveProperty('flatOrder');
+    for (const derived of ['parent', 'delay', 'gap', 'dayOffset']) {
+      expect(savedEvent).not.toHaveProperty(derived);
+    }
 
     const secondRun = await startTestServer();
     onTestFinished(() => secondRun.stop());
     const restored: Rundown = await (await secondRun.get('/data/rundowns/current')).json();
-    expect(restored.id).toBe(rundown.id);
-    expect((restored.entries[eventId!] as OntimeEvent).title).toBe('Edited before restart');
+    expect(restored).toStrictEqual(edited);
   });
 
   test('a project which fails to load is set aside, keeping a file of the same name set aside earlier', async () => {

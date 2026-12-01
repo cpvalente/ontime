@@ -1,5 +1,5 @@
 import { Low } from 'lowdb';
-import { JSONFile } from 'lowdb/node';
+import { DataFile } from 'lowdb/node';
 import {
   AutomationSettings,
   CustomFields,
@@ -18,7 +18,7 @@ import { getErrorMessage } from 'ontime-utils';
 import * as logger from '../../api-data/logs/logs.service.js';
 import { shouldCrashDev } from '../../utils/development.js';
 import { isPath } from '../../utils/fileManagement.js';
-import { safeMerge } from './DataProvider.utils.js';
+import { safeMerge, stringifyProjectFile } from './DataProvider.utils.js';
 
 type ReadonlyPromise<T> = Promise<Readonly<T>>;
 
@@ -37,12 +37,13 @@ export async function initPersistence(filePath: string, fallbackData: DatabaseMo
   await savePending();
 
   // not JSONFilePreset, which silently keeps data in memory when NODE_ENV is test
-  const newDb = new Low<DatabaseModel>(new JSONFile<DatabaseModel>(filePath), fallbackData);
+  // the file stores only user input, while the db keeps rundowns in the shape the app works with
+  const adapter = new DataFile<DatabaseModel>(filePath, { parse: JSON.parse, stringify: stringifyProjectFile });
+  const newDb = new Low<DatabaseModel>(adapter, fallbackData);
 
-  // write the given data and read it back, so the db holds its own copy and does not alias the caller's object
-  newDb.data = fallbackData;
+  // the db holds its own copy, so it does not alias the caller's object
+  newDb.data = structuredClone(fallbackData);
   await newDb.write();
-  await newDb.read();
 
   db = newDb;
   loadedFile = filePath;

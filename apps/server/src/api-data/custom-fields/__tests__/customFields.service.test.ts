@@ -2,13 +2,19 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { NewCustomField, OntimeEvent } from 'ontime-types';
+import { NewCustomField, OntimeEvent, OntimeGroup } from 'ontime-types';
 
 import { flushPendingWrites, getDataProvider, initPersistence } from '../../../classes/data-provider/DataProvider.js';
 import { makeNewProject } from '../../../models/dataModel.js';
 import { parseDatabaseModel } from '../../db/db.parser.js';
-import { makeCustomField, makeOntimeEvent, makeRundown } from '../../rundown/__mocks__/rundown.mocks.js';
-import { getCurrentRundown, processRundown, rundownCache } from '../../rundown/rundown.dao.js';
+import {
+  makeCustomField,
+  makeOntimeEvent,
+  makeOntimeGroup,
+  makeOntimeMilestone,
+  makeRundown,
+} from '../../rundown/__mocks__/rundown.mocks.js';
+import { getCurrentRundown, getProjectCustomFields, processRundown, rundownCache } from '../../rundown/rundown.dao.js';
 import { InvalidCustomFieldLabelError } from '../../rundown/rundown.errors.js';
 import {
   addEntry,
@@ -138,6 +144,18 @@ describe('custom field changes across project rundowns', () => {
     // the cache matches what processing the stored rundown would produce
     const processed = processRundown(getDataProvider().getRundown('loaded'), getDataProvider().getCustomFields());
     expect((processed.entries.a as OntimeEvent).custom).toEqual(cachedEntry.custom);
+  });
+
+  test.each([
+    ['group', makeOntimeGroup({ id: 'x', custom: { Old: 'value' } })],
+    ['milestone', makeOntimeMilestone({ id: 'x', custom: { Old: 'value' } })],
+  ])('edits to a %s drop empty values and values for fields which do not exist', async (_, entry) => {
+    rundownCache.init(makeRundown({ id: 'loaded', order: ['x'], entries: { x: entry } }), getProjectCustomFields());
+
+    await editEntry('loaded', { id: 'x', custom: { Old: '', Unknown: 'dropped' } });
+
+    expect((getDataProvider().getRundown('loaded').entries.x as OntimeGroup).custom).toStrictEqual({});
+    expect((getCurrentRundown().entries.x as OntimeGroup).custom).toStrictEqual({});
   });
 
   test('batch edits drop values for custom fields which do not exist', async () => {

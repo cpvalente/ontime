@@ -411,37 +411,6 @@ export function isLoadedPlayable(loadedEventId: EntryId, rundown: Readonly<Rundo
   return entry !== undefined && isOntimeEvent(entry) && isPlayableEvent(entry);
 }
 
-/** List of event properties which do not need the rundown to be regenerated */
-enum RegenerateWhitelist {
-  id, // adding it for completeness, users cannot change ID
-  type, // adding it for completeness, users cannot change ID
-  cue,
-  title,
-  note,
-  endAction,
-  timerType,
-  countToEnd,
-  colour,
-  timeWarning,
-  timeDanger,
-  custom,
-  triggers,
-}
-
-/**
- * given a patch, returns whether it invalidates the rundown metadata
- */
-export function doesInvalidateMetadata(patch: Partial<OntimeEntry>): boolean {
-  return Object.keys(patch).some(willCauseRegeneration);
-}
-
-/**
- * given a key, returns whether it is whitelisted
- */
-export function willCauseRegeneration(key: string): boolean {
-  return !(key in RegenerateWhitelist);
-}
-
 /**
  * Given an event and a patch to that event checks whether there are actual changes to the dataset
  * @param existingEvent
@@ -617,6 +586,33 @@ export function cloneRundown(rundown: Readonly<Rundown>): Rundown {
     flatOrder: rundown.flatOrder.slice(),
     entries,
   };
+}
+
+/**
+ * Entry fields which processing derives from the rundown, the project file does not store them
+ * The rundown's flatOrder is derived as well
+ */
+const derivedEntryFields: Record<SupportedEntry, readonly string[]> = {
+  [SupportedEntry.Event]: ['parent', 'delay', 'dayOffset', 'gap'],
+  [SupportedEntry.Delay]: ['parent'],
+  [SupportedEntry.Milestone]: ['parent'],
+  [SupportedEntry.Group]: ['timeStart', 'timeEnd', 'duration', 'isFirstLinked'],
+};
+
+/**
+ * A rundown as the project file stores it: only the user input, processing derives the rest when it loads
+ */
+export function toStoredRundown(rundown: Readonly<Rundown>) {
+  const entries = Object.fromEntries(
+    Object.entries(rundown.entries).map(([id, entry]) => {
+      const stored: Partial<OntimeEntry> = { ...entry };
+      for (const field of derivedEntryFields[entry.type]) {
+        delete stored[field as keyof OntimeEntry];
+      }
+      return [id, stored];
+    }),
+  );
+  return { id: rundown.id, title: rundown.title, order: rundown.order, entries, revision: rundown.revision };
 }
 
 /**
