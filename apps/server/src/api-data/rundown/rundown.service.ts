@@ -25,7 +25,6 @@ import {
   customFieldLabelToKey,
   findCustomField,
   findCustomFieldOption,
-  getCustomFieldsByKey,
   maxCustomFieldOptionLength,
   generateId,
   getErrorMessage,
@@ -71,7 +70,6 @@ import { parseRundown } from './rundown.parser.js';
 import {
   applyRundownDefaults,
   getEventBeforeInsert,
-  cleanupCustomFields,
   cloneRundown,
   getDuplicatedRundownTitle,
   generateEvent,
@@ -176,9 +174,8 @@ export async function editEntry(rundownId: string, patch: PatchWithId): Promise<
     return currentEntry;
   }
 
-  const { entry, didInvalidate } = rundownMutation.edit(rundown, patch);
-  sanitiseEditedCustomFields(customFields, entry, patch);
-  const { rundown: responseRundown, revision } = await commit(didInvalidate);
+  const entry = rundownMutation.edit(rundown, patch);
+  const { rundown: responseRundown, revision } = await commit();
   notifyChange(RefetchKey.Rundown, revision, rundown.id);
 
   return responseRundown.entries[entry.id] ?? entry;
@@ -201,8 +198,6 @@ export async function batchEditEntries(
   if ('cue' in patch && patch.cue === '') {
     throw new InvalidEntryOperationError('Cue value invalid');
   }
-
-  let batchDidInvalidate = false;
 
   for (let i = 0; i < ids.length; i++) {
     const currentId = ids[i];
@@ -230,14 +225,9 @@ export async function batchEditEntries(
       continue;
     }
 
-    const { entry, didInvalidate } = rundownMutation.edit(rundown, { ...patch, id: currentId });
-    sanitiseEditedCustomFields(customFields, entry, patch);
-
-    if (didInvalidate) {
-      batchDidInvalidate = true;
-    }
+    rundownMutation.edit(rundown, { ...patch, id: currentId });
   }
-  const { rundown: rundownResult, revision } = await commit(batchDidInvalidate);
+  const { rundown: rundownResult, revision } = await commit();
   notifyChange(RefetchKey.Rundown, revision, rundown.id);
 
   return rundownResult;
@@ -262,20 +252,6 @@ function assertValidCustomValues(customFields: Readonly<CustomFields>, custom: u
     throw new InvalidCustomFieldOptionsError(
       `${JSON.stringify(value)} is not an option of ${field.label}, use one of: ${labels}, or empty to clear it`,
     );
-  }
-}
-
-/**
- * Custom field edits do not trigger processing, which is where entries are sanitised
- * We drop values for fields which do not exist in the project, as processing would
- */
-function sanitiseEditedCustomFields(
-  customFields: Readonly<CustomFields>,
-  entry: OntimeEntry,
-  patch: Partial<OntimeEntry>,
-) {
-  if ('custom' in patch && 'custom' in entry) {
-    cleanupCustomFields(entry.custom, getCustomFieldsByKey(customFields));
   }
 }
 
@@ -362,7 +338,7 @@ export async function renumberEntries(
 
   rundownMutation.renumber(rundown, ids, prefix, startNumber, incrementNumber);
 
-  const { rundown: rundownResult, revision } = await commit(false);
+  const { rundown: rundownResult, revision } = await commit();
   notifyChange(RefetchKey.Rundown, revision, rundown.id);
 
   return rundownResult;
@@ -556,7 +532,7 @@ export async function createCustomField(newField: NewCustomField): Promise<Reado
   }
 
   // Adding a custom field has no immediate implications on the rundown
-  const { customFields: resultCustomFields } = await commit(false);
+  const { customFields: resultCustomFields } = await commit();
 
   notifyChange(RefetchKey.CustomFields);
 
@@ -661,8 +637,7 @@ export async function editCustomField(key: CustomFieldKey, patch: CustomFieldPat
     backgroundWrites = updateBackgroundRundowns(rundown.id, updateUsages);
   }
 
-  // there is no processing to be done
-  const { revision, customFields: resultCustomFields } = await commit(false);
+  const { revision, customFields: resultCustomFields } = await commit();
   await backgroundWrites;
   const didChangeScriptSource = didChangeKey && (await renameScriptSourceUsage(oldKey, newKey));
 
@@ -796,8 +771,7 @@ export async function deleteCustomField(key: CustomFieldKey): Promise<Readonly<C
     customFieldMutation.removeUsages(backgroundRundown, key),
   );
 
-  // the custom fields have been removed and there is no processing to be done
-  const { revision, customFields: resultCustomFields } = await commit(false);
+  const { revision, customFields: resultCustomFields } = await commit();
   await backgroundWrites;
   const didChangeScriptSource = await renameScriptSourceUsage(key, null);
 
@@ -828,7 +802,7 @@ export async function reorderCustomFields(order: CustomFieldKey[]): Promise<Read
   customFieldMutation.reorder(customFields, order);
 
   // the order has no implications on the rundown
-  const { customFields: resultCustomFields } = await commit(false);
+  const { customFields: resultCustomFields } = await commit();
 
   notifyChange(RefetchKey.CustomFields);
 
@@ -848,7 +822,7 @@ export async function mergeCustomFields(newCustomFields: CustomFields): Promise<
   customFieldMutation.merge(customFields, newCustomFields);
 
   // adding custom fields has no immediate implications on the rundown
-  const { customFields: resultCustomFields } = await commit(false);
+  const { customFields: resultCustomFields } = await commit();
 
   notifyChange(RefetchKey.CustomFields);
 
@@ -956,8 +930,7 @@ export async function renameRundown(id: string, title: string) {
 
   rundown.title = title;
 
-  // a title has no bearing on the schedule, there is nothing to process
-  const { revision } = await commit(false);
+  const { revision } = await commit();
   notifyChange(RefetchKey.Rundown, revision, id);
   notifyChange(RefetchKey.ProjectRundowns);
 

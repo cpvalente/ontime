@@ -5,13 +5,13 @@ const addEntryMock = vi.hoisted(() => vi.fn());
 const editEntryMock = vi.hoisted(() => vi.fn());
 const groupEntriesMock = vi.hoisted(() => vi.fn());
 const ungroupEntriesMock = vi.hoisted(() => vi.fn());
-const getCurrentRundownMock = vi.hoisted(() => vi.fn());
+const getProcessedRundownMock = vi.hoisted(() => vi.fn());
 const getProjectCustomFieldsMock = vi.hoisted(() => vi.fn());
 const createCustomFieldMock = vi.hoisted(() => vi.fn());
 const projectCustomFields = vi.hoisted(() => []);
 
 vi.mock('../../api-data/rundown/rundown.dao.js', () => ({
-  getCurrentRundown: getCurrentRundownMock,
+  getProcessedRundown: getProcessedRundownMock,
   getCurrentRundownId: vi.fn(() => 'loaded-rundown'),
   getProjectCustomFields: getProjectCustomFieldsMock,
 }));
@@ -31,8 +31,14 @@ vi.mock('../../api-data/rundown/rundown.service.js', () => ({
   ungroupEntries: ungroupEntriesMock,
 }));
 
-const { batchCreateEntriesForMcp, createCustomFieldForMcp, createEntryForMcp, groupEntriesForMcp, ungroupEntryForMcp } =
-  await import('../mcp.service.js');
+const {
+  batchCreateEntriesForMcp,
+  createCustomFieldForMcp,
+  createEntryForMcp,
+  getRundownById,
+  groupEntriesForMcp,
+  ungroupEntryForMcp,
+} = await import('../mcp.service.js');
 
 function makeRundown(entries: Rundown['entries'], order: string[] = Object.keys(entries)): Rundown {
   return {
@@ -48,7 +54,7 @@ function makeRundown(entries: Rundown['entries'], order: string[] = Object.keys(
 describe('mcp.service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getCurrentRundownMock.mockReturnValue(makeRundown({}));
+    getProcessedRundownMock.mockReturnValue(makeRundown({}));
     getProjectCustomFieldsMock.mockReturnValue([]);
 
     let id = 0;
@@ -97,6 +103,14 @@ describe('mcp.service', () => {
       duration: 0,
       isFirstLinked: false,
     }));
+  });
+
+  it('reads a background rundown in its processed shape', () => {
+    const processed = makeRundown({});
+    getProcessedRundownMock.mockReturnValueOnce(processed);
+
+    expect(getRundownById('background')).toBe(processed);
+    expect(getProcessedRundownMock).toHaveBeenCalledWith('background');
   });
 
   it('creates grouped batch entries with group metadata and child parent references', async () => {
@@ -237,7 +251,7 @@ describe('mcp.service', () => {
       ['group'],
     );
 
-    getCurrentRundownMock.mockReturnValue(sourceRundown);
+    getProcessedRundownMock.mockReturnValue(sourceRundown);
     groupEntriesMock.mockResolvedValue(groupedRundown);
 
     const result = await groupEntriesForMcp({
@@ -257,7 +271,7 @@ describe('mcp.service', () => {
   });
 
   it('rejects grouping nested entries before mutating', async () => {
-    getCurrentRundownMock.mockReturnValue(
+    getProcessedRundownMock.mockReturnValue(
       makeRundown({
         group: { id: 'group', type: SupportedEntry.Group, entries: ['entry-1'] } as OntimeEntry,
         'entry-1': { id: 'entry-1', type: SupportedEntry.Event, title: 'One', parent: 'group' } as OntimeEntry,
@@ -273,7 +287,7 @@ describe('mcp.service', () => {
   });
 
   it('ungroups an existing group entry', async () => {
-    getCurrentRundownMock.mockReturnValue(
+    getProcessedRundownMock.mockReturnValue(
       makeRundown({
         group: { id: 'group', type: SupportedEntry.Group, entries: ['entry-1'] } as OntimeEntry,
         'entry-1': { id: 'entry-1', type: SupportedEntry.Event, title: 'One', parent: 'group' } as OntimeEntry,

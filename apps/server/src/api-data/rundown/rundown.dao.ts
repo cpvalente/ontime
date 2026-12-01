@@ -51,7 +51,6 @@ import {
   cloneRundown,
   cloneSimpleRundownEntry,
   deleteById,
-  doesInvalidateMetadata,
   getUniqueId,
   IncrementNumber,
   makeDeepClone,
@@ -110,7 +109,7 @@ type Transaction<R> = {
   customFields: CustomFields;
   rundown: R;
 
-  commit: (shouldProcess?: boolean) => Promise<{
+  commit: () => Promise<{
     rundown: Readonly<Rundown>;
     rundownMetadata: Readonly<RundownMetadata> | null;
     customFields: Readonly<CustomFields>;
@@ -155,12 +154,12 @@ export function createTransaction(
   const customFields = options.mutableCustomFields ? structuredClone(projectCustomFields) : projectCustomFields;
 
   /**
-   * Applies a mutated rundown to its persistence target
-   * @param shouldProcess - whether the rundown should be processed after the commit
-   *                        Some edit mutations, and custom field changes do not require processing
+   * Applies a mutated rundown to its persistence target, processing it
    */
-  async function commit(shouldProcess: boolean = true) {
+  async function commit() {
     const writes: Promise<unknown>[] = [];
+    // the rundown is processed against the custom fields of the same commit, eg: values of a renamed field
+    const committedCustomFields = options.mutableCustomFields ? customFields : projectCustomFields;
     let committedRundown: Readonly<Rundown> = isLoaded ? cachedRundown : rundown;
     let committedMetadata: RundownMetadata | null = isLoaded ? rundownMetadata : null;
     let committedRevision: number = sourceRundown.revision;
@@ -172,22 +171,15 @@ export function createTransaction(
         cachedRundown.revision = cachedRundown.revision + 1;
         cachedRundown.title = rundown.title;
 
-        if (!shouldProcess) {
-          // if we dont need to process, we just reassign the commit data to the cache
-          cachedRundown.entries = rundown.entries;
-          cachedRundown.order = rundown.order;
-          cachedRundown.flatOrder = rundown.flatOrder;
-        } else {
-          const processedData = processRundown(rundown, projectCustomFields, { mutate: true });
-          // update the cache values
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars -- we are not interested in the iteration data
-          const { previousEvent, latestEvent, previousEntry, entries, order, ...metadata } = processedData;
+        const processedData = processRundown(rundown, committedCustomFields, { mutate: true });
+        // update the cache values
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- we are not interested in the iteration data
+        const { previousEvent, latestEvent, previousEntry, entries, order, ...metadata } = processedData;
 
-          cachedRundown.entries = entries;
-          cachedRundown.order = order;
-          cachedRundown.flatOrder = metadata.flatEntryOrder;
-          rundownMetadata = metadata;
-        }
+        cachedRundown.entries = entries;
+        cachedRundown.order = order;
+        cachedRundown.flatOrder = metadata.flatEntryOrder;
+        rundownMetadata = metadata;
 
         // persist after all mutations are applied
         writes.push(getDataProvider().setRundown(cachedRundown.id, cachedRundown));
@@ -195,14 +187,12 @@ export function createTransaction(
         committedMetadata = rundownMetadata;
         committedRevision = cachedRundown.revision;
       } else {
-        // background rundown: process if requested, persist directly, no runtime metadata
+        // background rundown: persist directly, no runtime metadata
         rundown.revision = rundown.revision + 1;
-        if (shouldProcess) {
-          const processedData = processRundown(rundown, projectCustomFields, { mutate: true });
-          rundown.entries = processedData.entries;
-          rundown.order = processedData.order;
-          rundown.flatOrder = processedData.flatEntryOrder;
-        }
+        const processedData = processRundown(rundown, committedCustomFields, { mutate: true });
+        rundown.entries = processedData.entries;
+        rundown.order = processedData.order;
+        rundown.flatOrder = processedData.flatEntryOrder;
         writes.push(getDataProvider().setRundown(targetId, rundown));
         committedRundown = rundown;
         committedRevision = rundown.revision;
@@ -237,9 +227,8 @@ export function createTransaction(
 
 /**
  * Applies a patch of changes to an existing entry
- * @returns { entry: OntimeEntry, didInvalidate: boolean } - didInvalidate indicates whether the change warrants a recalculation of the cache
  */
-function edit(rundown: Rundown, patch: PatchWithId): { entry: OntimeEntry; didInvalidate: boolean } {
+function edit(rundown: Rundown, patch: PatchWithId): OntimeEntry {
   const entry = rundown.entries[patch.id];
   if (!entry) {
     throw new EntryNotFoundError(`Entry with id ${patch.id} not found`);
@@ -248,11 +237,7 @@ function edit(rundown: Rundown, patch: PatchWithId): { entry: OntimeEntry; didIn
   // apply the patch and replace the entry
   const newEntry = applyPatchToEntry(entry, patch);
   rundown.entries[entry.id] = newEntry;
-
-  // check whether the data warrants recalculation of cache
-  const didInvalidate = doesInvalidateMetadata(patch);
-
-  return { entry: newEntry, didInvalidate };
+  return newEntry;
 }
 
 /**

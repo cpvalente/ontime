@@ -324,6 +324,31 @@ describe('parseRundown()', () => {
     });
   });
 
+  it('keeps the revision each entry was stored with', () => {
+    const rundown = {
+      id: 'rundown',
+      title: '',
+      order: ['group', 'event'],
+      entries: {
+        group: { id: 'group', type: SupportedEntry.Group, entries: ['nested', 'milestone'], revision: 3 },
+        nested: { id: 'nested', type: SupportedEntry.Event, title: 'nested', revision: 4 },
+        milestone: { id: 'milestone', type: SupportedEntry.Milestone, revision: 5 },
+        event: { id: 'event', type: SupportedEntry.Event, title: 'top', revision: -1 },
+      },
+      revision: 1,
+    } as unknown as Rundown;
+
+    const { entries } = parseRundown(rundown, []);
+
+    expect(entries).toMatchObject({
+      group: { revision: 3 },
+      nested: { revision: 4 },
+      milestone: { revision: 5 },
+      // an invalid revision starts from 0
+      event: { revision: 0 },
+    });
+  });
+
   it('emits each repair with its entry id', () => {
     const errorEmitter = vi.fn();
     const rundown = {
