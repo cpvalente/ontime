@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { AutomationSettings } from 'ontime-types';
 
+import { stringifyProjectFile } from '../../../../classes/data-provider/DataProvider.utils.js';
 import { ONTIME_VERSION } from '../../../../ONTIME_VERSION.js';
 import { parseDatabaseModel } from '../../db.parser.js';
 import * as v5 from '../db.migration.v5.js';
@@ -180,7 +181,7 @@ describe('v4 project files load in v5', () => {
 
   test('a file saved by v5 is not flagged as migrated', () => {
     const { data } = parseDatabaseModel(readFixture('v4.15.json'));
-    const reloaded = parseDatabaseModel(structuredClone(data));
+    const reloaded = parseDatabaseModel(JSON.parse(stringifyProjectFile(data)));
     expect(reloaded.migrated).toBe(false);
     expect(reloaded.errors).toStrictEqual([]);
   });

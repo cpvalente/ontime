@@ -10,7 +10,9 @@ import {
 } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from 'ontime-utils';
 
+import { stringifyProjectFile } from '../../../classes/data-provider/DataProvider.utils.js';
 import { demoDb } from '../../../models/demoProject.js';
+import { parseDatabaseModel } from '../../db/db.parser.js';
 import {
   makeCustomField,
   makeOntimeDelay,
@@ -81,6 +83,19 @@ describe('createTransaction', () => {
 
     expect(setRundownMock).toHaveBeenCalledOnce();
     expect(setCustomFieldsMock).toHaveBeenCalledExactlyOnceWith(updated.customFields);
+  });
+});
+
+describe('project file', () => {
+  it('derives the same rundown from the file it saves', () => {
+    rundownCache.init(demoDb.rundowns.default, demoDb.customFields);
+    const loaded = structuredClone(rundownCache.get().rundown);
+
+    const file = stringifyProjectFile({ ...demoDb, rundowns: { [loaded.id]: loaded } });
+    const { data } = parseDatabaseModel(JSON.parse(file));
+    rundownCache.init(data.rundowns[loaded.id], data.customFields);
+
+    expect(rundownCache.get().rundown).toStrictEqual(loaded);
   });
 });
 
@@ -850,33 +865,14 @@ describe('rundownMutation.edit()', () => {
       },
     });
 
-    const { entry, didInvalidate } = rundownMutation.edit(rundown, mockEventPatch);
+    const entry = rundownMutation.edit(rundown, mockEventPatch);
 
     expect(rundown.order.length).toBe(1);
-    expect(didInvalidate).toBeFalsy();
     expect(entry).toMatchObject({
       id: 'mock',
       cue: 'patched',
       type: SupportedEntry.Event,
     });
-  });
-
-  test('changing time fields invalidates the rundown', () => {
-    const rundown = makeRundown({
-      order: ['delay', 'event'],
-      entries: {
-        delay: makeOntimeDelay({ id: 'delay' }),
-        event: makeOntimeEvent({ id: 'event' }),
-      },
-    });
-
-    expect(rundownMutation.edit(rundown, { id: 'delay', duration: 1000 }).didInvalidate).toBeTruthy();
-
-    expect(rundownMutation.edit(rundown, { id: 'event', timeStart: 1000 }).didInvalidate).toBeTruthy();
-    expect(rundownMutation.edit(rundown, { id: 'event', timeEnd: 1000 }).didInvalidate).toBeTruthy();
-    expect(rundownMutation.edit(rundown, { id: 'event', duration: 1000 }).didInvalidate).toBeTruthy();
-    expect(rundownMutation.edit(rundown, { id: 'event', linkStart: true }).didInvalidate).toBeTruthy();
-    expect(rundownMutation.edit(rundown, { id: 'event', linkStart: false }).didInvalidate).toBeTruthy();
   });
 });
 
