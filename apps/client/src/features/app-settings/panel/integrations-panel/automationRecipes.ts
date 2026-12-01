@@ -196,6 +196,32 @@ export const recipeGroups: RecipeGroup[] = [
     ],
   },
   {
+    software: 'grandMA3',
+    recipes: [
+      recipe({
+        title: 'grandMA3: go to the matching cue',
+        description:
+          'Goes to the cue numbered like the event cue, or a custom field, on a grandMA3 executor. Events where it is empty are skipped.',
+        trigger: TimerLifeCycle.onStart,
+        warning:
+          'Set Receive Command to Yes on the grandMA3 OSC line, with the same port. ' +
+          'If that line has a prefix, this recipe will not match it.',
+        fields: [
+          host,
+          port('8000'),
+          text('executor', 'Executor', '201'),
+          eventField('cue', 'Cue number from', ['cue']),
+        ],
+        build: ({ executor, cue, ...target }) => ({
+          filterRule: 'all',
+          filters: [{ field: cue, operator: 'not_equals', value: '' }],
+          // quoted, so grandMA3 receives the command as one string
+          outputs: [osc(target, '/cmd', `"Goto Cue {{${cue}}} Executor ${executor}"`)],
+        }),
+      }),
+    ],
+  },
+  {
     software: 'Companion',
     recipes: [
       recipe({
