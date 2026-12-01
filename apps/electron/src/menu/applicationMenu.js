@@ -6,7 +6,6 @@ const {
   linkToDiscord,
   isProduction,
   isMac,
-  releaseTag,
   projectsPath,
   corruptProjectsPath,
   crashLogPath,
@@ -110,32 +109,31 @@ function makeFileMenu(askToQuit, serverUrl, redirectWindow, showDialog, download
     label: 'File',
     submenu: [
       {
-        label: 'New project...',
+        label: 'New Project…',
+        accelerator: 'CmdOrCtrl+N',
         click: () => redirectWindow('/editor?settings=project__create'),
       },
       {
-        label: 'Load...',
+        label: 'Open Project…',
+        accelerator: 'CmdOrCtrl+O',
         click: () => showDialog('welcome'),
       },
       {
-        label: 'Quick start...',
-        click: () => redirectWindow('/editor?settings=project__create'),
-      },
-      {
-        label: 'Edit project data...',
-        click: () => redirectWindow('/editor?settings=settings__data'),
-      },
-      {
-        label: 'Manage projects',
+        label: 'Manage Projects…',
         click: () => redirectWindow('/editor?settings=project__list'),
       },
+      { type: 'separator' },
       {
-        label: 'Download project',
+        label: 'Edit Project Data…',
+        click: () => redirectWindow('/editor?settings=project__data'),
+      },
+      {
+        label: 'Export Project…',
         click: downloadProject,
       },
       { type: 'separator' },
       {
-        label: 'Open directory',
+        label: 'Open Data Folder',
         submenu: [
           makeItemOpenInDesktop('Projects', projectsPath),
           makeItemOpenInDesktop('Corrupted projects', corruptProjectsPath),
@@ -145,7 +143,7 @@ function makeFileMenu(askToQuit, serverUrl, redirectWindow, showDialog, download
         ],
       },
       { type: 'separator' },
-      isMac ? { role: 'close' } : { label: 'Quit', click: askToQuit, accelerator: 'Alt+F4' },
+      isMac ? { role: 'close', label: 'Close Window' } : { label: 'Quit', click: askToQuit, accelerator: 'Alt+F4' },
     ],
   };
 }
@@ -197,119 +195,115 @@ function makeSettingsMenu(redirectWindow) {
       {
         label: 'Open Settings',
         accelerator: 'CommandOrControl+,',
-        click: () => redirectWindow('/editor?settings=settings'),
-      },
-      {
-        label: 'App Settings',
-        submenu: [
-          {
-            label: 'Project data',
-            click: () => redirectWindow('/editor?settings=settings__data'),
-          },
-          {
-            label: 'General settings',
-            click: () => redirectWindow('/editor?settings=settings__general'),
-          },
-          {
-            label: 'View settings',
-            click: () => redirectWindow('/editor?settings=settings__view'),
-          },
-          {
-            label: 'Custom views',
-            click: () => redirectWindow('/editor?settings=settings__custom-views'),
-          },
-          {
-            label: 'MCP Server',
-            click: () => redirectWindow('/editor?settings=settings__mcp'),
-          },
-          {
-            label: 'Server port',
-            click: () => redirectWindow('/editor?settings=settings__port'),
-          },
-        ],
+        click: () => redirectWindow('/editor?settings=project'),
       },
       {
         label: 'Project',
         submenu: [
           {
-            label: 'Create...',
-            click: () => redirectWindow('/editor?settings=project__create'),
+            label: 'Project data',
+            click: () => redirectWindow('/editor?settings=project__data'),
           },
           {
-            label: 'Manage projects',
+            label: 'Projects',
             click: () => redirectWindow('/editor?settings=project__list'),
           },
         ],
       },
       {
-        label: 'Project settings',
+        label: 'Rundown',
         submenu: [
           {
-            label: 'Rundown defaults',
-            click: () => redirectWindow('/editor?settings=manage__defaults'),
-          },
-          {
-            label: 'Custom fields',
-            click: () => redirectWindow('/editor?settings=manage__custom'),
-          },
-          {
-            label: 'Manage rundowns',
-            click: () => redirectWindow('/editor?settings=manage__rundowns'),
+            label: 'Rundowns',
+            click: () => redirectWindow('/editor?settings=rundown__rundowns'),
           },
           {
             label: 'Import spreadsheet',
-            click: () => redirectWindow('/editor?settings=manage__sheets'),
+            click: () => redirectWindow('/editor?settings=rundown__sheets'),
           },
           {
-            label: 'Sync with Google Sheet',
-            click: () => redirectWindow('/editor?settings=manage__sheets'),
+            label: 'Custom fields',
+            click: () => redirectWindow('/editor?settings=rundown__custom'),
+          },
+          {
+            label: 'Rundown defaults',
+            click: () => redirectWindow('/editor?settings=rundown__defaults'),
+          },
+          {
+            label: 'Aux timers',
+            click: () => redirectWindow('/editor?settings=rundown__aux-timers'),
+          },
+          {
+            label: 'Runtime report',
+            click: () => redirectWindow('/editor?settings=rundown__report'),
           },
         ],
       },
       {
-        label: 'Automation',
+        label: 'Views',
         submenu: [
           {
-            label: 'Automation settings',
-            click: () => redirectWindow('/editor?settings=automation__settings'),
+            label: 'View settings',
+            click: () => redirectWindow('/editor?settings=views__view'),
           },
           {
-            label: 'Manage automations',
-            click: () => redirectWindow('/editor?settings=automation__automations'),
+            label: 'Custom views',
+            click: () => redirectWindow('/editor?settings=views__custom-views'),
           },
           {
-            label: 'Manage triggers',
-            click: () => redirectWindow('/editor?settings=automation__triggers'),
+            label: 'Teleprompter',
+            click: () => redirectWindow('/editor?settings=views__teleprompter'),
           },
         ],
       },
       {
-        label: 'Sharing and reporting',
+        label: 'Sharing and access',
         submenu: [
           {
             label: 'URL presets',
             click: () => redirectWindow('/editor?settings=sharing__presets'),
           },
           {
-            label: 'Share link',
+            label: 'Share',
             click: () => redirectWindow('/editor?settings=sharing__link'),
           },
           {
-            label: 'Runtime report',
-            click: () => redirectWindow('/editor?settings=sharing__report'),
+            label: 'Access',
+            click: () => redirectWindow('/editor?settings=sharing__access'),
           },
         ],
       },
       {
-        label: 'Network',
+        label: 'Integrations',
         submenu: [
           {
-            label: 'Event log',
-            click: () => redirectWindow('/editor?settings=network__log'),
+            label: 'Automations',
+            click: () => redirectWindow('/editor?settings=integrations__automations'),
           },
           {
-            label: 'Manage clients',
-            click: () => redirectWindow('/editor?settings=network__clients'),
+            label: 'MCP server',
+            click: () => redirectWindow('/editor?settings=integrations__mcp'),
+          },
+        ],
+      },
+      {
+        label: 'Server',
+        submenu: [
+          {
+            label: 'Clients',
+            click: () => redirectWindow('/editor?settings=server__clients'),
+          },
+          {
+            label: 'Event log',
+            click: () => redirectWindow('/editor?settings=server__log'),
+          },
+          {
+            label: 'Server port',
+            click: () => redirectWindow('/editor?settings=server'),
+          },
+          {
+            label: 'Shutdown',
+            click: () => redirectWindow('/editor?settings=server__shutdown'),
           },
         ],
       },
@@ -330,18 +324,18 @@ function makeHelpMenu(redirectWindow, download, availableUpdate, checkForUpdates
     role: 'help',
     submenu: [
       {
-        label: `Ontime ${releaseTag}`,
+        label: 'About Ontime',
         click: () => redirectWindow('/editor?settings=about'),
       },
       availableUpdate
         ? { label: `Download Ontime ${availableUpdate.version}`, click: () => download(availableUpdate.url) }
-        : { label: 'Check for updates', click: checkForUpdates },
+        : { label: 'Check for Updates', click: checkForUpdates },
       {
         type: 'separator',
       },
-      makeItemOpenInBrowser('See on github', linkToGitHub),
-      makeItemOpenInBrowser('Online documentation', linkToDocs),
-      makeItemOpenInBrowser('Join us on Discord', linkToDiscord),
+      makeItemOpenInBrowser('Documentation', linkToDocs),
+      makeItemOpenInBrowser('Community', linkToDiscord),
+      makeItemOpenInBrowser('View on GitHub', linkToGitHub),
     ],
   };
 }

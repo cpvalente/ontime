@@ -48,7 +48,8 @@ export type {
 export type { ProjectData, ProjectStartup } from './definitions/core/ProjectData.type.js';
 
 // ---> Settings
-export type { Settings } from './definitions/core/Settings.type.js';
+export type { RundownDefaults, Settings, SettingsPatch } from './definitions/core/Settings.type.js';
+export type { PhaseThreshold, PhaseThresholds } from './definitions/core/PhaseThresholds.type.js';
 
 // ---> Views
 export type { ViewSettings } from './definitions/core/Views.type.js';
@@ -72,7 +73,11 @@ export type {
   CustomFields,
   CustomField,
   CustomFieldKey,
+  CustomFieldOption,
+  CustomFieldPatch,
+  CustomFieldType,
   EntryCustomFields,
+  NewCustomField,
 } from './definitions/core/CustomFields.type.js';
 
 // SERVER RESPONSES
@@ -126,7 +131,6 @@ export type { TimerMessage, MessageState, SecondarySource } from './definitions/
 
 export type { RundownState } from './definitions/runtime/RundownState.type.js';
 export type { Offset } from './definitions/runtime/Offset.type.js';
-export { OffsetMode } from './definitions/runtime/Offset.type.js';
 export type { RuntimeStore } from './definitions/runtime/RuntimeStore.type.js';
 export { defaultTeleprompterSpeed, runtimeStorePlaceholder } from './definitions/runtime/RuntimeStore.js';
 export type {
@@ -143,7 +147,7 @@ export { type TimerState, TimerPhase } from './definitions/runtime/TimerState.ty
 export { type SimpleTimerState, SimplePlayback, SimpleDirection } from './definitions/runtime/AuxTimer.type.js';
 
 // CLIENT
-export type { Client, ClientList, ClientType } from './definitions/Clients.type.js';
+export { type Client, type ClientList, type ClientType, Access, type AccessScope } from './definitions/Clients.type.js';
 
 // TYPE UTILITIES
 export {

@@ -27,18 +27,17 @@ export default function ProtectedEditor() {
 
   // listen to shutdown request from electron process
   useEffect(() => {
-    if (window.process?.type === 'renderer') {
-      window.ipcRenderer.on('user-request-shutdown', () => {
-        setLocation('shutdown');
-      });
-    }
+    if (window.process?.type !== 'renderer') return;
+    const onShutdown = () => setLocation('server__shutdown');
+    window.ipcRenderer.on('user-request-shutdown', onShutdown);
+    return () => window.ipcRenderer.removeListener('user-request-shutdown', onShutdown);
   }, [setLocation]);
 
   const toggleSettings = useCallback(() => {
     if (isSettingsOpen) {
       close();
     } else {
-      setLocation('settings');
+      setLocation('project');
     }
   }, [close, isSettingsOpen, setLocation]);
 

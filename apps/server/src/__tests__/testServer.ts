@@ -1,14 +1,35 @@
-import { MessageTag } from 'ontime-types';
+import { mkdtemp } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+
+import { type DatabaseModel, MessageTag } from 'ontime-types';
+
+import { type FixtureProjectName, fixtureProjects } from './fixtures/projects/index.js';
+
+interface TestServerOptions {
+  /** data folder for this server, the test file's data folder by default */
+  dataDir?: string;
+}
 
 /**
  * Starts a real Ontime server in-process, on a free port, against the test file's data folder
  * Every call loads a fresh module graph, so starting again after stop() behaves like an app restart
+ * Servers with different data folders can run side by side, each with its own module graph
+ * Routes loaded on first request (/data/excel, /data/sheets, /mcp) join the graph of the latest start
  */
-export async function startTestServer() {
+export async function startTestServer({ dataDir }: TestServerOptions = {}) {
   process.env.PORT = '0';
+  const fileDataDir = process.env.ONTIME_DATA;
+  // the data folder is resolved once, when the setup module loads
+  if (dataDir) process.env.ONTIME_DATA = dataDir;
   vi.resetModules();
 
-  const server = await import('../server.js');
+  let server: typeof import('../server.js');
+  try {
+    server = await import('../server.js');
+  } finally {
+    if (fileDataDir === undefined) delete process.env.ONTIME_DATA;
+    else process.env.ONTIME_DATA = fileDataDir;
+  }
   await server.initAssets();
   const { serverPort } = await server.startServer();
   const baseUrl = `http://localhost:${serverPort}`;
@@ -32,6 +53,29 @@ export async function startTestServer() {
 }
 
 export type TestServer = Awaited<ReturnType<typeof startTestServer>>;
+
+/** creates an empty data folder for another server, next to the test file's and removed with it */
+export function createDataDir(): Promise<string> {
+  return mkdtemp(join(dirname(process.env.ONTIME_DATA!), 'data-'));
+}
+
+/**
+ * Uploads a project file and loads it, as importing a project file in the app does
+ * A file with the name of an existing project replaces it
+ */
+export async function uploadProject(server: TestServer, project: DatabaseModel, fileName: string): Promise<void> {
+  const body = new FormData();
+  body.append('project', new Blob([JSON.stringify(project)], { type: 'application/json' }), `${fileName}.json`);
+  const response = await server.request('/data/db/upload', { method: 'POST', body });
+  if (response.status !== 201) {
+    throw new Error(`Project ${fileName} did not load: ${response.status} ${await response.text()}`);
+  }
+}
+
+/** loads a project from fixtures/projects, by default into a file of the same name */
+export function loadFixtureProject(server: TestServer, name: FixtureProjectName, fileName: string = name) {
+  return uploadProject(server, fixtureProjects[name], fileName);
+}
 
 /**
  * Connects an editor, and resolves with the welcome dialog the server greets it with

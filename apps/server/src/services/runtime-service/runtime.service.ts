@@ -1,10 +1,10 @@
 import { deepEqual } from 'fast-equals';
 import {
+  Duration,
   EndAction,
   EntryId,
   Instant,
   LogOrigin,
-  OffsetMode,
   OntimeEvent,
   Playback,
   RefetchKey,
@@ -26,6 +26,7 @@ import {
   getRundownMetadata,
 } from '../../api-data/rundown/rundown.dao.js';
 import { cloneEntryData, isLoadedPlayable } from '../../api-data/rundown/rundown.utils.js';
+import { getSettings } from '../../api-data/settings/settings.dao.js';
 import * as timeCore from '../../lib/time-core/timeCore.js';
 import { timerConfig } from '../../setup/config.js';
 import { eventStore } from '../../stores/EventStore.js';
@@ -70,9 +71,24 @@ class RuntimeService {
     RuntimeService.previousState = {} as RuntimeState;
   }
 
+  /** Measures the offset from now, the schedule after the running event moves with it */
   @broadcastResult
-  setOffsetMode(mode: OffsetMode) {
-    runtimeState.setOffsetMode(mode);
+  public resetOffset(): boolean {
+    const didReset = runtimeState.resetOffset();
+    if (didReset) {
+      logger.info(LogOrigin.Playback, 'Offset reset');
+    }
+    return didReset;
+  }
+
+  /** Measures the offset from the plan again */
+  @broadcastResult
+  public clearOffsetReset(): boolean {
+    const didClear = runtimeState.clearOffsetReset();
+    if (didClear) {
+      logger.info(LogOrigin.Playback, 'Offset back to plan');
+    }
+    return didClear;
   }
 
   /**
@@ -153,17 +169,20 @@ class RuntimeService {
       }
     }
 
+    // a roll transition above may have loaded another event, the ticks carry the state after it
+    const tickState = runtimeState.getState();
+
     // 4. find if we need to update the timer
     const shouldUpdateTimer = isNewSecond(this.lastIntegrationTimerValue, newState.timer.current);
     if (shouldUpdateTimer) {
-      emitLifecycle({ cycle: TimerLifeCycle.onUpdate, state: newState });
+      emitLifecycle({ cycle: TimerLifeCycle.onUpdate, state: tickState });
       this.lastIntegrationTimerValue = newState.timer.current ?? -1;
     }
 
     // 5. find if we need to update the clock
     const shouldUpdateClock = getShouldClockUpdate(this.lastIntegrationClockUpdate, newState.clock);
     if (shouldUpdateClock) {
-      emitLifecycle({ cycle: TimerLifeCycle.onClock, state: newState });
+      emitLifecycle({ cycle: TimerLifeCycle.onClock, state: tickState });
       this.lastIntegrationClockUpdate = newState.clock;
     }
   }
@@ -174,6 +193,7 @@ class RuntimeService {
 
     // the project loads before the runtime, nothing is loaded yet so we only catch up with the rundown data
     runtimeState.updateRundownData(getRundownMetadata());
+    runtimeState.setPhaseThresholds(getSettings().phaseThresholds);
     this.stopListening = onChange((change) => this.handleChange(change));
 
     if (resumable) {
@@ -197,12 +217,21 @@ class RuntimeService {
    * Reconciles with changes to the loaded rundown, a rundown change without an id affects every rundown
    */
   private handleChange({ target, rundownId }: Change) {
+    if (target === RefetchKey.All || target === RefetchKey.Settings) {
+      this.applyPhaseThresholds();
+    }
+
     const isLoadedRundownChange =
       target === RefetchKey.All ||
       (target === RefetchKey.Rundown && (rundownId === undefined || rundownId === getCurrentRundownId()));
     if (isLoadedRundownChange) {
       this.notifyOfChangedEvents();
     }
+  }
+
+  @broadcastResult
+  private applyPhaseThresholds() {
+    runtimeState.setPhaseThresholds(getSettings().phaseThresholds);
   }
 
   /**
@@ -640,8 +669,6 @@ class RuntimeService {
       return;
     }
 
-    runtimeState.setOffsetMode(restorePoint.offsetMode);
-
     const { selectedEventId, playback } = restorePoint;
     if (playback === Playback.Roll) {
       this.handleRoll();
@@ -698,9 +725,10 @@ type LifecycleEvent = {
  * Reports a playback cycle to reports and automations
  * Delivery waits for the current call to finish, so the runtime has committed and broadcast its state,
  * events are delivered once, in the order they were emitted
- * Automations still read the store when the event is delivered, rather than the state it carries
+ * Automations read the runtime keys as they were at emit, other store keys (eg: message) as they are at delivery
  */
 function emitLifecycle({ cycle, state, unloaded }: LifecycleEvent) {
+  const carried = toCarriedStore(state);
   process.nextTick(() => {
     // a failing consumer must not break playback
     try {
@@ -710,11 +738,25 @@ function emitLifecycle({ cycle, state, unloaded }: LifecycleEvent) {
       if (cycle === TimerLifeCycle.onStart) {
         triggerReportEntry(TimerLifeCycle.onStart, state);
       }
-      triggerAutomations(cycle);
+      triggerAutomations(cycle, carried);
     } catch (error) {
       logger.error(LogOrigin.Playback, 'Lifecycle delivery failed', { cycle, error: getErrorMessage(error) });
     }
   });
+}
+
+/** the store keys the runtime owns, taken from a state snapshot (getState copies) */
+function toCarriedStore(state: Readonly<RuntimeState>): Partial<RuntimeStore> {
+  return {
+    clock: state.clock,
+    timer: state.timer,
+    rundown: state.rundown,
+    offset: state.offset,
+    eventNow: state.eventNow,
+    eventNext: state.eventNext,
+    eventFlag: state.eventFlag,
+    groupNow: state.groupNow,
+  };
 }
 
 /** identifies an event as users know it, by cue and title, with the id only when both are empty */
@@ -754,8 +796,9 @@ function broadcastResult(_target: any, _propertyKey: string, descriptor: Propert
     // for the very fist run there will be nothing in the previousState so we force an update
     const justStarted = !RuntimeService.previousState?.timer;
 
-    // offset mode has been changed
-    const offsetModeChanged = RuntimeService.previousState?.offset?.mode !== state.offset.mode;
+    // the offset was reset or went back to plan
+    const offsetBaselineChanged = RuntimeService.previousState._offsetBaseline !== state._offsetBaseline;
+    RuntimeService.previousState._offsetBaseline = state._offsetBaseline;
 
     // if playback changes most things should update
     const hasChangedPlayback = RuntimeService.previousState.timer?.playback !== state.timer.playback;
@@ -764,7 +807,7 @@ function broadcastResult(_target: any, _propertyKey: string, descriptor: Propert
 
     // combine all big changes
     const hasImmediateChanges =
-      entryChanged || justStarted || hasChangedPlayback || offsetModeChanged || addedTimeChanged;
+      entryChanged || justStarted || hasChangedPlayback || offsetBaselineChanged || addedTimeChanged;
 
     /**
      * if any values have changed.
@@ -835,14 +878,14 @@ function broadcastResult(_target: any, _propertyKey: string, descriptor: Propert
           rundownId: getCurrentRundownId(),
           playback: state.timer.playback,
           selectedEventId: state.eventNow?.id ?? null,
-          startedAt: state.timer.startedAt,
-          addedTime: state.timer.addedTime,
+          startedAt: state._timer.startedAt,
           pausedAt: state._timer.pausedAt,
           pausedDuration: state._timer.pausedDuration,
-          firstStart: state.rundown.actualStart,
+          addedTime: state.timer.addedTime as Duration,
           startEpoch: state._startEpoch,
-          currentDay: state.rundown.currentDay,
-          offsetMode: state.offset.mode,
+          startDayOffset: state._startDayOffset,
+          offsetBaseline: state._offsetBaseline,
+          groupStartedAt: state._groupStartedAt,
         })
         .catch((_e) => {
           //we don't do anything with the error here

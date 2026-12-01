@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import useAppVersion from '../../common/hooks-query/useAppVersion';
-import { isDocker } from '../../externals';
+import { capabilities } from '../../externals';
 
 type SettingsOptionBase = {
   id: string;
@@ -13,131 +13,201 @@ export type SettingsOption =
   | (SettingsOptionBase & { secondary: Readonly<SettingsOption[]>; keywords?: never })
   | (SettingsOptionBase & { secondary?: never; keywords: Readonly<string[]> });
 
-const staticOptions = [
-  {
-    id: 'settings',
-    label: 'Settings',
-    secondary: [
-      { id: 'settings__data', label: 'Project data', keywords: ['title', 'description', 'logo', 'url', 'info'] },
-      {
-        id: 'settings__general',
-        label: 'General settings',
-        keywords: ['pin', 'password', 'lock', 'language', 'time format', 'timezone'],
-      },
-      { id: 'settings__aux-timers', label: 'Aux timers', keywords: ['aux', 'auxiliary'] },
-      {
-        id: 'settings__view',
-        label: 'View settings',
-        keywords: ['css', 'style', 'theme', 'translation', 'freeze', 'overtime'],
-      },
-      { id: 'settings__teleprompter', label: 'Teleprompter', keywords: ['prompter', 'script', 'autocue'] },
-      { id: 'settings__custom-views', label: 'Custom views', keywords: ['html', 'upload', 'external', 'embed'] },
-      { id: 'settings__mcp', label: 'MCP Server', keywords: ['ai', 'agent', 'model'] },
-      ...(isDocker ? [] : [{ id: 'settings__port', label: 'Server port', keywords: ['http', 'network', 'address'] }]),
-    ],
-  },
+export const staticOptions = [
   {
     id: 'project',
     label: 'Project',
     secondary: [
-      { id: 'project__create', label: 'Create...', keywords: ['new project', 'quick start', 'wizard'] },
+      {
+        id: 'project__data',
+        label: 'Project data',
+        keywords: ['title', 'description', 'logo', 'url', 'info', 'name', 'show name', 'rename show'],
+      },
       {
         id: 'project__list',
-        label: 'Manage projects',
-        keywords: ['load', 'open', 'rename', 'duplicate', 'delete', 'download', 'import', 'backup', 'merge'],
+        label: 'Projects',
+        keywords: [
+          'manage projects',
+          'load',
+          'open',
+          'rename',
+          'duplicate',
+          'delete',
+          'download',
+          'import',
+          'backup',
+          'merge',
+          'new project',
+          'quick start',
+        ],
       },
     ],
   },
   {
-    id: 'manage',
-    label: 'Project settings',
+    id: 'rundown',
+    label: 'Rundown',
     secondary: [
       {
-        id: 'manage__defaults',
-        label: 'Rundown defaults',
-        keywords: ['duration', 'warning', 'danger', 'defaults'],
+        id: 'rundown__rundowns',
+        label: 'Rundowns',
+        keywords: ['manage rundowns', 'new rundown', 'rename', 'duplicate', 'delete', 'switch', 'load', 'export'],
       },
       {
-        id: 'manage__custom',
-        label: 'Custom fields',
-        keywords: ['metadata', 'columns', 'extra data', 'image field'],
-      },
-      {
-        id: 'manage__rundowns',
-        label: 'Manage rundowns',
-        keywords: ['rundown', 'xlsx', 'excel', 'load', 'export'],
-      },
-      {
-        id: 'manage__sheets',
+        id: 'rundown__sheets',
         label: 'Import spreadsheet',
-        keywords: ['google sheet', 'sync', 'spreadsheet', 'xlsx', 'excel', 'csv', 'export'],
+        keywords: ['import', 'google sheet', 'sync', 'spreadsheet', 'xlsx', 'excel', 'csv'],
+      },
+      {
+        id: 'rundown__custom',
+        label: 'Custom fields',
+        keywords: ['metadata', 'column', 'cuesheet', 'extra data', 'image', 'option', 'dropdown', 'key', 'reorder'],
+      },
+      {
+        id: 'rundown__defaults',
+        label: 'Rundown defaults',
+        keywords: [
+          'defaults',
+          'new event',
+          'duration',
+          'timer type',
+          'end action',
+          'link',
+          'colour',
+          'color',
+          'warning time',
+          'danger time',
+        ],
+      },
+      { id: 'rundown__aux-timers', label: 'Aux timers', keywords: ['aux', 'auxiliary', 'timer', 'name', 'rename'] },
+      {
+        id: 'rundown__report',
+        label: 'Runtime report',
+        keywords: ['actual times', 'csv', 'export', 'history'],
       },
     ],
   },
   {
-    id: 'automation',
-    label: 'Automation',
+    id: 'views',
+    label: 'Views',
     secondary: [
       {
-        id: 'automation__settings',
-        label: 'Automation settings',
-        keywords: ['osc input', 'port', 'enable', 'remote control'],
+        id: 'views__view',
+        label: 'View settings',
+        keywords: [
+          'language',
+          'translation',
+          'custom translation',
+          'time format',
+          '12 hour',
+          '24 hour',
+          'css',
+          'style',
+          'stylesheet',
+          'theme',
+        ],
       },
+      { id: 'views__custom-views', label: 'Custom views', keywords: ['html', 'upload', 'external', 'embed'] },
       {
-        id: 'automation__automations',
-        label: 'Manage automations',
-        keywords: ['osc', 'http', 'webhook', 'integration', 'api', 'output', 'action'],
-      },
-      {
-        id: 'automation__triggers',
-        label: 'Manage triggers',
-        keywords: ['lifecycle', 'on load', 'on start', 'on finish', 'on update'],
+        id: 'views__teleprompter',
+        label: 'Teleprompter',
+        keywords: ['prompter', 'script', 'autocue', 'line length', 'heading'],
       },
     ],
   },
   {
     id: 'sharing',
-    label: 'Sharing and reporting',
+    label: 'Sharing and access',
     secondary: [
-      { id: 'sharing__presets', label: 'URL Presets', keywords: ['alias', 'link', 'url', 'shortcut'] },
+      { id: 'sharing__presets', label: 'URL presets', keywords: ['alias', 'link', 'url', 'shortcut'] },
       {
         id: 'sharing__link',
-        label: 'Share link',
-        keywords: ['qr code', 'guest', 'cuesheet link', 'permissions', 'read only'],
+        label: 'Share',
+        keywords: ['share link', 'qr code', 'guest', 'cuesheet link', 'permissions', 'read only', 'ip'],
       },
-      { id: 'sharing__report', label: 'Runtime report', keywords: ['actual times', 'csv', 'export', 'history'] },
+      {
+        id: 'sharing__access',
+        label: 'Access',
+        keywords: ['pin', 'editor pin', 'operator pin', 'password', 'security', 'lock'],
+      },
     ],
   },
   {
-    id: 'network',
-    label: 'Network',
+    id: 'integrations',
+    label: 'Integrations',
     secondary: [
       {
-        id: 'network__log',
-        label: 'Event log',
-        keywords: ['debug', 'errors', 'console', 'export log'],
+        id: 'integrations__automations',
+        label: 'Automations',
+        keywords: [
+          'manage automations',
+          'automation settings',
+          'global triggers',
+          'osc input',
+          'osc',
+          'port',
+          'enable',
+          'remote control',
+          'api',
+          'http',
+          'webhook',
+          'output',
+          'action',
+          'companion',
+          'stream deck',
+          'lighting',
+          'qlab',
+          'triggers',
+          'lifecycle',
+          'on load',
+          'on start',
+          'on finish',
+          'on update',
+        ],
       },
       {
-        id: 'network__clients',
-        label: 'Manage clients',
-        keywords: ['redirect', 'identify', 'rename client', 'connected'],
+        id: 'integrations__mcp',
+        label: 'MCP server',
+        keywords: ['ai', 'agent', 'model', 'llm'],
       },
+    ],
+  },
+  {
+    id: 'server',
+    label: 'Server',
+    secondary: [
+      {
+        id: 'server__clients',
+        label: 'Clients',
+        keywords: [
+          'manage clients',
+          'redirect',
+          'identify',
+          'rename client',
+          'connected',
+          'screen',
+          'device',
+          ...(capabilities.canChangePort ? ['server port', 'network', 'address'] : []),
+        ],
+      },
+      {
+        id: 'server__log',
+        label: 'Event log',
+        keywords: ['debug', 'errors', 'console', 'export log', 'log'],
+      },
+      { id: 'server__shutdown', label: 'Shutdown', keywords: ['quit', 'exit', 'stop', 'close ontime'] },
     ],
   },
   {
     id: 'about',
     label: 'About',
-    keywords: ['version', 'update', 'licence', 'license', 'credits'],
-  },
-  {
-    id: 'shutdown',
-    label: 'Shutdown',
-    keywords: ['quit', 'exit', 'close ontime'],
+    keywords: ['version', 'update', 'licence', 'license', 'docs', 'help', 'support', 'discord', 'github'],
   },
 ] as const;
 
 // a child of navigation or a child of secondary navigation
+// project__create is not listed: it opens the quick start from the New button and the welcome modal
 export type SettingsOptionId =
+  | 'project__create'
   | (typeof staticOptions)[number]['id']
   | Extract<(typeof staticOptions)[number], { secondary: object }>['secondary'][number]['id'];
 

@@ -3,7 +3,6 @@ import { useMemo } from 'react';
 
 import { FitText } from '../../common/components/fit-text/FitText';
 import MultiPartProgressBar from '../../common/components/multi-part-progress-bar/MultiPartProgressBar';
-import EmptyPage from '../../common/components/state/EmptyPage';
 import TitleCard from '../../common/components/title-card/TitleCard';
 import ViewLogo from '../../common/components/view-logo/ViewLogo';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
@@ -14,10 +13,10 @@ import { useAutoTickingClock } from '../../common/stores/clockStore';
 import { cx } from '../../common/utils/styleUtils';
 import { formatTime, getDefaultFormat } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
+import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
 import { getFormattedTimer, getTimerByType } from '../common/viewUtils';
-import { getTimerColour } from '../utils/presentation.utils';
 import { getTimerOptions, useTimerOptions } from './timer.options';
 import {
   getCardData,
@@ -29,16 +28,16 @@ import {
   getShowMessage,
   getShowModifiers,
   getShowProgressBar,
+  getTimerSpots,
   getTotalTime,
 } from './timer.utils';
 import { TimerData, useTimerData } from './useTimerData';
-import { useTimerSound } from './useTimerSound';
 
 import './Timer.scss';
+import { useTimerSound } from './useTimerSound';
 
 export default function TimerLoader() {
   const { data, status } = useTimerData();
-  const { getLocalizedString } = useTranslation();
 
   useWindowTitle('Timer');
 
@@ -47,13 +46,13 @@ export default function TimerLoader() {
   }
 
   if (status === 'error') {
-    return <EmptyPage variant='error' text={getLocalizedString('common.data_error')} />;
+    return <ViewLoadError />;
   }
 
   return <Timer {...data} />;
 }
 
-function Timer({ customFields, projectData, isMirrored, settings, viewSettings, entries }: TimerData) {
+function Timer({ customFields, projectData, isMirrored, settings, entries }: TimerData) {
   const { eventNext, eventNow, message, time, timerTypeNow, countToEndNow, auxTimer } = useTimerSocket();
   const clock = useAutoTickingClock();
   const {
@@ -129,12 +128,18 @@ function Timer({ customFields, projectData, isMirrored, settings, viewSettings, 
     hideSecondary,
   );
 
+  const spots = getTimerSpots(
+    display,
+    secondaryContent,
+    message.timer.swap && !showEndMessage,
+    message.timer.secondarySource === 'secondary',
+  );
+
   // gather presentation styles
-  const timerSettingsColour = getTimerColour(viewSettings, undefined, showWarning, showDanger);
-  const timerFontSize = getEstimatedFontSize(display, secondaryContent);
+  // fitted text is capped at the size the timer would have in its place
+  const timerFontSize = getEstimatedFontSize(spots.fitMain ? display : spots.main, spots.secondary);
   const subduePaused = !isPlaying && viewTimerType !== TimerType.Clock;
   const userStyles = {
-    '--timer-settings-color': timerSettingsColour,
     ...(keyColour && { '--timer-bg': keyColour }),
     ...(timerColour && { '--timer-colour': timerColour }),
     ...(font && { '--timer-font': font }),
@@ -168,24 +173,40 @@ function Timer({ customFields, projectData, isMirrored, settings, viewSettings, 
 
       {showClock && <TimerAutoTickingClock clockFormat={timeformat} />}
 
-      <div className={cx(['timer-container', message.timer.blink && !showOverlay && 'blink'])}>
+      <div
+        className={cx([
+          'timer-container',
+          spots.fitMain && 'timer-container--fit',
+          message.timer.blink && !showOverlay && 'blink',
+        ])}
+      >
         {showEndMessage ? (
           <FitText mode='multi' min={64} max={256} className='end-message'>
             {freezeMessage}
           </FitText>
+        ) : spots.fitMain ? (
+          <FitText mode='multi' min={16} max={512} maxRatio={timerFontSize / 100} className='timer timer--fit'>
+            <span className='timer__text'>{spots.main}</span>
+          </FitText>
         ) : (
           <div
-            className={cx(['timer', subduePaused && 'timer--paused', showFinished && 'timer--finished'])}
+            className={cx([
+              'timer',
+              !spots.isSwapped && subduePaused && 'timer--paused',
+              !spots.isSwapped && showFinished && 'timer--finished',
+            ])}
             style={{ fontSize: `${timerFontSize}vw` }}
-            data-type={viewTimerType}
-            data-phase={showWarning || showDanger ? time.phase : undefined}
+            data-type={spots.isSwapped ? undefined : viewTimerType}
+            data-phase={!spots.isSwapped && (showWarning || showDanger) ? time.phase : undefined}
           >
-            {display}
+            {spots.main}
           </div>
         )}
-        <div className={cx(['secondary', !secondaryContent && 'secondary--hidden'])}>
-          <FitText mode='multi' min={64} max={256}>
-            {secondaryContent}
+        <div
+          className={cx(['secondary', !spots.secondary && 'secondary--hidden', spots.fitMain && 'secondary--compact'])}
+        >
+          <FitText mode='multi' min={16} max={256}>
+            {spots.secondary}
           </FitText>
         </div>
       </div>
@@ -196,11 +217,8 @@ function Timer({ customFields, projectData, isMirrored, settings, viewSettings, 
           now={time.current}
           complete={totalTime}
           eventId={eventNow?.id}
-          normalColor={viewSettings.normalColor}
-          warning={eventNow?.timeWarning}
-          warningColor={viewSettings.warningColor}
-          danger={eventNow?.timeDanger}
-          dangerColor={viewSettings.dangerColor}
+          warning={time.timeWarning}
+          danger={time.timeDanger}
           hideOvertime={!showFinished}
         />
       )}

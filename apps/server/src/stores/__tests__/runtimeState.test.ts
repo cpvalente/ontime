@@ -1,7 +1,8 @@
 import {
   type Day,
+  type Duration,
   Instant,
-  OffsetMode,
+  type Maybe,
   OntimeEvent,
   PlayableEvent,
   Playback,
@@ -9,7 +10,7 @@ import {
   SupportedEntry,
   TimerPhase,
 } from 'ontime-types';
-import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE } from 'ontime-utils';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, defaultPhaseThresholds } from 'ontime-utils';
 
 import {
   makeOntimeDelay,
@@ -24,17 +25,21 @@ import { RundownMetadata } from '../../api-data/rundown/rundown.types.js';
 import {
   type RuntimeState,
   addTime,
+  clearOffsetReset,
   clearState,
   getState,
   load,
   loadGroupFlagAndEnd,
   pause,
+  resetOffset,
   resume,
   roll,
-  setOffsetMode,
+  rollNext,
+  setPhaseThresholds,
   start,
   stop,
   update,
+  updateAll,
   updateRundownData,
 } from '../runtimeState.js';
 
@@ -43,7 +48,7 @@ import {
  * outside of tests, the runtime service does this when it is told of the change
  */
 async function initTestRundown(rundown: Rundown) {
-  await initRundown(rundown, {});
+  await initRundown(rundown, []);
   vi.runAllTimers();
   updateRundownData(rundownCache.get().metadata);
 }
@@ -163,7 +168,7 @@ describe('mutation on runtimeState', () => {
         playback: Playback.Pause,
         addedTime: 0,
       });
-      expect(newState._timer.pausedAt).toEqual(newState.clock);
+      expect(newState._timer.pausedAt).toEqual(Date.now());
 
       success = pause();
       expect(success).toBe(false);
@@ -316,30 +321,407 @@ describe('mutation on runtimeState', () => {
       expect(state.timer.elapsed).toBe(10 * MILLIS_PER_MINUTE);
     });
 
-    test('an event after midnight started late gives the same expected end in both offset modes', async () => {
+    test('a count to end event counts through midnight to its end the day after', async () => {
       clearState();
-      const first = { ...mockEvent, id: 'first', timeStart: 23 * MILLIS_PER_HOUR, timeEnd: MILLIS_PER_HOUR };
-      const last = { ...mockEvent, id: 'last', timeStart: MILLIS_PER_HOUR, timeEnd: 2 * MILLIS_PER_HOUR };
-      first.duration = 2 * MILLIS_PER_HOUR;
-      last.duration = MILLIS_PER_HOUR;
-      await initTestRundown(makeRundown({ entries: { first, last }, order: ['first', 'last'] }));
+      const event = {
+        ...mockEvent,
+        id: 'count-to-end-overnight',
+        timeStart: 23 * MILLIS_PER_HOUR,
+        timeEnd: MILLIS_PER_HOUR,
+        duration: 2 * MILLIS_PER_HOUR,
+        countToEnd: true,
+      };
+      await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
       const { metadata, rundown } = rundownCache.get();
 
       vi.setSystemTime('jan 1 23:00');
-      load(first, rundown, metadata);
+      load(event, rundown, metadata);
       start();
 
-      vi.setSystemTime('jan 2 01:05');
+      vi.setSystemTime('jan 2 00:30');
       update();
-      load(last, rundown, metadata);
-      start();
-      update();
-      expect(getState().offset.absolute).toBe(5 * MILLIS_PER_MINUTE);
-      expect(getState().offset.expectedRundownEnd).toBe(2 * MILLIS_PER_HOUR + 5 * MILLIS_PER_MINUTE);
+      let state = getState();
+      expect(state.timer.current).toBe(30 * MILLIS_PER_MINUTE);
+      expect(state.offset.absolute).toBe(0);
 
-      setOffsetMode(OffsetMode.Relative);
-      expect(getState().offset.expectedRundownEnd).toBe(2 * MILLIS_PER_HOUR + 5 * MILLIS_PER_MINUTE);
-      setOffsetMode(OffsetMode.Absolute);
+      vi.setSystemTime('jan 2 01:10');
+      update();
+      state = getState();
+      expect(state.timer.current).toBe(-10 * MILLIS_PER_MINUTE);
+      expect(state.offset.absolute).toBe(10 * MILLIS_PER_MINUTE);
+    });
+
+    test('a count to end event does not finish while paused past its planned end', async () => {
+      clearState();
+      const event = {
+        ...mockEvent,
+        id: 'count-to-end-pause-past-end',
+        timeStart: 10 * MILLIS_PER_HOUR,
+        timeEnd: 10 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE,
+        duration: 30 * MILLIS_PER_MINUTE,
+        countToEnd: true,
+      };
+      await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
+      const { metadata, rundown } = rundownCache.get();
+
+      vi.setSystemTime('jan 1 10:00');
+      load(event, rundown, metadata);
+      start();
+      vi.setSystemTime('jan 1 10:25');
+      update();
+      pause();
+
+      vi.setSystemTime('jan 1 10:35');
+      const { hasTimerFinished } = update();
+      const state = getState();
+      expect(hasTimerFinished).toBe(false);
+      expect(state.timer.current).toBe(5 * MILLIS_PER_MINUTE);
+      expect(state.timer.phase).not.toBe(TimerPhase.Overtime);
+    });
+
+    test('a pause gives a count to end event time, as added time does', async () => {
+      clearState();
+      const event = {
+        ...mockEvent,
+        id: 'count-to-end-pause',
+        timeStart: 10 * MILLIS_PER_HOUR,
+        timeEnd: 10 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE,
+        duration: 30 * MILLIS_PER_MINUTE,
+        countToEnd: true,
+      };
+      await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
+      const { metadata, rundown } = rundownCache.get();
+
+      vi.setSystemTime('jan 1 10:00');
+      load(event, rundown, metadata);
+      start();
+      vi.setSystemTime('jan 1 10:10');
+      update();
+      pause();
+
+      // while paused, the countdown holds and the end moves by the time paused
+      vi.setSystemTime('jan 1 10:12');
+      update();
+      let state = getState();
+      expect(state.timer.current).toBe(20 * MILLIS_PER_MINUTE);
+      expect(state.timer.expectedFinish).toBe(10 * MILLIS_PER_HOUR + 32 * MILLIS_PER_MINUTE);
+      expect(state.offset.absolute).toBe(2 * MILLIS_PER_MINUTE);
+
+      // resuming keeps the pause as added time, nothing jumps
+      start();
+      state = getState();
+      expect(state.timer.addedTime).toBe(2 * MILLIS_PER_MINUTE);
+      expect(state.timer.current).toBe(20 * MILLIS_PER_MINUTE);
+      expect(state.timer.expectedFinish).toBe(10 * MILLIS_PER_HOUR + 32 * MILLIS_PER_MINUTE);
+      expect(state.offset.absolute).toBe(2 * MILLIS_PER_MINUTE);
+
+      vi.setSystemTime('jan 1 10:13');
+      update();
+      state = getState();
+      expect(state.timer.current).toBe(19 * MILLIS_PER_MINUTE);
+      expect(state.timer.expectedFinish).toBe(10 * MILLIS_PER_HOUR + 32 * MILLIS_PER_MINUTE);
+      expect(state.offset.absolute).toBe(2 * MILLIS_PER_MINUTE);
+    });
+
+    test('a pause longer than a day gives the event all the time paused', async () => {
+      clearState();
+      const event = {
+        ...mockEvent,
+        id: 'long-pause',
+        timeStart: 0,
+        timeEnd: MILLIS_PER_HOUR,
+        duration: MILLIS_PER_HOUR,
+      };
+      await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
+      const { metadata, rundown } = rundownCache.get();
+
+      vi.setSystemTime('jan 1 10:00');
+      load(event, rundown, metadata);
+      start();
+      vi.setSystemTime('jan 1 10:10');
+      pause();
+
+      vi.setSystemTime('jan 2 11:10');
+      update();
+      let state = getState();
+      expect(state.timer.current).toBe(50 * MILLIS_PER_MINUTE);
+
+      start();
+      state = getState();
+      expect(state.timer.addedTime).toBe(25 * MILLIS_PER_HOUR);
+      expect(state.timer.current).toBe(50 * MILLIS_PER_MINUTE);
+      expect(state.timer.elapsed).toBe(10 * MILLIS_PER_MINUTE);
+    });
+
+    test('a timer playing across a DST change counts to its planned end', async () => {
+      clearState();
+      // Europe/Copenhagen springs forward at 02:00 on 2026-03-29
+      const event = {
+        ...mockEvent,
+        id: 'dst-play',
+        timeStart: MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE,
+        timeEnd: 3 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE,
+        duration: 2 * MILLIS_PER_HOUR,
+      };
+      await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
+      const { metadata, rundown } = rundownCache.get();
+
+      vi.setSystemTime(new Date(2026, 2, 29, 1, 30));
+      load(event, rundown, metadata);
+      start();
+      vi.setSystemTime(new Date(2026, 2, 29, 3, 30));
+      update();
+
+      const state = getState();
+      expect(state.timer.current).toBe(0);
+      expect(state.timer.expectedFinish).toBe(event.timeEnd);
+      expect(state.offset.absolute).toBe(0);
+    });
+
+    test('resume keeps a paused timer paused, with the time it was paused', async () => {
+      clearState();
+      const event = { ...mockEvent, id: 'paused', timeStart: 0, timeEnd: MILLIS_PER_HOUR, duration: MILLIS_PER_HOUR };
+      await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
+      const { metadata, rundown } = rundownCache.get();
+
+      // started at 10:00, paused 10:05 to 10:07, paused again since 10:20
+      const startedAt = new Date('jan 1 10:00').getTime() as Instant;
+      vi.setSystemTime('jan 1 10:30');
+      resume(
+        {
+          rundownId: rundown.id,
+          playback: Playback.Pause,
+          selectedEventId: event.id,
+          startedAt,
+          pausedAt: new Date('jan 1 10:20').getTime() as Instant,
+          pausedDuration: (2 * MILLIS_PER_MINUTE) as Duration,
+          addedTime: (2 * MILLIS_PER_MINUTE) as Duration,
+          startEpoch: startedAt,
+          startDayOffset: 0 as Day,
+          offsetBaseline: null,
+          groupStartedAt: null,
+        },
+        event,
+        rundown,
+        metadata,
+      );
+
+      let state = getState();
+      expect(state.timer.playback).toBe(Playback.Pause);
+      expect(state.timer.elapsed).toBe(18 * MILLIS_PER_MINUTE);
+      expect(state.timer.current).toBe(42 * MILLIS_PER_MINUTE);
+
+      start();
+      state = getState();
+      expect(state.timer.addedTime).toBe(12 * MILLIS_PER_MINUTE);
+      expect(state._timer.pausedDuration).toBe(12 * MILLIS_PER_MINUTE);
+      expect(state.timer.current).toBe(42 * MILLIS_PER_MINUTE);
+      expect(state.timer.elapsed).toBe(18 * MILLIS_PER_MINUTE);
+    });
+
+    test('resume keeps the group start and the start day it was saved with', async () => {
+      clearState();
+      const group = makeOntimeGroup({ id: 'group', entries: ['in-group'] });
+      const event = {
+        ...mockEvent,
+        id: 'in-group',
+        timeStart: 10 * MILLIS_PER_HOUR,
+        timeEnd: 11 * MILLIS_PER_HOUR,
+        duration: MILLIS_PER_HOUR,
+        parent: group.id,
+      };
+      await initTestRundown(makeRundown({ entries: { [group.id]: group, [event.id]: event }, order: [group.id] }));
+      const { metadata, rundown } = rundownCache.get();
+
+      const groupStartedAt = new Date('jan 1 09:55').getTime() as Instant;
+      const startedAt = new Date('jan 1 10:05').getTime() as Instant;
+      vi.setSystemTime('jan 1 10:15');
+      resume(
+        {
+          rundownId: rundown.id,
+          playback: Playback.Play,
+          selectedEventId: event.id,
+          startedAt,
+          pausedAt: null,
+          pausedDuration: 0 as Duration,
+          addedTime: 0 as Duration,
+          startEpoch: groupStartedAt,
+          startDayOffset: 1 as Day,
+          offsetBaseline: null,
+          groupStartedAt,
+        },
+        event,
+        rundown,
+        metadata,
+      );
+
+      const state = getState();
+      expect(state.rundown.actualGroupStart).toBe(9 * MILLIS_PER_HOUR + 55 * MILLIS_PER_MINUTE);
+      expect(state._groupStartedAt).toBe(groupStartedAt);
+      // the saved start day is kept, not rebuilt from the start event
+      expect(state._startDayOffset).toBe(1);
+      expect(state.rundown.currentDay).toBe(1);
+      expect(state.timer.current).toBe(50 * MILLIS_PER_MINUTE);
+      expect(state.timer.elapsed).toBe(10 * MILLIS_PER_MINUTE);
+    });
+
+    test('the expected group and rundown end follow the time given to a loaded count to end event', async () => {
+      clearState();
+      const group = makeOntimeGroup({ id: 'group', entries: ['count-to-end-end'] });
+      const event = {
+        ...mockEvent,
+        id: 'count-to-end-end',
+        timeStart: 10 * MILLIS_PER_HOUR,
+        timeEnd: 10 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE,
+        duration: 30 * MILLIS_PER_MINUTE,
+        countToEnd: true,
+        parent: group.id,
+      };
+      await initTestRundown(makeRundown({ entries: { [group.id]: group, [event.id]: event }, order: [group.id] }));
+      const { metadata, rundown } = rundownCache.get();
+
+      vi.setSystemTime('jan 1 10:00');
+      load(event, rundown, metadata);
+      start();
+      vi.setSystemTime('jan 1 10:10');
+      update();
+      let state = getState();
+      expect(state.offset.expectedGroupEnd).toBe(10 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE);
+      expect(state.offset.expectedRundownEnd).toBe(10 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE);
+
+      addTime(5 * MILLIS_PER_MINUTE);
+      state = getState();
+      expect(state.timer.expectedFinish).toBe(10 * MILLIS_PER_HOUR + 35 * MILLIS_PER_MINUTE);
+      expect(state.offset.expectedGroupEnd).toBe(10 * MILLIS_PER_HOUR + 35 * MILLIS_PER_MINUTE);
+      expect(state.offset.expectedRundownEnd).toBe(10 * MILLIS_PER_HOUR + 35 * MILLIS_PER_MINUTE);
+
+      pause();
+      vi.setSystemTime('jan 1 10:12');
+      update();
+      state = getState();
+      expect(state.timer.expectedFinish).toBe(10 * MILLIS_PER_HOUR + 37 * MILLIS_PER_MINUTE);
+      expect(state.offset.expectedGroupEnd).toBe(10 * MILLIS_PER_HOUR + 37 * MILLIS_PER_MINUTE);
+      expect(state.offset.expectedRundownEnd).toBe(10 * MILLIS_PER_HOUR + 37 * MILLIS_PER_MINUTE);
+    });
+  });
+
+  describe('timer phases', () => {
+    const at = (hours: number, minutes = 0) => hours * MILLIS_PER_HOUR + minutes * MILLIS_PER_MINUTE;
+    const makePhasedRundown = async () => {
+      const own = makeOntimeEvent({
+        id: 'own',
+        timeStart: at(9),
+        timeEnd: at(10),
+        duration: at(1),
+        timeWarning: 15 * MILLIS_PER_MINUTE,
+        timeDanger: null,
+      });
+      const outside = makeOntimeEvent({ id: 'outside', timeStart: at(11), timeEnd: at(12), duration: at(1) });
+      await initTestRundown(makeRundown({ entries: { own, outside }, order: ['own', 'outside'] }));
+      return rundownCache.get();
+    };
+
+    // time thresholds, the default is a share of the duration
+    beforeEach(() =>
+      setPhaseThresholds({
+        warning: { unit: 'time', value: 2 * MILLIS_PER_MINUTE },
+        danger: { unit: 'time', value: MILLIS_PER_MINUTE },
+      }),
+    );
+    afterEach(() => setPhaseThresholds(defaultPhaseThresholds));
+
+    test('resolves the loaded event thresholds from the event or the project', async () => {
+      clearState();
+      const { rundown, metadata } = await makePhasedRundown();
+
+      load(rundown.entries.own as PlayableEvent, rundown, metadata);
+      expect(getState().timer).toMatchObject({ timeWarning: 15 * MILLIS_PER_MINUTE, timeDanger: MILLIS_PER_MINUTE });
+
+      load(rundown.entries.outside as PlayableEvent, rundown, metadata);
+      expect(getState().timer).toMatchObject({ timeWarning: 2 * MILLIS_PER_MINUTE, timeDanger: MILLIS_PER_MINUTE });
+
+      clearState();
+      expect(getState().timer).toMatchObject({ timeWarning: null, timeDanger: null });
+    });
+
+    test('follows edits to the loaded event', async () => {
+      clearState();
+      const { rundown, metadata } = await makePhasedRundown();
+      load(rundown.entries.own as PlayableEvent, rundown, metadata);
+
+      const own = { ...rundown.entries.own, timeWarning: null } as OntimeEvent;
+      updateAll({ ...rundown, entries: { ...rundown.entries, own } }, metadata);
+      expect(getState().timer).toMatchObject({ timeWarning: 2 * MILLIS_PER_MINUTE, timeDanger: MILLIS_PER_MINUTE });
+    });
+
+    test('a running timer follows changes to the project thresholds', async () => {
+      clearState();
+      const { rundown, metadata } = await makePhasedRundown();
+      vi.setSystemTime('jan 1 11:00');
+      load(rundown.entries.outside as PlayableEvent, rundown, metadata);
+      start();
+      vi.setSystemTime('jan 1 11:50');
+      update();
+      expect(getState().timer.phase).toBe(TimerPhase.Default);
+
+      setPhaseThresholds({
+        warning: { unit: 'percent', value: 20 },
+        danger: { unit: 'time', value: MILLIS_PER_MINUTE },
+      });
+      expect(getState().timer.phase).toBe(TimerPhase.Warning);
+    });
+  });
+
+  describe('delays, see docs/agent-guides/domain-invariants.md#delays', () => {
+    const at = (hours: number, minutes = 0) => hours * MILLIS_PER_HOUR + minutes * MILLIS_PER_MINUTE;
+    const makeDelayedRundown = async () => {
+      const a = makeOntimeEvent({ id: 'a', timeStart: at(9), timeEnd: at(10), duration: at(1) });
+      const delay = makeOntimeDelay({ id: 'delay', duration: 10 * MILLIS_PER_MINUTE });
+      const b = makeOntimeEvent({ id: 'b', timeStart: at(10), timeEnd: at(11), duration: at(1), linkStart: true });
+      const c = makeOntimeEvent({ id: 'c', timeStart: at(11), timeEnd: at(12), duration: at(1), linkStart: true });
+      await initTestRundown(
+        makeRundown({
+          entries: { a, delay, b, c },
+          order: ['a', 'delay', 'b', 'c'],
+          flatOrder: ['a', 'delay', 'b', 'c'],
+        }),
+      );
+      return rundownCache.get();
+    };
+
+    test('a delay ahead moves the expected rundown end', async () => {
+      clearState();
+      const { rundown, metadata } = await makeDelayedRundown();
+      vi.setSystemTime('jan 1 09:00');
+      load(rundown.entries.a as PlayableEvent, rundown, metadata);
+      start();
+      const state = getState();
+      expect(state.offset.absolute).toBe(0);
+      expect(state.offset.expectedRundownEnd).toBe(at(12, 10));
+    });
+
+    test('a delay the show has passed is not counted twice', async () => {
+      clearState();
+      const { rundown, metadata } = await makeDelayedRundown();
+      // B starts on its delayed time
+      vi.setSystemTime('jan 1 10:10');
+      load(rundown.entries.b as PlayableEvent, rundown, metadata);
+      start();
+      const state = getState();
+      expect(state.offset.absolute).toBe(0);
+      expect(state.offset.relative).toBe(0);
+      expect(state.offset.expectedRundownEnd).toBe(at(12, 10));
+    });
+
+    test('starting on the planned time despite a delay is ahead of the delayed plan', async () => {
+      clearState();
+      const { rundown, metadata } = await makeDelayedRundown();
+      vi.setSystemTime('jan 1 10:00');
+      load(rundown.entries.b as PlayableEvent, rundown, metadata);
+      start();
+      const state = getState();
+      expect(state.offset.absolute).toBe(-10 * MILLIS_PER_MINUTE);
+      expect(state.offset.expectedRundownEnd).toBe(at(12));
     });
   });
 
@@ -417,7 +799,7 @@ describe('mutation on runtimeState', () => {
     expect(newState.offset.expectedRundownEnd).toBeNull();
   });
 
-  test('resume restores currentDay from restore point', async () => {
+  test('resume counts the current day from the saved start day', async () => {
     clearState();
     const mockRundown = makeRundown({
       entries: {
@@ -426,28 +808,30 @@ describe('mutation on runtimeState', () => {
       order: ['event1'],
     });
 
-    const startEpoch = new Date('jan 1 00:00').getTime() as Instant;
+    const startEpoch = new Date('jan 1 00:01').getTime() as Instant;
     vi.setSystemTime('jan 3 23:59:59');
 
     await initTestRundown(mockRundown);
 
     const { rundown, metadata } = rundownCache.get();
-    const restorePoint = {
-      projectId: 'project',
-      rundownId: rundown.id,
-      playback: Playback.Play,
-      selectedEventId: 'event1',
-      startedAt: 0,
-      addedTime: 0,
-      pausedAt: null,
-      firstStart: 60 * 1000,
-      startEpoch,
-      currentDay: 2,
-      offsetMode: OffsetMode.Absolute,
-      savedAt: startEpoch,
-    };
-
-    resume(restorePoint, mockRundown.entries.event1 as PlayableEvent, rundown, metadata);
+    resume(
+      {
+        rundownId: rundown.id,
+        playback: Playback.Play,
+        selectedEventId: 'event1',
+        startedAt: startEpoch,
+        pausedAt: null,
+        pausedDuration: 0 as Duration,
+        addedTime: 0 as Duration,
+        startEpoch,
+        startDayOffset: 0 as Day,
+        offsetBaseline: null,
+        groupStartedAt: null,
+      },
+      mockRundown.entries.event1 as PlayableEvent,
+      rundown,
+      metadata,
+    );
 
     const newState = getState();
     expect(newState.rundown.actualStart).toBe(60 * 1000);
@@ -457,6 +841,271 @@ describe('mutation on runtimeState', () => {
     vi.setSystemTime('jan 4 00:00:01');
     update();
     expect(getState().rundown.currentDay).toBe(3);
+  });
+
+  describe('resume and the timer end', () => {
+    const event = {
+      ...mockEvent,
+      id: 'resumed',
+      timeStart: 10 * MILLIS_PER_HOUR,
+      timeEnd: 11 * MILLIS_PER_HOUR,
+      duration: MILLIS_PER_HOUR,
+    };
+
+    /** resumes a timer started at 10:00 for an event planned 10:00 to 11:00 */
+    async function resumeAt(time: string, playback: Playback, pausedAt: Maybe<Instant> = null) {
+      clearState();
+      vi.setSystemTime(time);
+      await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
+      const { rundown, metadata } = rundownCache.get();
+      const startedAt = new Date('jan 1 10:00').getTime() as Instant;
+      resume(
+        {
+          rundownId: rundown.id,
+          playback,
+          selectedEventId: event.id,
+          startedAt,
+          pausedAt,
+          pausedDuration: 0 as Duration,
+          addedTime: 0 as Duration,
+          startEpoch: startedAt,
+          startDayOffset: 0 as Day,
+          offsetBaseline: null,
+          groupStartedAt: null,
+        },
+        event,
+        rundown,
+        metadata,
+      );
+    }
+
+    test('a timer resumed past its end does not finish again', async () => {
+      await resumeAt('jan 1 11:10', Playback.Play);
+
+      expect(update().hasTimerFinished).toBe(false);
+    });
+
+    test('a timer paused past its end does not finish again when started', async () => {
+      await resumeAt('jan 1 11:20', Playback.Pause, new Date('jan 1 11:10').getTime() as Instant);
+
+      start();
+      expect(update().hasTimerFinished).toBe(false);
+      expect(getState().timer.current).toBe(-10 * MILLIS_PER_MINUTE);
+    });
+
+    test('a timer resumed before its end finishes once when its end comes', async () => {
+      await resumeAt('jan 1 10:30', Playback.Play);
+      expect(update().hasTimerFinished).toBe(false);
+
+      vi.setSystemTime('jan 1 11:00');
+      expect(update().hasTimerFinished).toBe(true);
+
+      vi.setSystemTime('jan 1 11:01');
+      expect(update().hasTimerFinished).toBe(false);
+    });
+  });
+
+  describe('multi-day rundown', () => {
+    const at = (date: string) => {
+      vi.setSystemTime(date);
+      return new Date(date).getTime() as Instant;
+    };
+    const event = (id: string, start: number, end: number) =>
+      ({ ...mockEvent, id, timeStart: start, timeEnd: end, duration: end - start }) as PlayableEvent;
+
+    // three days, each one from 09:00 to 10:00
+    async function initThreeDays() {
+      clearState();
+      const entries = {
+        day0: event('day0', 9 * MILLIS_PER_HOUR, 10 * MILLIS_PER_HOUR),
+        day1: event('day1', 9 * MILLIS_PER_HOUR, 10 * MILLIS_PER_HOUR),
+        day2: event('day2', 9 * MILLIS_PER_HOUR, 10 * MILLIS_PER_HOUR),
+      };
+      await initTestRundown(makeRundown({ entries, order: ['day0', 'day1', 'day2'] }));
+      return rundownCache.get();
+    }
+
+    test('starting from a later day measures the offset from that day', async () => {
+      const { rundown, metadata } = await initThreeDays();
+
+      load(rundown.entries.day2 as PlayableEvent, rundown, metadata);
+      start(undefined, at('jan 1 09:05'));
+
+      const state = getState();
+      expect(state.rundown.currentDay).toBe(2);
+      expect(state.offset.absolute).toBe(5 * MILLIS_PER_MINUTE);
+      // with no reset, the relative offset is the absolute one
+      expect(state.offset.relative).toBe(state.offset.absolute);
+    });
+
+    test('a show running past midnight keeps its run', async () => {
+      clearState();
+      const entries = {
+        late: event(
+          'late',
+          23 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE,
+          23 * MILLIS_PER_HOUR + 45 * MILLIS_PER_MINUTE,
+        ),
+        afterMidnight: event('afterMidnight', 10 * MILLIS_PER_MINUTE, MILLIS_PER_HOUR),
+      };
+      await initTestRundown(makeRundown({ entries, order: ['late', 'afterMidnight'] }));
+      const { rundown, metadata } = rundownCache.get();
+
+      load(rundown.entries.late as PlayableEvent, rundown, metadata);
+      start(undefined, at('jan 1 23:35'));
+
+      // the next event is planned for the day after, we reach it early
+      at('jan 1 23:50');
+      load(rundown.entries.afterMidnight as PlayableEvent, rundown, metadata);
+      start(undefined, at('jan 1 23:50'));
+
+      const state = getState();
+      expect(state.rundown.actualStart).toBe(23 * MILLIS_PER_HOUR + 35 * MILLIS_PER_MINUTE);
+      expect(state.rundown.currentDay).toBe(0);
+      expect(state.offset.absolute).toBe(-20 * MILLIS_PER_MINUTE);
+      expect(state.offset.relative).toBe(state.offset.absolute);
+    });
+
+    test('resume keeps a run started from a later day and its offset reset', async () => {
+      const { rundown, metadata } = await initThreeDays();
+      const startEpoch = at('jan 1 09:05');
+      at('jan 1 09:10');
+
+      resume(
+        {
+          rundownId: rundown.id,
+          playback: Playback.Play,
+          selectedEventId: 'day2',
+          startedAt: startEpoch,
+          pausedAt: null,
+          pausedDuration: 0 as Duration,
+          addedTime: 0 as Duration,
+          startEpoch,
+          startDayOffset: 2 as Day,
+          offsetBaseline: (5 * MILLIS_PER_MINUTE) as Duration,
+          groupStartedAt: null,
+        },
+        rundown.entries.day2 as PlayableEvent,
+        rundown,
+        metadata,
+      );
+
+      const state = getState();
+      expect(state.offset.absolute).toBe(5 * MILLIS_PER_MINUTE);
+      expect(state.offset.relative).toBe(0);
+    });
+
+    test('a new rundown day is measured from the plan again', async () => {
+      const { rundown, metadata } = await initThreeDays();
+      load(rundown.entries.day0 as PlayableEvent, rundown, metadata);
+      start(undefined, at('jan 1 09:05'));
+      expect(resetOffset()).toBe(true);
+
+      load(rundown.entries.day1 as PlayableEvent, rundown, metadata);
+      start(undefined, at('jan 2 09:05'));
+      const state = getState();
+      expect(state.offset.relative).toBe(state.offset.absolute);
+    });
+  });
+
+  describe('offset reset', () => {
+    async function startLate() {
+      clearState();
+      const group = makeOntimeGroup({ id: 'group', entries: ['first', 'last'] });
+      const entries = {
+        [group.id]: group,
+        first: { ...mockEvent, id: 'first', timeStart: 0, timeEnd: 60_000, duration: 60_000, parent: group.id },
+        last: { ...mockEvent, id: 'last', timeStart: 60_000, timeEnd: 120_000, duration: 60_000, parent: group.id },
+      };
+      await initTestRundown(makeRundown({ entries, order: [group.id] }));
+      const { rundown, metadata } = rundownCache.get();
+      load(rundown.entries.first as PlayableEvent, rundown, metadata);
+      // ten seconds behind the plan
+      vi.setSystemTime('jan 1 00:00:10');
+      start();
+    }
+
+    test('measures the offset from the reset, the absolute offset and roll keep the plan', async () => {
+      await startLate();
+      expect(getState().offset.expectedRundownEnd).toBe(130_000);
+
+      expect(resetOffset()).toBe(true);
+      let state = getState();
+      expect(state.offset.absolute).toBe(10_000);
+      expect(state.offset.relative).toBe(0);
+      expect(state.offset.expectedRundownEnd).toBe(130_000);
+
+      // five more seconds lost after the reset
+      vi.setSystemTime('jan 1 00:00:20');
+      pause();
+      vi.setSystemTime('jan 1 00:00:25');
+      update();
+      state = getState();
+      expect(state.offset.absolute).toBe(15_000);
+      expect(state.offset.relative).toBe(5_000);
+      expect(state.offset.expectedRundownEnd).toBe(135_000);
+    });
+
+    test('a reset while waiting to roll keeps the offset roll follows', async () => {
+      clearState();
+      const entries = {
+        first: { ...mockEvent, id: 'first', timeStart: 0, timeEnd: 60_000, duration: 60_000 },
+        later: { ...mockEvent, id: 'later', timeStart: 120_000, timeEnd: 180_000, duration: 60_000 },
+      };
+      await initTestRundown(makeRundown({ entries, order: ['first', 'later'] }));
+      const { rundown, metadata } = rundownCache.get();
+      load(rundown.entries.first as PlayableEvent, rundown, metadata);
+      vi.setSystemTime('jan 1 00:00:10');
+      start();
+      roll(rundown, metadata);
+      // the first event ends ten seconds late, roll waits for the second one
+      vi.setSystemTime('jan 1 00:01:10');
+      update();
+      rollNext(rundown, metadata);
+      expect(getState().timer.secondaryTimer).toBe(60_000);
+
+      // the roll countdown follows the absolute offset, which a reset keeps
+      expect(resetOffset()).toBe(true);
+      const state = getState();
+      expect(state.offset.absolute).toBe(10_000);
+      expect(state.offset.relative).toBe(0);
+
+      // roll starts the next event on plan, which drops the reset
+      vi.setSystemTime('jan 1 00:02:11');
+      update();
+      roll(rundown, metadata);
+      update();
+      const started = getState();
+      expect(started.eventNow?.id).toBe('later');
+      expect(started.offset.absolute).toBe(0);
+      expect(started.offset.relative).toBe(0);
+    });
+
+    test('back to plan measures from the published times again', async () => {
+      await startLate();
+      resetOffset();
+
+      expect(clearOffsetReset()).toBe(true);
+      expect(getState().offset.relative).toBe(10_000);
+      expect(clearOffsetReset()).toBe(false);
+    });
+
+    test('a stop forgets the reset and the group start', async () => {
+      await startLate();
+      resetOffset();
+      expect(getState().rundown.actualGroupStart).not.toBeNull();
+      stop();
+      expect(getState().rundown.actualGroupStart).toBeNull();
+
+      // a new start is measured from the plan, in a group which starts again
+      vi.setSystemTime('jan 1 00:00:20');
+      const { rundown, metadata } = rundownCache.get();
+      load(rundown.entries.first as PlayableEvent, rundown, metadata);
+      const state = getState();
+      expect(state.rundown.actualGroupStart).toBeNull();
+      start();
+      expect(getState().offset.relative).toBe(getState().offset.absolute);
+    });
   });
 });
 
@@ -637,7 +1286,6 @@ describe('roll mode', () => {
 
       // Start event 1 at 23:05
       vi.setSystemTime('jan 1 23:05');
-      const startEpoch = Date.now() as Instant;
       let result = roll(rundown, metadata);
       expect(result.eventId).toBe('1');
       expect(result.didStart).toBe(true);
@@ -646,10 +1294,7 @@ describe('roll mode', () => {
       // Simulate event 1 finishing and loading event 2 (what runtime service does)
       // Load event 2 and call roll to put it in pending state
       vi.setSystemTime('jan 1 23:35');
-      load(rundown.entries['2'] as PlayableEvent, rundown, metadata, {
-        firstStart: getState().rundown.actualStart,
-        startEpoch,
-      });
+      load(rundown.entries['2'] as PlayableEvent, rundown, metadata);
       result = roll(rundown, metadata);
       expect(result.eventId).toBe('2');
       expect(result.didStart).toBe(false); // pending for 00:30
@@ -826,6 +1471,33 @@ describe('roll mode', () => {
 
       // Verify actualStart is backdated to planned start
       expect(state.rundown.actualStart).toBe(eventStart);
+      // the group started at the planned start, on the day before
+      expect(state._groupStartedAt).toBe(new Date('jan 1 23:50').getTime());
+      expect(state.rundown.actualGroupStart).toBe(eventStart);
+    });
+
+    test('rolling into an event across a DST change keeps its planned times', async () => {
+      // Europe/Copenhagen springs forward at 02:00 on 2026-03-29, the 01:30 to 04:00 event runs 1.5 real hours
+      const event = {
+        ...mockEvent,
+        id: 'dst',
+        timeStart: MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE,
+        timeEnd: 4 * MILLIS_PER_HOUR,
+        duration: 2 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE,
+      };
+      await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
+      const { rundown, metadata } = rundownCache.get();
+
+      vi.setSystemTime(new Date(2026, 2, 29, 3, 30));
+      roll(rundown, metadata);
+      update();
+
+      const state = getState();
+      expect(state.timer.startedAt).toBe(event.timeStart);
+      expect(state.rundown.actualStart).toBe(event.timeStart);
+      expect(state.timer.current).toBe(30 * MILLIS_PER_MINUTE);
+      expect(state.timer.expectedFinish).toBe(event.timeEnd);
+      expect(state.offset.absolute).toBe(0);
     });
 
     test('rundown loops back after finishing and resets currentDay when first event starts again', async () => {
@@ -1316,7 +1988,7 @@ describe('loadGroupFlagAndEnd()', () => {
         },
         order: ['skipped', 'group', 'last'],
       }),
-      {},
+      [],
     );
     const { metadata, rundown } = rundownCache.get();
 

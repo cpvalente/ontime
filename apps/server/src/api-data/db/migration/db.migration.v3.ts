@@ -1,6 +1,6 @@
 import {
   AutomationSettings,
-  CustomFields,
+  CustomField,
   DatabaseModel,
   EndAction,
   EntryCustomFields,
@@ -44,12 +44,14 @@ export function shouldUseThisMigration(jsonData: object): boolean {
 }
 
 export function migrateAllData(jsonData: object): Partial<DatabaseModel> {
-  const settings = migrateSettings(jsonData);
+  // rundown defaults are added by the settings parser
+  const settings = migrateSettings(jsonData) as DatabaseModel['settings'] | undefined;
   const viewSettings = migrateViewSettings(jsonData);
   const urlPresets = migrateURLPresets(jsonData);
   const project = migrateProjectData(jsonData);
   const migratedCustom = migrateCustomFields(jsonData);
-  const customFields = migratedCustom?.customFields;
+  // v3 files come out in the v4 shape, the v5 steps take them from there
+  const customFields = migratedCustom?.customFields as unknown as DatabaseModel['customFields'] | undefined;
   const rundowns = migrateRundown(jsonData, migratedCustom?.translationTable);
   const automation = migrateAutomations(jsonData);
 
@@ -69,7 +71,9 @@ type old_Settings = {
  * migrates a settings from v3 to v4
  * - update the version number
  */
-export function migrateSettings(jsonData: object): (Settings & { serverPort: number }) | undefined {
+export function migrateSettings(
+  jsonData: object,
+): (Omit<Settings, 'rundownDefaults'> & { serverPort: number }) | undefined {
   if (is.objectWithKeys(jsonData, ['settings']) && is.object(jsonData.settings)) {
     const { serverPort, editorKey, operatorKey, timeFormat, language } = structuredClone(
       jsonData.settings,
@@ -82,6 +86,8 @@ export function migrateSettings(jsonData: object): (Settings & { serverPort: num
       timeFormat,
       language,
       auxTimerNames: ['', '', ''],
+      // v3 projects used times, not the v5 percentages
+      phaseThresholds: { warning: { unit: 'time', value: 120000 }, danger: { unit: 'time', value: 60000 } },
     };
   }
 }
@@ -99,13 +105,12 @@ type old_ViewSettings = {
  * migrates a view settings from v3 to v4
  * - drop `freezeEnd`
  * - drop `endMessage`
+ * - drop the timer colours
  */
 export function migrateViewSettings(jsonData: object): ViewSettings | undefined {
   if (is.objectWithKeys(jsonData, ['viewSettings']) && is.object(jsonData.viewSettings)) {
-    const { dangerColor, normalColor, overrideStyles, warningColor } = structuredClone(
-      jsonData.viewSettings,
-    ) as old_ViewSettings;
-    return { dangerColor, normalColor, overrideStyles, warningColor };
+    const { overrideStyles } = jsonData.viewSettings as old_ViewSettings;
+    return { overrideStyles };
   }
 }
 
@@ -169,6 +174,9 @@ export function migrateProjectData(jsonData: object): ProjectData | undefined {
 
 // old key -> new key
 type CustomFieldsTranslationTable = Map<string, string>;
+/** v3 files come out with the v4 custom fields record, the v5 migration makes it a list */
+type V4CustomFields = Record<string, Omit<CustomField, 'key'>>;
+
 type old_CustomFields = Record<
   string,
   {
@@ -187,13 +195,13 @@ type old_CustomFields = Record<
  */
 export function migrateCustomFields(
   jsonData: object,
-): { customFields: CustomFields; translationTable: CustomFieldsTranslationTable } | undefined {
+): { customFields: V4CustomFields; translationTable: CustomFieldsTranslationTable } | undefined {
   const translationTable: CustomFieldsTranslationTable = new Map();
 
   if (is.objectWithKeys(jsonData, ['customFields']) && is.object(jsonData.customFields)) {
     // intentionally cast as any so we can extract the values
     const oldCustomFields = structuredClone(jsonData.customFields) as old_CustomFields;
-    const customFields: CustomFields = {};
+    const customFields: V4CustomFields = {};
 
     for (const [originalKey, field] of Object.entries(oldCustomFields)) {
       if (!checkRegex.isAlphanumericWithSpace(field.label)) {

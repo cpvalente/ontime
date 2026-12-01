@@ -39,8 +39,14 @@ export const EVENT_TIMER_FIELDS = {
     description:
       'How linked events adapt to an inherited start: lock-duration recalculates end, lock-end recalculates duration',
   },
-  timeWarning: { type: 'number', description: 'ms before timeEnd to enter warning state (e.g. 300000 = 5 min)' },
-  timeDanger: { type: 'number', description: 'ms before timeEnd to enter danger state (e.g. 60000 = 1 min)' },
+  timeWarning: {
+    type: ['number', 'null'],
+    description: 'ms before timeEnd to enter warning state (e.g. 300000 = 5 min), null inherits the project threshold',
+  },
+  timeDanger: {
+    type: ['number', 'null'],
+    description: 'ms before timeEnd to enter danger state (e.g. 60000 = 1 min), null inherits the project threshold',
+  },
 } as const;
 
 export const EVENT_WRITABLE_FIELDS = {
@@ -123,8 +129,8 @@ There are four entry types discriminated by \`type\`:
   skip: boolean              // event is skipped during playback
   flag: boolean              // critical operational marker, highlighted to operators
   timeStrategy: 'lock-duration' | 'lock-end'
-  timeWarning: number        // ms before end to trigger 'warning' state
-  timeDanger: number         // ms before end to trigger 'danger' state
+  timeWarning: number | null // ms before end to trigger 'warning' state, null inherits the project threshold
+  timeDanger: number | null  // ms before end to trigger 'danger' state, null inherits the project threshold
   custom: { [key: string]: string }   // custom field values
   triggers: Trigger[]        // automation trigger references
   parent: EntryId | null     // parent group, when nested
@@ -180,10 +186,15 @@ Custom fields are project-scoped definitions. Get definitions at \`ontime://proj
 Events, milestones and groups store values at \`entry.custom[fieldKey]\`.
 
 Managing field definitions:
-- Read: \`ontime_get_custom_fields\` — returns \`{ [key]: { label, type, colour } }\`
-- Create: \`ontime_create_custom_field { label, type, colour }\` — key is auto-derived from label (spaces → underscores). Returns \`{ key, customFields }\`.
-- Rename/recolour: \`ontime_update_custom_field { key, label?, colour? }\` — renaming the label changes the derived key and cascades to all entry references across all rundowns. Type cannot be changed.
+- Read: \`ontime_get_custom_fields\` — returns \`[{ key, label, type, colour, options? }]\` in display order
+- Create: \`ontime_create_custom_field { label, type, colour, options? }\` — key is auto-derived from label (spaces → underscores). Type \`option\` needs \`options: [{ label, colour }]\`.
+- Rename/recolour: \`ontime_update_custom_field { key, label?, colour?, options?, renamedOptions? }\` — renaming the label changes the derived key and cascades to all entry references across all rundowns. \`options\` replaces an option field's list: options in \`renamedOptions\` move their values, removed options are cleared from every entry. Renaming an option does not update automation filters or external senders using the old label. Type cannot be changed.
 - Delete: \`ontime_delete_custom_field { key }\` — removes the field definition and its values from every entry in all rundowns. Destructive, confirm first.
+- Reorder: \`ontime_reorder_custom_fields { order }\` — keys in the new display order
+
+Mutations return the updated field list.
+
+An option field's value is one of its option labels, matched exactly, or \`""\` to clear it. Other values are refused.
 
 Keys are case-sensitive. When setting \`custom\` values, reuse an existing field when it covers the concept; otherwise create the missing field — creation is non-destructive and needs no confirmation. Rename and delete are the destructive operations: confirm those with the user.
 

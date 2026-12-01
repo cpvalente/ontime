@@ -1,5 +1,5 @@
 import { Low } from 'lowdb';
-import { JSONFile } from 'lowdb/node';
+import { DataFile } from 'lowdb/node';
 import {
   AutomationSettings,
   CustomFields,
@@ -18,7 +18,7 @@ import { getErrorMessage } from 'ontime-utils';
 import * as logger from '../../api-data/logs/logs.service.js';
 import { shouldCrashDev } from '../../utils/development.js';
 import { isPath } from '../../utils/fileManagement.js';
-import { safeMerge } from './DataProvider.utils.js';
+import { safeMerge, stringifyProjectFile } from './DataProvider.utils.js';
 
 type ReadonlyPromise<T> = Promise<Readonly<T>>;
 
@@ -37,12 +37,13 @@ export async function initPersistence(filePath: string, fallbackData: DatabaseMo
   await savePending();
 
   // not JSONFilePreset, which silently keeps data in memory when NODE_ENV is test
-  const newDb = new Low<DatabaseModel>(new JSONFile<DatabaseModel>(filePath), fallbackData);
+  // the file stores only user input, while the db keeps rundowns in the shape the app works with
+  const adapter = new DataFile<DatabaseModel>(filePath, { parse: JSON.parse, stringify: stringifyProjectFile });
+  const newDb = new Low<DatabaseModel>(adapter, fallbackData);
 
-  // write the given data and read it back, so the db holds its own copy and does not alias the caller's object
-  newDb.data = fallbackData;
+  // the db holds its own copy, so it does not alias the caller's object
+  newDb.data = structuredClone(fallbackData);
   await newDb.write();
-  await newDb.read();
 
   db = newDb;
   loadedFile = filePath;
@@ -70,7 +71,6 @@ export function getDataProvider() {
     setCustomFields,
     getCustomFields,
     setRundown,
-    mergeRundown,
     getSettings,
     setSettings,
     getUrlPresets,
@@ -107,23 +107,9 @@ function getProjectId(): string {
 }
 
 async function setCustomFields(newData: CustomFields): ReadonlyPromise<CustomFields> {
-  db.data.customFields = { ...newData };
+  db.data.customFields = [...newData];
   await persist();
   return db.data.customFields;
-}
-
-async function mergeRundown(
-  newCustomFields: CustomFields,
-  newRundowns: ProjectRundowns,
-): ReadonlyPromise<{ rundowns: ProjectRundowns; customFields: CustomFields }> {
-  db.data.customFields = { ...db.data.customFields, ...newCustomFields };
-
-  Object.entries(newRundowns).forEach(([id, rundown]) => {
-    // Note that entries with the same key will be overridden
-    db.data.rundowns[id] = rundown;
-  });
-  await persist();
-  return { rundowns: db.data.rundowns, customFields: db.data.customFields };
 }
 
 function getCustomFields(): Readonly<CustomFields> {

@@ -1,7 +1,7 @@
 import {
+  Duration,
   EntryId,
   MaybeNumber,
-  OffsetMode,
   OntimeEntry,
   OntimeEvent,
   OntimeGroup,
@@ -281,9 +281,8 @@ export function groupSubscriptionTargets(targets: CountdownTarget[]): CountdownS
 export function extendEventData(
   event: CountdownTarget,
   currentDay: number,
-  showStartOffset: number,
+  scheduleShift: Duration,
   offset: number,
-  mode: OffsetMode,
   reportData: OntimeReport,
 ): CountdownEvent {
   if (event.skip) {
@@ -294,12 +293,11 @@ export function extendEventData(
   const expectedStart = getExpectedStart(event, {
     currentDay,
     totalGap,
-    showStartOffset,
+    scheduleShift,
     isLinkedToLoaded,
     offset,
-    mode,
   });
-  const expectedEnd = getExpectedEnd(event, expectedStart, currentDay);
+  const expectedEnd = getExpectedEnd(event, expectedStart, currentDay, event.isLoaded);
   const { endedAt } = reportData[event.reportId ?? event.id] ?? { endedAt: null };
   return { ...event, expectedStart, endedAt, expectedEnd };
 }

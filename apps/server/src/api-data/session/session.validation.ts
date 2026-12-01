@@ -1,6 +1,7 @@
 import { body } from 'express-validator';
+import { z } from 'zod';
 
-import { requestValidationFunction } from '../../middleware/validation.js';
+import { requestValidationFunction, validateBody } from '../../middleware/validation.js';
 
 export const validateGenerateUrl = [
   body('baseUrl')
@@ -13,7 +14,11 @@ export const validateGenerateUrl = [
   body('authenticate').isBoolean(),
   body('lockConfig').isBoolean(),
   body('lockNav').isBoolean(),
-  body('preset').optional().isString().trim().notEmpty(),
+  body('preset').optional().isString().trim().notEmpty().toLowerCase(),
 
   requestValidationFunction,
 ];
+
+export const validateServerPort = validateBody(z.object({ serverPort: z.number().int().min(1024).max(65535) }));
+
+export const validateWelcomeDialog = validateBody(z.object({ show: z.boolean() }));

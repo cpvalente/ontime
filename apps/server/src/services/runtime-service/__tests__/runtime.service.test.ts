@@ -1,5 +1,5 @@
-import { EndAction, Instant, OffsetMode, Playback, RefetchKey } from 'ontime-types';
-import { MILLIS_PER_HOUR } from 'ontime-utils';
+import { Duration, EndAction, Instant, Playback, RefetchKey } from 'ontime-types';
+import { MILLIS_PER_HOUR, defaultPhaseThresholds } from 'ontime-utils';
 
 import { makeOntimeEvent, makeOntimeGroup, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import type { RundownMetadata } from '../../../api-data/rundown/rundown.types.js';
@@ -40,7 +40,7 @@ vi.mock('../../../stores/EventStore.js', () => ({
 
 vi.mock('../../../stores/runtimeState.js', () => ({
   getState: () => stateRef.current,
-  setOffsetMode: vi.fn(),
+  clearOffsetReset: vi.fn(() => false),
   stop: vi.fn(() => true),
   updateAll: vi.fn(),
   updateRundownData: vi.fn(),
@@ -50,7 +50,13 @@ vi.mock('../../../stores/runtimeState.js', () => ({
   start: vi.fn((_state?: RuntimeState, _at?: Instant) => true),
   update: vi.fn((): UpdateResult => ({ hasTimerFinished: false, finishedAt: null, hasSecondaryTimerFinished: false })),
   getTimeToNextBoundary: vi.fn(() => null),
+  setPhaseThresholds: vi.fn(),
 }));
+
+vi.mock('../../../api-data/settings/settings.dao.js', async () => {
+  const { defaultPhaseThresholds } = await import('ontime-utils');
+  return { getSettings: () => ({ phaseThresholds: defaultPhaseThresholds }) };
+});
 
 vi.mock('../../../api-data/rundown/rundown.dao.js', () => ({
   getCurrentRundown: vi.fn(() => ({ id: 'rundown', title: '', order: [], flatOrder: [], entries: {}, revision: 0 })),
@@ -112,7 +118,7 @@ function makeRundownMetadata(patch?: Partial<RundownMetadata>): RundownMetadata 
 function broadcastWith(state: RuntimeState): string[] {
   stateRef.current = state;
   store.batched = [];
-  runtimeService.setOffsetMode(OffsetMode.Absolute);
+  runtimeService.clearOffsetReset();
   return store.batched.map(([key]) => key);
 }
 
@@ -126,11 +132,11 @@ beforeEach(() => {
  * each test uses its own entry IDs so that a change is unambiguous
  */
 describe('broadcastResult()', () => {
-  it('saves playback with its rundown and offset mode', () => {
+  it('saves playback with its rundown and offset baseline', () => {
     broadcastWith(
       makeRuntimeStateData({
         eventNow: makeOntimeEvent({ id: 'saved-event' }),
-        offset: { mode: OffsetMode.Relative },
+        _offsetBaseline: 5000 as Duration,
       }),
     );
 
@@ -138,7 +144,7 @@ describe('broadcastResult()', () => {
       expect.objectContaining({
         rundownId: 'rundown',
         selectedEventId: 'saved-event',
-        offsetMode: OffsetMode.Relative,
+        offsetBaseline: 5000,
       }),
     );
   });
@@ -213,6 +219,20 @@ describe('init()', () => {
     runtimeService.shutdown();
     notifyChange(RefetchKey.Rundown, 2, 'rundown');
     expect(runtimeState.updateRundownData).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows the project thresholds when the settings change', () => {
+    stateRef.current = makeRuntimeStateData();
+    rundownRef.metadata = makeRundownMetadata();
+
+    runtimeService.init(null);
+    expect(runtimeState.setPhaseThresholds).toHaveBeenCalledWith(defaultPhaseThresholds);
+
+    vi.mocked(runtimeState.setPhaseThresholds).mockClear();
+    notifyChange(RefetchKey.Settings);
+    expect(runtimeState.setPhaseThresholds).toHaveBeenCalledTimes(1);
+
+    runtimeService.shutdown();
   });
 });
 
@@ -296,13 +316,14 @@ describe('resume()', () => {
     rundownId: 'rundown',
     playback: Playback.Play,
     selectedEventId: 'resume-event',
-    startedAt: 0,
-    addedTime: 0,
+    startedAt: 0 as Instant,
     pausedAt: null,
-    firstStart: 0,
+    pausedDuration: 0 as Duration,
+    addedTime: 0 as Duration,
     startEpoch: null,
-    currentDay: 0,
-    offsetMode: OffsetMode.Relative,
+    startDayOffset: null,
+    offsetBaseline: null,
+    groupStartedAt: null,
   };
 
   beforeEach(() => {
@@ -313,7 +334,6 @@ describe('resume()', () => {
   it('ignores a restore point saved from another rundown', () => {
     runtimeService.resume({ ...restorePoint, rundownId: 'another-rundown' });
 
-    expect(runtimeState.setOffsetMode).not.toHaveBeenCalled();
     expect(runtimeState.resume).not.toHaveBeenCalled();
     expect(logger.warning).toHaveBeenCalledWith('SERVER', 'Restore skipped', {
       reason: 'other-rundown',
@@ -333,10 +353,9 @@ describe('resume()', () => {
     });
   });
 
-  it('restores the offset mode and playback of the loaded rundown', () => {
+  it('restores playback of the loaded rundown', () => {
     runtimeService.resume(restorePoint);
 
-    expect(runtimeState.setOffsetMode).toHaveBeenCalledWith(OffsetMode.Relative);
     expect(runtimeState.resume).toHaveBeenCalledWith(
       restorePoint,
       expect.objectContaining({ id: 'resume-event' }),

@@ -1,6 +1,5 @@
 import {
   AutomationSettings,
-  CustomFields,
   type Day,
   DatabaseModel,
   EndAction,
@@ -185,6 +184,10 @@ describe('v3 to v4', () => {
       timeFormat: '24',
       language: 'en',
       auxTimerNames: ['', '', ''],
+      phaseThresholds: {
+        warning: { unit: 'time', value: 120000 },
+        danger: { unit: 'time', value: 60000 },
+      },
     };
     const newSettings = v3.migrateSettings(oldDb);
     expect(newSettings).toEqual(expectSettings);
@@ -192,10 +195,7 @@ describe('v3 to v4', () => {
 
   test('migrate view settings', () => {
     const expectViewSettings: ViewSettings = {
-      dangerColor: '#ff7300',
-      normalColor: '#ffffffcc',
       overrideStyles: false,
-      warningColor: '#ffa528',
     };
     const newViewSettings = v3.migrateViewSettings(oldDb);
     expect(newViewSettings).toEqual(expectViewSettings);
@@ -240,7 +240,8 @@ describe('v3 to v4', () => {
   });
 
   test('migrate custom fields', () => {
-    const expectCustomFields: CustomFields = {
+    // v3 files migrate to the v4 record, the v5 migration makes it a list
+    const expectCustomFields = {
       Song_and_Dance: {
         label: 'Song and Dance',
         type: 'text',
@@ -578,7 +579,7 @@ describe('v4 remove server port', () => {
   });
 
   it('remove server port from project', () => {
-    const { db: result, serverPort } = v4.migrateServerPort(demoDb as DatabaseModel);
+    const { db: result, serverPort } = v4.migrateServerPort(demoDb as unknown as DatabaseModel);
     expect(result).not.toHaveProperty('settings.serverPort');
     expect(serverPort).toBe(4001);
     expect(result.automation).toMatchObject(demoDb.automation);

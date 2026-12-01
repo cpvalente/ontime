@@ -2,7 +2,6 @@ import { join } from 'node:path';
 
 import {
   EndAction,
-  OffsetMode,
   OntimeEntry,
   PlayableEvent,
   Playback,
@@ -40,7 +39,7 @@ function prepare(entries: OntimeEntry[], clock: number) {
       entries: Object.fromEntries(entries.map((entry) => [entry.id, entry])),
       order: entries.map((e) => e.id),
     }),
-    {},
+    [],
   );
   runtimeService.init(null);
 }
@@ -217,34 +216,9 @@ describe('roll timer phases', () => {
   });
 });
 
-describe('roll after a restart', () => {
-  test('resuming a rolling show finds its place by the clock', async () => {
-    prepare([event('first', 9 * hour, 10 * hour), event('second', 13 * hour, 15 * hour)], 14 * hour);
-
-    runtimeService.resume({
-      rundownId: rundownCache.get().rundown.id,
-      playback: Playback.Roll,
-      selectedEventId: 'first',
-      startedAt: 9 * hour,
-      addedTime: 0,
-      pausedAt: null,
-      firstStart: 9 * hour,
-      startEpoch: null,
-      currentDay: 0,
-      offsetMode: OffsetMode.Absolute,
-    });
-    await flushLifecycle();
-
-    expect(getState()).toMatchObject({
-      eventNow: { id: 'second' },
-      timer: { playback: Playback.Roll, current: hour },
-    });
-  });
-});
-
-// Characterizations of current behaviour: either jump finishes the running event before the time skip check runs.
+// Characterizations of current behaviour
 describe('roll after the clock jumps', () => {
-  test('a clock moved back is read as midnight passing: the event finishes and roll waits for the next day', async () => {
+  test('a clock moved back is a time skip: roll waits for the event again', async () => {
     prepare([event('now', hour, 2 * hour)], hour + 5 * minute);
     runtimeService.roll();
     await flushLifecycle();
@@ -252,13 +226,14 @@ describe('roll after the clock jumps', () => {
 
     await tickAt(30 * minute);
 
-    expect(lifecycleOutputs().map(({ cycle }) => cycle)).toEqual([TimerLifeCycle.onFinish, TimerLifeCycle.onLoad]);
+    expect(lifecycleOutputs().map(({ cycle }) => cycle)).toEqual([]);
     expect(getState()).toMatchObject({
       eventNow: { id: 'now' },
-      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 23 * hour },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 30 * minute },
     });
   });
 
+  // a jump forward finishes the running event before the time skip check runs
   test('a clock moved past the end counts the skipped time as delay: the running event waits', async () => {
     prepare([event('first', hour, 2 * hour), event('later', 3 * hour, 4 * hour)], hour + 5 * minute);
     runtimeService.roll();
@@ -278,7 +253,7 @@ describe('roll after the clock jumps', () => {
 
 // `.fails` keeps known bugs executable; remove it with the corresponding fix.
 describe('roll automation bugs', () => {
-  test.fails('finish automations receive the event that finished when rolling into the next event', async () => {
+  test('finish automations receive the event that finished when rolling into the next event', async () => {
     prepare([event('first', hour, 2 * hour), event('next', 2 * hour, 3 * hour)], 2 * hour - 100);
     runtimeService.roll();
     await flushLifecycle();
@@ -293,7 +268,7 @@ describe('roll automation bugs', () => {
     ]);
   });
 
-  test.fails("a cue's own finish automation is sent when roll advances to the next cue", async () => {
+  test("a cue's own finish automation is sent when roll advances to the next cue", async () => {
     const automation = await addAutomation({
       title: 'Event finish',
       filters: [],
@@ -313,6 +288,25 @@ describe('roll automation bugs', () => {
     await tickAt(2 * hour);
 
     expect(lifecycleOutputs()).toContainEqual({ cycle: 'event-finish', eventId: 'first' });
+  });
+
+  test('clock automations on the tick roll advances report the event it advanced to', async () => {
+    const automation = await addAutomation({
+      title: TimerLifeCycle.onClock,
+      filters: [],
+      filterRule: 'all',
+      outputs: [{ type: 'http', url: TimerLifeCycle.onClock }],
+    });
+    await addTrigger({ title: TimerLifeCycle.onClock, trigger: TimerLifeCycle.onClock, automationId: automation.id });
+    prepare([event('first', 4 * hour, 5 * hour), event('next', 5 * hour, 6 * hour)], 5 * hour - 100);
+    runtimeService.roll();
+    await flushLifecycle();
+    vi.mocked(httpClient.emitHTTP).mockClear();
+
+    await tickAt(5 * hour);
+
+    expect(lifecycleOutputs()).toContainEqual({ cycle: TimerLifeCycle.onClock, eventId: 'next' });
+    expect(lifecycleOutputs()).not.toContainEqual({ cycle: TimerLifeCycle.onClock, eventId: 'first' });
   });
 });
 

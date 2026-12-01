@@ -8,6 +8,7 @@ import { resolveBaseURI, resolveUrl } from './externals.utils';
 export const githubUrl = 'https://www.github.com/cpvalente/ontime';
 export const apiRepoLatest = 'https://api.github.com/repos/cpvalente/ontime/releases/latest';
 export const websiteUrl = 'https://www.getontime.no';
+export const downloadPageUrl = 'https://getontime.no/download';
 export const discordUrl = 'https://discord.com/invite/eje3CSUEXm';
 export const subredditUrl = 'https://www.reddit.com/r/ontimeapp/';
 export const youtubeUrl = 'https://www.youtube.com/@ontimeapp';
@@ -28,6 +29,15 @@ export const isLocalhost = currentHostName === 'localhost' || currentHostName ==
 export const isOntimeCloud = document.querySelector('base')?.hasAttribute('data-is-cloud');
 // written by the server next to data-is-cloud, absent when not provided
 export const dashboardUrl = document.querySelector('base')?.getAttribute('data-dashboard-url') || undefined;
+
+/** Docker and Ontime Cloud set the port, Ontime Cloud also runs the server and keeps it off the local network */
+export const capabilities = {
+  canChangePort: !isDocker && !isOntimeCloud,
+  canShutdown: !isOntimeCloud,
+  canListNetworkInterfaces: !isOntimeCloud,
+  canUseOsc: !isOntimeCloud,
+  canDownloadUpdates: !isOntimeCloud,
+} as const;
 
 export const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 export const supportsFullscreen = document.fullscreenEnabled;

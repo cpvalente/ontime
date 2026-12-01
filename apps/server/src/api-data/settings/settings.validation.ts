@@ -1,43 +1,47 @@
-import { body } from 'express-validator';
-import { regex, sanitiseAuxTimerNames } from 'ontime-utils';
+import { EndAction, type SettingsPatch, TimeStrategy, TimerType } from 'ontime-types';
+import { dayInMs, parsePhaseThresholds, regex, sanitiseAuxTimerNames } from 'ontime-utils';
+import { z } from 'zod';
 
-import { requestValidationFunction } from '../../middleware/validation.js';
+import { validateBody } from '../../middleware/validation.js';
 
-/**
- * @description Validates object for POST /ontime/settings/welcomedialog
- */
-export const validateWelcomeDialog = [body('show').isBoolean(), requestValidationFunction];
+const pinSchema = z
+  .string()
+  .max(4)
+  .regex(regex.isAlphanumericOrEmpty, 'pin can only contain alphanumeric characters')
+  .nullable()
+  .transform((pin) => pin || null);
 
-const pinValidator = (key: string) => {
-  return body(key)
-    .optional()
-    .custom((input) => input === null || typeof input === 'string')
-    .withMessage(`${key} must be a string or null`)
-    .isLength({ min: 0, max: 4 })
-    .matches(regex.isAlphanumericOrEmpty)
-    .withMessage(`${key} can only contain alphanumeric characters`)
-    .customSanitizer((input) => {
-      if (input === null || input.length === 0) {
-        return null;
-      }
-      return input;
-    });
-};
+const phaseThresholdsSchema = z.unknown().transform((input, context) => {
+  const thresholds = parsePhaseThresholds(input);
+  if (!thresholds) {
+    context.addIssue({ code: 'custom', message: 'phaseThresholds must hold a warning and a danger threshold' });
+    return z.NEVER;
+  }
+  return thresholds;
+});
 
-/**
- * @description Validates object for POST /ontime/settings
- */
-export const validateSettings = [
-  pinValidator('editorKey'),
-  pinValidator('operatorKey'),
-  body('timeFormat').isString().isIn(['12', '24']).withMessage('Time format can only be "12" or "24"'),
-  body('language').isString().trim().notEmpty(),
-  body('auxTimerNames').isArray().withMessage('auxTimerNames must be an array').customSanitizer(sanitiseAuxTimerNames),
+/** Sent whole: a partial set would leave fields undefined on new events */
+export const rundownDefaultsSchema = z.object({
+  duration: z.number().int().min(0).max(dayInMs),
+  linkPrevious: z.boolean(),
+  timeStrategy: z.enum(TimeStrategy),
+  timerType: z.enum(TimerType),
+  endAction: z.enum(EndAction),
+  inheritGroupColour: z.boolean(),
+});
 
-  requestValidationFunction,
-];
+/** Top-level fields replace the stored ones, nested objects are sent whole */
+const settingsPatchSchema = z
+  .object({
+    editorKey: pinSchema,
+    operatorKey: pinSchema,
+    timeFormat: z.enum(['12', '24']),
+    language: z.string().trim().min(1),
+    auxTimerNames: z.array(z.unknown()).transform(sanitiseAuxTimerNames),
+    phaseThresholds: phaseThresholdsSchema,
+    rundownDefaults: rundownDefaultsSchema,
+  })
+  .partial()
+  .strict() satisfies z.ZodType<SettingsPatch>;
 
-export const validateServerPort = [
-  body('serverPort').isPort().withMessage('Invalid value found for server port').toInt(),
-  requestValidationFunction,
-];
+export const validateSettingsPatch = validateBody(settingsPatchSchema);

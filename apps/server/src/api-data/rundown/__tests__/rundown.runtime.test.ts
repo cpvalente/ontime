@@ -48,18 +48,24 @@ vi.mock('../../../stores/EventStore.js', () => ({
 
 const stored = vi.hoisted(() => ({ rundowns: {} as Record<string, Rundown> }));
 
-vi.mock('../../../classes/data-provider/DataProvider.js', () => ({
-  getDataProvider: () => ({
-    getRundown: (id: string) => stored.rundowns[id],
-    setRundown: vi.fn<(id: string, rundown: Rundown) => Promise<void>>(async (id, rundown) => {
-      stored.rundowns[id] = rundown;
+vi.mock('../../../classes/data-provider/DataProvider.js', async () => {
+  const { defaultPhaseThresholds } = await import('ontime-utils');
+  return {
+    getDataProvider: () => ({
+      getRundown: (id: string) => stored.rundowns[id],
+      setRundown: vi.fn<(id: string, rundown: Rundown) => Promise<void>>(async (id, rundown) => {
+        stored.rundowns[id] = rundown;
+      }),
+      getProjectRundowns: () => stored.rundowns,
+      getCustomFields: () => [],
+      getSettings: () => ({ phaseThresholds: defaultPhaseThresholds }),
+      getTeleprompterSettings: () => ({ script: 'note', charsPerLine: 32, heading: 'title' }),
+      setCustomFields: vi.fn<(customFields: CustomFields) => Promise<CustomFields>>(
+        async (customFields) => customFields,
+      ),
     }),
-    getProjectRundowns: () => stored.rundowns,
-    getCustomFields: () => ({}),
-    getTeleprompterSettings: () => ({ script: 'note', charsPerLine: 32, heading: 'title' }),
-    setCustomFields: vi.fn<(customFields: CustomFields) => Promise<CustomFields>>(async (customFields) => customFields),
-  }),
-}));
+  };
+});
 
 // the timer owns a setInterval, we drive the runtime state without it
 vi.mock('../../../services/runtime-service/tickingTimer.js', () => ({
@@ -76,7 +82,7 @@ vi.mock('../../../services/restore-service/restore.service.js', () => ({
 vi.mock('../../automation/automation.service.js', () => ({ triggerAutomations: vi.fn<() => void>() }));
 vi.mock('../../report/report.service.js', () => ({ triggerReportEntry: vi.fn<() => void>() }));
 
-async function playRundown(rundown: Rundown, customFields: CustomFields = {}) {
+async function playRundown(rundown: Rundown, customFields: CustomFields = []) {
   await initRundown(rundown, customFields);
   runtimeService.startById('a');
   expect(getState().timer.playback).toBe(Playback.Play);
@@ -190,7 +196,7 @@ describe('rundown changes update the runtime', () => {
         entries: { a: makeOntimeEvent({ ...eventA, custom: { old: 'value' } }), b: makeOntimeEvent(eventB) },
         order: ['a', 'b'],
       }),
-      { old: makeCustomField({ label: 'old' }) },
+      [makeCustomField({ label: 'old' })],
     );
 
     await editCustomField('old', { label: 'renamed' });

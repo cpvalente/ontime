@@ -1,6 +1,16 @@
-import { EndAction, Playback, type PlayableEvent } from 'ontime-types';
+import {
+  type Day,
+  type Duration,
+  EndAction,
+  type Instant,
+  Playback,
+  type PlayableEvent,
+  TimerLifeCycle,
+} from 'ontime-types';
 
+import { triggerAutomations } from '../../../api-data/automation/automation.service.js';
 import { makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
+import { getCurrentRundownId } from '../../../api-data/rundown/rundown.dao.js';
 import { initRundown } from '../../../api-data/rundown/rundown.service.js';
 import { timerConfig } from '../../../setup/config.js';
 import * as runtimeState from '../../../stores/runtimeState.js';
@@ -30,12 +40,16 @@ vi.mock('../../../stores/runtimeState.js', async (importOriginal) => {
 
 // the teleprompter follows rundown changes, which these tests do not look at
 vi.mock('../../teleprompter-service/teleprompter.service.js');
-vi.mock('../../../classes/data-provider/DataProvider.js', () => ({
-  getDataProvider: () => ({
-    setCustomFields: <T>(newData: T) => newData,
-    setRundown: <T>(newData: T) => newData,
-  }),
-}));
+vi.mock('../../../classes/data-provider/DataProvider.js', async () => {
+  const { defaultPhaseThresholds } = await import('ontime-utils');
+  return {
+    getDataProvider: () => ({
+      setCustomFields: <T>(newData: T) => newData,
+      setRundown: <T>(newData: T) => newData,
+      getSettings: () => ({ phaseThresholds: defaultPhaseThresholds }),
+    }),
+  };
+});
 
 vi.mock('../../restore-service/restore.service.js', () => ({
   restoreService: { save: vi.fn(() => Promise.resolve()), load: vi.fn(), clear: vi.fn() },
@@ -88,7 +102,7 @@ describe('runtime service playback', () => {
 
   async function loadRundown(...events: PlayableEvent[]) {
     const entries = Object.fromEntries(events.map((event) => [event.id, event]));
-    await initRundown(makeRundown({ entries, order: events.map((event) => event.id) }), {});
+    await initRundown(makeRundown({ entries, order: events.map((event) => event.id) }), []);
     vi.advanceTimersByTime(0);
     alignToTick();
     finished.at = null;
@@ -96,6 +110,24 @@ describe('runtime service playback', () => {
 
   afterEach(() => {
     runtimeService.stop();
+  });
+
+  it('starting an event sends load with the event armed, then start with it playing', async () => {
+    await loadRundown(makeEvent('direct-start'));
+    vi.mocked(triggerAutomations).mockClear();
+
+    runtimeService.startById('direct-start');
+    await new Promise<void>((resolve) => process.nextTick(resolve));
+
+    const carried = Object.fromEntries(vi.mocked(triggerAutomations).mock.calls);
+    expect(carried[TimerLifeCycle.onLoad]).toMatchObject({
+      eventNow: { id: 'direct-start' },
+      timer: { playback: Playback.Armed, startedAt: null },
+    });
+    expect(carried[TimerLifeCycle.onStart]).toMatchObject({
+      eventNow: { id: 'direct-start' },
+      timer: { playback: Playback.Play, startedAt: expect.any(Number) },
+    });
   });
 
   it('observes the end of an event ahead of its nominal end', async () => {
@@ -159,6 +191,31 @@ describe('runtime service playback', () => {
 
     const { eventNow, timer } = runtimeState.getState();
     expect(eventNow?.id).toBe('second');
+    expect(timer.playback).toBe(Playback.Play);
+  });
+
+  it('does not finish again or run the end action when resuming a timer past its end', async () => {
+    await loadRundown(makeEvent('overtime', EndAction.PlayNext), makeEvent('next'));
+    const startedAt = (Date.now() - 2 * duration) as Instant;
+    runtimeService.resume({
+      rundownId: getCurrentRundownId(),
+      playback: Playback.Play,
+      selectedEventId: 'overtime',
+      startedAt,
+      pausedAt: null,
+      pausedDuration: 0 as Duration,
+      addedTime: 0 as Duration,
+      startEpoch: startedAt,
+      startDayOffset: 0 as Day,
+      offsetBaseline: null,
+      groupStartedAt: null,
+    });
+
+    vi.advanceTimersByTime(4 * interval);
+
+    expect(finished.at).toBeNull();
+    const { eventNow, timer } = runtimeState.getState();
+    expect(eventNow?.id).toBe('overtime');
     expect(timer.playback).toBe(Playback.Play);
   });
 });

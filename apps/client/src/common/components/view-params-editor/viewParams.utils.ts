@@ -15,14 +15,14 @@ export function makeOptionsFromCustomFields(
   const options: SelectOption[] = [...additionalOptions];
 
   // Add custom fields first
-  for (const [key, value] of Object.entries(customFields)) {
-    if (filterImageType && value.type === 'image') {
+  for (const field of customFields) {
+    if (filterImageType && field.type === 'image') {
       continue;
     }
 
     options.push({
-      value: `custom-${key}`,
-      label: `Custom: ${value.label}`,
+      value: `custom-${field.key}`,
+      label: `Custom: ${field.label}`,
     });
   }
 
@@ -37,15 +37,15 @@ export function makeCustomFieldSelectOptions(customFields: CustomFields, filterI
   const options: MultiselectOption[] = [];
 
   // Add custom fields first
-  for (const [key, value] of Object.entries(customFields)) {
-    if (filterImageType && value.type === 'image') {
+  for (const field of customFields) {
+    if (filterImageType && field.type === 'image') {
       continue;
     }
 
     options.push({
-      value: key,
-      label: value.label,
-      colour: value.colour,
+      value: field.key,
+      label: field.label,
+      colour: field.colour,
     });
   }
 
@@ -193,6 +193,7 @@ export function getURLSearchParamsFromObj(paramsObj: ViewParamsObj, paramFields:
 
 /**
  * Extracts search params that are not managed by the view params editor
+ * The preset alias is dropped: once the settings change, the view no longer shows that preset
  * @param currentParams - The current URL search params
  * @param paramFields - The view options that define the managed parameters
  * @returns A new URLSearchParams object with preserved params
@@ -207,7 +208,7 @@ export function getPreservedSearchParams(currentParams: URLSearchParams, paramFi
 
   const preserved = new URLSearchParams();
   currentParams.forEach((value, key) => {
-    if (!managedParamIds.has(key)) {
+    if (!managedParamIds.has(key) && key !== 'alias') {
       preserved.append(key, value);
     }
   });

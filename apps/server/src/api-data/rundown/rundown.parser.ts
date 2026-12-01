@@ -1,13 +1,11 @@
 import {
+  CustomField,
   CustomFieldKey,
   CustomFields,
   DatabaseModel,
   Day,
   EntryId,
   OntimeEntry,
-  OntimeEvent,
-  OntimeGroup,
-  OntimeMilestone,
   PlayableEvent,
   ProjectRundowns,
   Rundown,
@@ -23,6 +21,7 @@ import {
   createEvent,
   createGroup,
   createMilestone,
+  getCustomFieldsByKey,
   generateId,
   getLinkedTimes,
   getTimeFrom,
@@ -67,14 +66,37 @@ export function parseRundowns(
   return parsedRundowns;
 }
 
+/** A change the parser made to an entry while repairing a rundown */
+export type RundownRepair = {
+  entryId: string;
+  message: string;
+};
+
 /**
  * Parses and validates a single project rundown along with given project custom fields
+ * Reports each repair made to the rundown through the error emitter
  */
 export function parseRundown(
   rundown: Rundown,
   parsedCustomFields: Readonly<CustomFields>,
   emitError?: ErrorEmitter,
 ): Rundown {
+  const { rundown: parsedRundown, repairs } = repairRundown(rundown, parsedCustomFields);
+  for (const repair of repairs) {
+    emitError?.(`${repair.message}: ${repair.entryId}`);
+  }
+  return parsedRundown;
+}
+
+/**
+ * Builds a valid rundown from a given one, without reporting
+ * Returns the repaired rundown along with the repairs made to its entries
+ */
+export function repairRundown(
+  rundown: Rundown,
+  parsedCustomFields: Readonly<CustomFields>,
+): { rundown: Rundown; repairs: RundownRepair[] } {
+  const knownFields = getCustomFieldsByKey(parsedCustomFields);
   const parsedRundown: Rundown = {
     id: rundown.id || generateId(),
     // Preserve existing names; title validation applies when creating or renaming a rundown.
@@ -84,21 +106,25 @@ export function parseRundown(
     flatOrder: [],
     revision: rundown.revision ?? 1,
   };
+  const repairs: RundownRepair[] = [];
+  // entries referenced from the order, or from a group in it
+  const visited = new Set<string>();
 
   let eventIndex = 0;
 
   for (let i = 0; i < rundown.order.length; i++) {
     const entryId = rundown.order[i];
     const event = rundown.entries[entryId];
+    visited.add(String(entryId));
 
     if (!event) {
-      emitError?.('Could not find referenced event, skipping');
+      repairs.push({ entryId, message: 'Could not find referenced event, skipping' });
       continue;
     }
 
     // an entry has one place in the rundown, the first one found
     if (Object.hasOwn(parsedRundown.entries, entryId) || Object.hasOwn(parsedRundown.entries, event.id)) {
-      emitError?.('ID collision on event import, skipping');
+      repairs.push({ entryId, message: 'ID collision on event import, skipping' });
       continue;
     }
 
@@ -110,27 +136,26 @@ export function parseRundown(
       newEvent = createEvent(event, eventIndex);
       // skip if event is invalid
       if (newEvent == null) {
-        emitError?.('Skipping event without payload');
+        repairs.push({ entryId, message: 'Skipping event without payload' });
         continue;
       }
 
-      cleanupCustomFields(newEvent.custom, parsedCustomFields);
+      newEvent.revision = readRevision(event);
+      cleanupCustomFields(newEvent.custom, knownFields);
       eventIndex += 1;
     } else if (isOntimeDelay(event)) {
       newEvent = createDelay({ duration: event.duration, id });
     } else if (isOntimeMilestone(event)) {
       newEvent = createMilestone({ ...event, id });
-      cleanupCustomFields(newEvent.custom, parsedCustomFields);
-      /**
-       * We leave here an entry point for blocks for the alpha testers, should remove this after a while
-       */
-      // @ts-expect-error -- we are checking a legacy type
-    } else if (event.type === 'block' || isOntimeGroup(event)) {
+      newEvent.revision = readRevision(event);
+      cleanupCustomFields(newEvent.custom, knownFields);
+    } else if (isOntimeGroup(event)) {
       for (let i = 0; i < event.entries.length; i++) {
         const nestedEventId = event.entries[i];
         const nestedEvent = rundown.entries[nestedEventId];
+        visited.add(String(nestedEventId));
         if (Object.hasOwn(parsedRundown.entries, nestedEventId)) {
-          emitError?.('ID collision on event import, skipping');
+          repairs.push({ entryId: nestedEventId, message: 'ID collision on event import, skipping' });
           continue;
         }
         let newNestedEvent: OntimeEntry | null = null;
@@ -140,12 +165,13 @@ export function parseRundown(
 
           // skip if event is invalid
           if (newNestedEvent == null) {
-            emitError?.('Skipping event without payload');
+            repairs.push({ entryId: nestedEventId, message: 'Skipping event without payload' });
             continue;
           }
 
           newNestedEvent.parent = event.id;
-          cleanupCustomFields(newNestedEvent.custom, parsedCustomFields);
+          newNestedEvent.revision = readRevision(nestedEvent);
+          cleanupCustomFields(newNestedEvent.custom, knownFields);
           eventIndex += 1;
         } else if (isOntimeDelay(nestedEvent)) {
           newNestedEvent = createDelay({ duration: nestedEvent.duration, id: nestedEventId });
@@ -153,7 +179,10 @@ export function parseRundown(
         } else if (isOntimeMilestone(nestedEvent)) {
           newNestedEvent = createMilestone({ ...nestedEvent, id: nestedEventId });
           newNestedEvent.parent = event.id;
-          cleanupCustomFields(newNestedEvent.custom, parsedCustomFields);
+          newNestedEvent.revision = readRevision(nestedEvent);
+          cleanupCustomFields(newNestedEvent.custom, knownFields);
+        } else {
+          repairs.push({ entryId: nestedEventId, message: describeDroppedNestedEntry(nestedEvent, id) });
         }
 
         if (newNestedEvent) {
@@ -163,12 +192,13 @@ export function parseRundown(
       }
 
       newEvent = createGroup({ ...structuredClone(event), id });
+      newEvent.revision = readRevision(event);
       // a group lists only the entries parsed into it
       newEvent.entries = nestedEntryIds;
       // ensure custom fields are valid
-      cleanupCustomFields(newEvent.custom, parsedCustomFields);
+      cleanupCustomFields(newEvent.custom, knownFields);
     } else {
-      emitError?.('Unknown event type, skipping');
+      repairs.push({ entryId, message: 'Unknown event type, skipping' });
       continue;
     }
 
@@ -180,20 +210,30 @@ export function parseRundown(
     }
   }
 
-  return parsedRundown;
+  for (const entryId of Object.keys(rundown.entries ?? {})) {
+    if (!visited.has(entryId)) {
+      repairs.push({ entryId, message: 'Entry is not reachable from the rundown order, skipping' });
+    }
+  }
+
+  return { rundown: parsedRundown, repairs };
 }
 
-/**
- * Ensures that custom fields have references
- * If a field is exists in the entry but not in the project customFields, it is deleted
- * Mutates the given event in place
- */
-export function sanitiseCustomFields(customFields: CustomFields, entry: OntimeEvent | OntimeMilestone | OntimeGroup) {
-  for (const field in entry.custom) {
-    if (field in customFields) continue;
-    delete entry.custom[field];
+/** The revision an entry was stored with, an invalid one starts from 0 */
+function readRevision(entry: { revision?: unknown }): number {
+  const { revision } = entry;
+  return typeof revision === 'number' && Number.isInteger(revision) && revision >= 0 ? revision : 0;
+}
+
+/** Explains why an entry listed in a group was left out of it */
+function describeDroppedNestedEntry(nestedEntry: OntimeEntry | undefined, groupId: EntryId): string {
+  if (!nestedEntry) {
+    return `Could not find referenced event in group ${groupId}, skipping`;
   }
-  return entry;
+  if (isOntimeGroup(nestedEntry)) {
+    return `Groups cannot be nested, removing from group ${groupId}`;
+  }
+  return `Unknown event type in group ${groupId}, skipping`;
 }
 
 export type ProcessedRundownMetadata = RundownMetadata & {
@@ -213,8 +253,9 @@ export type ProcessedRundownMetadata = RundownMetadata & {
  *                      Callers must own (or have already cloned) the input rundown.
  * @returns process() - processes entries in order | getMetadata() returns the accumulated metadata
  */
-export function makeRundownMetadata(customFields: CustomFields, options?: { mutate?: boolean }) {
+export function makeRundownMetadata(customFields: Readonly<CustomFields>, options?: { mutate?: boolean }) {
   const mutate = options?.mutate ?? false;
+  const knownFields = getCustomFieldsByKey(customFields);
   const rundownMeta: ProcessedRundownMetadata = {
     totalDelay: 0,
     totalDuration: 0,
@@ -236,7 +277,7 @@ export function makeRundownMetadata(customFields: CustomFields, options?: { muta
   };
 
   function process<T extends OntimeEntry>(entry: T, childOfGroup: EntryId | null): T {
-    return processEntry(rundownMeta, customFields, mutate ? entry : cloneEntryData(entry), childOfGroup);
+    return processEntry(rundownMeta, knownFields, mutate ? entry : cloneEntryData(entry), childOfGroup);
   }
 
   function getMetadata(): ProcessedRundownMetadata {
@@ -252,11 +293,18 @@ export function makeRundownMetadata(customFields: CustomFields, options?: { muta
  */
 function processEntry<T extends OntimeEntry>(
   rundownMetadata: ProcessedRundownMetadata,
-  customFields: CustomFields,
+  knownCustomFields: ReadonlyMap<CustomFieldKey, CustomField>,
   entry: T,
   childOfGroup: EntryId | null,
 ): T {
   rundownMetadata.flatEntryOrder.push(entry.id);
+  if (!isOntimeGroup(entry)) {
+    entry.parent = childOfGroup;
+  }
+  // values of fields the project does not have, and empty values, are dropped as loading would
+  if ('custom' in entry) {
+    cleanupCustomFields(entry.custom, knownCustomFields);
+  }
 
   if (isOntimeEvent(entry)) {
     rundownMetadata.timedEventOrder.push(entry.id);
@@ -278,9 +326,6 @@ function processEntry<T extends OntimeEntry>(
       }
     }
 
-    // 2. handle custom fields - mutates entry
-    sanitiseCustomFields(customFields, entry);
-
     /*
      * we initialise data so that is not calculated for skipped events
      * consider especially the day offset, while skipped events have no
@@ -290,8 +335,6 @@ function processEntry<T extends OntimeEntry>(
     entry.dayOffset = (rundownMetadata.previousEvent?.dayOffset ?? 0) as Day;
     entry.delay = 0;
     entry.gap = 0;
-
-    entry.parent = childOfGroup;
 
     // update rundown metadata, it only concerns playable events
     if (isPlayableEvent(entry)) {
@@ -338,7 +381,16 @@ function processEntry<T extends OntimeEntry>(
       }
 
       // current event delay is the current accumulated delay
-      entry.delay = rundownMetadata.totalDelay;
+      // a count to end event cannot start after its deadline, so it is delayed by at most its duration
+      entry.delay = entry.countToEnd
+        ? Math.min(rundownMetadata.totalDelay, entry.duration)
+        : rundownMetadata.totalDelay;
+
+      // a count to end event ends on its deadline whatever its start, so it absorbs the delay
+      // only a delay longer than the event reaches the events after it
+      if (entry.countToEnd) {
+        rundownMetadata.totalDelay = Math.max(rundownMetadata.totalDelay - entry.duration, 0);
+      }
 
       // assign data for next iteration
       rundownMetadata.previousEvent = entry;
@@ -352,7 +404,6 @@ function processEntry<T extends OntimeEntry>(
   } else if (isOntimeDelay(entry)) {
     // !!! this must happen after handling the links
     rundownMetadata.totalDelay += entry.duration;
-    entry.parent = childOfGroup;
   }
 
   if (!childOfGroup) {

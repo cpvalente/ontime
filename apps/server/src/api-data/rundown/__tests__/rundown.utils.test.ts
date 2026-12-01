@@ -1,13 +1,12 @@
 import { deepEqual } from 'fast-equals';
 import {
-  EndAction,
   OntimeEntry,
   OntimeEvent,
   OntimeGroup,
   OntimeMilestone,
+  SupportedEntry,
   TimeStrategy,
   TimerLifeCycle,
-  TimerType,
   Trigger,
 } from 'ontime-types';
 import {
@@ -17,16 +16,24 @@ import {
   createEvent,
   createGroup,
   createMilestone,
+  defaultRundownDefaults,
 } from 'ontime-utils';
 import { assertType } from 'vitest';
 
-import { makeOntimeEvent, makeOntimeGroup, makeOntimeMilestone, makeRundown } from '../__mocks__/rundown.mocks.js';
+import {
+  makeCustomField,
+  makeOntimeEvent,
+  makeOntimeGroup,
+  makeOntimeMilestone,
+  makeRundown,
+} from '../__mocks__/rundown.mocks.js';
 import { parseRundown } from '../rundown.parser.js';
 import {
+  applyRundownDefaults,
   calculateDayOffset,
+  cleanupCustomFields,
   cloneEntryData,
   deleteById,
-  doesInvalidateMetadata,
   getIntegerAndFraction,
   getDuplicatedRundownTitle,
   hasChanges,
@@ -109,41 +116,6 @@ describe('test event validator', () => {
       throw new Error('unexpected value');
     }
     expect(typeof validated.title).toEqual('string');
-  });
-});
-
-describe('doesInvalidateMetadata()', () => {
-  it('is stale if data contains timers', () => {
-    const needsRecompute = [
-      { timeStart: 10 },
-      { timeEnd: 10 },
-      { duration: 10 },
-      { linkStart: true },
-      { timerStrategy: TimeStrategy.LockDuration },
-    ];
-
-    for (const testCase of needsRecompute) {
-      expect(doesInvalidateMetadata(testCase)).toBe(true);
-    }
-    expect.assertions(needsRecompute.length);
-  });
-
-  it('is not stale if data contains auxiliary dataset', () => {
-    expect(
-      doesInvalidateMetadata({
-        cue: 'cue',
-        title: 'title',
-        note: 'note',
-        endAction: EndAction.LoadNext,
-        timerType: TimerType.Clock,
-        colour: 'colour',
-        timeWarning: 1,
-        timeDanger: 2,
-        custom: {
-          lighting: '3',
-        },
-      }),
-    ).toBe(false);
   });
 });
 
@@ -590,7 +562,7 @@ describe('mergeRundownPreservingFields()', () => {
     });
 
     const merged = mergeRundownPreservingFields(incoming, current, { event: ['title'], custom: [] });
-    const parsed = parseRundown(merged, {});
+    const parsed = parseRundown(merged, []);
     const keynote = parsed.entries.keynote as OntimeEvent;
 
     expect(keynote.triggers).toEqual([automation]);
@@ -800,5 +772,91 @@ describe('getDuplicatedRundownTitle()', () => {
     [`a${'🎉'.repeat(31)}`, `Copy of a${'🎉'.repeat(27)}`],
   ])('prefixes and bounds %s without splitting Unicode symbols', (title, expected) => {
     expect(getDuplicatedRundownTitle(title)).toBe(expected);
+  });
+});
+
+describe('cleanupCustomFields()', () => {
+  it('deletes unused custom fields', () => {
+    const knownFields = new Map([
+      ['lighting', makeCustomField({ label: 'lighting' })],
+      ['sound', makeCustomField({ label: 'sound' })],
+    ]);
+
+    const event = makeOntimeEvent({
+      id: '2',
+      timeStart: 0,
+      linkStart: true,
+      custom: {
+        lighting: 'on',
+        unknown: 'does-not-exist',
+      },
+    });
+
+    cleanupCustomFields(event.custom, knownFields);
+    expect(event.custom).toStrictEqual({
+      lighting: 'on',
+    });
+  });
+});
+
+describe('applyRundownDefaults()', () => {
+  const defaults = {
+    ...defaultRundownDefaults,
+    duration: 5 * MILLIS_PER_MINUTE,
+    linkPrevious: false,
+    inheritGroupColour: true,
+  };
+  const parent = makeOntimeGroup({ colour: '#f00' });
+
+  it('fills what a new event leaves out', () => {
+    const result = applyRundownDefaults({ type: SupportedEntry.Event }, defaults, null, null);
+    expect(result).toMatchObject({ duration: 5 * MILLIS_PER_MINUTE, timerType: defaults.timerType });
+  });
+
+  it('keeps the fields the payload gives', () => {
+    const result = applyRundownDefaults(
+      { type: SupportedEntry.Event, linkStart: true, timeEnd: MILLIS_PER_HOUR, colour: '#0f0' },
+      defaults,
+      parent,
+      null,
+    );
+    expect(result).toMatchObject({ linkStart: true, timeEnd: MILLIS_PER_HOUR, colour: '#0f0' });
+    expect(result).not.toHaveProperty('duration');
+  });
+
+  it('takes the colour of the parent group for events and milestones', () => {
+    expect(applyRundownDefaults({ type: SupportedEntry.Event }, defaults, parent, null).colour).toBe('#f00');
+    expect(applyRundownDefaults({ type: SupportedEntry.Milestone }, defaults, parent, null).colour).toBe('#f00');
+    expect(
+      applyRundownDefaults({ type: SupportedEntry.Event }, { ...defaults, inheritGroupColour: false }, parent, null),
+    ).not.toHaveProperty('colour');
+  });
+
+  it('starts an event where the previous event ends and links it if the defaults say so', () => {
+    const previous = makeOntimeEvent({ id: 'previous', timeEnd: 2 * MILLIS_PER_HOUR });
+    expect(applyRundownDefaults({ type: SupportedEntry.Event }, defaults, null, previous)).toMatchObject({
+      timeStart: 2 * MILLIS_PER_HOUR,
+      linkStart: false,
+    });
+    expect(
+      applyRundownDefaults({ type: SupportedEntry.Event }, { ...defaults, linkPrevious: true }, null, previous),
+    ).toMatchObject({ timeStart: 2 * MILLIS_PER_HOUR, linkStart: true });
+  });
+
+  it('does not set a start or link without a previous event, or when the payload gives a start or end', () => {
+    const previous = makeOntimeEvent({ id: 'previous', timeEnd: 2 * MILLIS_PER_HOUR });
+    const linked = { ...defaults, linkPrevious: true };
+    expect(applyRundownDefaults({ type: SupportedEntry.Event }, linked, null, null)).not.toHaveProperty('linkStart');
+    for (const given of [{ timeStart: MILLIS_PER_HOUR }, { timeEnd: MILLIS_PER_HOUR }]) {
+      const result = applyRundownDefaults({ type: SupportedEntry.Event, ...given }, linked, null, previous);
+      expect(result).toMatchObject(given);
+      expect(result).not.toHaveProperty('linkStart');
+    }
+  });
+
+  it('leaves delays and groups alone', () => {
+    expect(applyRundownDefaults({ type: SupportedEntry.Delay }, defaults, parent, null)).toEqual({
+      type: SupportedEntry.Delay,
+    });
   });
 });

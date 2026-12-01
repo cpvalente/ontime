@@ -1,4 +1,4 @@
-import { Instant, OffsetMode, Playback, SimpleDirection, SimplePlayback } from 'ontime-types';
+import { Instant, Playback, SimpleDirection, SimplePlayback } from 'ontime-types';
 
 import { is } from '../../utils/is.js';
 import type { AuxTimer, AuxTimers } from '../aux-timer-service/auxTimer.utils.js';
@@ -26,6 +26,8 @@ export function parseRestorePoint(value: unknown): RestorePoint | null {
   return { runtime, auxTimers, savedAt: value.savedAt as Instant };
 }
 
+const isMaybeNumber = (value: unknown): value is number | null => value === null || is.number(value);
+
 function isSavedRuntime(point: unknown): point is RestorePoint['runtime'] {
   if (
     !is.object(point) ||
@@ -35,12 +37,13 @@ function isSavedRuntime(point: unknown): point is RestorePoint['runtime'] {
       'playback',
       'selectedEventId',
       'startedAt',
-      'addedTime',
       'pausedAt',
-      'firstStart',
+      'pausedDuration',
+      'addedTime',
       'startEpoch',
-      'currentDay',
-      'offsetMode',
+      'startDayOffset',
+      'offsetBaseline',
+      'groupStartedAt',
     ])
   ) {
     return false;
@@ -58,39 +61,17 @@ function isSavedRuntime(point: unknown): point is RestorePoint['runtime'] {
     return false;
   }
 
-  if (!is.number(point.startedAt) && point.startedAt !== null) {
+  if (!is.number(point.pausedDuration) || !is.number(point.addedTime)) {
     return false;
   }
 
-  if (!is.number(point.addedTime)) {
+  if (![point.startedAt, point.pausedAt, point.groupStartedAt, point.offsetBaseline].every(isMaybeNumber)) {
     return false;
   }
 
-  if (!is.number(point.pausedAt) && point.pausedAt !== null) {
-    return false;
-  }
-
-  if ('pausedDuration' in point && !is.number(point.pausedDuration)) {
-    return false;
-  }
-
-  if (!is.number(point.firstStart) && point.firstStart !== null) {
-    return false;
-  }
-
-  if (!is.number(point.startEpoch) && point.startEpoch !== null) {
-    return false;
-  }
-
-  if (!is.number(point.currentDay) && point.currentDay !== null) {
-    return false;
-  }
-
-  if (!Object.values(OffsetMode).includes(point.offsetMode as OffsetMode)) {
-    return false;
-  }
-
-  return true;
+  // the start anchor is saved whole or not at all
+  const anchor = [point.startEpoch, point.startDayOffset];
+  return anchor.every(is.number) || anchor.every((value) => value === null);
 }
 
 function isAuxTimers(timers: unknown): timers is AuxTimers {

@@ -1,5 +1,6 @@
 import {
-  CustomFields,
+  CustomField,
+  CustomFieldKey,
   EntryCustomFields,
   EntryId,
   ImportedFields,
@@ -13,6 +14,7 @@ import {
   ProjectRundown,
   ProjectRundowns,
   Rundown,
+  RundownDefaults,
   RundownEntries,
   SupportedEntry,
   TimeStrategy,
@@ -33,12 +35,69 @@ import {
   makeString,
   maxDuration,
   validateEndAction,
+  parsePhaseOverride,
   validateTimerType,
   validateTimes,
 } from 'ontime-utils';
 
 import { InvalidEntryOperationError } from './rundown.errors.js';
 import { RundownMetadata } from './rundown.types.js';
+
+export function getEventBeforeInsert(
+  rundown: Rundown,
+  afterId: EntryId | null,
+  parent: OntimeGroup | null,
+): OntimeEvent | null {
+  let index: number;
+  if (afterId !== null) {
+    // after a group means after its last child
+    const anchor = rundown.entries[afterId];
+    const lastId = isOntimeGroup(anchor) && anchor.entries.length > 0 ? anchor.entries.at(-1)! : afterId;
+    index = rundown.flatOrder.indexOf(lastId);
+  } else if (parent) {
+    index = rundown.flatOrder.indexOf(parent.id) - 1;
+  } else {
+    return null;
+  }
+
+  for (let i = index; i >= 0; i--) {
+    const entry = rundown.entries[rundown.flatOrder[i]];
+    if (isOntimeEvent(entry)) return entry;
+  }
+  return null;
+}
+
+/**
+ * An event without a start or end begins where the previous event ends, and links to it if the defaults say so
+ * An event given a start keeps it, unless the payload asks to link
+ */
+export function applyRundownDefaults<T extends Partial<OntimeEntry>>(
+  eventData: T,
+  defaults: RundownDefaults,
+  parent: OntimeGroup | null,
+  previousEvent: OntimeEvent | null,
+): T {
+  const entry = { ...eventData };
+
+  if (isOntimeEvent(entry)) {
+    if (entry.timeStart === undefined && entry.timeEnd === undefined && previousEvent) {
+      entry.timeStart = previousEvent.timeEnd;
+      entry.linkStart ??= defaults.linkPrevious;
+    }
+    entry.timerType ??= defaults.timerType;
+    entry.endAction ??= defaults.endAction;
+    entry.timeStrategy ??= defaults.timeStrategy;
+    if (entry.duration === undefined && entry.timeEnd === undefined) {
+      entry.duration = defaults.duration;
+    }
+  }
+
+  if (defaults.inheritGroupColour && parent && (isOntimeEvent(entry) || isOntimeMilestone(entry)) && !entry.colour) {
+    entry.colour = parent.colour;
+  }
+
+  return entry;
+}
 
 /**
  * Generates a fully formed RundownEntry of the patch type
@@ -152,8 +211,8 @@ export function createEventPatch(originalEvent: OntimeEvent, patchEvent: Partial
     cue: makeString(patchEvent.cue ?? null, originalEvent.cue),
     parent: originalEvent.parent,
     revision: originalEvent.revision,
-    timeWarning: patchEvent.timeWarning ?? originalEvent.timeWarning,
-    timeDanger: patchEvent.timeDanger ?? originalEvent.timeDanger,
+    timeWarning: parsePhaseOverride(patchEvent.timeWarning, originalEvent.timeWarning),
+    timeDanger: parsePhaseOverride(patchEvent.timeDanger, originalEvent.timeDanger),
     custom: { ...originalEvent.custom, ...patchEvent.custom },
     triggers: patchEvent.triggers ?? originalEvent.triggers,
   };
@@ -352,37 +411,6 @@ export function isLoadedPlayable(loadedEventId: EntryId, rundown: Readonly<Rundo
   return entry !== undefined && isOntimeEvent(entry) && isPlayableEvent(entry);
 }
 
-/** List of event properties which do not need the rundown to be regenerated */
-enum RegenerateWhitelist {
-  id, // adding it for completeness, users cannot change ID
-  type, // adding it for completeness, users cannot change ID
-  cue,
-  title,
-  note,
-  endAction,
-  timerType,
-  countToEnd,
-  colour,
-  timeWarning,
-  timeDanger,
-  custom,
-  triggers,
-}
-
-/**
- * given a patch, returns whether it invalidates the rundown metadata
- */
-export function doesInvalidateMetadata(patch: Partial<OntimeEntry>): boolean {
-  return Object.keys(patch).some(willCauseRegeneration);
-}
-
-/**
- * given a key, returns whether it is whitelisted
- */
-export function willCauseRegeneration(key: string): boolean {
-  return !(key in RegenerateWhitelist);
-}
-
 /**
  * Given an event and a patch to that event checks whether there are actual changes to the dataset
  * @param existingEvent
@@ -561,6 +589,33 @@ export function cloneRundown(rundown: Readonly<Rundown>): Rundown {
 }
 
 /**
+ * Entry fields which processing derives from the rundown, the project file does not store them
+ * The rundown's flatOrder is derived as well
+ */
+const derivedEntryFields: Record<SupportedEntry, readonly string[]> = {
+  [SupportedEntry.Event]: ['parent', 'delay', 'dayOffset', 'gap'],
+  [SupportedEntry.Delay]: ['parent'],
+  [SupportedEntry.Milestone]: ['parent'],
+  [SupportedEntry.Group]: ['timeStart', 'timeEnd', 'duration', 'isFirstLinked'],
+};
+
+/**
+ * A rundown as the project file stores it: only the user input, processing derives the rest when it loads
+ */
+export function toStoredRundown(rundown: Readonly<Rundown>) {
+  const entries = Object.fromEntries(
+    Object.entries(rundown.entries).map(([id, entry]) => {
+      const stored: Partial<OntimeEntry> = { ...entry };
+      for (const field of derivedEntryFields[entry.type]) {
+        delete stored[field as keyof OntimeEntry];
+      }
+      return [id, stored];
+    }),
+  );
+  return { id: rundown.id, title: rundown.title, order: rundown.order, entries, revision: rundown.revision };
+}
+
+/**
  * Utility for calculating if the current events should have a day offset
  * @param current the current event under test
  * @param previous the previous event
@@ -575,7 +630,7 @@ export function calculateDayOffset(
     return 0;
   }
 
-  // if the previous events duration is zero it will push the current event to next day
+  // a previous event with no duration does not push the current event to the next day
   if (previous.duration === 0) {
     return 0;
   }
@@ -599,9 +654,12 @@ export function calculateDayOffset(
  * - if the value is empty string
  * Mutates the entryCustomFields object
  */
-export function cleanupCustomFields(entryCustomFields: EntryCustomFields, projectCustomFields: CustomFields) {
+export function cleanupCustomFields(
+  entryCustomFields: EntryCustomFields,
+  knownFields: ReadonlyMap<CustomFieldKey, CustomField>,
+) {
   for (const field in entryCustomFields) {
-    if (!Object.hasOwn(projectCustomFields, field)) {
+    if (!knownFields.has(field)) {
       delete entryCustomFields[field];
     } else if (entryCustomFields[field] === '') {
       delete entryCustomFields[field];
