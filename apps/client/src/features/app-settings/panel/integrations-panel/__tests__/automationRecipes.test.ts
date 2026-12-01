@@ -85,6 +85,19 @@ describe('automationRecipes', () => {
     ]);
   });
 
+  it('sends a grandMA3 command as one quoted string', () => {
+    const grandma = findRecipe('grandMA3: go to the matching cue');
+    expect(grandma.build({ host: '10.0.0.7', port: '8000', executor: '201', cue: 'eventNow.cue' }).outputs).toEqual([
+      {
+        type: 'osc',
+        targetIP: '10.0.0.7',
+        targetPort: 8000,
+        address: '/cmd',
+        args: '"Goto Cue {{eventNow.cue}} Executor 201"',
+      },
+    ]);
+  });
+
   it('leaves out OSC recipes on Ontime Cloud, and empties the targets', () => {
     const cloudGroups = forOntimeCloud(recipeGroups);
     const cloudRecipes = cloudGroups.flatMap(({ recipes }) => recipes);
