@@ -5,6 +5,7 @@ Load only for touched domains. Add only stable, recurring invariants; not one-of
 ## Rundowns and entries
 
 - Keep `entries`, `order`, `flatOrder` normalised.
+- The project file stores only user input: saving leaves out what processing derives (delay, gap, day offset, parents, group times, `flatOrder`), and loading derives it again. Every commit processes the rundown. Clients, the runtime and MCP read the processed rundown.
 - Keep group membership, group entry lists, child `parent` references consistent.
 - Preserve entry identity and supported types across patch, clone, group, ungroup, reorder.
 - Distinguish loaded vs background rundown. Prefer explicit rundown ID over global current state.

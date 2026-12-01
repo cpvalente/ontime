@@ -1,7 +1,18 @@
 import { DatabaseModel } from 'ontime-types';
 
 import { mergeCustomFieldList } from '../../api-data/custom-fields/customFields.utils.js';
+import { toStoredRundown } from '../../api-data/rundown/rundown.utils.js';
 import { normaliseUrlPresets } from '../../api-data/url-presets/urlPresets.utils.js';
+
+/**
+ * Writes a project as its file stores it: rundowns keep only the user input
+ */
+export function stringifyProjectFile(data: DatabaseModel): string {
+  const rundowns = Object.fromEntries(
+    Object.entries(data.rundowns).map(([id, rundown]) => [id, toStoredRundown(rundown)]),
+  );
+  return JSON.stringify({ ...data, rundowns }, null, 2);
+}
 
 /**
  * Merges a partial ontime project into a given ontime project

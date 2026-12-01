@@ -140,12 +140,14 @@ export function repairRundown(
         continue;
       }
 
+      newEvent.revision = readRevision(event);
       cleanupCustomFields(newEvent.custom, knownFields);
       eventIndex += 1;
     } else if (isOntimeDelay(event)) {
       newEvent = createDelay({ duration: event.duration, id });
     } else if (isOntimeMilestone(event)) {
       newEvent = createMilestone({ ...event, id });
+      newEvent.revision = readRevision(event);
       cleanupCustomFields(newEvent.custom, knownFields);
     } else if (isOntimeGroup(event)) {
       for (let i = 0; i < event.entries.length; i++) {
@@ -168,6 +170,7 @@ export function repairRundown(
           }
 
           newNestedEvent.parent = event.id;
+          newNestedEvent.revision = readRevision(nestedEvent);
           cleanupCustomFields(newNestedEvent.custom, knownFields);
           eventIndex += 1;
         } else if (isOntimeDelay(nestedEvent)) {
@@ -176,6 +179,7 @@ export function repairRundown(
         } else if (isOntimeMilestone(nestedEvent)) {
           newNestedEvent = createMilestone({ ...nestedEvent, id: nestedEventId });
           newNestedEvent.parent = event.id;
+          newNestedEvent.revision = readRevision(nestedEvent);
           cleanupCustomFields(newNestedEvent.custom, knownFields);
         } else {
           repairs.push({ entryId: nestedEventId, message: describeDroppedNestedEntry(nestedEvent, id) });
@@ -188,6 +192,7 @@ export function repairRundown(
       }
 
       newEvent = createGroup({ ...structuredClone(event), id });
+      newEvent.revision = readRevision(event);
       // a group lists only the entries parsed into it
       newEvent.entries = nestedEntryIds;
       // ensure custom fields are valid
@@ -212,6 +217,12 @@ export function repairRundown(
   }
 
   return { rundown: parsedRundown, repairs };
+}
+
+/** The revision an entry was stored with, an invalid one starts from 0 */
+function readRevision(entry: { revision?: unknown }): number {
+  const { revision } = entry;
+  return typeof revision === 'number' && Number.isInteger(revision) && revision >= 0 ? revision : 0;
 }
 
 /** Explains why an entry listed in a group was left out of it */
@@ -287,6 +298,13 @@ function processEntry<T extends OntimeEntry>(
   childOfGroup: EntryId | null,
 ): T {
   rundownMetadata.flatEntryOrder.push(entry.id);
+  if (!isOntimeGroup(entry)) {
+    entry.parent = childOfGroup;
+  }
+  // values of fields the project does not have, and empty values, are dropped as loading would
+  if ('custom' in entry) {
+    cleanupCustomFields(entry.custom, knownCustomFields);
+  }
 
   if (isOntimeEvent(entry)) {
     rundownMetadata.timedEventOrder.push(entry.id);
@@ -308,9 +326,6 @@ function processEntry<T extends OntimeEntry>(
       }
     }
 
-    // 2. handle custom fields - mutates entry
-    cleanupCustomFields(entry.custom, knownCustomFields);
-
     /*
      * we initialise data so that is not calculated for skipped events
      * consider especially the day offset, while skipped events have no
@@ -320,8 +335,6 @@ function processEntry<T extends OntimeEntry>(
     entry.dayOffset = (rundownMetadata.previousEvent?.dayOffset ?? 0) as Day;
     entry.delay = 0;
     entry.gap = 0;
-
-    entry.parent = childOfGroup;
 
     // update rundown metadata, it only concerns playable events
     if (isPlayableEvent(entry)) {
@@ -391,7 +404,6 @@ function processEntry<T extends OntimeEntry>(
   } else if (isOntimeDelay(entry)) {
     // !!! this must happen after handling the links
     rundownMetadata.totalDelay += entry.duration;
-    entry.parent = childOfGroup;
   }
 
   if (!childOfGroup) {
