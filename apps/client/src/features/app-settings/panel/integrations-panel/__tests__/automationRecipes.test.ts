@@ -5,6 +5,7 @@ import {
   eventFieldOptions,
   findInvalidField,
   forOntimeCloud,
+  listedRecipes,
   recipeGroups,
   searchRecipes,
 } from '../automationRecipes';
@@ -114,5 +115,14 @@ describe('automationRecipes', () => {
     expect(findInvalidField(qlab, { host: '127.0.0.1', port: '70000' })).toBe(
       'Port must be a number between 1 and 65535',
     );
+  });
+
+  it('lists only recipes which are not deprecated, and the software left with some', () => {
+    const [qlabGo, qlabPanic] = recipeGroups.find(({ software }) => software === 'QLab')!.recipes;
+    const groups = [
+      { software: 'Kept', recipes: [qlabGo, { ...qlabPanic, deprecated: true as const }] },
+      { software: 'Emptied', recipes: [{ ...qlabGo, deprecated: true as const }] },
+    ];
+    expect(listedRecipes(groups)).toEqual([{ software: 'Kept', recipes: [qlabGo] }]);
   });
 });

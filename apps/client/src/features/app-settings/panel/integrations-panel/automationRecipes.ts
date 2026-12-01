@@ -1,5 +1,18 @@
 import { type AutomationDTO, type CustomFields, type OSCOutput, TimerLifeCycle } from 'ontime-types';
 
+/**
+ * Recipes live in this file. An automation made from one stores the recipe id and the values entered,
+ * plus the filters and outputs the recipe built. Those keep running as they are: a recipe is only built
+ * again when its automation is saved from the recipe form, which then replaces what it sends.
+ *
+ * Only cosmetic changes are made in place: title, description, warning and field labels.
+ * Any other change could alter what an automation does once it is saved again, eg: fields, defaults,
+ * trigger, filters or what build sends. Add it as a new recipe with a new id, and mark the old one deprecated.
+ *
+ * Never change an id, automations find their recipe by it.
+ * Deleting a recipe turns its automations into regular ones, mark it deprecated while they may still be edited.
+ */
+
 const builtInEventFields = {
   title: { value: 'eventNow.title', label: 'Title' },
   note: { value: 'eventNow.note', label: 'Note' },
@@ -30,6 +43,8 @@ export type AutomationRecipe<K extends string = string> = {
   trigger: TimerLifeCycle;
   /** shown as a warning in the recipe form, for what the recipe cannot check */
   warning?: string;
+  /** replaced by a new recipe, hidden from the picker so automations made from it still edit as this recipe */
+  deprecated?: true;
   fields: RecipeField<K>[];
   build: (values: Record<K, string>) => RecipeAutomation;
 };
@@ -329,6 +344,13 @@ export function forOntimeCloud(groups: RecipeGroup[]): RecipeGroup[] {
 
 export function findRecipe(id: string): AutomationRecipe | undefined {
   return recipeGroups.flatMap(({ recipes }) => recipes).find((recipe) => recipe.id === id);
+}
+
+/** the recipes offered for new automations */
+export function listedRecipes(groups: RecipeGroup[]): RecipeGroup[] {
+  return groups
+    .map(({ software, recipes }) => ({ software, recipes: recipes.filter(({ deprecated }) => !deprecated) }))
+    .filter(({ recipes }) => recipes.length > 0);
 }
 
 /** keeps the recipes whose software or title contains every word of the query */

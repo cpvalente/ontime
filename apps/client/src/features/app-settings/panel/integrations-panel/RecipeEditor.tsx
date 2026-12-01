@@ -19,6 +19,7 @@ import {
   eventFieldOptions,
   findInvalidField,
   forOntimeCloud,
+  listedRecipes,
   recipeGroups,
 } from './automationRecipes';
 import { cycles } from './automationUtils';
@@ -26,7 +27,7 @@ import RecipeList from './RecipeList';
 
 import style from './RecipeEditor.module.scss';
 
-const availableGroups = isOntimeCloud ? forOntimeCloud(recipeGroups) : recipeGroups;
+const availableGroups = isOntimeCloud ? forOntimeCloud(listedRecipes(recipeGroups)) : listedRecipes(recipeGroups);
 const triggerOptions = [{ value: null, label: 'Nothing, I will add a trigger' }, ...cycles];
 const formId = 'recipe-form';
 
@@ -144,6 +145,12 @@ export default function RecipeEditor({ editing, onConvert, onClose }: RecipeEdit
         recipe ? (
           <form id={formId} onSubmit={handleSubmit} className={style.form}>
             <Panel.Description>{recipe.description}</Panel.Description>
+            {editing && recipe.deprecated && (
+              <Info type='warning'>
+                This recipe has been replaced. The automation keeps working as it is. Create a new automation from a
+                recipe to use the newer version, or convert this one to keep editing it.
+              </Info>
+            )}
             {recipe.warning && <Info type='warning'>{recipe.warning}</Info>}
             <label>
               <Panel.Description>Title</Panel.Description>

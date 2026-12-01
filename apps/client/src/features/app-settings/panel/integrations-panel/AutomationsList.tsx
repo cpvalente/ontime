@@ -134,7 +134,9 @@ export default function AutomationsList({
                   <Fragment key={automationId}>
                     <tr>
                       <td>
-                        {automation.title} {recipe && <Tag>Recipe</Tag>}
+                        {automation.title}{' '}
+                        {recipe &&
+                          (recipe.deprecated ? <Tag variant='warning'>Deprecated recipe</Tag> : <Tag>Recipe</Tag>)}
                       </td>
                       <td>
                         <Tag>{automations[automationId].filterRule}</Tag>

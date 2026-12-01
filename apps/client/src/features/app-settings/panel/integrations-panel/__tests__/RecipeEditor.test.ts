@@ -115,6 +115,19 @@ describe('RecipeEditor', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    it('warns that a deprecated recipe has been replaced', async () => {
+      await act(async () =>
+        root.render(
+          createElement(RecipeEditor, {
+            editing: { automation, recipe: { ...findRecipe('qlab-go')!, deprecated: true } },
+            onConvert: vi.fn(),
+            onClose: vi.fn(),
+          }),
+        ),
+      );
+      expect(document.body.textContent).toContain('This recipe has been replaced.');
+    });
+
     it('converts to a regular automation by saving it without its recipe', async () => {
       const onConvert = vi.fn();
       vi.mocked(editAutomation).mockResolvedValue({ id: 'existing', ...rebuilt } as never);
