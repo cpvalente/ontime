@@ -1,6 +1,5 @@
 import { deepEqual } from 'fast-equals';
 import {
-  EndAction,
   OntimeEntry,
   OntimeEvent,
   OntimeGroup,
@@ -8,7 +7,6 @@ import {
   SupportedEntry,
   TimeStrategy,
   TimerLifeCycle,
-  TimerType,
   Trigger,
 } from 'ontime-types';
 import {
@@ -36,7 +34,6 @@ import {
   cleanupCustomFields,
   cloneEntryData,
   deleteById,
-  doesInvalidateMetadata,
   getIntegerAndFraction,
   getDuplicatedRundownTitle,
   hasChanges,
@@ -119,41 +116,6 @@ describe('test event validator', () => {
       throw new Error('unexpected value');
     }
     expect(typeof validated.title).toEqual('string');
-  });
-});
-
-describe('doesInvalidateMetadata()', () => {
-  it('is stale if data contains timers', () => {
-    const needsRecompute = [
-      { timeStart: 10 },
-      { timeEnd: 10 },
-      { duration: 10 },
-      { linkStart: true },
-      { timerStrategy: TimeStrategy.LockDuration },
-    ];
-
-    for (const testCase of needsRecompute) {
-      expect(doesInvalidateMetadata(testCase)).toBe(true);
-    }
-    expect.assertions(needsRecompute.length);
-  });
-
-  it('is not stale if data contains auxiliary dataset', () => {
-    expect(
-      doesInvalidateMetadata({
-        cue: 'cue',
-        title: 'title',
-        note: 'note',
-        endAction: EndAction.LoadNext,
-        timerType: TimerType.Clock,
-        colour: 'colour',
-        timeWarning: 1,
-        timeDanger: 2,
-        custom: {
-          lighting: '3',
-        },
-      }),
-    ).toBe(false);
   });
 });
 

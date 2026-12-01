@@ -2,6 +2,7 @@
 
 import { OntimeView, SupportedEntry } from 'ontime-types';
 
+import { stringifyProjectFile } from '../../../classes/data-provider/DataProvider.utils.js';
 import { makeNewProject } from '../../../models/dataModel.js';
 import { demoDb } from '../../../models/demoProject.js';
 import { parseDatabaseModel } from '../db.parser.js';
@@ -136,7 +137,7 @@ it('migrates preset aliases without losing collisions or changing preset setting
     ['stage', 'stage-3', 'stage-2', 'stage-4'].map((alias, index) => ({ ...original.urlPresets[index], alias })),
   );
   expect(project).toEqual(original);
-  const reloaded = parseDatabaseModel(data);
+  const reloaded = parseDatabaseModel(JSON.parse(stringifyProjectFile(data)));
   expect(reloaded.migrated).toBe(false);
   expect(reloaded.data.urlPresets).toEqual(data.urlPresets);
 });

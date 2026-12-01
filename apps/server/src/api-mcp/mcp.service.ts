@@ -17,7 +17,7 @@ import {
 import { customFieldLabelToKey } from 'ontime-utils';
 
 import { writeCssFile } from '../api-data/assets/assets.service.js';
-import { getCurrentRundown, getCurrentRundownId, getProjectCustomFields } from '../api-data/rundown/rundown.dao.js';
+import { getCurrentRundownId, getProcessedRundown, getProjectCustomFields } from '../api-data/rundown/rundown.dao.js';
 import {
   addEntry,
   batchEditEntries,
@@ -30,7 +30,6 @@ import {
 } from '../api-data/rundown/rundown.service.js';
 import { normalisedToRundownArray } from '../api-data/rundown/rundown.utils.js';
 import { setOverrideStyles } from '../api-data/view-settings/viewSettings.dao.js';
-import { getDataProvider } from '../classes/data-provider/DataProvider.js';
 import { getState } from '../stores/runtimeState.js';
 
 export type EventFieldArgs = Partial<
@@ -82,8 +81,7 @@ function getTargetMeta(rundownId: string) {
 }
 
 export function getRundownById(rundownId?: string): Readonly<Rundown> {
-  const targetId = rundownId ?? getCurrentRundownId();
-  return targetId === getCurrentRundownId() ? getCurrentRundown() : getDataProvider().getRundown(targetId);
+  return getProcessedRundown(rundownId ?? getCurrentRundownId());
 }
 
 export function findEntry(args: TargetRundownArgs & { id?: EntryId; cue?: string }): OntimeEntry | undefined {
