@@ -12,13 +12,13 @@ export const envPort = process.env.PORT;
 
 /**
  * How this server is distributed
- * cloud and docker are set in their environment, electron requires the server into its main process
+ * cloud and docker are set in their environment, the desktop app sets ONTIME_HOST when it starts the server
  * anything else is a node process: the npm package or a self hosted build
  */
-function getHost(): 'cloud' | 'docker' | 'electron' | 'node' {
+function getHost(): 'cloud' | 'docker' | 'desktop' | 'node' {
   if (isOntimeCloud) return 'cloud';
   if (isDocker) return 'docker';
-  if (process.versions.electron) return 'electron';
+  if (process.env.ONTIME_HOST === 'desktop') return 'desktop';
   return 'node';
 }
 
@@ -28,5 +28,4 @@ export const systemInfo = {
   environment,
   platform: `${process.platform}-${process.arch}`,
   node: process.version,
-  electron: process.versions.electron,
 };

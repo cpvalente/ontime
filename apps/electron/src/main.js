@@ -3,20 +3,19 @@ const {
   BrowserWindow,
   Menu,
   globalShortcut,
-  Tray,
   dialog,
   ipcMain,
   shell,
   Notification,
   nativeTheme,
-  screen,
 } = require('electron');
+const fs = require('fs');
 const path = require('path');
 
 const { getApplicationMenu } = require('./menu/applicationMenu.js');
-const { getTrayMenu } = require('./menu/trayMenu.js');
+const { getUnavailablePort } = require('./portWarning.js');
+const { createServerProcess } = require('./serverProcess.js');
 const { getAvailableUpdate } = require('./updateCheck.js');
-const { loadWindowState, saveWindowState } = require('./windowState.js');
 
 const electronConfig = require('./electron.config.js');
 const {
@@ -24,139 +23,193 @@ const {
   isProduction,
   isWindows,
   releaseTag,
-  nodePath,
+  serverEntryPath,
   getClientUrl,
-  trayIcon,
   appIcon,
-  getServerUrl,
+  linkToDocs,
+  linkToGitHub,
+  linkToDiscord,
+  crashLogPath,
 } = require('./externals.js');
 
 if (!isProduction) {
   console.log(`Electron running in ${env} environment`);
-  console.log(`Ontime server at ${nodePath}`);
+  console.log(`Ontime server at ${serverEntryPath}`);
   process.traceProcessWarnings = true;
 }
 
-/** Flag holds server loading state */
-let loaded = 'Ontime starting';
+/** the launcher grows to make room for the port warning */
+const launcherSize = { width: 360, height: 560, heightWithWarning: 680 };
+
+/** the only pages the launcher can open, by name */
+const launcherLinks = { docs: linkToDocs, github: linkToGitHub, discord: linkToDiscord };
+
+/** in development the server runs separately, on its default port */
+const developmentServerPort = 4001;
 
 /**
- * Flag whether user has requested a quit
- * Used to coordinate window closes without exit
+ * Flag whether user has confirmed a quit
+ * Used to let the window close
  */
 let isQuitting = false;
 
 /** Flag whether the check for updates on startup has been done */
 let hasCheckedForUpdates = false;
 
-// initialise
+/** @type {BrowserWindow} */
 let win;
-let splash;
-let tray = null;
 
-function persistWindowState() {
+/** @type {ReturnType<typeof createServerProcess> | null} */
+let serverProcess = null;
+
+/**
+ * What the launcher page shows, sent to it on every change
+ * @type {{
+ *   status: 'starting' | 'running',
+ *   port: number | null,
+ *   version: string,
+ *   unavailablePort: number | null,
+ *   update: { version: string, url: string } | null,
+ * }}
+ */
+const launcherState = {
+  status: 'starting',
+  port: null,
+  version: releaseTag,
+  unavailablePort: null,
+  update: null,
+};
+
+/**
+ * @param {Partial<typeof launcherState>} changes
+ */
+function updateLauncher(changes) {
+  Object.assign(launcherState, changes);
   if (!win || win.isDestroyed()) return;
-  saveWindowState(path.join(app.getPath('userData'), 'window-state.json'), {
-    bounds: win.getNormalBounds(),
-    isMaximized: win.isMaximized(),
-  });
+
+  const height = launcherState.unavailablePort === null ? launcherSize.height : launcherSize.heightWithWarning;
+  win.setContentSize(launcherSize.width, height);
+  win.webContents.send('launcher:state', launcherState);
 }
 
 /**
- * Coordinates the node process startup
- * @returns {number} server port - the port at which the backend has been started at
+ * Starts the server in its own process, running electron's binary as plain node
  */
-async function startBackend() {
+function startBackend() {
   // in dev mode, we expect both UI and server to be running
   if (!isProduction) {
+    onServerReady(developmentServerPort);
     return;
   }
 
-  const ontimeServer = require(nodePath);
-  const { initAssets, startServer, startIntegrations } = ontimeServer;
+  serverProcess = createServerProcess({
+    nodeBin: process.execPath,
+    entry: serverEntryPath,
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    onReady: onServerReady,
+    onError: escalateError,
+    onRestart: () => {
+      updateLauncher({ status: 'starting', unavailablePort: null });
+      showNotification('Ontime server stopped unexpectedly', 'Restarting the server');
+    },
+    onGiveUp: () => escalateError('The Ontime server stopped unexpectedly too many times', true),
+  });
+  serverProcess.start();
+}
 
-  await initAssets(escalateError);
+/**
+ * @param {number} port - the port the server ended up on
+ */
+function onServerReady(port) {
+  updateLauncher({ status: 'running', port });
+  checkForUpdates();
+}
 
-  const result = await startServer();
-  loaded = result.message;
-
-  await startIntegrations();
-
-  return result.serverPort;
+/**
+ * Restarts the server on a new port, the server saves the port it starts on
+ * @param {number} port
+ */
+async function changePort(port) {
+  if (!serverProcess) {
+    console.log('Electron cannot change the port of a server it did not start');
+    return;
+  }
+  updateLauncher({ status: 'starting', unavailablePort: null });
+  await serverProcess.restart(electronConfig.appIni.shutdownCode, { PORT: String(port) });
 }
 
 /**
  * @description utility function to create a notification
  * @param {string} title - Notification title
  * @param {string} body - Notification body
+ * @param {() => void} [onClick]
  */
-function showNotification(title, body) {
-  new Notification({
+function showNotification(title, body, onClick) {
+  const notification = new Notification({
     title,
     body,
     silent: true,
-  }).show();
+  });
+  if (onClick) {
+    notification.on('click', onClick);
+  }
+  notification.show();
 }
 
 /**
- * Creates the application menu, offering the download if an update is available
- * @param {string} clientUrl
- * @param {string} serverUrl
- * @param {{ version: string, url: string } | null} availableUpdate
+ * Opens a page of the running server in the default browser
+ * In development the client has its own dev server, getClientUrl knows where
+ * @param {string} location - path and query, eg: /editor
  */
-function setupMenu(clientUrl, serverUrl, availableUpdate = null) {
-  /**
-   * @param {boolean} isManual - whether the user asked for the check, and so should be told the result
-   */
-  const checkForUpdates = async (isManual) => {
-    try {
-      const update = await getAvailableUpdate();
-      if (update) {
-        setupMenu(clientUrl, serverUrl, update);
-        showNotification('Update available', `Ontime ${update.version} can be downloaded from the Help menu`);
-      } else if (isManual) {
-        showNotification('Ontime is up to date', `You are using the latest version ${releaseTag}`);
-      }
-    } catch (_error) {
-      if (isManual) {
-        showNotification('Could not check for updates', 'Please check your internet connection');
-      }
+function openInBrowser(location) {
+  if (launcherState.port === null) return;
+  const clientUrl = getClientUrl(isProduction ? launcherState.port : undefined);
+  shell.openExternal(`${clientUrl}${location}`).catch(() => {
+    /** unhandled error */
+  });
+}
+
+/**
+ * Opens the download page of the available update in the default browser
+ */
+function openUpdateDownload() {
+  if (!launcherState.update) return;
+  shell.openExternal(launcherState.update.url).catch(() => {
+    /** unhandled error */
+  });
+}
+
+/**
+ * Tells the user once per launch when a newer release is available, clicking the notification opens its download
+ */
+async function checkForUpdates() {
+  if (!isProduction || hasCheckedForUpdates) return;
+  hasCheckedForUpdates = true;
+
+  try {
+    const update = await getAvailableUpdate();
+    if (update) {
+      updateLauncher({ update });
+      showNotification('Update available', `Click to download Ontime ${update.version}`, openUpdateDownload);
     }
-  };
-
-  const menu = getApplicationMenu(
-    askToQuit,
-    clientUrl,
-    serverUrl,
-    redirectWindow,
-    showDialog,
-    (url) => win.webContents.downloadURL(url),
-    availableUpdate,
-    () => checkForUpdates(true),
-  );
-  Menu.setApplicationMenu(menu);
-
-  // the startup check only runs once, when we have not yet found an update
-  if (!availableUpdate && isProduction && !hasCheckedForUpdates) {
-    hasCheckedForUpdates = true;
-    checkForUpdates(false);
+  } catch (_error) {
+    /** the check is best effort, the user is not waiting for it */
   }
 }
 
 /**
- * Terminate node service and close electron app
+ * Stops the server process and closes the electron app
  */
-function appShutdown() {
-  persistWindowState();
-  // terminate node service
-  (async () => {
-    const ontimeServer = require(nodePath);
-    const { shutdown } = ontimeServer;
-    await shutdown(electronConfig.appIni.shutdownCode);
-  })();
-
+async function appShutdown() {
+  if (isQuitting) {
+    return;
+  }
   isQuitting = true;
-  tray.destroy();
+
+  // the server saves its state before exiting, the window goes away while it does
+  win.hide();
+  await serverProcess?.stop(electronConfig.appIni.shutdownCode);
+
   win.destroy();
   app.quit();
 }
@@ -165,45 +218,41 @@ function appShutdown() {
  * Sets Ontime window in focus
  */
 function bringToFront() {
+  if (win.isMinimized()) {
+    win.restore();
+  }
   win.show();
   win.focus();
 }
 
 /**
- * Coordinates the shutdown process
+ * Asks the launcher to confirm before quitting
  */
 function askToQuit() {
   bringToFront();
-  win.send('user-request-shutdown');
+  win.webContents.send('launcher:confirm-quit');
 }
 
 /**
  * Allows processes to escalate errors to be shown in electron
  * @param {string} error
+ * @param {boolean} unrecoverable
  */
 function escalateError(error, unrecoverable = false) {
   if (unrecoverable) {
     dialog.showErrorBox('An unrecoverable error occurred', error);
     appShutdown();
-  } else {
-    dialog.showErrorBox('An error occurred', error);
+    return;
   }
-}
 
-/**
- * Allows electron to ask the react app to redirect
- * @param {string} location
- */
-function redirectWindow(location) {
-  win.webContents.send('request-editor-location', location);
-}
+  // the launcher explains a port fallback itself
+  const unavailablePort = getUnavailablePort(error);
+  if (unavailablePort !== null) {
+    updateLauncher({ unavailablePort });
+    return;
+  }
 
-/**
- * Asks the react app to show a user dialog
- * @param {string} name
- */
-function showDialog(name) {
-  win.webContents.send('dialog', name);
+  dialog.showErrorBox('An error occurred', error);
 }
 
 // Ensure there isn't another instance of the app running already
@@ -215,63 +264,50 @@ if (!lock) {
   app.on('second-instance', () => {
     // Someone tried to run a second instance, we should focus our window.
     if (win) {
-      if (win.isMinimized()) {
-        win.restore();
-      }
       bringToFront();
     }
   });
 }
 
 /**
- * Coordinates creation of electron windows (splash and main)
+ * Creates the launcher window
  */
 function createWindow() {
-  const primaryDisplay = screen.getPrimaryDisplay();
-  const windowState = loadWindowState(
-    path.join(app.getPath('userData'), 'window-state.json'),
-    screen.getAllDisplays(),
-    primaryDisplay,
-  );
-  splash = new BrowserWindow({
-    width: 333,
-    height: 333,
-    backgroundColor: '#171719',
-    show: false,
-    icon: appIcon,
-    resizable: false,
-    frame: false,
-    alwaysOnTop: true,
-    focusable: false,
-    skipTaskbar: true,
-  });
-  splash.setIgnoreMouseEvents(true);
-  splash.once('ready-to-show', () => {
-    if (!splash.isDestroyed()) splash.showInactive();
-  });
-  const splashPath = path.join('file://', __dirname, '/splash/splash.html');
-  splash.loadURL(splashPath);
-
   win = new BrowserWindow({
-    ...windowState.bounds,
-    minWidth: Math.min(525, windowState.bounds.width),
-    minHeight: Math.min(405, windowState.bounds.height),
-    backgroundColor: '#101010', // $gray-1350
+    width: launcherSize.width,
+    height: launcherSize.height,
+    useContentSize: true,
+    frame: false,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    title: 'Ontime',
+    backgroundColor: '#171719',
     icon: appIcon,
     show: false,
-    textAreasAreResizable: false,
-    enableWebSQL: false,
     darkTheme: true,
     webPreferences: {
       preload: path.join(__dirname, './preload.js'),
-      nodeIntegration: true,
-      contextIsolation: false,
-      backgroundThrottling: false,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
     },
   });
 
   win.setMenu(null);
-  return windowState;
+  win.once('ready-to-show', () => win.show());
+  win.loadFile(path.join(__dirname, 'launcher', 'launcher.html'));
+
+  // closing the launcher stops Ontime, so it asks first
+  win.on('close', (event) => {
+    if (isQuitting) return;
+    event.preventDefault();
+    askToQuit();
+  });
+
+  // the launcher is a single local page, it never opens or navigates elsewhere
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
 }
 
 app.disableHardwareAcceleration();
@@ -282,63 +318,14 @@ app.whenReady().then(() => {
     app.setAppUserModelId(app.name);
   }
 
-  const windowState = createWindow();
-  startBackend()
-    .then((port) => {
-      const clientUrl = getClientUrl(port);
-      const serverUrl = getServerUrl(port);
-      setupMenu(clientUrl, serverUrl);
+  Menu.setApplicationMenu(getApplicationMenu(askToQuit));
+  createWindow();
+  startBackend();
 
-      // Wait for both successful loading and the first paint before replacing the splash.
-      const firstPaint = new Promise((resolve) => win.once('ready-to-show', resolve));
-      Promise.all([firstPaint, win.loadURL(`${clientUrl}/editor`)])
-        .then(() => {
-          if (windowState.isMaximized) win.maximize();
-          win.show();
-          win.focus();
-
-          splash.destroy();
-
-          if (typeof loaded === 'string') {
-            tray.setToolTip(loaded);
-          } else {
-            tray.setToolTip('Initialising error: please restart Ontime');
-          }
-        })
-        .catch((error) => {
-          console.log('ERROR: Ontime failed to reach server', error);
-        });
-    })
-    .catch((error) => {
-      console.log('ERROR: Ontime failed to start', error);
-    });
-
-  /**
-   * recreate window if no others open
-   */
   app.on('activate', () => {
     win.show();
   });
-
-  /**
-   * Hide on close
-   */
-  win.on('close', function (event) {
-    persistWindowState();
-    event.preventDefault();
-    if (!isQuitting) {
-      showNotification('Window Closed', 'App running in background');
-      win.hide();
-    }
-  });
-
-  // create tray and set its context menu
-  tray = new Tray(trayIcon);
-  const trayContextMenu = getTrayMenu(bringToFront, askToQuit);
-  tray.setContextMenu(trayContextMenu);
 });
-
-app.on('before-quit', persistWindowState);
 
 /**
  * Unregister shortcuts before quitting
@@ -347,38 +334,38 @@ app.once('will-quit', () => {
   globalShortcut.unregisterAll();
 });
 
-// Ask for main window reload
-// Test message
-ipcMain.on('reload', () => {
-  win?.reload();
-});
+// the page asks for the state once it can show it
+ipcMain.on('launcher:ready', () => updateLauncher({}));
 
-// Terminate
-ipcMain.on('shutdown', () => {
-  console.log('Electron got IPC shutdown');
-  appShutdown();
-});
+ipcMain.on('launcher:open-editor', () => openInBrowser('/editor'));
 
-/**
- * Handles requests to set window properties
- */
-ipcMain.on('set-window', (_event, arg) => {
-  switch (arg) {
-    case 'show-dev':
-      win.webContents.openDevTools({ mode: 'detach' });
-      break;
-    default:
-      console.log('Electron unhandled window request', arg);
-  }
-});
+ipcMain.on('launcher:open-update', () => openUpdateDownload());
 
-/**
- * Handles requests to open external links
- */
-ipcMain.on('send-to-link', (_event, arg) => {
+// the folder is only created on the first crash, so it may not exist yet
+ipcMain.on('launcher:open-crash-logs', async () => {
   try {
-    shell.openExternal(arg);
+    await fs.promises.mkdir(crashLogPath, { recursive: true });
+    await shell.openPath(crashLogPath);
   } catch (_error) {
     /** unhandled error */
   }
 });
+
+ipcMain.on('launcher:open-link', (_event, name) => {
+  if (!Object.hasOwn(launcherLinks, name)) return;
+  shell.openExternal(launcherLinks[name]).catch(() => {
+    /** unhandled error */
+  });
+});
+
+// without a tray, hiding minimises: the window stays one click away in the dock or taskbar
+ipcMain.on('launcher:hide', () => win?.minimize());
+
+ipcMain.on('launcher:set-port', (_event, port) => {
+  if (Number.isInteger(port)) {
+    changePort(port);
+  }
+});
+
+// the page has already asked the user to confirm
+ipcMain.on('launcher:quit', () => appShutdown());

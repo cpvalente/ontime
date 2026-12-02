@@ -23,10 +23,10 @@ const isLinux = process.platform === 'linux';
 
 const releaseTag = `v${version}`;
 
-/** path to server directory */
-const nodePath = isProduction
+/** path to the server desktop entry, which runs in its own process */
+const serverEntryPath = isProduction
   ? path.join(__dirname, electronConfig.server.pathToEntrypoint)
-  : path.join(__dirname, '../../server/dist/index.cjs');
+  : path.join(__dirname, '../../server/dist/desktop.cjs');
 
 /**
  * Resolves correct URL for client
@@ -35,16 +35,6 @@ const nodePath = isProduction
  */
 const getClientUrl = (port) =>
   isProduction ? electronConfig.reactAppUrl.production(port) : electronConfig.reactAppUrl.development(port);
-
-/**
- * Resolves correct URL for server
- * @param {number | undefined} port - the port at which the server is running
- * @returns {string}
- */
-const getServerUrl = (port) => `http://localhost:${port}`;
-
-/** Resolves URL path to download resources */
-const downloadPath = '/data/db/';
 
 /**
  * @description Returns public path depending on OS
@@ -66,14 +56,9 @@ function getAppDataPath() {
   return '';
 }
 
-const projectsPath = path.join(getAppDataPath(), 'projects');
-const corruptProjectsPath = path.join(getAppDataPath(), 'corrupt files');
+/** where the server writes crash reports */
 const crashLogPath = path.join(getAppDataPath(), 'crash logs');
-const stylesPath = path.join(getAppDataPath(), 'user', 'styles');
-const externalPath = path.join(getAppDataPath(), 'external');
 
-/** path to tray icon */
-const trayIcon = path.join(__dirname, electronConfig.assets.pathToAssets, 'background.png');
 /** path to app icon directory */
 const appIcon = path.join(__dirname, electronConfig.assets.pathToAssets, 'icon.png');
 
@@ -89,15 +74,8 @@ module.exports = {
   isWindows,
   releaseTag,
   version,
-  nodePath,
+  serverEntryPath,
   getClientUrl,
-  getServerUrl,
-  projectsPath,
-  corruptProjectsPath,
   crashLogPath,
-  stylesPath,
-  externalPath,
-  downloadPath,
-  trayIcon,
   appIcon,
 };
