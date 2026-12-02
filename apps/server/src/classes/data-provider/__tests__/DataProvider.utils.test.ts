@@ -22,9 +22,10 @@ describe('safeMerge', () => {
     expect(mergedData).toEqual(baseDb);
   });
 
-  it('keeps the id of the existing project', () => {
-    const mergedData = safeMerge(baseDb, { projectId: 'another-project' });
+  it('keeps the id and revision of the existing project', () => {
+    const mergedData = safeMerge(baseDb, { projectId: 'another-project', revision: 5 });
     expect(mergedData.projectId).toBe(baseDb.projectId);
+    expect(mergedData.revision).toBe(baseDb.revision);
   });
 
   it('overrides a rundown with the same key', () => {

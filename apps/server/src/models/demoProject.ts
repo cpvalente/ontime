@@ -5,6 +5,7 @@ import { backstageRundown, broadcastRundown, stageRundown } from './demoRundowns
 
 /** each project made from the demo gets its own id */
 export const demoDb: Omit<DatabaseModel, 'projectId'> = {
+  revision: 0,
   rundowns: {
     default: stageRundown,
     backstage: backstageRundown,

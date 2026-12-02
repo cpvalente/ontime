@@ -16,8 +16,12 @@ afterAll(() => server.stop());
 const projects: [string, DatabaseModel][] = [...Object.entries(fixtureProjects), ['largeProject', makeLargeProject()]];
 
 // loading derives times into the stored rundown, so both sides are compared as parsed
+// saving the derived times can count a revision
 test.each(projects)('the %s fixture loads and is served back as the same project', async (name, project) => {
   await uploadProject(server, project, name);
   const served: DatabaseModel = await (await server.get('/data/db')).json();
-  expect(parseDatabaseModel(served).data).toEqual(parseDatabaseModel(structuredClone(project)).data);
+  expect(parseDatabaseModel(served).data).toEqual({
+    ...parseDatabaseModel(structuredClone(project)).data,
+    revision: expect.any(Number),
+  });
 });

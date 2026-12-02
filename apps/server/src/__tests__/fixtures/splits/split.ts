@@ -17,7 +17,7 @@ export type Side = 'a' | 'b';
 /** a request to the side's server, `at` is the time since the split in ms */
 export type Edit = { at: number; method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; path: string; body?: unknown };
 
-export type SectionName = Exclude<keyof DatabaseModel, 'rundowns' | 'projectId'>;
+export type SectionName = Exclude<keyof DatabaseModel, 'rundowns' | 'projectId' | 'revision'>;
 
 /** what heal keeps or replaces whole: an entry, the layout of a rundown or a project section */
 export type Unit = { entry: EntryId } | { layout: Rundown['id'] } | { section: SectionName };

@@ -16,6 +16,7 @@ const defaultRundown: Rundown = {
 
 /** each project gets its own id when it is made */
 const dbModel: Omit<DatabaseModel, 'projectId'> = {
+  revision: 0,
   rundowns: {
     default: { ...defaultRundown },
   },
