@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ontime</title>
+    <link rel="stylesheet" href="./launcher.css" />
+    <script src="./launcher.js" defer></script>
+  </head>
+  <body>
+    <main class="launcher">
+      <button type="button" class="hide" id="hide" aria-label="Hide launcher" title="Hide launcher">
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path d="M5 12h14"></path>
+        </svg>
+      </button>
+      <header class="header">
+        <img class="logo" src="../assets/logo.png" alt="Ontime" width="88" height="88" />
+        <div class="title">
+          <h1>Ontime</h1>
+          <div class="version-row">
+            <span class="version" id="version"></span>
+            <button type="button" class="update" id="update" hidden>
+              <span class="update-dot" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+        <p class="status" role="status">
+          <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+          <span id="status-text">Starting server</span>
+        </p>
+      </header>
+
+      <div class="banner" id="port-banner" role="alert" hidden>
+        <svg
+          aria-hidden="true"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path>
+          <path d="M12 9v4"></path>
+          <path d="M12 17h.01"></path>
+        </svg>
+        <div>
+          <p class="banner-title" id="port-banner-title"></p>
+          <p class="banner-text" id="port-banner-text"></p>
+        </div>
+      </div>
+
+      <button type="button" class="button primary" id="open-editor" disabled>Launch editor</button>
+
+      <form class="port" id="port-form" novalidate>
+        <label for="port">Port</label>
+        <div class="port-row">
+          <input id="port" type="text" inputmode="numeric" autocomplete="off" aria-describedby="port-help" />
+          <button type="submit" class="button secondary" id="apply-port" disabled>Apply</button>
+        </div>
+        <p class="hint" id="port-help">Changing the port restarts the server.</p>
+      </form>
+
+      <footer class="footer">
+        <button type="button" class="button outline" id="quit">Quit Ontime</button>
+        <nav class="links" aria-label="Ontime links">
+          <button type="button" class="icon-button" data-link="docs" aria-label="Documentation" title="Documentation">
+            <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          </button>
+          <button type="button" class="icon-button" data-link="github" aria-label="GitHub" title="GitHub">
+            <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+          </button>
+          <button type="button" class="icon-button" data-link="discord" aria-label="Discord" title="Discord">
+            <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+          </button>
+          <button type="button" class="icon-button" id="crash-logs" aria-label="Crash logs" title="Crash logs">
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+          </button>
+        </nav>
+      </footer>
+    </main>
+
+    <dialog class="dialog" id="confirm-port" aria-labelledby="confirm-port-title" aria-describedby="confirm-port-body">
+      <form method="dialog">
+        <h2 id="confirm-port-title"></h2>
+        <div id="confirm-port-body" class="dialog-body">
+          <p>
+            The server restarts on the new port. Every connected view, controller and integration disconnects and
+            needs the new address.
+          </p>
+          <p class="caution">Avoid this during a show.</p>
+        </div>
+        <div class="dialog-actions">
+          <button type="submit" class="button outline" value="cancel" autofocus>Cancel</button>
+          <button type="submit" class="button primary" value="confirm" id="confirm-port-action"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="confirm-quit" aria-labelledby="confirm-quit-title" aria-describedby="confirm-quit-body">
+      <form method="dialog">
+        <h2 id="confirm-quit-title">Quit Ontime?</h2>
+        <div id="confirm-quit-body" class="dialog-body">
+          <p>
+            This stops the server. Every connected view, controller and integration disconnects, and running timers
+            stop.
+          </p>
+          <p class="caution">Avoid this during a show.</p>
+        </div>
+        <div class="dialog-actions">
+          <button type="submit" class="button outline" value="cancel" autofocus>Cancel</button>
+          <button type="submit" class="button danger" value="confirm">Quit Ontime</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

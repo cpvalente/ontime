@@ -5,7 +5,7 @@ const path = require('path');
 
 const { version } = require('../package.json');
 
-const { getAppDataPath, getV4DataPath } = require('./dataPaths.js');
+const { getAppDataPath } = require('./dataPaths.js');
 const electronConfig = require('./electron.config.js');
 
 // external links
@@ -23,10 +23,10 @@ const isWindows = process.platform === 'win32';
 
 const releaseTag = `v${version}`;
 
-/** path to server directory */
-const nodePath = isProduction
+/** path to the server desktop entry, which runs in its own process */
+const serverEntryPath = isProduction
   ? path.join(__dirname, electronConfig.server.pathToEntrypoint)
-  : path.join(__dirname, '../../server/dist/index.cjs');
+  : path.join(__dirname, '../../server/dist/desktop.cjs');
 
 /**
  * Resolves correct URL for client
@@ -36,24 +36,9 @@ const nodePath = isProduction
 const getClientUrl = (port) =>
   isProduction ? electronConfig.reactAppUrl.production(port) : electronConfig.reactAppUrl.development(port);
 
-/**
- * Resolves correct URL for server
- * @param {number | undefined} port - the port at which the server is running
- * @returns {string}
- */
-const getServerUrl = (port) => `http://localhost:${port}`;
+/** where the server writes crash reports */
+const crashLogPath = path.join(getAppDataPath(), 'crash logs');
 
-/** Resolves URL path to export the loaded project, with everything it owns */
-const exportPath = '/data/projects/current/export';
-
-const appDataPath = getAppDataPath();
-const projectsPath = path.join(appDataPath, 'projects');
-/** the v4 projects folder, inside the v4 data folder */
-const legacyProjectsPath = path.join(getV4DataPath(), 'projects');
-const crashLogPath = path.join(appDataPath, 'crash logs');
-
-/** path to tray icon */
-const trayIcon = path.join(__dirname, electronConfig.assets.pathToAssets, 'background.png');
 /** path to app icon directory */
 const appIcon = path.join(__dirname, electronConfig.assets.pathToAssets, 'icon.png');
 
@@ -69,13 +54,8 @@ module.exports = {
   isWindows,
   releaseTag,
   version,
-  nodePath,
+  serverEntryPath,
   getClientUrl,
-  getServerUrl,
-  projectsPath,
-  legacyProjectsPath,
   crashLogPath,
-  exportPath,
-  trayIcon,
   appIcon,
 };
