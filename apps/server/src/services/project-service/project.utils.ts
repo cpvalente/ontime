@@ -5,6 +5,7 @@ import { basename, extname, join } from 'path';
 import { DatabaseModel, MaybeString, ProjectFile } from 'ontime-types';
 import { generateId } from 'ontime-utils';
 
+import { parseRevision } from '../../api-data/rundown/rundown.parser.js';
 import { publicDir } from '../../setup/index.js';
 import {
   dockerSafeRename,
@@ -86,6 +87,7 @@ export async function isLogoUsedInOtherProject(logo: string): Promise<boolean> {
  * @returns {Promise<Array<ProjectFile>>} A promise that resolves to an array of ProjectFile objects,
  *                                        each representing a file in the 'uploads' folder with its metadata.
  *                                        The metadata includes the filename, creation or overwriting time (updatedAt)
+ *                                        and the id, title and revision saved in the file
  *
  * @throws {Error} Throws an error if there is an issue in reading the directory or fetching file statistics.
  */
@@ -93,18 +95,28 @@ export async function getProjectFiles(): Promise<ProjectFile[]> {
   const allFiles = await getFilesFromFolder(publicDir.projectsDir);
   const filteredFiles = filterProjectFiles(allFiles);
 
-  const projectFiles: ProjectFile[] = [];
-  for (const file of filteredFiles) {
-    const filePath = join(publicDir.projectsDir, file);
-    const stats = await stat(filePath);
+  return Promise.all(
+    filteredFiles.map(async (file): Promise<ProjectFile> => {
+      const filePath = join(publicDir.projectsDir, file);
+      const filename = removeFileExtension(file);
+      const [stats, identity] = await Promise.all([stat(filePath), readProjectIdentity(filePath)]);
+      return { filename, updatedAt: stats.mtime.toISOString(), ...identity };
+    }),
+  );
+}
 
-    projectFiles.push({
-      filename: removeFileExtension(file),
-      updatedAt: stats.mtime.toISOString(),
-    });
+/** a file which cannot be read is listed with empty values */
+async function readProjectIdentity(filePath: string): Promise<Pick<ProjectFile, 'id' | 'title' | 'revision'>> {
+  try {
+    const { projectId, project, revision } = await parseJsonFile(filePath);
+    return {
+      id: typeof projectId === 'string' ? projectId : '',
+      title: typeof project?.title === 'string' ? project.title : '',
+      revision: parseRevision(revision),
+    };
+  } catch (_) {
+    return { id: '', title: '', revision: 0 };
   }
-
-  return projectFiles;
 }
 
 /**

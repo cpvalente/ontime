@@ -77,7 +77,9 @@ function changesSince(base: DatabaseModel, side: DatabaseModel): SideChanges {
     const sideLayout = layout(rundown);
     if (!isDeepStrictEqual(layout(baseRundown), sideLayout)) changes.layouts[rundownId] = sideLayout;
   }
-  const sectionNames = Object.keys(base).filter((key) => key !== 'rundowns' && key !== 'projectId') as SectionName[];
+  const sectionNames = Object.keys(base).filter(
+    (key) => key !== 'rundowns' && key !== 'projectId' && key !== 'revision',
+  ) as SectionName[];
   for (const name of sectionNames) {
     const data = sectionData(side, name);
     if (!isDeepStrictEqual(sectionData(base, name), data)) changes.sections[name] = data;
