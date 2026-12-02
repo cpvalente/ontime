@@ -241,30 +241,49 @@ function setGroupStartedAt(state: RuntimeState, groupStartedAt: Maybe<Instant>) 
 }
 
 /**
- * Resumes the timer base saved in a restore point
- * Every other timer value follows from it and the clock
+ * Captures what the runtime cannot rebuild from the rundown and the clock
+ * Saved as the restore point, so playback survives a restart
  */
-function applyRestore(state: RuntimeState, restore: RuntimeRestore) {
-  state.timer.playback = restore.playback;
-  state.timer.addedTime = restore.addedTime;
-  setStartedAt(state, restore.startedAt);
-  state._timer.pausedAt = restore.pausedAt;
-  state._timer.pausedDuration = restore.pausedDuration;
+export function snapshotPlayback(state: Readonly<RuntimeState>, rundownId: string): RuntimeRestore {
+  return {
+    rundownId,
+    playback: state.timer.playback,
+    selectedEventId: state.eventNow?.id ?? null,
+    startedAt: state._timer.startedAt,
+    pausedAt: state._timer.pausedAt,
+    pausedDuration: state._timer.pausedDuration,
+    addedTime: state.timer.addedTime as Duration,
+    startEpoch: state._startEpoch,
+    startDayOffset: state._startDayOffset,
+    offsetBaseline: state._offsetBaseline,
+    groupStartedAt: state._groupStartedAt,
+  };
+}
+
+/**
+ * Rebuilds the timer of the loaded event from a snapshot and the current clock
+ */
+function restorePlayback(state: RuntimeState, snapshot: RuntimeRestore) {
+  state.timer.playback = snapshot.playback;
+  state.timer.addedTime = snapshot.addedTime;
+  setStartedAt(state, snapshot.startedAt);
+  state._timer.pausedAt = snapshot.pausedAt;
+  state._timer.pausedDuration = snapshot.pausedDuration;
   if (state.groupNow !== null) {
-    setGroupStartedAt(state, restore.groupStartedAt);
+    setGroupStartedAt(state, snapshot.groupStartedAt);
   }
 
-  const { startEpoch, startDayOffset } = restore;
+  const { startEpoch, startDayOffset } = snapshot;
   if (startEpoch !== null && startDayOffset !== null) {
     setStartEpoch(state, startEpoch);
     state._startDayOffset = startDayOffset;
-    state._offsetBaseline = restore.offsetBaseline;
+    state._offsetBaseline = snapshot.offsetBaseline;
     state.rundown.currentDay = (startDayOffset + timeCore.daysSinceStart(startEpoch, state._now)) as Day;
   }
 
   if (state._timer.startedAt !== null) {
     state.timer.current = getCurrent(currentInput(state));
-    // a timer restored past its end counts as finished, whether its end passed before or during the downtime
+    // the end may have passed while the server was down, finishing now would fire end actions late
     state._timer.hasFinished = state.timer.current <= timerConfig.triggerAhead;
     state.timer.elapsed = getElapsed(elapsedInput(state));
     state.timer.expectedFinish = getExpectedFinish(expectedFinishInput(state));
@@ -308,12 +327,7 @@ export function updateRundownData(metadata: RundownMetadata) {
 /**
  * Loads a given event into state
  */
-export function load(
-  event: PlayableEvent,
-  rundown: Rundown,
-  metadata: RundownMetadata,
-  restore?: RuntimeRestore,
-): boolean {
+export function load(event: PlayableEvent, rundown: Rundown, metadata: RundownMetadata): boolean {
   // each rundown day starts measured from the plan
   if (runtimeState.eventNow !== null && runtimeState.eventNow.dayOffset !== event.dayOffset) {
     runtimeState._offsetBaseline = null;
@@ -342,10 +356,6 @@ export function load(
   runtimeState.timer.duration = calculateDuration(event.timeStart, event.timeEnd);
   runtimeState.timer.current = getCurrent(currentInput(runtimeState));
   runtimeState.rundown.numEvents = metadata.timedEventOrder.length;
-
-  if (restore) {
-    applyRestore(runtimeState, restore);
-  }
   return event.id === runtimeState.eventNow?.id;
 }
 
@@ -403,15 +413,12 @@ export function loadNext(
 }
 
 /**
- * Resume from restore point
+ * Loads the snapshot's event and continues its playback where the snapshot left it
  */
-export function resume(
-  restorePoint: RuntimeRestore,
-  event: PlayableEvent,
-  rundown: Rundown,
-  metadata: RundownMetadata,
-) {
-  load(event, rundown, metadata, restorePoint);
+export function resume(snapshot: RuntimeRestore, event: PlayableEvent, rundown: Rundown, metadata: RundownMetadata) {
+  if (load(event, rundown, metadata)) {
+    restorePlayback(runtimeState, snapshot);
+  }
 }
 
 /**
