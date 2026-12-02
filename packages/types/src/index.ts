@@ -30,19 +30,31 @@ export type { OntimeReport, OntimeEventReport, ReportData, ShowReport } from './
 export { ontimeActionKeyValues } from './definitions/core/Automation.type.js';
 export type {
   OntimeActionKey,
+  ActionId,
+  ActionSource,
   Automation,
   AutomationDTO,
   AutomationRecipeSource,
   AutomationFilter,
   AutomationSettings,
   AutomationOutput,
+  AutomationTrigger,
+  Filter,
+  FilterCondition,
+  FilterId,
   FilterRule,
+  FilterSource,
   HTTPOutput,
+  NormalisedActions,
   NormalisedAutomation,
+  NormalisedFilters,
   OntimeAction,
   OSCOutput,
-  Trigger,
-  TriggerDTO,
+  SharedAction,
+  SharedActionDTO,
+  SharedFilter,
+  SharedFilterDTO,
+  EventTrigger,
 } from './definitions/core/Automation.type.js';
 
 // ---> Project Data

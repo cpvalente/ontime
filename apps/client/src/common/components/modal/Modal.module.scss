@@ -20,6 +20,11 @@
   outline: none;
 }
 
+.large {
+  min-width: 0;
+  width: min(1240px, 94vw);
+}
+
 .compact {
   min-width: 0;
   width: min(680px, 90vw);

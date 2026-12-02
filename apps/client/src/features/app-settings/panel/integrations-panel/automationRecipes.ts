@@ -1,8 +1,8 @@
-import { type AutomationDTO, type CustomFields, type OSCOutput, TimerLifeCycle } from 'ontime-types';
+import { type AutomationOutput, type CustomFields, type Filter, type OSCOutput, TimerLifeCycle } from 'ontime-types';
 
 /**
  * Recipes live in this file. An automation made from one stores the recipe id and the values entered,
- * plus the filters and outputs the recipe built. Those keep running as they are: a recipe is only built
+ * plus the filter and outputs the recipe built. Those keep running as they are: a recipe is only built
  * again when its automation is saved from the recipe form, which then replaces what it sends.
  *
  * Only cosmetic changes are made in place: title, description, warning and field labels.
@@ -31,7 +31,8 @@ export type RecipeField<K extends string = string> = {
   | { kind: 'eventField'; builtIn: BuiltInEventField[] }
 );
 
-type RecipeAutomation = Pick<AutomationDTO, 'filterRule' | 'filters' | 'outputs'>;
+/** stored as the automation's own filter and action */
+type RecipeAutomation = { filter: Filter; outputs: AutomationOutput[] };
 
 export type AutomationRecipe<K extends string = string> = {
   /** stored on the automations made from it, never change it */
@@ -82,9 +83,8 @@ const eventField = <K extends string>(key: K, label: string, builtIn: BuiltInEve
   defaultValue: builtInEventFields[builtIn[0]].value,
 });
 
-const unfiltered = (outputs: AutomationDTO['outputs']): RecipeAutomation => ({
-  filterRule: 'all',
-  filters: [],
+const unfiltered = (outputs: AutomationOutput[]): RecipeAutomation => ({
+  filter: { rule: 'all', conditions: [] },
   outputs,
 });
 
@@ -150,8 +150,10 @@ export const recipeGroups: RecipeGroup[] = [
         trigger: TimerLifeCycle.onStart,
         fields: [],
         build: () => ({
-          filterRule: 'all',
-          filters: [{ field: 'rundown.selectedEventIndex', operator: 'equals', value: '0' }],
+          filter: {
+            rule: 'all',
+            conditions: [{ field: 'rundown.selectedEventIndex', operator: 'equals', value: '0' }],
+          },
           outputs: [{ type: 'ontime', action: 'offset-reset' }],
         }),
       }),
@@ -168,9 +170,8 @@ export const recipeGroups: RecipeGroup[] = [
         trigger: TimerLifeCycle.onStart,
         fields: [host, port('53000'), eventField('cue', 'Cue number from', ['cue'])],
         build: ({ cue, ...target }) => ({
-          filterRule: 'all',
           // without a cue the address would be /cue//start
-          filters: [{ field: cue, operator: 'not_equals', value: '' }],
+          filter: { rule: 'all', conditions: [{ field: cue, operator: 'not_equals', value: '' }] },
           outputs: [osc(target, `/cue/{{${cue}}}/start`)],
         }),
       }),
@@ -214,8 +215,7 @@ export const recipeGroups: RecipeGroup[] = [
           'Ontime sends the cue as one value, so use whole number cues to match disguise reliably.',
         fields: [host, port('7400'), eventField('cue', 'Cue number from', ['cue'])],
         build: ({ cue, ...target }) => ({
-          filterRule: 'all',
-          filters: [{ field: cue, operator: 'not_equals', value: '' }],
+          filter: { rule: 'all', conditions: [{ field: cue, operator: 'not_equals', value: '' }] },
           outputs: [osc(target, '/d3/showcontrol/cue', `{{${cue}}}`)],
         }),
       }),
@@ -240,8 +240,7 @@ export const recipeGroups: RecipeGroup[] = [
           eventField('cue', 'Cue number from', ['cue']),
         ],
         build: ({ executor, cue, ...target }) => ({
-          filterRule: 'all',
-          filters: [{ field: cue, operator: 'not_equals', value: '' }],
+          filter: { rule: 'all', conditions: [{ field: cue, operator: 'not_equals', value: '' }] },
           // quoted, so grandMA3 receives the command as one string
           outputs: [osc(target, '/cmd', `"Goto Cue {{${cue}}} Executor ${executor}"`)],
         }),

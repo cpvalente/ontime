@@ -183,23 +183,17 @@ describe('safeMerge', () => {
         enabledAutomations: true,
         enabledOscIn: true,
         oscPortIn: 9000,
-        triggers: [
-          {
-            id: 'trigger-1',
-            title: 'Trigger 1',
-            trigger: TimerLifeCycle.onStart,
-            automationId: 'automation-1',
-          },
-        ],
         automations: {
           'automation-1': {
             id: 'automation-1',
             title: 'Automation 1',
-            filterRule: 'all',
-            filters: [],
-            outputs: [],
+            triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
+            filter: { type: 'local', filter: { rule: 'all', conditions: [] } },
+            action: { type: 'local', outputs: [] },
           },
         } satisfies AutomationSettings['automations'],
+        filters: {},
+        actions: {},
       },
     };
 
@@ -207,23 +201,17 @@ describe('safeMerge', () => {
       enabledAutomations: false,
       enabledOscIn: false,
       oscPortIn: 7777,
-      triggers: [
-        {
-          id: 'trigger-2',
-          title: 'Trigger 2',
-          trigger: TimerLifeCycle.onStop,
-          automationId: 'automation-2',
-        },
-      ],
       automations: {
         'automation-2': {
           id: 'automation-2',
           title: 'Automation 2',
-          filterRule: 'any',
-          filters: [],
-          outputs: [],
+          triggers: [{ cycle: TimerLifeCycle.onStop }],
+          filter: { type: 'local', filter: { rule: 'any', conditions: [] } },
+          action: { type: 'local', outputs: [] },
         },
       },
+      filters: {},
+      actions: {},
     };
 
     const result = safeMerge(existing, { automation: newAutomation });

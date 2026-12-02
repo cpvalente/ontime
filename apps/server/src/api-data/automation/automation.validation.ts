@@ -1,125 +1,109 @@
 import { isIP } from 'node:net';
 
-import { body, param } from 'express-validator';
+import { body } from 'express-validator';
 import {
-  AutomationDTO,
-  AutomationFilter,
   AutomationOutput,
-  AutomationRecipeSource,
+  AutomationTrigger,
   HTTPOutput,
   OSCOutput,
   OntimeAction,
   SecondarySource,
-  timerLifecycleValues,
+  TimerLifeCycle,
 } from 'ontime-types';
+import { getErrorMessage } from 'ontime-utils';
+import { z } from 'zod';
 
-import { requestValidationFunction } from '../../middleware/validation.js';
+import { requestValidationFunction, validateBody } from '../../middleware/validation.js';
 import * as assert from '../../utils/assert.js';
-import { isFilterOperator, isFilterRule, isHostname, isOntimeActionAction } from './automation.utils.js';
+import { isHostname, isOntimeActionAction } from './automation.utils.js';
 
-export const validateAutomationSettings = [
-  body('enabledAutomations').isBoolean(),
-  body('enabledOscIn').isBoolean(),
-  body('oscPortIn').isPort(),
-  body('triggers').optional().isArray(),
-  body('triggers.*.title').optional().isString().trim(),
-  body('triggers.*.trigger').optional().isIn(timerLifecycleValues),
-  body('triggers.*.automationId').optional().isString().trim(),
-  body('triggers.*.skipOnResume').optional().isBoolean(),
-  body('automations').optional().custom(parseAutomation),
+const filterConditionSchema = z.object({
+  field: z.string(),
+  operator: z.enum(['equals', 'not_equals', 'greater_than', 'less_than', 'contains', 'not_contains']),
+  value: z.string(),
+});
 
-  requestValidationFunction,
-];
+const filterSchema = z.object({
+  rule: z.enum(['all', 'any']),
+  conditions: z.array(filterConditionSchema),
+});
 
-export const validateTrigger = [
-  body('title').isString().trim().notEmpty(),
-  body('trigger').isIn(timerLifecycleValues),
-  body('automationId').isString().trim().notEmpty(),
-  body('skipOnResume').optional().isBoolean(),
-
-  requestValidationFunction,
-];
-
-export const validateTriggerPatch = [
-  param('id').isString().notEmpty(),
-  body('title').optional().isString().trim().notEmpty(),
-  body('trigger').optional().isIn(timerLifecycleValues),
-  body('automationId').optional().isString().trim().notEmpty(),
-  body('skipOnResume').optional().isBoolean(),
-
-  requestValidationFunction,
-];
-
-export const validateAutomation = [body().custom(parseAutomation), requestValidationFunction];
-
-export const validateAutomationPatch = [
-  param('id').isString().notEmpty(),
-  body().custom(parseAutomation),
-
-  requestValidationFunction,
-];
-
-/**
- * Parses and validates a use given automation
- */
-export function parseAutomation(maybeAutomation: unknown): AutomationDTO {
-  assert.isObject(maybeAutomation);
-  assert.hasKeys(maybeAutomation, ['title', 'filterRule', 'filters', 'outputs']);
-
-  if ('triggers' in maybeAutomation) {
-    throw new Error('Automation definitions cannot include triggers');
+/** outputs keep the checks and clean up of parseOutput() */
+const outputSchema = z.unknown().transform((value, context): AutomationOutput => {
+  try {
+    return parseOutput(value);
+  } catch (error) {
+    context.issues.push({ code: 'custom', message: getErrorMessage(error), input: value });
+    return z.NEVER;
   }
+});
 
-  const { title, filterRule, filters, outputs } = maybeAutomation;
-  assert.isString(title);
-  assert.isString(filterRule);
-  if (!isFilterRule(filterRule)) {
-    throw new Error(`Invalid automation: unknown filter rule ${filterRule}`);
-  }
-  assert.isArray(filters);
-  validateFilters(filters);
+const triggerSchema = z
+  .object({
+    cycle: z.enum(TimerLifeCycle),
+    skipOnResume: z.boolean().optional(),
+  })
+  // skipOnResume only means something on start, it is left out elsewhere
+  .transform(({ cycle, skipOnResume }): AutomationTrigger =>
+    cycle === TimerLifeCycle.onStart ? { cycle, skipOnResume: skipOnResume === true } : { cycle },
+  );
 
-  assert.isArray(outputs);
-  const parsedOutputs = outputs.map(parseOutput);
-
-  if (!('recipe' in maybeAutomation) || maybeAutomation.recipe === undefined) {
-    return { title, filterRule, filters, outputs: parsedOutputs };
-  }
-  return { title, filterRule, filters, outputs: parsedOutputs, recipe: parseRecipeSource(maybeAutomation.recipe) };
-}
-
-function parseRecipeSource(maybeRecipe: unknown): AutomationRecipeSource {
-  assert.isObject(maybeRecipe);
-  assert.hasKeys(maybeRecipe, ['id', 'values']);
-  const { id, values } = maybeRecipe;
-  assert.isString(id);
-  assert.isObject(values);
-  const parsedValues: Record<string, string> = {};
-  for (const [key, value] of Object.entries(values)) {
-    assert.isString(value);
-    parsedValues[key] = value;
-  }
-  return { id, values: parsedValues };
-}
-
-function validateFilters(filters: Array<unknown>): asserts filters is AutomationFilter[] {
-  filters.forEach((condition) => {
-    assert.isObject(condition);
-
-    assert.hasKeys(condition, ['field', 'operator', 'value']);
-    const { field, operator, value } = condition;
-    assert.isString(field);
-    assert.isString(operator);
-    assert.isString(value);
-    if (!isFilterOperator(operator)) {
-      throw new Error(`Invalid automation: unknown filter operator ${operator}`);
-    }
-
-    if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
-      throw new Error(`Invalid automation: unhandled filter type ${typeof value}`);
-    }
+const triggersSchema = z
+  .array(triggerSchema)
+  .refine((triggers) => new Set(triggers.map(({ cycle }) => cycle)).size === triggers.length, {
+    message: 'An automation can only have one trigger per lifecycle',
   });
+
+const filterSourceSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('local'), filter: filterSchema }),
+  z.object({ type: z.literal('shared'), filterId: z.string().trim().min(1) }),
+]);
+
+const actionSourceSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('local'), outputs: z.array(outputSchema) }),
+  z.object({ type: z.literal('shared'), actionId: z.string().trim().min(1) }),
+]);
+
+const recipeSourceSchema = z.object({
+  id: z.string(),
+  values: z.record(z.string(), z.string()),
+});
+
+export const automationSchema = z.object({
+  title: z.string(),
+  triggers: triggersSchema,
+  filter: filterSourceSchema,
+  action: actionSourceSchema,
+  recipe: recipeSourceSchema.optional(),
+});
+
+export const sharedFilterSchema = filterSchema.extend({
+  title: z.string().trim().min(1),
+});
+
+export const sharedActionSchema = z.object({
+  title: z.string().trim().min(1),
+  outputs: z.array(outputSchema),
+});
+
+/** gives each item of a record the id it is stored under */
+function withIds<T extends object>(record: Record<string, T>): Record<string, T & { id: string }> {
+  return Object.fromEntries(Object.entries(record).map(([id, value]) => [id, { ...value, id }]));
 }
+
+export const automationSettingsSchema = z.object({
+  enabledAutomations: z.boolean(),
+  enabledOscIn: z.boolean(),
+  oscPortIn: z.number().int().min(0).max(65535),
+  automations: z.record(z.string(), automationSchema).transform(withIds).optional(),
+  filters: z.record(z.string(), sharedFilterSchema).transform(withIds).optional(),
+  actions: z.record(z.string(), sharedActionSchema).transform(withIds).optional(),
+});
+
+export const validateAutomationSettings = validateBody(automationSettingsSchema);
+export const validateAutomation = validateBody(automationSchema);
+export const validateSharedFilter = validateBody(sharedFilterSchema);
+export const validateSharedAction = validateBody(sharedActionSchema);
 
 export const validateTestPayload = [body().custom(parseOutput), requestValidationFunction];
 

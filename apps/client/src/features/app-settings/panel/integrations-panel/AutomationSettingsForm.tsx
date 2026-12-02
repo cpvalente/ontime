@@ -93,7 +93,7 @@ export default function AutomationSettingsForm({
 
         <Panel.Section>
           <Info>
-            <span>An automation is what to send, a trigger is when to send it.</span>
+            <span>An automation sends its action when one of its triggers fires and the event passes its filter.</span>
             <ExternalLink href={oscApiDocsUrl}>See the docs</ExternalLink>
           </Info>
         </Panel.Section>

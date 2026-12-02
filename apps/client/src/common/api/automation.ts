@@ -4,8 +4,10 @@ import type {
   AutomationDTO,
   AutomationOutput,
   AutomationSettings,
-  Trigger,
-  TriggerDTO,
+  SharedAction,
+  SharedActionDTO,
+  SharedFilter,
+  SharedFilterDTO,
 } from 'ontime-types';
 
 import { apiEntryUrl } from './constants';
@@ -32,29 +34,6 @@ export async function editAutomationSettings(
 }
 
 /**
- * HTTP request to create a new automation trigger
- */
-export async function addTrigger(trigger: TriggerDTO): Promise<Trigger> {
-  const res = await axios.post(`${automationsPath}/trigger`, trigger);
-  return res.data;
-}
-
-/**
- * HTTP request to update an automation trigger
- */
-export async function editTrigger(id: string, trigger: Trigger): Promise<Trigger> {
-  const res = await axios.put(`${automationsPath}/trigger/${id}`, trigger);
-  return res.data;
-}
-
-/**
- * HTTP request to delete an automation trigger
- */
-export function deleteTrigger(id: string): Promise<void> {
-  return axios.delete(`${automationsPath}/trigger/${id}`);
-}
-
-/**
  * HTTP request to create a new automation
  */
 export async function addAutomation(automation: AutomationDTO): Promise<Automation> {
@@ -75,6 +54,52 @@ export async function editAutomation(id: string, automation: Automation): Promis
  */
 export function deleteAutomation(id: string): Promise<void> {
   return axios.delete(`${automationsPath}/automation/${id}`);
+}
+
+/**
+ * HTTP request to create a shared filter
+ */
+export async function addFilter(filter: SharedFilterDTO): Promise<SharedFilter> {
+  const res = await axios.post(`${automationsPath}/filter`, filter);
+  return res.data;
+}
+
+/**
+ * HTTP request to update a shared filter
+ */
+export async function editFilter(id: string, filter: SharedFilterDTO): Promise<SharedFilter> {
+  const res = await axios.put(`${automationsPath}/filter/${id}`, filter);
+  return res.data;
+}
+
+/**
+ * HTTP request to delete a shared filter, refused while an automation uses it
+ */
+export function deleteFilter(id: string): Promise<void> {
+  return axios.delete(`${automationsPath}/filter/${id}`);
+}
+
+/**
+ * HTTP request to create a shared action
+ */
+export async function addAction(action: SharedActionDTO): Promise<SharedAction> {
+  const res = await axios.post(`${automationsPath}/action`, action);
+  return res.data;
+}
+
+/**
+ * HTTP request to update a shared action
+ */
+export async function editAction(id: string, action: SharedActionDTO): Promise<SharedAction> {
+  const res = await axios.put(`${automationsPath}/action/${id}`, action);
+  return res.data;
+}
+
+/**
+ * HTTP request to delete a shared action, refused while an automation uses it
+ */
+export function deleteAction(id: string): Promise<void> {
+  return axios.delete(`${automationsPath}/action/${id}`);
 }
 
 /**
