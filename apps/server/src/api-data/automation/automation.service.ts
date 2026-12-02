@@ -1,7 +1,5 @@
 import {
-  type AutomationFilter,
   type AutomationOutput,
-  type FilterRule,
   LogOrigin,
   type RuntimeStore,
   TimerLifeCycle,
@@ -9,20 +7,13 @@ import {
   isOSCOutput,
   isOntimeAction,
 } from 'ontime-types';
-import { getPropertyFromPath } from 'ontime-utils';
+import { testConditions } from 'ontime-utils';
 
 import { isOntimeCloud } from '../../setup/environment.js';
 import { eventStore } from '../../stores/EventStore.js';
 import * as logger from '../logs/logs.service.js';
-import { getAutomationTriggers, getAutomations, getAutomationsEnabled } from './automation.dao.js';
-import {
-  type AutomationState,
-  isContained,
-  isEquivalent,
-  isGreaterThan,
-  isLessThan,
-  toAutomationState,
-} from './automation.utils.js';
+import { getAutomationSettings, getTriggerIndex } from './automation.dao.js';
+import { type AutomationState, resolveFilter, resolveOutputs, toAutomationState } from './automation.utils.js';
 import { emitHTTP } from './clients/http.client.js';
 import { toOntimeAction } from './clients/ontime.client.js';
 import { emitOSC } from './clients/osc.client.js';
@@ -36,52 +27,63 @@ const periodicCycles = new Set<TimerLifeCycle>([TimerLifeCycle.onUpdate, TimerLi
  * @param isResume - an onStart which continues the loaded event from a pause
  */
 export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<RuntimeStore> = {}, isResume = false) {
-  if (!getAutomationsEnabled()) {
+  const settings = getAutomationSettings();
+  if (!settings.enabledAutomations) {
     return;
   }
   const store = toAutomationState({ ...eventStore.poll(), ...carried });
 
-  let triggers = getAutomationTriggers();
-
-  // get triggers from event
-  if (store.eventNow?.triggers) {
-    triggers = triggers.concat(store.eventNow.triggers);
-  }
-
-  // note: there are no onStop triggers in event
-  const filteredTrigger = triggers.filter(
-    (trigger) => trigger.trigger === cycle && !(isResume && trigger.skipOnResume),
-  );
-  if (filteredTrigger.length === 0) {
-    return;
-  }
-
-  const automations = getAutomations();
-  if (Object.keys(automations).length === 0) {
-    return;
+  // automations triggered on this lifecycle, then the ones the event triggers itself
+  const candidates = [...(getTriggerIndex().get(cycle) ?? [])];
+  for (const trigger of store.eventNow?.triggers ?? []) {
+    if (trigger.cycle === cycle) {
+      const skipOnResume = trigger.cycle === TimerLifeCycle.onStart && trigger.skipOnResume === true;
+      candidates.push({ automationId: trigger.automationId, skipOnResume });
+    }
   }
 
   // deduplicate — if the same automation appears multiple times on one lifecycle, fire it once
   const seen = new Set<string>();
-  const uniqueTriggers = filteredTrigger.filter((t) => {
-    if (seen.has(t.automationId)) return false;
-    seen.add(t.automationId);
-    return true;
-  });
+  const automationIds = candidates
+    .filter(({ skipOnResume }) => !(isResume && skipOnResume))
+    .map(({ automationId }) => automationId)
+    .filter((automationId) => {
+      if (seen.has(automationId)) return false;
+      seen.add(automationId);
+      return true;
+    });
 
-  uniqueTriggers.forEach((trigger) => {
-    const automation = automations[trigger.automationId];
-    const outputs = automation?.outputs.filter(isAvailable) ?? [];
-    if (outputs.length === 0) {
-      return;
+  const shouldLog = !periodicCycles.has(cycle);
+  for (const automationId of automationIds) {
+    const automation = settings.automations[automationId];
+    if (!automation) {
+      continue;
     }
-    const shouldSend = testConditions(automation.filters, automation.filterRule, store);
-    const shouldLog = !periodicCycles.has(cycle);
-    if (shouldSend) {
+
+    const outputs = resolveOutputs(automation.action, settings.actions);
+    const filter = resolveFilter(automation.filter, settings.filters);
+    if (!outputs || !filter) {
+      // the delete guards keep references whole, this covers a project file edited by hand
+      if (shouldLog) {
+        logger.warning(LogOrigin.Automation, 'Automation skipped', {
+          reason: outputs ? 'missing-filter' : 'missing-action',
+          title: automation.title,
+          trigger: cycle,
+        });
+      }
+      continue;
+    }
+
+    const availableOutputs = outputs.filter(isAvailable);
+    if (availableOutputs.length === 0) {
+      continue;
+    }
+
+    if (testConditions(filter.conditions, filter.rule, store)) {
       if (shouldLog) {
         logger.info(LogOrigin.Automation, 'Automation sent', { title: automation.title, trigger: cycle });
       }
-      send(outputs, store);
+      send(availableOutputs, store);
     } else if (shouldLog) {
       logger.info(LogOrigin.Automation, 'Automation skipped', {
         reason: 'filters',
@@ -89,7 +91,7 @@ export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<Runti
         trigger: cycle,
       });
     }
-  });
+  }
 }
 
 /**
@@ -103,48 +105,6 @@ export function testOutput(payload: AutomationOutput) {
 /** OSC is always disabled in Ontime Cloud */
 function isAvailable(output: AutomationOutput): boolean {
   return !(isOntimeCloud && isOSCOutput(output));
-}
-
-/**
- * Checks whether the automation conditions are met
- */
-export function testConditions(filters: AutomationFilter[], filterRule: FilterRule, store: object): boolean {
-  if (filters.length === 0) {
-    return true;
-  }
-
-  if (filterRule === 'all') {
-    return filters.every(evaluateCondition);
-  }
-
-  return filters.some(evaluateCondition);
-
-  function evaluateCondition(filter: AutomationFilter): boolean {
-    const { field, operator, value } = filter;
-    const lowerCasedValue = value.toLowerCase();
-    const fieldValue = getPropertyFromPath(field, store);
-
-    // if value is empty string, the user could be meaning to check if the value does not exist
-    // we use loose equality to be able to check for converted values (eg '10' == 10)
-    switch (operator) {
-      case 'equals':
-        return isEquivalent(fieldValue, lowerCasedValue);
-      case 'not_equals':
-        return !isEquivalent(fieldValue, lowerCasedValue);
-      case 'greater_than':
-        return isGreaterThan(fieldValue, value);
-      case 'less_than':
-        return isLessThan(fieldValue, value);
-      case 'contains':
-        return isContained(fieldValue, lowerCasedValue);
-      case 'not_contains':
-        return !isContained(fieldValue, lowerCasedValue);
-      default: {
-        operator satisfies never;
-        return false;
-      }
-    }
-  }
 }
 
 /**

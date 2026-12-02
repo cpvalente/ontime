@@ -4,13 +4,13 @@ import type { PanelBaseProps } from '../../panel-list/PanelList';
 import * as Panel from '../../panel-utils/PanelUtils';
 import AutomationSettingsForm from './AutomationSettingsForm';
 import AutomationsList from './AutomationsList';
-import McpSection from './McpSection';
-import TriggersList from './TriggersList';
+import SharedLibraryList from './SharedLibraryList';
 
 export default function IntegrationsPanel({ location }: PanelBaseProps) {
   const { data, status } = useAutomationSettings();
-  const mcpRef = useScrollIntoView<HTMLDivElement>('mcp', location);
   const automationsRef = useScrollIntoView<HTMLDivElement>('automations', location);
+  const filtersRef = useScrollIntoView<HTMLDivElement>('filters', location);
+  const actionsRef = useScrollIntoView<HTMLDivElement>('actions', location);
 
   const isLoading = status === 'pending';
   const automationState = isLoading ? undefined : data.enabledAutomations;
@@ -30,19 +30,9 @@ export default function IntegrationsPanel({ location }: PanelBaseProps) {
         />
       </div>
       <div>
-        <AutomationsList
-          automations={data.automations}
-          triggers={data.triggers}
-          enabledAutomations={automationState}
-          isLoading={isLoading}
-        />
+        <AutomationsList settings={data} enabledAutomations={automationState} isLoading={isLoading} />
       </div>
-      <div>
-        <TriggersList triggers={data.triggers} automations={data.automations} isLoading={isLoading} />
-      </div>
-      <div ref={mcpRef}>
-        <McpSection />
-      </div>
+      <SharedLibraryList settings={data} isLoading={isLoading} filtersRef={filtersRef} actionsRef={actionsRef} />
     </>
   );
 }

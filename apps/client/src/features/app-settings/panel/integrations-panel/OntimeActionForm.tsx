@@ -1,11 +1,11 @@
-import { AutomationDTO, OntimeAction, OntimeActionKey, SecondarySource } from 'ontime-types';
+import { OntimeAction, OntimeActionKey, SecondarySource } from 'ontime-types';
 import { useState } from 'react';
 import { UseFormRegister, UseFormSetValue, UseFormWatch } from 'react-hook-form';
 
 import Input from '../../../../common/components/input/input/Input';
 import Select, { type SelectOption } from '../../../../common/components/select/Select';
 import * as Panel from '../../panel-utils/PanelUtils';
-import type { OutputErrors } from './automationUtils';
+import type { AutomationFormValues, OutputErrors } from './automationUtils';
 import TemplateInput from './template-input/TemplateInput';
 
 import style from './AutomationForm.module.scss';
@@ -38,11 +38,11 @@ const actionOptions: SelectOption<OntimeActionKey>[] = [
 
 interface OntimeActionFormProps {
   index: number;
-  register: UseFormRegister<AutomationDTO>;
+  register: UseFormRegister<AutomationFormValues>;
   rowErrors?: OutputErrors;
   value: OntimeAction['action'];
-  watch: UseFormWatch<AutomationDTO>;
-  setValue: UseFormSetValue<AutomationDTO>;
+  watch: UseFormWatch<AutomationFormValues>;
+  setValue: UseFormSetValue<AutomationFormValues>;
 }
 
 export default function OntimeActionForm({
