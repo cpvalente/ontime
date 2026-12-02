@@ -7,7 +7,7 @@ import { parseAutomationSettings } from '../automation/automation.parser.js';
 import { parseCustomFields } from '../custom-fields/customFields.parser.js';
 import * as logger from '../logs/logs.service.js';
 import { parseProjectData } from '../project-data/projectData.parser.js';
-import { parseRundowns } from '../rundown/rundown.parser.js';
+import { parseRevision, parseRundowns } from '../rundown/rundown.parser.js';
 import { parseSettings } from '../settings/settings.parser.js';
 import { parseTeleprompter } from '../teleprompter/teleprompter.parser.js';
 import { parseViewSettings } from '../view-settings/viewSettings.parser.js';
@@ -87,6 +87,7 @@ export function parseDatabaseModel(
 
   const data: DatabaseModel = {
     projectId: migratedData.projectId || makeProjectId(),
+    revision: parseRevision(migratedData.revision),
     rundowns,
     project: parseProjectData(migratedData, makeEmitError('Project')),
     settings,

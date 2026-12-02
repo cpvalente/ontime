@@ -107,6 +107,12 @@ describe('test parseDatabaseModel() edge cases', () => {
     expect(first.projectId).not.toBe(second.projectId);
   });
 
+  it('keeps the revision saved in the project file', () => {
+    const { data } = parseDatabaseModel({ ...structuredClone(demoDb), revision: 4 });
+
+    expect(data.revision).toBe(4);
+  });
+
   it('creates the aux timer names when importing a project file which predates the feature', () => {
     const oldProject = structuredClone(demoDb);
     // @ts-expect-error -- simulating a project file saved before aux timer naming existed
