@@ -73,3 +73,51 @@ describe('saving pending changes of the loaded project', () => {
     expect(saved.project.title).toBe('saved for both readers');
   });
 });
+
+describe('project revision', () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'ontime-data-provider-'));
+  });
+
+  afterEach(async () => {
+    await flushPendingWrites();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const readRevision = async (file: string) => JSON.parse(await readFile(file, 'utf-8')).revision;
+
+  it('is not bumped by loading a project', async () => {
+    const file = join(dir, 'loaded.json');
+    await initPersistence(file, { ...makeNewProject(), revision: 3 });
+
+    expect(await readRevision(file)).toBe(3);
+    await flushPendingWrites();
+    expect(await readRevision(file)).toBe(3);
+  });
+
+  it('is not bumped by a save which changes nothing', async () => {
+    const file = join(dir, 'loaded.json');
+    const project = makeNewProject();
+    await initPersistence(file, { ...project, revision: 3 });
+
+    await getDataProvider().setProjectData({ title: project.project.title });
+    await flushPendingWrites();
+    expect(await readRevision(file)).toBe(3);
+  });
+
+  it('is bumped once per save which changes the project', async () => {
+    const file = join(dir, 'loaded.json');
+    await initPersistence(file, makeNewProject());
+
+    await getDataProvider().setProjectData({ title: 'first' });
+    await getDataProvider().setProjectData({ title: 'second' });
+    await flushPendingWrites();
+    expect(await readRevision(file)).toBe(1);
+
+    await getDataProvider().setProjectData({ title: 'third' });
+    expect(await readRevision(await getFileToRead())).toBe(2);
+    expect(getDataProvider().getData().revision).toBe(2);
+  });
+});

@@ -38,6 +38,9 @@ export interface GetUrl {
 export type ProjectFile = {
   filename: string;
   updatedAt: string;
+  id: string;
+  title: string;
+  revision: number;
 };
 
 export type ProjectFileList = ProjectFile[];

@@ -25,6 +25,12 @@ type ReadonlyPromise<T> = Promise<Readonly<T>>;
 let db = {} as Low<DatabaseModel>;
 /** file of the loaded project, which the delayed save writes to */
 let loadedFile = '';
+/** content of the project file as last written, without its revision */
+let savedContent = '';
+
+function contentOf(data: DatabaseModel): string {
+  return stringifyProjectFile({ ...data, revision: 0 });
+}
 
 /**
  * Initialises the JSON adapter to persist data to a file
@@ -46,6 +52,7 @@ export async function initPersistence(filePath: string, fallbackData: DatabaseMo
   await newDb.write();
 
   db = newDb;
+  savedContent = contentOf(newDb.data);
   loadedFile = filePath;
 }
 
@@ -238,7 +245,7 @@ async function persist() {
     }
 
     try {
-      activeWrite = db.write();
+      activeWrite = saveChanges();
       await activeWrite;
     } catch (error) {
       logger.error(LogOrigin.Server, 'Project save failed', { error: getErrorMessage(error) });
@@ -246,6 +253,16 @@ async function persist() {
       activeWrite = null;
     }
   }, writeDelayMs);
+}
+
+/** Writes the project file, bumping the revision when its content changed */
+function saveChanges(): Promise<void> {
+  const content = contentOf(db.data);
+  if (content !== savedContent) {
+    db.data.revision += 1;
+    savedContent = content;
+  }
+  return db.write();
 }
 
 /**
@@ -274,7 +291,7 @@ export async function flushPendingWrites() {
   }
 
   try {
-    activeWrite = db.write();
+    activeWrite = saveChanges();
     await activeWrite;
   } finally {
     activeWrite = null;
