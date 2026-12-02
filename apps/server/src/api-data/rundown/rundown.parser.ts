@@ -140,14 +140,14 @@ export function repairRundown(
         continue;
       }
 
-      newEvent.revision = readRevision(event);
+      newEvent.revision = parseRevision(event.revision);
       cleanupCustomFields(newEvent.custom, knownFields);
       eventIndex += 1;
     } else if (isOntimeDelay(event)) {
       newEvent = createDelay({ duration: event.duration, id });
     } else if (isOntimeMilestone(event)) {
       newEvent = createMilestone({ ...event, id });
-      newEvent.revision = readRevision(event);
+      newEvent.revision = parseRevision(event.revision);
       cleanupCustomFields(newEvent.custom, knownFields);
     } else if (isOntimeGroup(event)) {
       for (let i = 0; i < event.entries.length; i++) {
@@ -170,7 +170,7 @@ export function repairRundown(
           }
 
           newNestedEvent.parent = event.id;
-          newNestedEvent.revision = readRevision(nestedEvent);
+          newNestedEvent.revision = parseRevision(nestedEvent.revision);
           cleanupCustomFields(newNestedEvent.custom, knownFields);
           eventIndex += 1;
         } else if (isOntimeDelay(nestedEvent)) {
@@ -179,7 +179,7 @@ export function repairRundown(
         } else if (isOntimeMilestone(nestedEvent)) {
           newNestedEvent = createMilestone({ ...nestedEvent, id: nestedEventId });
           newNestedEvent.parent = event.id;
-          newNestedEvent.revision = readRevision(nestedEvent);
+          newNestedEvent.revision = parseRevision(nestedEvent.revision);
           cleanupCustomFields(newNestedEvent.custom, knownFields);
         } else {
           repairs.push({ entryId: nestedEventId, message: describeDroppedNestedEntry(nestedEvent, id) });
@@ -192,7 +192,7 @@ export function repairRundown(
       }
 
       newEvent = createGroup({ ...structuredClone(event), id });
-      newEvent.revision = readRevision(event);
+      newEvent.revision = parseRevision(event.revision);
       // a group lists only the entries parsed into it
       newEvent.entries = nestedEntryIds;
       // ensure custom fields are valid
@@ -219,9 +219,8 @@ export function repairRundown(
   return { rundown: parsedRundown, repairs };
 }
 
-/** The revision an entry was stored with, an invalid one starts from 0 */
-function readRevision(entry: { revision?: unknown }): number {
-  const { revision } = entry;
+/** A stored revision, an invalid one starts from 0 */
+export function parseRevision(revision: unknown): number {
   return typeof revision === 'number' && Number.isInteger(revision) && revision >= 0 ? revision : 0;
 }
 

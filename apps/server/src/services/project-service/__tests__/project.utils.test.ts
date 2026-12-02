@@ -8,10 +8,18 @@ vi.mock('fs/promises', () => {
     birthtime: new Date('2020-01-01'),
     mtime: new Date('2021-01-01'),
   };
+  const mockContents: Record<string, string> = {
+    'file1.json': JSON.stringify({ projectId: 'project-1', project: { title: 'Main show' }, revision: 7 }),
+  };
 
   return {
     readdir: vi.fn().mockResolvedValue(mockFiles),
     stat: vi.fn().mockResolvedValue(mockStats),
+    readFile: vi.fn().mockImplementation(async (filePath: string) => {
+      const content = Object.entries(mockContents).find(([file]) => filePath.endsWith(file))?.[1];
+      if (content === undefined) throw new Error('not found');
+      return content;
+    }),
   };
 });
 
@@ -21,13 +29,14 @@ describe('getProjectFiles test', () => {
 
     const result = await getProjectFiles();
 
-    const expectedFiles = ['file1', 'file2', 'file3'].map((file) => ({
-      filename: file,
-      updatedAt: new Date('2021-01-01').toISOString(),
-    }));
-
-    expect(result).toEqual(expectedFiles);
+    const updatedAt = new Date('2021-01-01').toISOString();
+    expect(result).toEqual([
+      { filename: 'file1', updatedAt, id: 'project-1', title: 'Main show', revision: 7 },
+      // files which cannot be read
+      { filename: 'file2', updatedAt, id: '', title: '', revision: 0 },
+      { filename: 'file3', updatedAt, id: '', title: '', revision: 0 },
+    ]);
     expect(readdir).toHaveBeenCalled();
-    expect(stat).toHaveBeenCalledTimes(expectedFiles.length);
+    expect(stat).toHaveBeenCalledTimes(3);
   });
 });

@@ -325,6 +325,7 @@ export async function duplicateProjectFile(originalFile: string, newFilename: st
     projectFile.project.logo = await duplicateLogo(projectFile.project.logo);
   }
   projectFile.projectId = makeProjectId();
+  projectFile.revision = 0;
 
   const pathToDuplicate = getPathToProject(newFilename);
   await writeToFile(pathToDuplicate, JSON.stringify(projectFile, null, 2));

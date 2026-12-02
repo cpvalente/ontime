@@ -67,4 +67,14 @@ describe('duplicateProjectFile', () => {
     expect(readProject('identity-copy.json').projectId).toMatch(/.+/);
     expect(readProject('identity-copy.json').projectId).not.toBe(readProject('identity.json').projectId);
   });
+
+  it('starts the duplicate at revision 0', async () => {
+    const project = makeNewProject();
+    project.revision = 12;
+    writeFileSync(join(publicDir.projectsDir, 'original.json'), JSON.stringify(project));
+
+    await duplicateProjectFile('original.json', 'original copy.json');
+
+    expect(readProject('original copy.json').revision).toBe(0);
+  });
 });
