@@ -36,6 +36,7 @@ import {
   roll,
   rollNext,
   setPhaseThresholds,
+  snapshotPlayback,
   start,
   stop,
   update,
@@ -902,6 +903,34 @@ describe('mutation on runtimeState', () => {
 
       vi.setSystemTime('jan 1 11:01');
       expect(update().hasTimerFinished).toBe(false);
+    });
+  });
+
+  describe('restore point', () => {
+    test('resuming from a snapshot gives back the same timer', async () => {
+      const event = { ...mockEvent, id: 'saved', timeStart: 10 * MILLIS_PER_HOUR, timeEnd: 11 * MILLIS_PER_HOUR };
+      vi.setSystemTime('jan 1 10:00');
+      await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
+      const { rundown, metadata } = rundownCache.get();
+      load(event, rundown, metadata);
+      start();
+      vi.setSystemTime('jan 1 10:20');
+      addTime(MILLIS_PER_MINUTE);
+      pause();
+      update();
+      const before = structuredClone(getState());
+      const snapshot = snapshotPlayback(before, rundown.id);
+
+      // a restart clears the state and resumes at the same instant
+      clearState();
+      resume(snapshot, event, rundown, metadata);
+      update();
+
+      const after = getState();
+      expect(snapshotPlayback(after, rundown.id)).toStrictEqual(snapshot);
+      expect(after.timer).toStrictEqual(before.timer);
+      expect(after.offset).toStrictEqual(before.offset);
+      expect(after.rundown).toStrictEqual(before.rundown);
     });
   });
 

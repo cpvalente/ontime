@@ -1,6 +1,5 @@
 import { deepEqual } from 'fast-equals';
 import {
-  Duration,
   EndAction,
   EntryId,
   Instant,
@@ -767,6 +766,12 @@ function eventFields(event: OntimeEvent | null) {
 
 type EntryUpdateKeys = keyof Pick<RuntimeState, 'eventNow' | 'eventNext' | 'eventFlag' | 'groupNow'>;
 
+function saveRestorePoint(state: Readonly<RuntimeState>) {
+  restoreService.save(runtimeState.snapshotPlayback(state, getCurrentRundownId())).catch((_e) => {
+    //we don't do anything with the error here
+  });
+}
+
 /**
  * Decorator manages side effects from updating the runtime
  * This should only be applied to functions that are exposed for consumption
@@ -873,23 +878,7 @@ function broadcastResult(_target: any, _propertyKey: string, descriptor: Propert
 
     // save the restore state
     if (hasImmediateChanges) {
-      restoreService
-        .save({
-          rundownId: getCurrentRundownId(),
-          playback: state.timer.playback,
-          selectedEventId: state.eventNow?.id ?? null,
-          startedAt: state._timer.startedAt,
-          pausedAt: state._timer.pausedAt,
-          pausedDuration: state._timer.pausedDuration,
-          addedTime: state.timer.addedTime as Duration,
-          startEpoch: state._startEpoch,
-          startDayOffset: state._startDayOffset,
-          offsetBaseline: state._offsetBaseline,
-          groupStartedAt: state._groupStartedAt,
-        })
-        .catch((_e) => {
-          //we don't do anything with the error here
-        });
+      saveRestorePoint(state);
     }
 
     batch.send();

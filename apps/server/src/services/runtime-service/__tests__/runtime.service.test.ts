@@ -38,7 +38,9 @@ vi.mock('../../../stores/EventStore.js', () => ({
   },
 }));
 
-vi.mock('../../../stores/runtimeState.js', () => ({
+vi.mock('../../../stores/runtimeState.js', async (importOriginal) => ({
+  // the saved restore point is built by the real helper
+  snapshotPlayback: (await importOriginal<typeof import('../../../stores/runtimeState.js')>()).snapshotPlayback,
   getState: () => stateRef.current,
   clearOffsetReset: vi.fn(() => false),
   stop: vi.fn(() => true),
