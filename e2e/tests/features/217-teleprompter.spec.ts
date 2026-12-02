@@ -140,6 +140,48 @@ test('every screen shows the same lines, each sized to fit the text width', asyn
   expect(onPhone).toEqual(onDesktop);
 });
 
+test('a screen keeps the line it shows after its window changes size', async ({ page, request }) => {
+  /** the row drawn at the reading line, against the row its position counts */
+  const shownAndCounted = async () => {
+    const shown = await page.getByTestId('teleprompter-reading-line').evaluate((line) => {
+      const box = line.getBoundingClientRect();
+      const middle = box.top + box.height / 2;
+      const rows = [...document.querySelectorAll('.teleprompter__row')];
+      return rows.findIndex((row) => {
+        const { top, bottom } = row.getBoundingClientRect();
+        return top <= middle && bottom > middle;
+      });
+    });
+    return { shown, counted: Math.round(await settledRow(page)) };
+  };
+
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.goto(remoteUrl);
+  await expect(page.locator('.teleprompter__row--text').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  // reading past the first event draws it, then leaves it out of view
+  for (let step = 0; step < 8; step++) {
+    expect((await request.get('api/teleprompter/scroll/10')).ok()).toBe(true);
+    await settledRow(page);
+  }
+  const before = await shownAndCounted();
+  expect(before.shown).toBe(before.counted);
+
+  const rowHeight = () =>
+    page
+      .locator('.teleprompter__row')
+      .first()
+      .evaluate((row) => row.getBoundingClientRect().height);
+  const heightBefore = await rowHeight();
+  await page.setViewportSize({ width: 700, height: 500 });
+  // the text is sized for the new width before the rows are compared
+  await expect.poll(rowHeight).toBeLessThan(heightBefore);
+
+  // the frame after new rows render moves them to the new row height
+  await expect.poll(shownAndCounted).toEqual(before);
+});
+
 test('a controller drives every remote screen with its keys, wheel and buttons', async ({ page, context, request }) => {
   const transport = async () => (await (await request.get('api/poll')).json()).payload.teleprompter;
 

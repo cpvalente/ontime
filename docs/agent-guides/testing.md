@@ -50,6 +50,7 @@ Optimise for future readers, not minimum line count.
 - Name tests by observable behaviour.
 - Keep setup local/explicit unless a fixture improves comprehension.
 - Avoid arbitrary waits, wall-clock dependence, cross-test state, weak assertions.
+- Client test files share module state (`isolate: false`): a `vi.mock` of a module another file also loads leaks by run order. Prefer `vi.spyOn` on shared objects and real store state.
 - Server test files each get a temporary data folder through `ONTIME_DATA` (`apps/server/vitest.setup.ts`); never read or write the user's real data folder.
 - Browser test servers also set `ONTIME_DATA` to isolated fixture folders and must not reuse an existing server, which may hold the user's project.
 - Prefer realistic typed fixtures over large snapshots or masking casts.

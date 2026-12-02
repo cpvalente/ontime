@@ -1,20 +1,12 @@
 // @vitest-environment happy-dom
+import { Playback, runtimeStorePlaceholder } from 'ontime-types';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setPlayback } from '../../../../../common/hooks/useSocket';
+import { runtimeStore } from '../../../../../common/stores/runtime';
 import TrackingPlaybackBar from '../TrackingPlaybackBar';
-
-vi.mock('../../../../../common/hooks/useSocket', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../../../common/hooks/useSocket')>();
-  const { Playback } = await import('ontime-types');
-  return {
-    ...original,
-    usePlaybackControl: () => ({ playback: Playback.Play, numEvents: 3, selectedEventIndex: 1 }),
-    setPlayback: { ...original.setPlayback, startNext: vi.fn(), stop: vi.fn() },
-  };
-});
 
 function press(code: string, key: string, repeat = false) {
   act(() => {
@@ -27,7 +19,13 @@ describe('TrackingPlaybackBar shortcuts', () => {
 
   beforeEach(async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    vi.clearAllMocks();
+    // spy on the shared module rather than mocking it, test files share module state
+    vi.spyOn(setPlayback, 'startNext').mockImplementation(() => {});
+    vi.spyOn(setPlayback, 'stop').mockImplementation(() => {});
+    runtimeStore.setState({
+      timer: { ...runtimeStorePlaceholder.timer, playback: Playback.Play },
+      rundown: { ...runtimeStorePlaceholder.rundown, numEvents: 3, selectedEventIndex: 1 },
+    });
     root = createRoot(document.createElement('div'));
     await act(async () => {
       root?.render(<TrackingPlaybackBar />);
@@ -37,6 +35,8 @@ describe('TrackingPlaybackBar shortcuts', () => {
   afterEach(async () => {
     await act(async () => root?.unmount());
     root = undefined;
+    runtimeStore.setState({ ...runtimeStorePlaceholder });
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 

@@ -1,20 +1,13 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import axios from 'axios';
 import { OntimeEntry, OntimeEvent, Rundown, SupportedEntry } from 'ontime-types';
 import { act, createElement, useEffect } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getRundownQueryKey } from '../../api/constants';
-import { putEditEntry, requestApplyDelay, requestFitGroupTarget } from '../../api/rundown';
 import { type EntryActions, useEntryActions } from '../useEntryAction';
-
-vi.mock('../../api/rundown', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../api/rundown')>()),
-  putEditEntry: vi.fn<typeof putEditEntry>(),
-  requestApplyDelay: vi.fn<typeof requestApplyDelay>(),
-  requestFitGroupTarget: vi.fn<typeof requestFitGroupTarget>(),
-}));
 
 function makeEvent(revision: number, title: string): OntimeEvent {
   return { id: 'event', type: SupportedEntry.Event, revision, title } as OntimeEvent;
@@ -71,16 +64,16 @@ describe('useEntryActions()', () => {
       await act(async () => root?.unmount());
       root = undefined;
     }
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
   it('keeps the newer optimistic edit when responses resolve out of order', async () => {
     const firstResponse = deferred<{ data: OntimeEntry }>();
     const secondResponse = deferred<{ data: OntimeEntry }>();
-    vi.mocked(putEditEntry)
-      .mockReturnValueOnce(firstResponse.promise as ReturnType<typeof putEditEntry>)
-      .mockReturnValueOnce(secondResponse.promise as ReturnType<typeof putEditEntry>);
+    vi.spyOn(axios, 'put')
+      .mockReturnValueOnce(firstResponse.promise as ReturnType<typeof axios.put>)
+      .mockReturnValueOnce(secondResponse.promise as ReturnType<typeof axios.put>);
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(getRundownQueryKey('rundown'), makeRundown(makeEvent(1, 'original')));
@@ -125,7 +118,7 @@ describe('useEntryActions()', () => {
 
   it('does not let a late rundown response undo a newer rundown', async () => {
     const response = deferred<{ data: Rundown }>();
-    vi.mocked(requestApplyDelay).mockReturnValueOnce(response.promise as ReturnType<typeof requestApplyDelay>);
+    vi.spyOn(axios, 'patch').mockReturnValueOnce(response.promise as ReturnType<typeof axios.patch>);
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(getRundownQueryKey('rundown'), makeRundown(makeEvent(1, 'original')));
@@ -160,7 +153,7 @@ describe('useEntryActions()', () => {
 
   it('writes a delayed mutation response to the rundown that initiated it', async () => {
     const response = deferred<{ data: Rundown }>();
-    vi.mocked(requestApplyDelay).mockReturnValueOnce(response.promise as ReturnType<typeof requestApplyDelay>);
+    vi.spyOn(axios, 'patch').mockReturnValueOnce(response.promise as ReturnType<typeof axios.patch>);
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(getRundownQueryKey('rundown-a'), makeRundown(makeEvent(1, 'A'), 'rundown-a'));
@@ -206,9 +199,9 @@ describe('useEntryActions()', () => {
   });
 
   it('writes the rundown returned when matching the group duration', async () => {
-    vi.mocked(requestFitGroupTarget).mockResolvedValueOnce({
+    const post = vi.spyOn(axios, 'post').mockResolvedValueOnce({
       data: { ...makeRundown(makeEvent(2, 'fitted')), revision: 2 },
-    } as Awaited<ReturnType<typeof requestFitGroupTarget>>);
+    });
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(getRundownQueryKey('rundown'), makeRundown(makeEvent(1, 'original')));
@@ -229,7 +222,7 @@ describe('useEntryActions()', () => {
       await actions?.matchGroupDuration('event');
     });
 
-    expect(requestFitGroupTarget).toHaveBeenCalledWith('rundown', 'event');
+    expect(post).toHaveBeenCalledWith(expect.stringMatching(/\/rundowns\/rundown\/event\/fit-group-duration$/));
     expect(queryClient.getQueryData<Rundown>(getRundownQueryKey('rundown'))?.entries.event).toMatchObject({
       title: 'fitted',
       revision: 2,
@@ -237,6 +230,7 @@ describe('useEntryActions()', () => {
   });
 
   it('resolves without a request when matching the group duration of an uninitialised rundown', async () => {
+    const post = vi.spyOn(axios, 'post');
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     root = createRoot(document.createElement('div'));
     let actions: EntryActions | undefined;
@@ -252,6 +246,6 @@ describe('useEntryActions()', () => {
     });
 
     await expect(actions?.matchGroupDuration('event')).resolves.toBeUndefined();
-    expect(requestFitGroupTarget).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
   });
 });

@@ -1,40 +1,36 @@
 // @vitest-environment happy-dom
+import axios from 'axios';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { getWorksheetOptions, verifyAuthenticationStatus } from '../../../../../../common/api/sheets';
 import GSheetSetup from '../GSheetSetup';
-
-vi.mock('../../../../../../common/api/sheets', () => ({
-  getWorksheetOptions: vi.fn(),
-  verifyAuthenticationStatus: vi.fn(),
-  requestConnection: vi.fn(),
-  revokeAuthentication: vi.fn(),
-}));
 
 let root: Root;
 let container: HTMLDivElement;
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  vi.resetAllMocks();
   container = document.createElement('div');
   root = createRoot(container);
 });
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 it.each(['initial load', 'manual load'])(
   'shows the connection form after the session expires during %s',
   async (flow) => {
-    vi.mocked(verifyAuthenticationStatus)
-      .mockResolvedValueOnce({ authenticated: 'authenticated', sheetId: flow === 'initial load' ? 'sheet-id' : '' })
-      .mockResolvedValueOnce({ authenticated: 'not_authenticated', sheetId: '' });
-    vi.mocked(getWorksheetOptions).mockRejectedValueOnce(new Error('Connect to Google Sheets first.'));
+    // the authentication status, then the worksheet options request fails as the session expired
+    vi.spyOn(axios, 'get')
+      .mockResolvedValueOnce({
+        data: { authenticated: 'authenticated', sheetId: flow === 'initial load' ? 'sheet-id' : '' },
+      })
+      .mockResolvedValueOnce({ data: { authenticated: 'not_authenticated', sheetId: '' } });
+    vi.spyOn(axios, 'post').mockRejectedValueOnce(new Error('Connect to Google Sheets first.'));
 
     await act(async () => {
       root.render(<GSheetSetup onCancel={vi.fn()} onSheetLoaded={vi.fn()} closedByUser={false} />);
