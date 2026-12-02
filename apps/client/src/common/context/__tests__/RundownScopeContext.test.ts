@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import axios from 'axios';
 import { MaybeString, Rundown, SupportedEntry } from 'ontime-types';
 import { act, createElement } from 'react';
 import { createRoot, Root } from 'react-dom/client';
@@ -7,11 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PROJECT_RUNDOWNS, getRundownQueryKey } from '../../api/constants';
 import { RundownScopeProvider, RundownScopeValue, useRundownScope } from '../RundownScopeContext';
-
-// the project rundown list is seeded, a fetch must never settle and overwrite it
-vi.mock('../../api/rundown', () => ({
-  fetchProjectRundownList: vi.fn<() => Promise<never>>(() => new Promise(() => {})),
-}));
 
 function makeRundown(id: string, eventIds: string[]): Rundown {
   return {
@@ -52,6 +48,8 @@ describe('RundownScopeProvider', () => {
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    // the project rundown list is seeded, a fetch must never settle and overwrite it
+    vi.spyOn(axios, 'get').mockReturnValue(new Promise(() => {}));
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     queryClient.setQueryData(PROJECT_RUNDOWNS, { loaded: 'loaded', rundowns: [] });
     queryClient.setQueryData(getRundownQueryKey('loaded'), makeRundown('loaded', ['l1', 'l2']));
@@ -63,6 +61,7 @@ describe('RundownScopeProvider', () => {
     await act(async () => root?.unmount());
     root = undefined;
     scope = undefined;
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 

@@ -1,18 +1,13 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import axios from 'axios';
 import { OntimeEntry, Rundown, SupportedEntry } from 'ontime-types';
 import { act, createElement } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getRundownQueryKey } from '../../api/constants';
-import { fetchCurrentRundown, fetchRundown } from '../../api/rundown';
 import { flattenRundown, useRundownById } from '../useRundownById';
-
-vi.mock('../../api/rundown', () => ({
-  fetchCurrentRundown: vi.fn<typeof fetchCurrentRundown>(),
-  fetchRundown: vi.fn<typeof fetchRundown>(),
-}));
 
 const entry = (id: string) => ({ id, type: SupportedEntry.Event, revision: 0 }) as OntimeEntry;
 
@@ -56,14 +51,16 @@ describe('useRundownById', () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     vi.clearAllMocks();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
   it('seeds the id-keyed cache while bootstrapping, so the loaded rundown shows as soon as its id is known', async () => {
     const rundown = makeRundown('loaded');
-    vi.mocked(fetchCurrentRundown).mockResolvedValue(rundown);
     // the refresh of the id-keyed cache never settles, what we read must come from the seed
-    vi.mocked(fetchRundown).mockReturnValue(new Promise(() => {}));
+    vi.spyOn(axios, 'get').mockImplementation((url) =>
+      url.endsWith('/rundowns/current') ? Promise.resolve({ data: rundown }) : new Promise(() => {}),
+    );
 
     await render(null);
     await waitFor(() => queryClient.getQueryData(getRundownQueryKey(rundown.id)) === rundown);
@@ -74,12 +71,12 @@ describe('useRundownById', () => {
 
   it('refetches an explicitly selected rundown when its cached data is stale', async () => {
     queryClient.setQueryData(getRundownQueryKey('background'), makeRundown('background', 1));
-    vi.mocked(fetchRundown).mockResolvedValue(makeRundown('background', 2));
+    const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: makeRundown('background', 2) });
 
     await render('background');
     await waitFor(() => queryClient.getQueryData<Rundown>(getRundownQueryKey('background'))?.revision === 2);
 
-    expect(fetchRundown).toHaveBeenCalledWith('background', expect.any(Object));
+    expect(get).toHaveBeenCalledWith(expect.stringMatching(/\/rundowns\/background$/), expect.any(Object));
   });
 });
 

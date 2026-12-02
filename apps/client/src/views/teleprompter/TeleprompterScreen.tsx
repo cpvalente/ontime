@@ -106,7 +106,9 @@ export default function TeleprompterScreen({
       >
         <div className='teleprompter__content' ref={setContent}>
           {/* rows wait for the text size, so the script is laid out once */}
-          {fontSize > 0 && <ScriptRows events={events} loadedEventId={loadedEventId} />}
+          {/* content-visibility: auto keeps the last drawn height of an event out of view, which a new row height
+              would make wrong and move every row below it off the position, so new rows replace them */}
+          {fontSize > 0 && <ScriptRows key={rowHeight} events={events} loadedEventId={loadedEventId} />}
         </div>
       </div>
 
