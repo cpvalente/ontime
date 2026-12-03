@@ -48,45 +48,53 @@ export default function AutomationTriggers({
         </SectionLabel>
       </div>
 
-      <div className={style.triggerList}>
-        {rows.map((row, index) => (
-          <div key={row.key} className={style.triggerRow}>
-            <Select
-              value={row.cycle}
-              onValueChange={(value) => {
-                if (value === null) return;
-                onCycleChange(index, value as TimerLifeCycle);
-              }}
-              options={cycles}
-              aria-label='Trigger lifecycle'
-            />
-            {row.cycle === TimerLifeCycle.onStart && (
-              <label className={style.inlineCheckbox}>
-                <Checkbox
-                  checked={row.skipOnResume}
-                  onCheckedChange={(checked) => onSkipOnResumeChange(index, checked)}
-                />
-                Skip when resuming from pause
-              </label>
-            )}
-            {repeatedRows.has(index) && <Panel.Error>This lifecycle is already a trigger</Panel.Error>}
-            <IconButton
-              className={style.rowEnd}
-              variant='ghosted-destructive'
-              aria-label='Remove trigger'
-              onClick={() => onRemove(index)}
-            >
-              <IoTrash />
-            </IconButton>
-          </div>
-        ))}
-        <EventTriggersRow automationId={automationId} />
-      </div>
+      {/* the blank side panel keeps the rows as wide as the filter and action rows */}
+      <div className={style.sideContainer}>
+        <div className={style.sideLayout}>
+          <div className={style.sideMain}>
+            <div className={style.triggerList}>
+              {rows.map((row, index) => (
+                <div key={row.key} className={style.triggerRow}>
+                  <Select
+                    value={row.cycle}
+                    onValueChange={(value) => {
+                      if (value === null) return;
+                      onCycleChange(index, value as TimerLifeCycle);
+                    }}
+                    options={cycles}
+                    aria-label='Trigger lifecycle'
+                  />
+                  {row.cycle === TimerLifeCycle.onStart && (
+                    <label className={style.inlineCheckbox}>
+                      <Checkbox
+                        checked={row.skipOnResume}
+                        onCheckedChange={(checked) => onSkipOnResumeChange(index, checked)}
+                      />
+                      Skip when resuming from pause
+                    </label>
+                  )}
+                  {repeatedRows.has(index) && <Panel.Error>This lifecycle is already a trigger</Panel.Error>}
+                  <IconButton
+                    className={style.rowEnd}
+                    variant='ghosted-destructive'
+                    aria-label='Remove trigger'
+                    onClick={() => onRemove(index)}
+                  >
+                    <IoTrash />
+                  </IconButton>
+                </div>
+              ))}
+              <EventTriggersRow automationId={automationId} />
+            </div>
 
-      <div>
-        <Button variant='ghosted' onClick={onAdd}>
-          <IoAdd /> Add trigger
-        </Button>
+            <div>
+              <Button variant='ghosted' onClick={onAdd}>
+                <IoAdd /> Add trigger
+              </Button>
+            </div>
+          </div>
+          <div className={style.side} aria-hidden />
+        </div>
       </div>
     </section>
   );
