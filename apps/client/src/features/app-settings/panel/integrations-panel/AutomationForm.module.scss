@@ -225,8 +225,8 @@
 }
 
 .tagOntime {
-  background-color: $gray-1000;
-  color: $gray-200;
+  background-color: rgba($ontime-color, 0.2);
+  color: $ontime-color;
 }
 
 .sideContainer {

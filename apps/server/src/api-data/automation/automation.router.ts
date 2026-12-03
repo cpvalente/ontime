@@ -4,8 +4,10 @@ import { paramsWithId } from '../../middleware/validation.js';
 import {
   deleteAction,
   deleteAutomation,
+  deleteAutomationTriggers,
   deleteFilter,
   editAutomation,
+  getAutomationUsage,
   getAutomationSettings,
   postAction,
   postAutomation,
@@ -31,6 +33,8 @@ router.post('/', validateAutomationSettings, postAutomationSettings);
 router.post('/automation', validateAutomation, postAutomation);
 router.put('/automation/:id', paramsWithId, validateAutomation, editAutomation);
 router.delete('/automation/:id', paramsWithId, deleteAutomation);
+router.get('/automation/:id/usage', paramsWithId, getAutomationUsage);
+router.delete('/automation/:id/triggers', paramsWithId, deleteAutomationTriggers);
 
 router.post('/filter', validateSharedFilter, postFilter);
 router.put('/filter/:id', paramsWithId, validateSharedFilter, putFilter);

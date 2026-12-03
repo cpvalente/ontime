@@ -244,6 +244,32 @@ export async function batchEditEntries(
 }
 
 /**
+ * Removes the triggers of an automation from the events of every rundown in the project
+ */
+export async function removeAutomationTriggers(automationId: string): Promise<void> {
+  const rundownIds = Object.keys(getDataProvider().getProjectRundowns());
+  await Promise.all(
+    rundownIds.map(async (rundownId) => {
+      const { rundown, commit } = createTransaction({ rundownId, mutableRundown: true });
+      let didChange = false;
+
+      for (const entry of Object.values(rundown.entries)) {
+        if (!isOntimeEvent(entry) || !entry.triggers) continue;
+        const kept = entry.triggers.filter((trigger) => trigger.automationId !== automationId);
+        if (kept.length === entry.triggers.length) continue;
+        entry.triggers = kept;
+        didChange = true;
+      }
+
+      if (!didChange) return;
+      // triggers do not affect the schedule, there is nothing to process
+      const { revision } = await commit(false);
+      notifyChange(RefetchKey.Rundown, revision, rundownId);
+    }),
+  );
+}
+
+/**
  * Option fields take one of their labels, or empty to clear the value; other fields take any value
  * Stored and imported data is never checked, it keeps its values
  * @throws if a value is not an option of its field

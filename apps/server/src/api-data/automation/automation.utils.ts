@@ -2,6 +2,7 @@ import {
   ActionSource,
   Automation,
   AutomationOutput,
+  AutomationUsage,
   AutomationSettings,
   EntryId,
   Filter,
@@ -200,6 +201,24 @@ export function isAutomationUsed(
       return [rundown.title, usedInEvent];
     }
   }
+}
+
+/**
+ * Counts the events of each rundown which trigger the automation
+ */
+export function countAutomationUsage(projectRundowns: ProjectRundowns, automationId: string): AutomationUsage {
+  const usage: AutomationUsage = [];
+  for (const rundownId in projectRundowns) {
+    const { title, entries } = projectRundowns[rundownId];
+    let eventCount = 0;
+    for (const entry of Object.values(entries)) {
+      if (isOntimeEvent(entry) && entry.triggers?.some((trigger) => trigger.automationId === automationId)) {
+        eventCount++;
+      }
+    }
+    if (eventCount > 0) usage.push({ rundownId, title, eventCount });
+  }
+  return usage;
 }
 
 /** Automations to check on a lifecycle, derived from the automations and never saved */

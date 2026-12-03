@@ -4,6 +4,7 @@ import type {
   AutomationDTO,
   AutomationOutput,
   AutomationSettings,
+  AutomationUsage,
   SharedAction,
   SharedActionDTO,
   SharedFilter,
@@ -54,6 +55,21 @@ export async function editAutomation(id: string, automation: Automation): Promis
  */
 export function deleteAutomation(id: string): Promise<void> {
   return axios.delete(`${automationsPath}/automation/${id}`);
+}
+
+/**
+ * Counts the events of each rundown that use the automation
+ */
+export async function getAutomationUsage(id: string): Promise<AutomationUsage> {
+  const res = await axios.get(`${automationsPath}/automation/${id}/usage`);
+  return res.data;
+}
+
+/**
+ * Removes the automation from the events of every rundown, this cannot be undone
+ */
+export function removeAutomationFromAllEvents(id: string): Promise<void> {
+  return axios.delete(`${automationsPath}/automation/${id}/triggers`);
 }
 
 /**

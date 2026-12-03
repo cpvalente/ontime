@@ -1,8 +1,8 @@
-import { Automation, AutomationDTO, AutomationSettings } from 'ontime-types';
+import { Automation, AutomationDTO, AutomationSettings, AutomationUsage } from 'ontime-types';
 import { Fragment, type ReactElement, useMemo, useState } from 'react';
 import { IoAdd, IoPencil, IoTrash } from 'react-icons/io5';
 
-import { deleteAutomation } from '../../../../common/api/automation';
+import { deleteAutomation, getAutomationUsage, removeAutomationFromAllEvents } from '../../../../common/api/automation';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
@@ -44,16 +44,29 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
     editing?: { automation: Automation; recipe: AutomationRecipe };
   } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  /** the automation being deleted, with the events of every rundown that still use it */
+  const [deleting, setDeleting] = useState<{ id: string; usage: AutomationUsage } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  const handleDelete = async (id: string) => {
+  const askDelete = async (id: string) => {
+    setDeleteError(null);
     try {
-      setDeleteError(null);
+      setDeleting({ id, usage: await getAutomationUsage(id) });
+    } catch (error) {
+      setDeleteError(maybeAxiosError(error));
+    }
+  };
+
+  const handleDelete = async ({ id, usage }: { id: string; usage: AutomationUsage }) => {
+    setIsDeleting(true);
+    try {
+      if (usage.length > 0) await removeAutomationFromAllEvents(id);
       await deleteAutomation(id);
     } catch (error) {
       setDeleteError(maybeAxiosError(error));
     } finally {
-      setDeleteId(null);
+      setIsDeleting(false);
+      setDeleting(null);
       refetch();
     }
   };
@@ -62,7 +75,6 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
     () => Object.fromEntries(Object.keys(automations).map((id) => [id, findEventsUsingAutomation(rundown, id).length])),
     [automations, rundown],
   );
-  const usedByCount = deleteId === null ? 0 : (eventCounts[deleteId] ?? 0);
 
   const arrayAutomations = Object.keys(automations);
 
@@ -183,7 +195,7 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
                         <IconButton
                           variant='ghosted-destructive'
                           aria-label='Delete entry'
-                          onClick={() => setDeleteId(automationId)}
+                          onClick={() => askDelete(automationId)}
                         >
                           <IoTrash />
                         </IconButton>
@@ -204,33 +216,49 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
         </Panel.Section>
       </Panel.Card>
       <Dialog
-        isOpen={deleteId !== null}
-        onClose={() => setDeleteId(null)}
+        isOpen={deleting !== null}
+        onClose={() => setDeleting(null)}
         title='Delete automation'
         showBackdrop
         showCloseButton
-        bodyElements={
-          usedByCount > 0
-            ? `This automation is used by ${usedByCount} ${usedByCount === 1 ? 'event' : 'events'} in this rundown. Remove it from them before deleting it.`
-            : 'You will permanently remove this automation. Are you sure? Only the loaded rundown is shown here: if an event in another rundown uses it, Ontime will refuse the delete.'
-        }
+        bodyElements={deleting && <DeleteMessage usage={deleting.usage} />}
         footerElements={
           <>
-            <Button size='large' onClick={() => setDeleteId(null)}>
+            <Button size='large' onClick={() => setDeleting(null)}>
               Cancel
             </Button>
             <Button
               variant='destructive'
               size='large'
-              disabled={usedByCount > 0}
-              onClick={() => deleteId && handleDelete(deleteId)}
+              loading={isDeleting}
+              onClick={() => deleting && handleDelete(deleting)}
             >
-              Delete automation
+              {deleting?.usage.length ? 'Remove from events and delete' : 'Delete automation'}
             </Button>
           </>
         }
       />
     </Panel.Section>
+  );
+}
+
+function DeleteMessage({ usage }: { usage: AutomationUsage }) {
+  if (usage.length === 0) return 'You will permanently remove this automation. Are you sure?';
+
+  return (
+    <>
+      <p>
+        Events below trigger this automation directly. Deleting it also removes it from those events, which cannot be
+        undone.
+      </p>
+      <ul>
+        {usage.map(({ rundownId, title, eventCount }) => (
+          <li key={rundownId}>
+            {title}: {eventCount === 1 ? '1 event' : `${eventCount} events`}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

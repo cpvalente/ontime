@@ -181,3 +181,6 @@ export type OntimeAction =
       secondarySource?: SecondarySource;
       text?: string;
     };
+
+/** How many events of each rundown trigger an automation, rundowns without any are left out */
+export type AutomationUsage = { rundownId: string; title: string; eventCount: number }[];
