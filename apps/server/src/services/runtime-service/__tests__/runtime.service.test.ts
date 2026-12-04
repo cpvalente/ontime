@@ -69,12 +69,12 @@ vi.mock('../../../api-data/rundown/rundown.dao.js', () => ({
 
 /** Lets each test drive the timer ticks */
 const timerRef = vi.hoisted(() => ({
-  onTick: undefined as ((at: Instant) => void) | undefined,
+  onTick: undefined as ((now: Instant) => void) | undefined,
 }));
 
 // the timer owns a setInterval, we do not want it running in tests
 vi.mock('../tickingTimer.js', () => ({
-  createTickingTimer: ({ onTick }: { onTick: (at: Instant) => void }) => {
+  createTickingTimer: ({ onTick }: { onTick: (now: Instant) => void }) => {
     timerRef.onTick = onTick;
     return { start() {}, stop() {}, scheduleBoundary() {} };
   },

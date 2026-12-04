@@ -58,7 +58,7 @@ class RuntimeService {
   /** calculates at 30fps, read by broadcastResult to anticipate the next boundary */
   readonly timer = createTickingTimer({
     interval: timerConfig.updateRate,
-    onTick: (at) => this.checkTimerUpdate(runtimeState.update(at), at),
+    onTick: (now) => this.checkTimerUpdate(runtimeState.update(now), now),
   });
   private lastIntegrationClockUpdate = -1;
   private lastIntegrationTimerValue = -1;
@@ -98,7 +98,7 @@ class RuntimeService {
   @broadcastResult
   private checkTimerUpdate(
     { hasTimerFinished, finishedAt, hasSecondaryTimerFinished }: runtimeState.UpdateResult,
-    at: Instant,
+    now: Instant,
   ) {
     const newState = runtimeState.getState();
     // 1. find if we need to dispatch integrations related to the phase
@@ -115,10 +115,12 @@ class RuntimeService {
     if (newState.timer.playback === Playback.Roll) {
       if (hasSecondaryTimerFinished) {
         // the loaded event we were waiting for is due
-        this.handleRollTransition(newState, () => runtimeState.roll(getCurrentRundown(), getRundownMetadata(), at));
+        this.handleRollTransition(newState, () => runtimeState.roll(getCurrentRundown(), getRundownMetadata(), now));
       } else if (hasTimerFinished) {
         emitLifecycle({ cycle: TimerLifeCycle.onFinish, state: newState });
-        this.handleRollTransition(newState, () => runtimeState.rollNext(getCurrentRundown(), getRundownMetadata(), at));
+        this.handleRollTransition(newState, () =>
+          runtimeState.rollNext(getCurrentRundown(), getRundownMetadata(), now),
+        );
       } else if (
         // if there is no previous clock, we could not have skipped
         RuntimeService.previousState?.clock &&
@@ -128,7 +130,7 @@ class RuntimeService {
         // to push the playback to the right place
         // this comes with the caveat that we will lose our runtime data
         logger.warning(LogOrigin.Playback, 'Roll reloaded', { reason: 'time-skip' });
-        this.handleRoll(at, true);
+        this.handleRoll(now, true);
       }
     }
 
@@ -149,7 +151,7 @@ class RuntimeService {
           // the next event starts when this one ends, which may be a moment after it was detected
           const finishedId = newState.eventNow.id;
           const finishedFields = eventFields(newState.eventNow);
-          const end = finishedAt ?? at;
+          const end = finishedAt ?? now;
           setTimeout(
             () => {
               // playback may have changed while waiting
@@ -157,16 +159,16 @@ class RuntimeService {
               if (eventNow?.id !== finishedId || timer.playback !== Playback.Play) return;
 
               // after a time skip (eg: the system slept) the end is long past, so the next event starts now
-              const now = timeCore.now();
-              const isOnTime = timeCore.timeSince(now, end) <= timerConfig.skipLimit;
+              const firedAt = timeCore.now();
+              const isOnTime = timeCore.timeSince(firedAt, end) <= timerConfig.skipLimit;
               logger.info(LogOrigin.Playback, 'End action triggered', {
                 action: 'play-next',
                 ...finishedFields,
                 late: !isOnTime || undefined,
               });
-              this.startNext(isOnTime ? end : now);
+              this.startNext(isOnTime ? end : firedAt);
             },
-            Math.max(0, timeCore.timeUntil(at, end)),
+            Math.max(0, timeCore.timeUntil(now, end)),
           );
         }
       }
@@ -274,7 +276,7 @@ class RuntimeService {
    * @param {PlayableEvent} event
    * @return {boolean} success - whether an event was loaded
    */
-  private loadEvent(event: OntimeEvent, at: Instant): boolean {
+  private loadEvent(event: OntimeEvent, now: Instant): boolean {
     if (!isPlayableEvent(event)) {
       logger.warning(LogOrigin.Playback, 'Event load skipped', { reason: 'marked-skip', ...eventFields(event) });
       return false;
@@ -284,7 +286,7 @@ class RuntimeService {
     // we can ignore events which are not playable
     const rundown = getCurrentRundown();
     const metadata = getRundownMetadata();
-    const success = runtimeState.load(event, rundown, metadata, at);
+    const success = runtimeState.load(event, rundown, metadata, now);
 
     if (success) {
       logger.info(LogOrigin.Playback, 'Event loaded', eventFields(event));
@@ -308,12 +310,12 @@ class RuntimeService {
     if (!event || !isOntimeEvent(event)) {
       return false;
     }
-    const at = timeCore.now();
-    const loaded = this.loadEvent(event, at);
+    const now = timeCore.now();
+    const loaded = this.loadEvent(event, now);
     if (!loaded) {
       return false;
     }
-    return this.handleStart(at);
+    return this.handleStart(now);
   }
 
   /**
@@ -332,13 +334,13 @@ class RuntimeService {
       return false;
     }
 
-    const at = timeCore.now();
-    const loaded = this.loadEvent(event, at);
+    const now = timeCore.now();
+    const loaded = this.loadEvent(event, now);
     if (!loaded) {
       return false;
     }
 
-    return this.handleStart(at);
+    return this.handleStart(now);
   }
 
   /**
@@ -364,12 +366,12 @@ class RuntimeService {
       return false;
     }
 
-    const at = timeCore.now();
-    const loaded = this.loadEvent(event, at);
+    const now = timeCore.now();
+    const loaded = this.loadEvent(event, now);
     if (!loaded) {
       return false;
     }
-    return this.handleStart(at);
+    return this.handleStart(now);
   }
 
   /**
@@ -436,7 +438,7 @@ class RuntimeService {
    * we need to isolate handleLoadPrevious so we have control over the side effects
    * startSelected being a private function does not trigger emits
    */
-  private handleLoadPrevious(at: Instant): boolean {
+  private handleLoadPrevious(now: Instant): boolean {
     const state = runtimeState.getState();
     const { playableEventOrder } = getRundownMetadata();
 
@@ -444,7 +446,7 @@ class RuntimeService {
     if (previousId) {
       const previousEvent = getEntryWithId(previousId);
       if (previousEvent && isOntimeEvent(previousEvent)) {
-        return this.loadEvent(previousEvent, at);
+        return this.loadEvent(previousEvent, now);
       }
     }
 
@@ -466,7 +468,7 @@ class RuntimeService {
    * we need to isolate handleLoadNext so we have control over the side effects
    * startSelected being a private function does not trigger emits
    */
-  private handleLoadNext(at: Instant): boolean {
+  private handleLoadNext(now: Instant): boolean {
     const state = runtimeState.getState();
     const metadata = getRundownMetadata();
 
@@ -481,7 +483,7 @@ class RuntimeService {
       if (!nextEvent || !isOntimeEvent(nextEvent)) {
         return false;
       }
-      return this.loadEvent(nextEvent, at);
+      return this.loadEvent(nextEvent, now);
     }
 
     logger.info(LogOrigin.Playback, 'Load next skipped', { reason: 'no-next-event' });
@@ -502,14 +504,14 @@ class RuntimeService {
    * we need to isolate handleStart so we have control over the side effects
    * startSelected being a private function does not trigger emits
    */
-  private handleStart(at: Instant): boolean {
+  private handleStart(now: Instant): boolean {
     const previousState = runtimeState.getState();
     const canStart = validatePlayback(previousState.timer.playback, previousState.timer.phase).start;
     if (!canStart) {
       return false;
     }
 
-    const didStart = runtimeState.start(at);
+    const didStart = runtimeState.start(now);
     const newState = runtimeState.getState();
     logger.info(LogOrigin.Playback, 'Playback changed', { state: newState.timer.playback });
 
@@ -532,26 +534,26 @@ class RuntimeService {
    */
   @broadcastResult
   public startPrevious(): boolean {
-    const at = timeCore.now();
-    const hasPrevious = this.handleLoadPrevious(at);
+    const now = timeCore.now();
+    const hasPrevious = this.handleLoadPrevious(now);
     if (!hasPrevious) {
       return false;
     }
 
-    return this.handleStart(at);
+    return this.handleStart(now);
   }
 
   /**
    * Starts playback on next event
-   * @param {Instant} [at] - the PlayNext end action passes when the previous event ended, or now if that is long past
+   * @param {Instant} [now] - the PlayNext end action passes when the previous event ended, or now if that is long past
    */
   @broadcastResult
-  public startNext(at: Instant = timeCore.now()): boolean {
-    const hasNext = this.handleLoadNext(at);
+  public startNext(now: Instant = timeCore.now()): boolean {
+    const hasNext = this.handleLoadNext(now);
     if (!hasNext) {
       return false;
     }
-    return this.handleStart(at);
+    return this.handleStart(now);
   }
 
   /**
@@ -617,7 +619,7 @@ class RuntimeService {
    * we need to isolate handleRoll so we have control over the side effects
    * handleRoll being a private function does not trigger emits
    */
-  private handleRoll(at: Instant, skipCheck: boolean = false) {
+  private handleRoll(now: Instant, skipCheck: boolean = false) {
     const previousState = runtimeState.getState();
     if (!skipCheck) {
       const canRoll = validatePlayback(previousState.timer.playback, previousState.timer.phase).roll;
@@ -627,7 +629,7 @@ class RuntimeService {
     }
 
     const didRoll = this.handleRollTransition(previousState, () =>
-      runtimeState.roll(getCurrentRundown(), getRundownMetadata(), at),
+      runtimeState.roll(getCurrentRundown(), getRundownMetadata(), now),
     );
     if (!didRoll) {
       return;
@@ -677,10 +679,10 @@ class RuntimeService {
       return;
     }
 
-    const at = timeCore.now();
+    const now = timeCore.now();
     const { selectedEventId, playback } = restorePoint;
     if (playback === Playback.Roll) {
-      this.handleRoll(at);
+      this.handleRoll(now);
       return;
     }
 
@@ -698,7 +700,7 @@ class RuntimeService {
 
     const rundown = getCurrentRundown();
     const metadata = getRundownMetadata();
-    runtimeState.resume(restorePoint, event, rundown, metadata, at);
+    runtimeState.resume(restorePoint, event, rundown, metadata, now);
 
     logger.info(LogOrigin.Playback, 'Playback resumed', { state: playback, ...eventFields(event) });
   }

@@ -6,7 +6,7 @@ const interval = 50;
 
 describe('createTickingTimer()', () => {
   let timer: TickingTimer;
-  const onTick = vi.fn<(at: Instant) => void>();
+  const onTick = vi.fn<(now: Instant) => void>();
 
   beforeEach(() => {
     vi.useFakeTimers();
