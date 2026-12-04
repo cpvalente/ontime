@@ -5,20 +5,31 @@ import {
   type NormalisedAutomation,
   type ProjectRundowns,
   RefetchKey,
-  type Trigger,
-  type TriggerDTO,
+  type SharedAction,
+  type SharedActionDTO,
+  type SharedFilter,
+  type SharedFilterDTO,
 } from 'ontime-types';
-import { deleteAtIndex, generateId } from 'ontime-utils';
+import { generateId } from 'ontime-utils';
 
 import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { notifyChange } from '../../services/change-service/change.service.js';
 import {
+  ActionNotFoundError,
   AutomationNotFoundError,
   AutomationUsedByEventError,
-  AutomationUsedByTriggerError,
-  TriggerNotFoundError,
+  FilterNotFoundError,
+  MissingSharedItemError,
+  SharedItemInUseError,
 } from './automation.errors.js';
-import { isAutomationUsed } from './automation.utils.js';
+import {
+  type TriggerIndex,
+  buildTriggerIndex,
+  findAutomationsUsingAction,
+  findAutomationsUsingFilter,
+  findMissingReference,
+  isAutomationUsed,
+} from './automation.utils.js';
 
 /**
  * Gets a copy of the stored automation settings
@@ -35,130 +46,88 @@ export function getAutomationsEnabled(): boolean {
 }
 
 /**
- * Gets a copy of the stored automation triggers
- */
-export function getAutomationTriggers(): Trigger[] {
-  return getAutomationSettings().triggers;
-}
-
-/**
  * Gets a copy of the stored automations
  */
 export function getAutomations(): NormalisedAutomation {
   return getAutomationSettings().automations;
 }
 
+/** the settings the trigger index was built from */
+let indexedSettings: AutomationSettings | null = null;
+let triggerIndex: TriggerIndex = new Map();
+
+/**
+ * Gets the automations to check for each lifecycle
+ * Every write, and every project load, replaces the stored settings object, which rebuilds the index on the next read
+ */
+export function getTriggerIndex(): TriggerIndex {
+  const settings = getAutomationSettings();
+  if (settings !== indexedSettings) {
+    triggerIndex = buildTriggerIndex(settings.automations);
+    indexedSettings = settings;
+  }
+  return triggerIndex;
+}
+
 /**
  * Patches the automation settings object
+ * @throws if an automation uses a shared filter or action which is not in the result
  */
 export async function editAutomationSettings(settings: Partial<AutomationSettings>): Promise<AutomationSettings> {
+  const result = { ...getAutomationSettings(), ...withoutUndefined(settings) };
+  assertReferencesExist(Object.values(result.automations), result);
   await saveChanges(settings);
   return getAutomationSettings();
 }
 
 /**
- * Adds a validated automation to the store
- */
-export async function addTrigger(newTrigger: TriggerDTO): Promise<Trigger> {
-  const triggers = getAutomationTriggers();
-  const id = getUniqueTriggerId(triggers);
-  const trigger = { ...newTrigger, id };
-  triggers.push(trigger);
-  await saveChanges({ triggers });
-  return trigger;
-}
-
-/**
- * Patches an existing automation trigger
- */
-export async function editTrigger(id: string, newTrigger: TriggerDTO): Promise<Trigger> {
-  const triggers = getAutomationTriggers();
-  const index = triggers.findIndex((trigger) => trigger.id === id);
-
-  if (index === -1) {
-    throw new TriggerNotFoundError(id);
-  }
-
-  triggers[index] = { ...triggers[index], ...newTrigger, id };
-  await saveChanges({ triggers });
-  const updatedTrigger = triggers[index];
-  if (!updatedTrigger) {
-    throw new Error(`Failed to update trigger with id ${id}`);
-  }
-  return updatedTrigger;
-}
-
-/**
- * Deletes an automation trigger given its ID
- */
-export async function deleteTrigger(id: string): Promise<void> {
-  let triggers = getAutomationTriggers();
-  const index = triggers.findIndex((trigger) => trigger.id === id);
-
-  if (index === -1) {
-    throw new TriggerNotFoundError(id);
-  }
-
-  triggers = deleteAtIndex(index, triggers);
-  await saveChanges({ triggers });
-}
-
-/**
- * Deletes all project automation triggers
- */
-export async function deleteAllTriggers(): Promise<void> {
-  await saveChanges({ triggers: [] });
-}
-
-/**
- * Deletes all project automation triggers and automations
+ * Deletes all project automations with their shared filters and actions
  * We do this together to avoid issues with missing references
  */
 export async function deleteAll() {
-  await saveChanges({ triggers: [], automations: {} });
+  await saveChanges({ automations: {}, filters: {}, actions: {} });
 }
 
 /**
  * Adds a validated automation to the store
+ * @throws if it uses a shared filter or action which does not exist
  */
 export async function addAutomation(newAutomation: AutomationDTO): Promise<Automation> {
-  const automations = getAutomations();
-  const id = getUniqueAutomationId(automations);
-  automations[id] = { ...newAutomation, id };
+  const settings = getAutomationSettings();
+  const automations = { ...settings.automations };
+  const id = getUniqueId(automations);
+  const automation: Automation = { ...newAutomation, id };
+  assertReferencesExist([automation], settings);
+
+  automations[id] = automation;
   await saveChanges({ automations });
-  return automations[id];
+  return automation;
 }
 
 /**
- * Updates an existing automation with a new entry
+ * Replaces an existing automation, triggers included
+ * @throws if it uses a shared filter or action which does not exist
  */
 export async function editAutomation(id: string, newAutomation: AutomationDTO): Promise<Automation> {
-  const automations = getAutomations();
-  if (!Object.hasOwn(automations, id)) {
+  const settings = getAutomationSettings();
+  if (!Object.hasOwn(settings.automations, id)) {
     throw new AutomationNotFoundError(id);
   }
+  const automation: Automation = { ...newAutomation, id };
+  assertReferencesExist([automation], settings);
 
-  automations[id] = { ...newAutomation, id };
-  await saveChanges({ automations });
-  return automations[id];
+  await saveChanges({ automations: { ...settings.automations, [id]: automation } });
+  return automation;
 }
 
 /**
- * Deletes a automation given its ID
+ * Deletes a automation given its ID, its triggers go with it
  */
 export async function deleteAutomation(projectRundowns: ProjectRundowns, automationId: string): Promise<void> {
-  const automations = getAutomations();
+  const automations = { ...getAutomations() };
   // ignore request if automation does not exist
   if (!Object.hasOwn(automations, automationId)) {
     return;
-  }
-
-  // prevent deleting a automation that is in use in triggers
-  const triggers = getAutomationTriggers().filter((trigger) => trigger.automationId === automationId);
-  if (triggers.length) {
-    const firstTrigger = triggers[0];
-    const triggerTitle = firstTrigger?.title ?? 'Unknown trigger';
-    throw new AutomationUsedByTriggerError(triggerTitle, triggers.length - 1);
   }
 
   // prevent deleting a automation that is in use in events
@@ -172,45 +141,162 @@ export async function deleteAutomation(projectRundowns: ProjectRundowns, automat
 }
 
 /**
+ * Adds a validated shared filter to the store
+ */
+export async function addFilter(newFilter: SharedFilterDTO): Promise<SharedFilter> {
+  const filters = { ...getAutomationSettings().filters };
+  const id = getUniqueId(filters);
+  const filter: SharedFilter = { ...newFilter, id };
+  filters[id] = filter;
+  await saveChanges({ filters });
+  return filter;
+}
+
+/**
+ * Replaces a shared filter, every automation using it gets the change
+ */
+export async function editFilter(id: string, newFilter: SharedFilterDTO): Promise<SharedFilter> {
+  const filters = { ...getAutomationSettings().filters };
+  if (!Object.hasOwn(filters, id)) {
+    throw new FilterNotFoundError(id);
+  }
+  const filter: SharedFilter = { ...newFilter, id };
+  filters[id] = filter;
+  await saveChanges({ filters });
+  return filter;
+}
+
+/**
+ * Deletes a shared filter which no automation uses
+ */
+export async function deleteFilter(id: string): Promise<void> {
+  const { automations, filters } = getAutomationSettings();
+  if (!Object.hasOwn(filters, id)) {
+    return;
+  }
+  const users = findAutomationsUsingFilter(automations, id);
+  if (users.length > 0) {
+    throw new SharedItemInUseError('filter', users[0]?.title ?? 'Unknown automation', users.length - 1);
+  }
+
+  const remaining = { ...filters };
+  delete remaining[id];
+  await saveChanges({ filters: remaining });
+}
+
+/**
+ * Gives every automation using the shared filter its own copy of it, so the filter can be deleted
+ */
+export async function inlineFilter(id: string): Promise<void> {
+  const { automations, filters } = getAutomationSettings();
+  const shared = filters[id];
+  const users = shared ? findAutomationsUsingFilter(automations, id) : [];
+  if (users.length === 0) return;
+
+  const { rule, conditions } = shared;
+  const updated = { ...automations };
+  for (const automation of users) {
+    updated[automation.id] = {
+      ...automation,
+      filter: { type: 'local', filter: { rule, conditions: [...conditions] } },
+    };
+  }
+  await saveChanges({ automations: updated });
+}
+
+/**
+ * Adds a validated shared action to the store
+ */
+export async function addAction(newAction: SharedActionDTO): Promise<SharedAction> {
+  const actions = { ...getAutomationSettings().actions };
+  const id = getUniqueId(actions);
+  const action: SharedAction = { ...newAction, id };
+  actions[id] = action;
+  await saveChanges({ actions });
+  return action;
+}
+
+/**
+ * Replaces a shared action, every automation using it gets the change
+ */
+export async function editAction(id: string, newAction: SharedActionDTO): Promise<SharedAction> {
+  const actions = { ...getAutomationSettings().actions };
+  if (!Object.hasOwn(actions, id)) {
+    throw new ActionNotFoundError(id);
+  }
+  const action: SharedAction = { ...newAction, id };
+  actions[id] = action;
+  await saveChanges({ actions });
+  return action;
+}
+
+/**
+ * Deletes a shared action which no automation uses
+ */
+export async function deleteAction(id: string): Promise<void> {
+  const { automations, actions } = getAutomationSettings();
+  if (!Object.hasOwn(actions, id)) {
+    return;
+  }
+  const users = findAutomationsUsingAction(automations, id);
+  if (users.length > 0) {
+    throw new SharedItemInUseError('action', users[0]?.title ?? 'Unknown automation', users.length - 1);
+  }
+
+  const remaining = { ...actions };
+  delete remaining[id];
+  await saveChanges({ actions: remaining });
+}
+
+/**
+ * Gives every automation using the shared action its own copy of it, so the action can be deleted
+ */
+export async function inlineAction(id: string): Promise<void> {
+  const { automations, actions } = getAutomationSettings();
+  const shared = actions[id];
+  const users = shared ? findAutomationsUsingAction(automations, id) : [];
+  if (users.length === 0) return;
+
+  const updated = { ...automations };
+  for (const automation of users) {
+    updated[automation.id] = { ...automation, action: { type: 'local', outputs: [...shared.outputs] } };
+  }
+  await saveChanges({ automations: updated });
+}
+
+function assertReferencesExist(
+  automations: Automation[],
+  settings: Pick<AutomationSettings, 'filters' | 'actions'>,
+): void {
+  const missing = findMissingReference(automations, settings);
+  if (missing) {
+    throw new MissingSharedItemError(missing.kind, missing.id, missing.automationTitle);
+  }
+}
+
+/**
  * Internal utility to patch the automation settings
  */
 async function saveChanges(patch: Partial<AutomationSettings>) {
   const automation = getDataProvider().getAutomation();
-
-  // remove undefined keys from object, we probably want a better solution
-  Object.keys(patch).forEach((key) => {
-    const typedKey = key as keyof AutomationSettings;
-    if (patch[typedKey] === undefined) {
-      delete patch[typedKey];
-    }
-  });
-  await getDataProvider().setAutomation({ ...automation, ...patch });
+  await getDataProvider().setAutomation({ ...automation, ...withoutUndefined(patch) });
 
   notifyChange(RefetchKey.Automation);
 }
 
-/**
- * Returns an ID guaranteed to be unique in an array
- */
-function getUniqueTriggerId(triggers: Trigger[]): string {
-  let id = '';
-  do {
-    id = generateId();
-  } while (isInArray(id));
-
-  function isInArray(id: string): boolean {
-    return triggers.some((trigger) => trigger.id === id);
-  }
-  return id;
+/** a patch leaves out what it does not change, so undefined keys must not overwrite stored values */
+function withoutUndefined(patch: Partial<AutomationSettings>): Partial<AutomationSettings> {
+  const defined = Object.entries(patch).filter(([, value]) => value !== undefined);
+  return Object.fromEntries(defined) as Partial<AutomationSettings>;
 }
 
 /**
  * Returns an ID guaranteed to be unique in an objects keys
  */
-function getUniqueAutomationId(automations: NormalisedAutomation): string {
+function getUniqueId(record: Record<string, unknown>): string {
   let id = '';
   do {
     id = generateId();
-  } while (Object.hasOwn(automations, id));
+  } while (Object.hasOwn(record, id));
   return id;
 }

@@ -165,9 +165,14 @@ export const staticOptions = [
         ],
       },
       {
-        id: 'integrations__mcp',
-        label: 'MCP server',
-        keywords: ['ai', 'agent', 'model', 'llm'],
+        id: 'integrations__filters',
+        label: 'Filters',
+        keywords: ['shared filters', 'filter', 'conditions'],
+      },
+      {
+        id: 'integrations__actions',
+        label: 'Actions',
+        keywords: ['shared actions', 'outputs', 'sends'],
       },
     ],
   },
@@ -188,6 +193,11 @@ export const staticOptions = [
           'device',
           ...(capabilities.canChangePort ? ['server port', 'network', 'address'] : []),
         ],
+      },
+      {
+        id: 'server__mcp',
+        label: 'MCP server',
+        keywords: ['ai', 'agent', 'model', 'llm'],
       },
       {
         id: 'server__log',

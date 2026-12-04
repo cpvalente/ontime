@@ -1,13 +1,28 @@
-import { ProjectRundowns, TimerLifeCycle, runtimeStorePlaceholder } from 'ontime-types';
+import { Automation, ProjectRundowns, TimerLifeCycle, runtimeStorePlaceholder } from 'ontime-types';
 
 import { makeOntimeEvent } from '../../rundown/__mocks__/rundown.mocks.js';
 import {
+  buildTriggerIndex,
+  findMissingReference,
   isAutomationUsed,
   isHostname,
   parseTemplateNested,
+  resolveFilter,
+  resolveOutputs,
   stringToOSCArgs,
   toAutomationState,
 } from '../automation.utils.js';
+import { makeHTTPAction } from './testUtils.js';
+
+function makeAutomation(automation: Partial<Automation> & Pick<Automation, 'id'>): Automation {
+  return {
+    title: automation.id,
+    triggers: [],
+    filter: { type: 'local', filter: { rule: 'all', conditions: [] } },
+    action: { type: 'local', outputs: [] },
+    ...automation,
+  };
+}
 
 describe('isHostname()', () => {
   it.each(['localhost', 'qlab', 'osc.example.com', 'osc-target.example'])('accepts %s', (hostname) => {
@@ -279,8 +294,7 @@ describe('isAutomationUsed()', () => {
             triggers: [
               {
                 id: 'trigger-1',
-                title: 'Trigger 1',
-                trigger: TimerLifeCycle.onClock,
+                cycle: TimerLifeCycle.onClock,
                 automationId: 'test-automation',
               },
             ],
@@ -308,8 +322,7 @@ describe('isAutomationUsed()', () => {
             triggers: [
               {
                 id: 'trigger-1',
-                title: 'Trigger 1',
-                trigger: TimerLifeCycle.onClock,
+                cycle: TimerLifeCycle.onClock,
                 automationId: 'test-automation',
               },
             ],
@@ -328,8 +341,7 @@ describe('isAutomationUsed()', () => {
             triggers: [
               {
                 id: 'trigger-1',
-                title: 'Trigger 1',
-                trigger: TimerLifeCycle.onClock,
+                cycle: TimerLifeCycle.onClock,
                 automationId: 'in-the-second-rundown',
               },
             ],
@@ -357,8 +369,7 @@ describe('isAutomationUsed()', () => {
             triggers: [
               {
                 id: 'trigger-1',
-                title: 'Trigger 1',
-                trigger: TimerLifeCycle.onClock,
+                cycle: TimerLifeCycle.onClock,
                 automationId: 'test-automation',
               },
             ],
@@ -388,5 +399,60 @@ describe('toAutomationState()', () => {
     expect(parseTemplateNested('{{offset.absolute}} {{offset.relative}}', state)).toBe(
       '{{offset.absolute}} {{offset.relative}}',
     );
+  });
+});
+
+describe('buildTriggerIndex()', () => {
+  it('lists the automations of each lifecycle', () => {
+    const index = buildTriggerIndex({
+      a: makeAutomation({ id: 'a', triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: true }] }),
+      b: makeAutomation({
+        id: 'b',
+        triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }, { cycle: TimerLifeCycle.onLoad }],
+      }),
+      c: makeAutomation({ id: 'c' }),
+    });
+
+    expect(index.get(TimerLifeCycle.onStart)).toStrictEqual([
+      { automationId: 'a', skipOnResume: true },
+      { automationId: 'b', skipOnResume: false },
+    ]);
+    expect(index.get(TimerLifeCycle.onLoad)).toStrictEqual([{ automationId: 'b', skipOnResume: false }]);
+    expect(index.get(TimerLifeCycle.onStop)).toBeUndefined();
+  });
+});
+
+describe('resolveFilter() and resolveOutputs()', () => {
+  const sharedFilter = { id: 'f', title: 'Shared', rule: 'any' as const, conditions: [] };
+  const sharedAction = { id: 'x', title: 'Shared', outputs: [makeHTTPAction()] };
+
+  it('returns an automation its own filter and outputs', () => {
+    const filter = { rule: 'all' as const, conditions: [] };
+    expect(resolveFilter({ type: 'local', filter }, {})).toBe(filter);
+    expect(resolveOutputs({ type: 'local', outputs: [] }, {})).toStrictEqual([]);
+  });
+
+  it('returns the shared filter and action an automation uses, undefined when they are gone', () => {
+    expect(resolveFilter({ type: 'shared', filterId: 'f' }, { f: sharedFilter })).toBe(sharedFilter);
+    expect(resolveFilter({ type: 'shared', filterId: 'gone' }, { f: sharedFilter })).toBeUndefined();
+    expect(resolveOutputs({ type: 'shared', actionId: 'x' }, { x: sharedAction })).toBe(sharedAction.outputs);
+    expect(resolveOutputs({ type: 'shared', actionId: 'gone' }, { x: sharedAction })).toBeUndefined();
+  });
+});
+
+describe('findMissingReference()', () => {
+  it('finds the first shared filter or action which does not exist', () => {
+    const automations = [
+      makeAutomation({ id: 'ok', filter: { type: 'shared', filterId: 'f' } }),
+      makeAutomation({ id: 'broken', action: { type: 'shared', actionId: 'gone' } }),
+    ];
+    const settings = { filters: { f: { id: 'f', title: 'f', rule: 'all' as const, conditions: [] } }, actions: {} };
+
+    expect(findMissingReference(automations, settings)).toStrictEqual({
+      automationTitle: 'broken',
+      kind: 'action',
+      id: 'gone',
+    });
+    expect(findMissingReference(automations.slice(0, 1), settings)).toBeUndefined();
   });
 });

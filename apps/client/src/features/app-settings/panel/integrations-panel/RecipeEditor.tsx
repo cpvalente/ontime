@@ -1,7 +1,7 @@
 import { type Automation, type AutomationDTO, TimerLifeCycle } from 'ontime-types';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 
-import { addAutomation, addTrigger, editAutomation } from '../../../../common/api/automation';
+import { addAutomation, editAutomation } from '../../../../common/api/automation';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import Checkbox from '../../../../common/components/checkbox/Checkbox';
@@ -22,7 +22,7 @@ import {
   listedRecipes,
   recipeGroups,
 } from './automationRecipes';
-import { cycles } from './automationUtils';
+import { cycles, toAutomationTrigger } from './automationUtils';
 import RecipeList from './RecipeList';
 
 import style from './RecipeEditor.module.scss';
@@ -51,8 +51,6 @@ export default function RecipeEditor({ editing, onConvert, onClose }: RecipeEdit
   const [skipOnResume, setSkipOnResume] = useState(true);
   const [error, setError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // a retry after the trigger failed must not create the automation twice
-  const createdId = useRef<string | null>(null);
 
   const pickRecipe = (picked: AutomationRecipe) => {
     setRecipe(picked);
@@ -61,8 +59,6 @@ export default function RecipeEditor({ editing, onConvert, onClose }: RecipeEdit
     setTrigger(picked.trigger);
     setSkipOnResume(true);
     setError(undefined);
-    // TODO: an automation created before its trigger failed is left behind when the user goes back and picks again
-    createdId.current = null;
   };
 
   /** builds the automation from the form, or shows why it cannot */
@@ -76,7 +72,19 @@ export default function RecipeEditor({ editing, onConvert, onClose }: RecipeEdit
       return null;
     }
     setError(undefined);
-    return { title: title.trim(), ...recipe.build(trimmed), recipe: { id: recipe.id, values: trimmed } };
+    const { filter, outputs } = recipe.build(trimmed);
+    return {
+      title: title.trim(),
+      // the recipe form only picks a trigger when creating, editing keeps the automation's own
+      triggers: editing
+        ? editing.automation.triggers
+        : trigger === null
+          ? []
+          : [toAutomationTrigger({ cycle: trigger, skipOnResume })],
+      filter: { type: 'local', filter },
+      action: { type: 'local', outputs },
+      recipe: { id: recipe.id, values: trimmed },
+    };
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -85,31 +93,15 @@ export default function RecipeEditor({ editing, onConvert, onClose }: RecipeEdit
     if (!automation) return;
 
     setIsSubmitting(true);
-    let isAutomationSaved = false;
     try {
       if (editing) {
         await editAutomation(editing.automation.id, { id: editing.automation.id, ...automation });
-        onClose();
-        return;
-      }
-      if (createdId.current === null) {
-        createdId.current = (await addAutomation(automation)).id;
       } else {
-        await editAutomation(createdId.current, { id: createdId.current, ...automation });
-      }
-      isAutomationSaved = true;
-      if (trigger !== null) {
-        await addTrigger({
-          title: automation.title,
-          trigger,
-          automationId: createdId.current,
-          skipOnResume: trigger === TimerLifeCycle.onStart && skipOnResume,
-        });
+        await addAutomation(automation);
       }
       onClose();
     } catch (submitError) {
-      const message = maybeAxiosError(submitError);
-      setError(isAutomationSaved ? `Automation saved, but its trigger failed: ${message}` : message);
+      setError(maybeAxiosError(submitError));
     } finally {
       setIsSubmitting(false);
       refetch();

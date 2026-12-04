@@ -1,4 +1,4 @@
-import type { AutomationOutput } from 'ontime-types';
+import type { Automation, AutomationOutput, NormalisedActions } from 'ontime-types';
 
 const outputLabels: Record<AutomationOutput['type'], string> = {
   osc: 'OSC',
@@ -23,4 +23,13 @@ export function summariseOutputs(outputs: AutomationOutput[]): OutputSummary[] {
   return order
     .filter((type) => counts.has(type))
     .map((type) => ({ type, label: outputLabels[type], count: counts.get(type) as number }));
+}
+
+/** What an automation sends, undefined when the shared action it uses is gone */
+export function getAutomationOutputs(
+  automation: Automation,
+  actions: NormalisedActions,
+): AutomationOutput[] | undefined {
+  if (automation.action.type === 'local') return automation.action.outputs;
+  return actions[automation.action.actionId]?.outputs;
 }
