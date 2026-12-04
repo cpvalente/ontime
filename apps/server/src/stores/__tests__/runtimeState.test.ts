@@ -22,6 +22,7 @@ import {
 import { rundownCache } from '../../api-data/rundown/rundown.dao.js';
 import { initRundown } from '../../api-data/rundown/rundown.service.js';
 import { RundownMetadata } from '../../api-data/rundown/rundown.types.js';
+import * as timeCore from '../../lib/time-core/timeCore.js';
 import {
   type RuntimeState,
   addTime,
@@ -124,10 +125,10 @@ describe('mutation on runtimeState', () => {
       // force update
       await initTestRundown(makeRundown({}));
 
-      let success = start(mockState);
+      let success = start(timeCore.now(), mockState);
       expect(success).toBe(false);
 
-      success = pause();
+      success = pause(timeCore.now());
       expect(success).toBe(false);
     });
 
@@ -141,7 +142,7 @@ describe('mutation on runtimeState', () => {
       await initTestRundown(mockRundown);
 
       const { metadata, rundown } = rundownCache.get();
-      load(mockEvent, rundown, metadata);
+      load(mockEvent, rundown, metadata, timeCore.now());
       let newState = getState();
       expect(newState.eventNow?.id).toBe(mockEvent.id);
       expect(newState.eventNext?.id).toBe('event2');
@@ -151,7 +152,7 @@ describe('mutation on runtimeState', () => {
 
       // 2. Start event
       vi.setSystemTime('jan 1 00:02');
-      let success = start();
+      let success = start(timeCore.now());
       newState = getState();
       expect(success).toBe(true);
       expect(newState.timer).toMatchObject({
@@ -161,7 +162,7 @@ describe('mutation on runtimeState', () => {
 
       // 3. Pause event
       vi.setSystemTime('jan 1 00:03');
-      success = pause();
+      success = pause(timeCore.now());
       newState = getState();
       expect(success).toBe(true);
       expect(newState.clock).not.toBe(666);
@@ -171,12 +172,12 @@ describe('mutation on runtimeState', () => {
       });
       expect(newState._timer.pausedAt).toEqual(Date.now());
 
-      success = pause();
+      success = pause(timeCore.now());
       expect(success).toBe(false);
 
       // 4. Restart event
       vi.setSystemTime('jan 1 00:04');
-      success = start();
+      success = start(timeCore.now());
       newState = getState();
       expect(success).toBe(true);
       expect(newState.timer).toMatchObject({
@@ -196,7 +197,7 @@ describe('mutation on runtimeState', () => {
 
       // 5. Stop event
       vi.setSystemTime('jan 1 00:05');
-      success = stop();
+      success = stop(timeCore.now());
       newState = getState();
       expect(success).toBe(true);
       expect(newState.eventNow).toBe(null);
@@ -211,7 +212,7 @@ describe('mutation on runtimeState', () => {
     });
 
     test('elapsed remains active time when adding and removing time', async () => {
-      clearState();
+      clearState(timeCore.now());
       const event = {
         ...mockEvent,
         id: 'elapsed-add-time',
@@ -228,25 +229,25 @@ describe('mutation on runtimeState', () => {
 
       const { metadata, rundown } = rundownCache.get();
       vi.setSystemTime('jan 1 00:00');
-      load(event, rundown, metadata);
-      start();
+      load(event, rundown, metadata, timeCore.now());
+      start(timeCore.now());
 
       vi.setSystemTime('jan 1 00:02');
-      update();
+      update(timeCore.now());
 
-      addTime(5 * MILLIS_PER_MINUTE);
+      addTime(5 * MILLIS_PER_MINUTE, timeCore.now());
       let state = getState();
       expect(state.timer.elapsed).toBe(2 * MILLIS_PER_MINUTE);
       expect(state.timer.duration! - state.timer.current!).toBe(-3 * MILLIS_PER_MINUTE);
 
-      addTime(-8 * MILLIS_PER_MINUTE);
+      addTime(-8 * MILLIS_PER_MINUTE, timeCore.now());
       state = getState();
       expect(state.timer.elapsed).toBe(2 * MILLIS_PER_MINUTE);
       expect(state.timer.duration! - state.timer.current!).toBe(5 * MILLIS_PER_MINUTE);
     });
 
     test('elapsed excludes time spent paused after resume', async () => {
-      clearState();
+      clearState(timeCore.now());
       const event = {
         ...mockEvent,
         id: 'elapsed-pause',
@@ -263,26 +264,26 @@ describe('mutation on runtimeState', () => {
 
       const { metadata, rundown } = rundownCache.get();
       vi.setSystemTime('jan 1 00:00');
-      load(event, rundown, metadata);
-      start();
+      load(event, rundown, metadata, timeCore.now());
+      start(timeCore.now());
 
       vi.setSystemTime('jan 1 00:02');
-      update();
-      pause();
+      update(timeCore.now());
+      pause(timeCore.now());
 
       vi.setSystemTime('jan 1 00:07');
-      start();
+      start(timeCore.now());
       let state = getState();
       expect(state.timer.elapsed).toBe(2 * MILLIS_PER_MINUTE);
 
       vi.setSystemTime('jan 1 00:08');
-      update();
+      update(timeCore.now());
       state = getState();
       expect(state.timer.elapsed).toBe(3 * MILLIS_PER_MINUTE);
     });
 
     test('a pause across midnight keeps the countdown frozen and resumes with five minutes of delay', async () => {
-      clearState();
+      clearState(timeCore.now());
       const event = {
         ...mockEvent,
         id: 'midnight-pause',
@@ -294,21 +295,21 @@ describe('mutation on runtimeState', () => {
       const { metadata, rundown } = rundownCache.get();
 
       vi.setSystemTime('jan 1 23:50');
-      load(event, rundown, metadata);
-      start();
+      load(event, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       vi.setSystemTime('jan 1 23:58');
-      update();
-      pause();
+      update(timeCore.now());
+      pause(timeCore.now());
 
       vi.setSystemTime('jan 2 00:03');
-      update();
+      update(timeCore.now());
       let state = getState();
       expect(state.timer.current).toBe(112 * MILLIS_PER_MINUTE);
       expect(state.timer.elapsed).toBe(8 * MILLIS_PER_MINUTE);
       expect(state.timer.expectedFinish).toBe(1 * MILLIS_PER_HOUR + 55 * MILLIS_PER_MINUTE);
       expect(state.offset.absolute).toBe(55 * MILLIS_PER_MINUTE);
 
-      start();
+      start(timeCore.now());
       state = getState();
       expect(state._timer.pausedDuration).toBe(5 * MILLIS_PER_MINUTE);
       expect(state.timer.current).toBe(112 * MILLIS_PER_MINUTE);
@@ -316,14 +317,14 @@ describe('mutation on runtimeState', () => {
       expect(state.offset.absolute).toBe(55 * MILLIS_PER_MINUTE);
 
       vi.setSystemTime('jan 2 00:05');
-      update();
+      update(timeCore.now());
       state = getState();
       expect(state.timer.current).toBe(110 * MILLIS_PER_MINUTE);
       expect(state.timer.elapsed).toBe(10 * MILLIS_PER_MINUTE);
     });
 
     test('a count to end event counts through midnight to its end the day after', async () => {
-      clearState();
+      clearState(timeCore.now());
       const event = {
         ...mockEvent,
         id: 'count-to-end-overnight',
@@ -336,24 +337,24 @@ describe('mutation on runtimeState', () => {
       const { metadata, rundown } = rundownCache.get();
 
       vi.setSystemTime('jan 1 23:00');
-      load(event, rundown, metadata);
-      start();
+      load(event, rundown, metadata, timeCore.now());
+      start(timeCore.now());
 
       vi.setSystemTime('jan 2 00:30');
-      update();
+      update(timeCore.now());
       let state = getState();
       expect(state.timer.current).toBe(30 * MILLIS_PER_MINUTE);
       expect(state.offset.absolute).toBe(0);
 
       vi.setSystemTime('jan 2 01:10');
-      update();
+      update(timeCore.now());
       state = getState();
       expect(state.timer.current).toBe(-10 * MILLIS_PER_MINUTE);
       expect(state.offset.absolute).toBe(10 * MILLIS_PER_MINUTE);
     });
 
     test('a count to end event does not finish while paused past its planned end', async () => {
-      clearState();
+      clearState(timeCore.now());
       const event = {
         ...mockEvent,
         id: 'count-to-end-pause-past-end',
@@ -366,14 +367,14 @@ describe('mutation on runtimeState', () => {
       const { metadata, rundown } = rundownCache.get();
 
       vi.setSystemTime('jan 1 10:00');
-      load(event, rundown, metadata);
-      start();
+      load(event, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       vi.setSystemTime('jan 1 10:25');
-      update();
-      pause();
+      update(timeCore.now());
+      pause(timeCore.now());
 
       vi.setSystemTime('jan 1 10:35');
-      const { hasTimerFinished } = update();
+      const { hasTimerFinished } = update(timeCore.now());
       const state = getState();
       expect(hasTimerFinished).toBe(false);
       expect(state.timer.current).toBe(5 * MILLIS_PER_MINUTE);
@@ -381,7 +382,7 @@ describe('mutation on runtimeState', () => {
     });
 
     test('a pause gives a count to end event time, as added time does', async () => {
-      clearState();
+      clearState(timeCore.now());
       const event = {
         ...mockEvent,
         id: 'count-to-end-pause',
@@ -394,22 +395,22 @@ describe('mutation on runtimeState', () => {
       const { metadata, rundown } = rundownCache.get();
 
       vi.setSystemTime('jan 1 10:00');
-      load(event, rundown, metadata);
-      start();
+      load(event, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       vi.setSystemTime('jan 1 10:10');
-      update();
-      pause();
+      update(timeCore.now());
+      pause(timeCore.now());
 
       // while paused, the countdown holds and the end moves by the time paused
       vi.setSystemTime('jan 1 10:12');
-      update();
+      update(timeCore.now());
       let state = getState();
       expect(state.timer.current).toBe(20 * MILLIS_PER_MINUTE);
       expect(state.timer.expectedFinish).toBe(10 * MILLIS_PER_HOUR + 32 * MILLIS_PER_MINUTE);
       expect(state.offset.absolute).toBe(2 * MILLIS_PER_MINUTE);
 
       // resuming keeps the pause as added time, nothing jumps
-      start();
+      start(timeCore.now());
       state = getState();
       expect(state.timer.addedTime).toBe(2 * MILLIS_PER_MINUTE);
       expect(state.timer.current).toBe(20 * MILLIS_PER_MINUTE);
@@ -417,7 +418,7 @@ describe('mutation on runtimeState', () => {
       expect(state.offset.absolute).toBe(2 * MILLIS_PER_MINUTE);
 
       vi.setSystemTime('jan 1 10:13');
-      update();
+      update(timeCore.now());
       state = getState();
       expect(state.timer.current).toBe(19 * MILLIS_PER_MINUTE);
       expect(state.timer.expectedFinish).toBe(10 * MILLIS_PER_HOUR + 32 * MILLIS_PER_MINUTE);
@@ -425,7 +426,7 @@ describe('mutation on runtimeState', () => {
     });
 
     test('a pause longer than a day gives the event all the time paused', async () => {
-      clearState();
+      clearState(timeCore.now());
       const event = {
         ...mockEvent,
         id: 'long-pause',
@@ -437,17 +438,17 @@ describe('mutation on runtimeState', () => {
       const { metadata, rundown } = rundownCache.get();
 
       vi.setSystemTime('jan 1 10:00');
-      load(event, rundown, metadata);
-      start();
+      load(event, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       vi.setSystemTime('jan 1 10:10');
-      pause();
+      pause(timeCore.now());
 
       vi.setSystemTime('jan 2 11:10');
-      update();
+      update(timeCore.now());
       let state = getState();
       expect(state.timer.current).toBe(50 * MILLIS_PER_MINUTE);
 
-      start();
+      start(timeCore.now());
       state = getState();
       expect(state.timer.addedTime).toBe(25 * MILLIS_PER_HOUR);
       expect(state.timer.current).toBe(50 * MILLIS_PER_MINUTE);
@@ -455,7 +456,7 @@ describe('mutation on runtimeState', () => {
     });
 
     test('a timer playing across a DST change counts to its planned end', async () => {
-      clearState();
+      clearState(timeCore.now());
       // Europe/Copenhagen springs forward at 02:00 on 2026-03-29
       const event = {
         ...mockEvent,
@@ -468,10 +469,10 @@ describe('mutation on runtimeState', () => {
       const { metadata, rundown } = rundownCache.get();
 
       vi.setSystemTime(new Date(2026, 2, 29, 1, 30));
-      load(event, rundown, metadata);
-      start();
+      load(event, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       vi.setSystemTime(new Date(2026, 2, 29, 3, 30));
-      update();
+      update(timeCore.now());
 
       const state = getState();
       expect(state.timer.current).toBe(0);
@@ -480,7 +481,7 @@ describe('mutation on runtimeState', () => {
     });
 
     test('resume keeps a paused timer paused, with the time it was paused', async () => {
-      clearState();
+      clearState(timeCore.now());
       const event = { ...mockEvent, id: 'paused', timeStart: 0, timeEnd: MILLIS_PER_HOUR, duration: MILLIS_PER_HOUR };
       await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
       const { metadata, rundown } = rundownCache.get();
@@ -505,6 +506,7 @@ describe('mutation on runtimeState', () => {
         event,
         rundown,
         metadata,
+        timeCore.now(),
       );
 
       let state = getState();
@@ -512,7 +514,7 @@ describe('mutation on runtimeState', () => {
       expect(state.timer.elapsed).toBe(18 * MILLIS_PER_MINUTE);
       expect(state.timer.current).toBe(42 * MILLIS_PER_MINUTE);
 
-      start();
+      start(timeCore.now());
       state = getState();
       expect(state.timer.addedTime).toBe(12 * MILLIS_PER_MINUTE);
       expect(state._timer.pausedDuration).toBe(12 * MILLIS_PER_MINUTE);
@@ -521,7 +523,7 @@ describe('mutation on runtimeState', () => {
     });
 
     test('resume keeps the group start and the start day it was saved with', async () => {
-      clearState();
+      clearState(timeCore.now());
       const group = makeOntimeGroup({ id: 'group', entries: ['in-group'] });
       const event = {
         ...mockEvent,
@@ -554,6 +556,7 @@ describe('mutation on runtimeState', () => {
         event,
         rundown,
         metadata,
+        timeCore.now(),
       );
 
       const state = getState();
@@ -567,7 +570,7 @@ describe('mutation on runtimeState', () => {
     });
 
     test('the expected group and rundown end follow the time given to a loaded count to end event', async () => {
-      clearState();
+      clearState(timeCore.now());
       const group = makeOntimeGroup({ id: 'group', entries: ['count-to-end-end'] });
       const event = {
         ...mockEvent,
@@ -582,23 +585,23 @@ describe('mutation on runtimeState', () => {
       const { metadata, rundown } = rundownCache.get();
 
       vi.setSystemTime('jan 1 10:00');
-      load(event, rundown, metadata);
-      start();
+      load(event, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       vi.setSystemTime('jan 1 10:10');
-      update();
+      update(timeCore.now());
       let state = getState();
       expect(state.offset.expectedGroupEnd).toBe(10 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE);
       expect(state.offset.expectedRundownEnd).toBe(10 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE);
 
-      addTime(5 * MILLIS_PER_MINUTE);
+      addTime(5 * MILLIS_PER_MINUTE, timeCore.now());
       state = getState();
       expect(state.timer.expectedFinish).toBe(10 * MILLIS_PER_HOUR + 35 * MILLIS_PER_MINUTE);
       expect(state.offset.expectedGroupEnd).toBe(10 * MILLIS_PER_HOUR + 35 * MILLIS_PER_MINUTE);
       expect(state.offset.expectedRundownEnd).toBe(10 * MILLIS_PER_HOUR + 35 * MILLIS_PER_MINUTE);
 
-      pause();
+      pause(timeCore.now());
       vi.setSystemTime('jan 1 10:12');
-      update();
+      update(timeCore.now());
       state = getState();
       expect(state.timer.expectedFinish).toBe(10 * MILLIS_PER_HOUR + 37 * MILLIS_PER_MINUTE);
       expect(state.offset.expectedGroupEnd).toBe(10 * MILLIS_PER_HOUR + 37 * MILLIS_PER_MINUTE);
@@ -632,23 +635,23 @@ describe('mutation on runtimeState', () => {
     afterEach(() => setPhaseThresholds(defaultPhaseThresholds));
 
     test('resolves the loaded event thresholds from the event or the project', async () => {
-      clearState();
+      clearState(timeCore.now());
       const { rundown, metadata } = await makePhasedRundown();
 
-      load(rundown.entries.own as PlayableEvent, rundown, metadata);
+      load(rundown.entries.own as PlayableEvent, rundown, metadata, timeCore.now());
       expect(getState().timer).toMatchObject({ timeWarning: 15 * MILLIS_PER_MINUTE, timeDanger: MILLIS_PER_MINUTE });
 
-      load(rundown.entries.outside as PlayableEvent, rundown, metadata);
+      load(rundown.entries.outside as PlayableEvent, rundown, metadata, timeCore.now());
       expect(getState().timer).toMatchObject({ timeWarning: 2 * MILLIS_PER_MINUTE, timeDanger: MILLIS_PER_MINUTE });
 
-      clearState();
+      clearState(timeCore.now());
       expect(getState().timer).toMatchObject({ timeWarning: null, timeDanger: null });
     });
 
     test('follows edits to the loaded event', async () => {
-      clearState();
+      clearState(timeCore.now());
       const { rundown, metadata } = await makePhasedRundown();
-      load(rundown.entries.own as PlayableEvent, rundown, metadata);
+      load(rundown.entries.own as PlayableEvent, rundown, metadata, timeCore.now());
 
       const own = { ...rundown.entries.own, timeWarning: null } as OntimeEvent;
       updateAll({ ...rundown, entries: { ...rundown.entries, own } }, metadata);
@@ -656,13 +659,13 @@ describe('mutation on runtimeState', () => {
     });
 
     test('a running timer follows changes to the project thresholds', async () => {
-      clearState();
+      clearState(timeCore.now());
       const { rundown, metadata } = await makePhasedRundown();
       vi.setSystemTime('jan 1 11:00');
-      load(rundown.entries.outside as PlayableEvent, rundown, metadata);
-      start();
+      load(rundown.entries.outside as PlayableEvent, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       vi.setSystemTime('jan 1 11:50');
-      update();
+      update(timeCore.now());
       expect(getState().timer.phase).toBe(TimerPhase.Default);
 
       setPhaseThresholds({
@@ -691,23 +694,23 @@ describe('mutation on runtimeState', () => {
     };
 
     test('a delay ahead moves the expected rundown end', async () => {
-      clearState();
+      clearState(timeCore.now());
       const { rundown, metadata } = await makeDelayedRundown();
       vi.setSystemTime('jan 1 09:00');
-      load(rundown.entries.a as PlayableEvent, rundown, metadata);
-      start();
+      load(rundown.entries.a as PlayableEvent, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       const state = getState();
       expect(state.offset.absolute).toBe(0);
       expect(state.offset.expectedRundownEnd).toBe(at(12, 10));
     });
 
     test('a delay the show has passed is not counted twice', async () => {
-      clearState();
+      clearState(timeCore.now());
       const { rundown, metadata } = await makeDelayedRundown();
       // B starts on its delayed time
       vi.setSystemTime('jan 1 10:10');
-      load(rundown.entries.b as PlayableEvent, rundown, metadata);
-      start();
+      load(rundown.entries.b as PlayableEvent, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       const state = getState();
       expect(state.offset.absolute).toBe(0);
       expect(state.offset.relative).toBe(0);
@@ -715,11 +718,11 @@ describe('mutation on runtimeState', () => {
     });
 
     test('starting on the planned time despite a delay is ahead of the delayed plan', async () => {
-      clearState();
+      clearState(timeCore.now());
       const { rundown, metadata } = await makeDelayedRundown();
       vi.setSystemTime('jan 1 10:00');
-      load(rundown.entries.b as PlayableEvent, rundown, metadata);
-      start();
+      load(rundown.entries.b as PlayableEvent, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       const state = getState();
       expect(state.offset.absolute).toBe(-10 * MILLIS_PER_MINUTE);
       expect(state.offset.expectedRundownEnd).toBe(at(12));
@@ -740,7 +743,7 @@ describe('mutation on runtimeState', () => {
 
     // 1. Load event
     vi.setSystemTime('jan 1 00:09');
-    load(entries.event1, rundown, metadata);
+    load(entries.event1, rundown, metadata, timeCore.now());
     let newState = getState();
     expect(newState.rundown.actualStart).toBeNull();
     expect(newState.rundown.plannedStart).toBe(0);
@@ -750,7 +753,7 @@ describe('mutation on runtimeState', () => {
 
     // 2. Start event
     vi.setSystemTime('jan 1 00:10');
-    start();
+    start(timeCore.now());
     newState = getState();
     const firstStart = newState.clock;
     if (newState.offset.absolute === null) {
@@ -763,8 +766,8 @@ describe('mutation on runtimeState', () => {
 
     // 3. Next event
     vi.setSystemTime('jan 1 00:12');
-    load(entries.event2, rundown, metadata);
-    start();
+    load(entries.event2, rundown, metadata, timeCore.now());
+    start(timeCore.now());
 
     newState = getState();
     if (newState.rundown.actualStart === null || newState.offset.absolute === null) {
@@ -783,7 +786,7 @@ describe('mutation on runtimeState', () => {
     expect(newState.groupNow).toBeNull();
 
     // 4. Add time
-    addTime(10);
+    addTime(10, timeCore.now());
     newState = getState();
     if (newState.offset.absolute === null) {
       throw new Error('Value cannot be null at this stage');
@@ -793,7 +796,7 @@ describe('mutation on runtimeState', () => {
     expect(newState.offset.expectedRundownEnd).toBe(entries.event2.timeEnd + newState.offset.absolute);
 
     // 5. Stop event
-    stop();
+    stop(timeCore.now());
     newState = getState();
     expect(newState.rundown.actualStart).toBeNull();
     expect(newState.offset.absolute).toBe(0);
@@ -801,7 +804,7 @@ describe('mutation on runtimeState', () => {
   });
 
   test('resume counts the current day from the saved start day', async () => {
-    clearState();
+    clearState(timeCore.now());
     const mockRundown = makeRundown({
       entries: {
         event1: { ...mockEvent, id: 'event1', timeStart: 0, timeEnd: 1000, duration: 1000, dayOffset: 0 as Day },
@@ -832,6 +835,7 @@ describe('mutation on runtimeState', () => {
       mockRundown.entries.event1 as PlayableEvent,
       rundown,
       metadata,
+      timeCore.now(),
     );
 
     const newState = getState();
@@ -840,7 +844,7 @@ describe('mutation on runtimeState', () => {
 
     // crossing midnight increments currentDay
     vi.setSystemTime('jan 4 00:00:01');
-    update();
+    update(timeCore.now());
     expect(getState().rundown.currentDay).toBe(3);
   });
 
@@ -855,7 +859,7 @@ describe('mutation on runtimeState', () => {
 
     /** resumes a timer started at 10:00 for an event planned 10:00 to 11:00 */
     async function resumeAt(time: string, playback: Playback, pausedAt: Maybe<Instant> = null) {
-      clearState();
+      clearState(timeCore.now());
       vi.setSystemTime(time);
       await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
       const { rundown, metadata } = rundownCache.get();
@@ -877,32 +881,33 @@ describe('mutation on runtimeState', () => {
         event,
         rundown,
         metadata,
+        timeCore.now(),
       );
     }
 
     test('a timer resumed past its end does not finish again', async () => {
       await resumeAt('jan 1 11:10', Playback.Play);
 
-      expect(update().hasTimerFinished).toBe(false);
+      expect(update(timeCore.now()).hasTimerFinished).toBe(false);
     });
 
     test('a timer paused past its end does not finish again when started', async () => {
       await resumeAt('jan 1 11:20', Playback.Pause, new Date('jan 1 11:10').getTime() as Instant);
 
-      start();
-      expect(update().hasTimerFinished).toBe(false);
+      start(timeCore.now());
+      expect(update(timeCore.now()).hasTimerFinished).toBe(false);
       expect(getState().timer.current).toBe(-10 * MILLIS_PER_MINUTE);
     });
 
     test('a timer resumed before its end finishes once when its end comes', async () => {
       await resumeAt('jan 1 10:30', Playback.Play);
-      expect(update().hasTimerFinished).toBe(false);
+      expect(update(timeCore.now()).hasTimerFinished).toBe(false);
 
       vi.setSystemTime('jan 1 11:00');
-      expect(update().hasTimerFinished).toBe(true);
+      expect(update(timeCore.now()).hasTimerFinished).toBe(true);
 
       vi.setSystemTime('jan 1 11:01');
-      expect(update().hasTimerFinished).toBe(false);
+      expect(update(timeCore.now()).hasTimerFinished).toBe(false);
     });
   });
 
@@ -912,19 +917,19 @@ describe('mutation on runtimeState', () => {
       vi.setSystemTime('jan 1 10:00');
       await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
       const { rundown, metadata } = rundownCache.get();
-      load(event, rundown, metadata);
-      start();
+      load(event, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       vi.setSystemTime('jan 1 10:20');
-      addTime(MILLIS_PER_MINUTE);
-      pause();
-      update();
+      addTime(MILLIS_PER_MINUTE, timeCore.now());
+      pause(timeCore.now());
+      update(timeCore.now());
       const before = structuredClone(getState());
       const snapshot = snapshotPlayback(before, rundown.id);
 
       // a restart clears the state and resumes at the same instant
-      clearState();
-      resume(snapshot, event, rundown, metadata);
-      update();
+      clearState(timeCore.now());
+      resume(snapshot, event, rundown, metadata, timeCore.now());
+      update(timeCore.now());
 
       const after = getState();
       expect(snapshotPlayback(after, rundown.id)).toStrictEqual(snapshot);
@@ -944,7 +949,7 @@ describe('mutation on runtimeState', () => {
 
     // three days, each one from 09:00 to 10:00
     async function initThreeDays() {
-      clearState();
+      clearState(timeCore.now());
       const entries = {
         day0: event('day0', 9 * MILLIS_PER_HOUR, 10 * MILLIS_PER_HOUR),
         day1: event('day1', 9 * MILLIS_PER_HOUR, 10 * MILLIS_PER_HOUR),
@@ -957,8 +962,8 @@ describe('mutation on runtimeState', () => {
     test('starting from a later day measures the offset from that day', async () => {
       const { rundown, metadata } = await initThreeDays();
 
-      load(rundown.entries.day2 as PlayableEvent, rundown, metadata);
-      start(undefined, at('jan 1 09:05'));
+      load(rundown.entries.day2 as PlayableEvent, rundown, metadata, timeCore.now());
+      start(at('jan 1 09:05'));
 
       const state = getState();
       expect(state.rundown.currentDay).toBe(2);
@@ -968,7 +973,7 @@ describe('mutation on runtimeState', () => {
     });
 
     test('a show running past midnight keeps its run', async () => {
-      clearState();
+      clearState(timeCore.now());
       const entries = {
         late: event(
           'late',
@@ -980,13 +985,13 @@ describe('mutation on runtimeState', () => {
       await initTestRundown(makeRundown({ entries, order: ['late', 'afterMidnight'] }));
       const { rundown, metadata } = rundownCache.get();
 
-      load(rundown.entries.late as PlayableEvent, rundown, metadata);
-      start(undefined, at('jan 1 23:35'));
+      load(rundown.entries.late as PlayableEvent, rundown, metadata, timeCore.now());
+      start(at('jan 1 23:35'));
 
       // the next event is planned for the day after, we reach it early
       at('jan 1 23:50');
-      load(rundown.entries.afterMidnight as PlayableEvent, rundown, metadata);
-      start(undefined, at('jan 1 23:50'));
+      load(rundown.entries.afterMidnight as PlayableEvent, rundown, metadata, timeCore.now());
+      start(at('jan 1 23:50'));
 
       const state = getState();
       expect(state.rundown.actualStart).toBe(23 * MILLIS_PER_HOUR + 35 * MILLIS_PER_MINUTE);
@@ -1017,6 +1022,7 @@ describe('mutation on runtimeState', () => {
         rundown.entries.day2 as PlayableEvent,
         rundown,
         metadata,
+        timeCore.now(),
       );
 
       const state = getState();
@@ -1026,12 +1032,12 @@ describe('mutation on runtimeState', () => {
 
     test('a new rundown day is measured from the plan again', async () => {
       const { rundown, metadata } = await initThreeDays();
-      load(rundown.entries.day0 as PlayableEvent, rundown, metadata);
-      start(undefined, at('jan 1 09:05'));
+      load(rundown.entries.day0 as PlayableEvent, rundown, metadata, timeCore.now());
+      start(at('jan 1 09:05'));
       expect(resetOffset()).toBe(true);
 
-      load(rundown.entries.day1 as PlayableEvent, rundown, metadata);
-      start(undefined, at('jan 2 09:05'));
+      load(rundown.entries.day1 as PlayableEvent, rundown, metadata, timeCore.now());
+      start(at('jan 2 09:05'));
       const state = getState();
       expect(state.offset.relative).toBe(state.offset.absolute);
     });
@@ -1039,7 +1045,7 @@ describe('mutation on runtimeState', () => {
 
   describe('offset reset', () => {
     async function startLate() {
-      clearState();
+      clearState(timeCore.now());
       const group = makeOntimeGroup({ id: 'group', entries: ['first', 'last'] });
       const entries = {
         [group.id]: group,
@@ -1048,10 +1054,10 @@ describe('mutation on runtimeState', () => {
       };
       await initTestRundown(makeRundown({ entries, order: [group.id] }));
       const { rundown, metadata } = rundownCache.get();
-      load(rundown.entries.first as PlayableEvent, rundown, metadata);
+      load(rundown.entries.first as PlayableEvent, rundown, metadata, timeCore.now());
       // ten seconds behind the plan
       vi.setSystemTime('jan 1 00:00:10');
-      start();
+      start(timeCore.now());
     }
 
     test('measures the offset from the reset, the absolute offset and roll keep the plan', async () => {
@@ -1066,9 +1072,9 @@ describe('mutation on runtimeState', () => {
 
       // five more seconds lost after the reset
       vi.setSystemTime('jan 1 00:00:20');
-      pause();
+      pause(timeCore.now());
       vi.setSystemTime('jan 1 00:00:25');
-      update();
+      update(timeCore.now());
       state = getState();
       expect(state.offset.absolute).toBe(15_000);
       expect(state.offset.relative).toBe(5_000);
@@ -1076,21 +1082,21 @@ describe('mutation on runtimeState', () => {
     });
 
     test('a reset while waiting to roll keeps the offset roll follows', async () => {
-      clearState();
+      clearState(timeCore.now());
       const entries = {
         first: { ...mockEvent, id: 'first', timeStart: 0, timeEnd: 60_000, duration: 60_000 },
         later: { ...mockEvent, id: 'later', timeStart: 120_000, timeEnd: 180_000, duration: 60_000 },
       };
       await initTestRundown(makeRundown({ entries, order: ['first', 'later'] }));
       const { rundown, metadata } = rundownCache.get();
-      load(rundown.entries.first as PlayableEvent, rundown, metadata);
+      load(rundown.entries.first as PlayableEvent, rundown, metadata, timeCore.now());
       vi.setSystemTime('jan 1 00:00:10');
-      start();
-      roll(rundown, metadata);
+      start(timeCore.now());
+      roll(rundown, metadata, timeCore.now());
       // the first event ends ten seconds late, roll waits for the second one
       vi.setSystemTime('jan 1 00:01:10');
-      update();
-      rollNext(rundown, metadata);
+      update(timeCore.now());
+      rollNext(rundown, metadata, timeCore.now());
       expect(getState().timer.secondaryTimer).toBe(60_000);
 
       // the roll countdown follows the absolute offset, which a reset keeps
@@ -1101,9 +1107,9 @@ describe('mutation on runtimeState', () => {
 
       // roll starts the next event on plan, which drops the reset
       vi.setSystemTime('jan 1 00:02:11');
-      update();
-      roll(rundown, metadata);
-      update();
+      update(timeCore.now());
+      roll(rundown, metadata, timeCore.now());
+      update(timeCore.now());
       const started = getState();
       expect(started.eventNow?.id).toBe('later');
       expect(started.offset.absolute).toBe(0);
@@ -1123,16 +1129,16 @@ describe('mutation on runtimeState', () => {
       await startLate();
       resetOffset();
       expect(getState().rundown.actualGroupStart).not.toBeNull();
-      stop();
+      stop(timeCore.now());
       expect(getState().rundown.actualGroupStart).toBeNull();
 
       // a new start is measured from the plan, in a group which starts again
       vi.setSystemTime('jan 1 00:00:20');
       const { rundown, metadata } = rundownCache.get();
-      load(rundown.entries.first as PlayableEvent, rundown, metadata);
+      load(rundown.entries.first as PlayableEvent, rundown, metadata, timeCore.now());
       const state = getState();
       expect(state.rundown.actualGroupStart).toBeNull();
-      start();
+      start(timeCore.now());
       expect(getState().offset.relative).toBe(getState().offset.absolute);
     });
   });
@@ -1142,7 +1148,7 @@ describe('roll mode', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime('jan 1 00:00');
-    clearState();
+    clearState(timeCore.now());
   });
 
   afterEach(() => {
@@ -1171,7 +1177,7 @@ describe('roll mode', () => {
       // Clock is at 00:10 (morning part of overnight event)
       vi.setSystemTime('jan 1 00:10');
       const { rundown, metadata } = rundownCache.get();
-      const result = roll(rundown, metadata);
+      const result = roll(rundown, metadata, timeCore.now());
 
       expect(result.eventId).toBe('1');
       expect(result.didStart).toBe(true);
@@ -1202,7 +1208,7 @@ describe('roll mode', () => {
       // Clock is at 23:40 (evening part of overnight event)
       vi.setSystemTime('jan 1 23:40');
       const { rundown, metadata } = rundownCache.get();
-      const result = roll(rundown, metadata);
+      const result = roll(rundown, metadata, timeCore.now());
 
       expect(result.eventId).toBe('1');
       expect(result.didStart).toBe(true);
@@ -1232,13 +1238,13 @@ describe('roll mode', () => {
       // Start at 23:40
       vi.setSystemTime('jan 1 23:40');
       const { rundown, metadata } = rundownCache.get();
-      roll(rundown, metadata);
+      roll(rundown, metadata, timeCore.now());
 
       expect(getState().rundown.currentDay).toBe(0);
 
       // Cross midnight
       vi.setSystemTime('jan 2 00:10');
-      update();
+      update(timeCore.now());
 
       expect(getState().rundown.currentDay).toBe(1);
     });
@@ -1264,7 +1270,7 @@ describe('roll mode', () => {
       // Clock is at 23:50 (before midnight, event is pending for tomorrow 01:00)
       vi.setSystemTime('jan 1 23:50');
       const { rundown, metadata } = rundownCache.get();
-      const result = roll(rundown, metadata);
+      const result = roll(rundown, metadata, timeCore.now());
 
       expect(result.eventId).toBe('1');
       expect(result.didStart).toBe(false);
@@ -1276,7 +1282,7 @@ describe('roll mode', () => {
 
       // Cross midnight while still pending
       vi.setSystemTime('jan 2 00:10');
-      update();
+      update(timeCore.now());
 
       const stateAfterMidnight = getState();
       // currentDay stays null while pending (rundown hasn't started yet)
@@ -1315,7 +1321,7 @@ describe('roll mode', () => {
 
       // Start event 1 at 23:05
       vi.setSystemTime('jan 1 23:05');
-      let result = roll(rundown, metadata);
+      let result = roll(rundown, metadata, timeCore.now());
       expect(result.eventId).toBe('1');
       expect(result.didStart).toBe(true);
       expect(getState().rundown.currentDay).toBe(0);
@@ -1323,8 +1329,8 @@ describe('roll mode', () => {
       // Simulate event 1 finishing and loading event 2 (what runtime service does)
       // Load event 2 and call roll to put it in pending state
       vi.setSystemTime('jan 1 23:35');
-      load(rundown.entries['2'] as PlayableEvent, rundown, metadata);
-      result = roll(rundown, metadata);
+      load(rundown.entries['2'] as PlayableEvent, rundown, metadata, timeCore.now());
+      result = roll(rundown, metadata, timeCore.now());
       expect(result.eventId).toBe('2');
       expect(result.didStart).toBe(false); // pending for 00:30
       expect(getState().timer.secondaryTimer).not.toBeNull();
@@ -1332,7 +1338,7 @@ describe('roll mode', () => {
 
       // Cross midnight while waiting for event 2
       vi.setSystemTime('jan 2 00:10');
-      update();
+      update(timeCore.now());
 
       // currentDay should increment even while waiting between events
       expect(getState().rundown.currentDay).toBe(1);
@@ -1360,15 +1366,15 @@ describe('roll mode', () => {
       // Start pending at 23:50
       vi.setSystemTime('jan 1 23:50');
       const { rundown, metadata } = rundownCache.get();
-      roll(rundown, metadata);
+      roll(rundown, metadata, timeCore.now());
 
       // Cross midnight
       vi.setSystemTime('jan 2 00:10');
-      update();
+      update(timeCore.now());
 
       // Now the event starts at 01:05 - call roll again to simulate runtime service
       vi.setSystemTime('jan 2 01:05');
-      const result = roll(rundown, metadata);
+      const result = roll(rundown, metadata, timeCore.now());
 
       expect(result.didStart).toBe(true);
 
@@ -1399,7 +1405,7 @@ describe('roll mode', () => {
       // Clock is at 23:50
       vi.setSystemTime('jan 1 23:50');
       const { rundown, metadata } = rundownCache.get();
-      roll(rundown, metadata);
+      roll(rundown, metadata, timeCore.now());
 
       const stateBeforeMidnight = getState();
       // secondaryTimer should be time until 01:00 (1h 10min = 70 min)
@@ -1407,7 +1413,7 @@ describe('roll mode', () => {
 
       // Cross midnight to 00:10
       vi.setSystemTime('jan 2 00:10');
-      update();
+      update(timeCore.now());
 
       const stateAfterMidnight = getState();
       // secondaryTimer should now be 50 minutes until 01:00
@@ -1464,13 +1470,13 @@ describe('roll mode', () => {
       // Roll into the event AFTER midnight at 00:21 (31 minutes into the 2-hour event)
       const rollTime = 21 * MILLIS_PER_MINUTE; // 00:21
       vi.setSystemTime('jan 2 00:21');
-      const result = roll(rundown, metadata);
+      const result = roll(rundown, metadata, timeCore.now());
 
       expect(result.eventId).toBe(eventId);
       expect(result.didStart).toBe(true);
 
       // Call update to recalculate all state (like runtime service does)
-      update();
+      update(timeCore.now());
 
       const state = getState();
 
@@ -1518,8 +1524,8 @@ describe('roll mode', () => {
       const { rundown, metadata } = rundownCache.get();
 
       vi.setSystemTime(new Date(2026, 2, 29, 3, 30));
-      roll(rundown, metadata);
-      update();
+      roll(rundown, metadata, timeCore.now());
+      update(timeCore.now());
 
       const state = getState();
       expect(state.timer.startedAt).toBe(event.timeStart);
@@ -1559,25 +1565,25 @@ describe('roll mode', () => {
 
       // Day 1: Start at 09:05 - first event is playing
       vi.setSystemTime('jan 1 09:05');
-      let result = roll(rundown, metadata);
+      let result = roll(rundown, metadata, timeCore.now());
       expect(result.eventId).toBe('1');
       expect(result.didStart).toBe(true);
       expect(getState().rundown.currentDay).toBe(0);
 
       // Day 1: Move to 23:05 - second event (overnight) is playing
       vi.setSystemTime('jan 1 23:05');
-      result = roll(rundown, metadata);
+      result = roll(rundown, metadata, timeCore.now());
       expect(result.eventId).toBe('2');
       expect(result.didStart).toBe(true);
 
       // Cross midnight
       vi.setSystemTime('jan 2 00:30');
-      update();
+      update(timeCore.now());
       expect(getState().rundown.currentDay).toBe(1);
 
       // Day 2: 01:05 - rundown finishes, loops back to first event (pending for 09:00)
       vi.setSystemTime('jan 2 01:05');
-      result = roll(rundown, metadata);
+      result = roll(rundown, metadata, timeCore.now());
       // First event is pending (09:00 is in the future)
       expect(result.eventId).toBe('1');
       expect(result.didStart).toBe(false);
@@ -1586,7 +1592,7 @@ describe('roll mode', () => {
 
       // Day 2: 09:05 - first event starts again (fresh rundown cycle)
       vi.setSystemTime('jan 2 09:05');
-      result = roll(rundown, metadata);
+      result = roll(rundown, metadata, timeCore.now());
       expect(result.eventId).toBe('1');
       expect(result.didStart).toBe(true);
       // currentDay resets to 0 for the new cycle
@@ -1610,7 +1616,7 @@ describe('roll mode', () => {
 
     test('pending event', () => {
       const { rundown, metadata } = rundownCache.get();
-      const { eventId, didStart } = roll(rundown, metadata);
+      const { eventId, didStart } = roll(rundown, metadata, timeCore.now());
       const state = getState();
 
       expect(eventId).toBe('1');
@@ -1622,15 +1628,15 @@ describe('roll mode', () => {
     test('roll events', () => {
       vi.setSystemTime('jan 1 00:00:01');
       const { rundown, metadata } = rundownCache.get();
-      let result = roll(rundown, metadata);
+      let result = roll(rundown, metadata, timeCore.now());
       expect(result).toStrictEqual({ eventId: '1', didLoad: true, didStart: true });
 
       vi.setSystemTime('jan 1 00:00:02');
-      result = roll(rundown, metadata);
+      result = roll(rundown, metadata, timeCore.now());
       expect(result).toStrictEqual({ eventId: '2', didLoad: true, didStart: true });
 
       vi.setSystemTime('jan 1 00:00:03:500');
-      result = roll(rundown, metadata);
+      result = roll(rundown, metadata, timeCore.now());
       expect(result).toStrictEqual({ eventId: '3', didLoad: true, didStart: true });
     });
   });
@@ -1653,8 +1659,8 @@ describe('roll mode', () => {
 
     test('from load', () => {
       const { rundown, metadata } = rundownCache.get();
-      load(rundown.entries[3] as PlayableEvent, rundown, metadata);
-      const result = roll(rundown, metadata);
+      load(rundown.entries[3] as PlayableEvent, rundown, metadata, timeCore.now());
+      const result = roll(rundown, metadata, timeCore.now());
       expect(result).toStrictEqual({ eventId: '3', didLoad: false, didStart: false });
       const state = getState();
       expect(state.timer.phase).toBe(TimerPhase.Pending);
@@ -1663,9 +1669,9 @@ describe('roll mode', () => {
 
     test('from play', () => {
       const { rundown, metadata } = rundownCache.get();
-      load(rundown.entries[1] as PlayableEvent, rundown, metadata);
-      start();
-      const result = roll(rundown, metadata);
+      load(rundown.entries[1] as PlayableEvent, rundown, metadata, timeCore.now());
+      start(timeCore.now());
+      const result = roll(rundown, metadata, timeCore.now());
       expect(result).toStrictEqual({ eventId: '1', didLoad: false, didStart: false });
       expect(getState().offset.absolute).toBe(-1000);
     });
@@ -1687,22 +1693,22 @@ describe('roll mode', () => {
       await initTestRundown(mockRundown);
       const { rundown, metadata } = rundownCache.get();
 
-      load(rundown.entries[1] as PlayableEvent, rundown, metadata);
-      start();
+      load(rundown.entries[1] as PlayableEvent, rundown, metadata, timeCore.now());
+      start(timeCore.now());
       // the current offset after manual play
       const currentOffset = getState().offset.absolute;
-      let result = roll(rundown, metadata, getState().offset);
+      let result = roll(rundown, metadata, timeCore.now(), getState().offset);
       expect(result).toStrictEqual({ eventId: '1', didLoad: false, didStart: false });
       // the current offset should be maintain by roll mode when taking over from play
       expect(getState().offset.absolute).toBe(currentOffset);
 
       vi.setSystemTime('jan 1 00:00:01');
-      result = roll(rundown, metadata, getState().offset);
+      result = roll(rundown, metadata, timeCore.now(), getState().offset);
       expect(result).toStrictEqual({ eventId: '2', didLoad: true, didStart: true });
       expect(getState().offset.absolute).toBe(-1000);
 
       vi.setSystemTime('jan 1 00:00:02');
-      result = roll(rundown, metadata, getState().offset);
+      result = roll(rundown, metadata, timeCore.now(), getState().offset);
       expect(result).toStrictEqual({ eventId: '3', didLoad: true, didStart: true });
       expect(getState().offset.absolute).toBe(-1000);
 
@@ -2021,7 +2027,7 @@ describe('loadGroupFlagAndEnd()', () => {
     );
     const { metadata, rundown } = rundownCache.get();
 
-    load(rundown.entries.loaded as PlayableEvent, rundown, metadata);
+    load(rundown.entries.loaded as PlayableEvent, rundown, metadata, timeCore.now());
 
     const state = getState();
     expect(state.eventNow?.id).toBe('loaded');

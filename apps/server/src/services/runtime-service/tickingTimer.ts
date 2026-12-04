@@ -5,7 +5,7 @@ import * as timeCore from '../../lib/time-core/timeCore.js';
 type TickingTimerOptions = {
   /** how often we tick, in milliseconds */
   interval: number;
-  onTick: (at: Instant) => void;
+  onTick: (now: Instant) => void;
 };
 
 export type TickingTimer = ReturnType<typeof createTickingTimer>;

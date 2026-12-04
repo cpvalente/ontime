@@ -69,12 +69,12 @@ vi.mock('../../../api-data/rundown/rundown.dao.js', () => ({
 
 /** Lets each test drive the timer ticks */
 const timerRef = vi.hoisted(() => ({
-  onTick: undefined as ((at: Instant) => void) | undefined,
+  onTick: undefined as ((now: Instant) => void) | undefined,
 }));
 
 // the timer owns a setInterval, we do not want it running in tests
 vi.mock('../tickingTimer.js', () => ({
-  createTickingTimer: ({ onTick }: { onTick: (at: Instant) => void }) => {
+  createTickingTimer: ({ onTick }: { onTick: (now: Instant) => void }) => {
     timerRef.onTick = onTick;
     return { start() {}, stop() {}, scheduleBoundary() {} };
   },
@@ -363,6 +363,7 @@ describe('resume()', () => {
       expect.objectContaining({ id: 'resume-event' }),
       expect.anything(),
       expect.anything(),
+      expect.anything(),
     );
   });
 });
@@ -409,7 +410,7 @@ describe('end actions', () => {
 
     vi.advanceTimersByTime(0);
 
-    expect(runtimeState.load).toHaveBeenCalledWith(next, expect.anything(), rundownRef.metadata);
+    expect(runtimeState.load).toHaveBeenCalledWith(next, expect.anything(), rundownRef.metadata, expect.anything());
     expect(runtimeState.start).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith('PLAYBACK', 'End action triggered', {
       action: 'load-next',
@@ -427,7 +428,7 @@ describe('end actions', () => {
     expect(runtimeState.start).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(1);
-    expect(runtimeState.start).toHaveBeenCalledWith(undefined, 1010);
+    expect(runtimeState.start).toHaveBeenCalledWith(1010);
     expect(logger.info).toHaveBeenCalledWith('PLAYBACK', 'End action triggered', { action: 'play-next', cue: '12' });
   });
 
@@ -438,7 +439,7 @@ describe('end actions', () => {
     tick({ hasTimerFinished: true, finishedAt: 1000 as Instant, hasSecondaryTimerFinished: false });
     vi.advanceTimersByTime(0);
 
-    expect(runtimeState.start).toHaveBeenCalledWith(undefined, 1000 + MILLIS_PER_HOUR);
+    expect(runtimeState.start).toHaveBeenCalledWith(1000 + MILLIS_PER_HOUR);
     expect(logger.info).toHaveBeenCalledWith('PLAYBACK', 'End action triggered', {
       action: 'play-next',
       cue: '12',
