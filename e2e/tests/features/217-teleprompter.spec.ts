@@ -58,7 +58,8 @@ test('a following screen has no control bar and answers only to ?', async ({ pag
   await expect(page.getByText(firstScriptLine, { exact: true })).toBeVisible();
   await page.mouse.move(960, 900);
   await expect(page.getByTestId('teleprompter-controls')).toHaveCount(0);
-  const before = await readingRow(page);
+  // the screen glides onto the position when it connects, so the keys are tried once it rests there
+  const before = await settledRow(page);
 
   for (const key of ['Space', 'ArrowDown', 'ArrowRight', 'PageDown', 'Shift+ArrowDown']) {
     await page.keyboard.press(key);
@@ -224,6 +225,37 @@ test('a controller drives every remote screen with its keys, wheel and buttons',
   await expect.poll(async () => (await transport()).playback).toBe('pause');
 
   await request.get('api/stop');
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('a controller drags the script with a finger, which remote screens follow', async ({ page, context }) => {
+    await page.goto('teleprompter?role=controller');
+    const remote = await context.newPage();
+    await remote.goto(remoteUrl);
+    await expect(remote.locator('.teleprompter__row--text').first()).toBeVisible();
+    await expect(page.locator('.teleprompter__row--text').first()).toBeVisible();
+    const before = await settledRow(remote);
+    const rowHeight = await page
+      .locator('.teleprompter__row')
+      .first()
+      .evaluate((row) => row.getBoundingClientRect().height);
+
+    // a finger moves up the screen by four rows
+    const touch = await context.newCDPSession(page);
+    const fromY = 600;
+    const toY = fromY - 4 * rowHeight;
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 640, y: fromY }] });
+    for (let step = 1; step <= 10; step++) {
+      const y = fromY + ((toY - fromY) * step) / 10;
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 640, y }] });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+    await expect.poll(async () => (await settledRow(remote)) - before).toBeCloseTo(4, 1);
+    await expect.poll(async () => Math.abs((await settledRow(page)) - (await settledRow(remote)))).toBeLessThan(0.001);
+  });
 });
 
 test('a controller changes the shared playback mode', async ({ page, request }) => {
@@ -504,7 +536,8 @@ test('heading visibility preserves sync and script text stays readable outside t
   await expect(hidden.locator('.teleprompter__row--text').first()).toBeAttached();
   await expect(hidden.locator('.teleprompter__row--heading').first()).toHaveCSS('visibility', 'hidden');
   expect(await rowTexts(hidden)).toEqual(await rowTexts(page));
-  // the heading of the event being read, as rows far from the reading line are not laid out
+  // the heading of the event being read, as rows far from the reading line are not laid out until the screen reaches it
+  await settledRow(hidden);
   const headingHeight = await hidden
     .locator('.teleprompter__row--heading')
     .nth(2)
