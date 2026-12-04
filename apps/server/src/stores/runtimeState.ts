@@ -147,7 +147,7 @@ export function getState(): Readonly<RuntimeState> {
 /* clear data related to the current event, but leave in place data about the global run state
  * used when loading a new event but the playback is not interrupted
  */
-export function clearEventData() {
+export function clearEventData(epoch: Instant) {
   runtimeState.eventNow = null;
   runtimeState.eventNext = null;
 
@@ -160,7 +160,7 @@ export function clearEventData() {
   runtimeState.rundown.selectedEventIndex = null;
 
   runtimeState.timer.playback = Playback.Stop;
-  setClock(runtimeState, timeCore.now());
+  setClock(runtimeState, epoch);
   runtimeState.timer = { ...runtimeStorePlaceholder.timer };
 
   // when clearing, we maintain the total delay from the rundown
@@ -173,7 +173,7 @@ export function clearEventData() {
 }
 
 // clear all necessary data when doing a full stop and the event is unloaded
-export function clearState() {
+export function clearState(epoch: Instant) {
   runtimeState.eventNow = null;
   runtimeState.eventNext = null;
   runtimeState.eventFlag = null;
@@ -194,7 +194,7 @@ export function clearState() {
   runtimeState._end = null;
 
   runtimeState.timer.playback = Playback.Stop;
-  setClock(runtimeState, timeCore.now());
+  setClock(runtimeState, epoch);
   runtimeState.timer = { ...runtimeStorePlaceholder.timer };
 
   // when clearing, we maintain the total delay from the rundown
@@ -327,12 +327,12 @@ export function updateRundownData(metadata: RundownMetadata) {
 /**
  * Loads a given event into state
  */
-export function load(event: PlayableEvent, rundown: Rundown, metadata: RundownMetadata): boolean {
+export function load(event: PlayableEvent, rundown: Rundown, metadata: RundownMetadata, epoch: Instant): boolean {
   // each rundown day starts measured from the plan
   if (runtimeState.eventNow !== null && runtimeState.eventNow.dayOffset !== event.dayOffset) {
     runtimeState._offsetBaseline = null;
   }
-  clearEventData();
+  clearEventData(epoch);
 
   const { timedEventOrder } = metadata;
   if (timedEventOrder.length === 0) {
@@ -415,8 +415,14 @@ export function loadNext(
 /**
  * Loads the snapshot's event and continues its playback where the snapshot left it
  */
-export function resume(snapshot: RuntimeRestore, event: PlayableEvent, rundown: Rundown, metadata: RundownMetadata) {
-  if (load(event, rundown, metadata)) {
+export function resume(
+  snapshot: RuntimeRestore,
+  event: PlayableEvent,
+  rundown: Rundown,
+  metadata: RundownMetadata,
+  epoch: Instant,
+) {
+  if (load(event, rundown, metadata, epoch)) {
     restorePlayback(runtimeState, snapshot);
   }
 }
@@ -496,7 +502,7 @@ export function updateAll(rundown: Rundown, metadata: RundownMetadata) {
   if (isPlaybackActive(runtimeState.timer.playback)) updateExpectedTimes();
 }
 
-export function start(state: RuntimeState = runtimeState, epoch: Instant = timeCore.now()): boolean {
+export function start(epoch: Instant, state: RuntimeState = runtimeState): boolean {
   if (state.eventNow === null) {
     return false;
   }
@@ -554,7 +560,7 @@ export function start(state: RuntimeState = runtimeState, epoch: Instant = timeC
   return true;
 }
 
-export function pause(state: RuntimeState = runtimeState, epoch: Instant = timeCore.now()): boolean {
+export function pause(epoch: Instant, state: RuntimeState = runtimeState): boolean {
   if (state.timer.playback !== Playback.Play) {
     return false;
   }
@@ -565,18 +571,18 @@ export function pause(state: RuntimeState = runtimeState, epoch: Instant = timeC
   return true;
 }
 
-export function stop(state: RuntimeState = runtimeState): boolean {
+export function stop(epoch: Instant, state: RuntimeState = runtimeState): boolean {
   if (state.timer.playback === Playback.Stop) {
     return false;
   }
-  clearState();
+  clearState(epoch);
   return true;
 }
 
 /**
  * Exposes functionality to add user time to the timer externally
  */
-export function addTime(amount: number, epoch: Instant = timeCore.now()) {
+export function addTime(amount: number, epoch: Instant) {
   if (runtimeState.timer.current === null) {
     return false;
   }
@@ -639,7 +645,7 @@ export type UpdateResult = {
   hasSecondaryTimerFinished: boolean;
 };
 
-export function update(epoch: Instant = timeCore.now()): UpdateResult {
+export function update(epoch: Instant): UpdateResult {
   // 0. there are some things we always do
   const previousClock = runtimeState.clock;
   setClock(runtimeState, epoch); // we update the clock on every update call
@@ -739,12 +745,7 @@ export type RollResult = {
   didStart: boolean;
 };
 
-export function roll(
-  rundown: Rundown,
-  metadata: RundownMetadata,
-  offset?: Offset,
-  epoch: Instant = timeCore.now(),
-): RollResult {
+export function roll(rundown: Rundown, metadata: RundownMetadata, epoch: Instant, offset?: Offset): RollResult {
   // 1. if an event is running, we simply take over the playback
   if (runtimeState.timer.playback === Playback.Play && runtimeState.rundown.selectedEventIndex !== null) {
     runtimeState.timer.playback = Playback.Roll;
@@ -827,8 +828,7 @@ export function roll(
 
   const previousEventId = runtimeState.eventNow?.id;
   // we need to persist the current group state across loads
-  clearEventData();
-  setClock(runtimeState, epoch);
+  clearEventData(epoch);
 
   // account for offset but we only keep it if passed to us
   if (offset) {
@@ -914,17 +914,17 @@ export function roll(
  * Loads the next event roll can play and rolls into it, keeping the offset the finished event had
  * Without a next event, roll finds its place by the clock
  */
-export function rollNext(rundown: Rundown, metadata: RundownMetadata, epoch: Instant = timeCore.now()): RollResult {
+export function rollNext(rundown: Rundown, metadata: RundownMetadata, epoch: Instant): RollResult {
   const offset = { ...runtimeState.offset };
   const next = findNextRollEvent(rundown, metadata, runtimeState.eventNow?.id);
   // looping back to an earlier event starts a new run, measured from its own start
   if (next === null || next.dayOffset < (runtimeState.eventNow?.dayOffset ?? 0)) {
     clearStartAnchor();
   }
-  if (next && load(next, rundown, metadata)) {
-    return { ...roll(rundown, metadata, offset, epoch), didLoad: true };
+  if (next && load(next, rundown, metadata, epoch)) {
+    return { ...roll(rundown, metadata, epoch, offset), didLoad: true };
   }
-  return roll(rundown, metadata, offset, epoch);
+  return roll(rundown, metadata, epoch, offset);
 }
 
 /**
