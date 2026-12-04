@@ -52,7 +52,8 @@ import { skippedOutOfEvent } from './timer.utils.js';
 /**
  * Service manages runtime status of app
  * Coordinating with necessary services
- * Each command or tick reads the clock once and passes that instant to every transition it makes
+ * A command or tick has one instant, used by every transition it makes;
+ * a command takes it as its last parameter, defaulting to the clock
  */
 class RuntimeService {
   /** calculates at 30fps, read by broadcastResult to anticipate the next boundary */
@@ -305,12 +306,11 @@ class RuntimeService {
    * @return {boolean} success - whether an event was started
    */
   @broadcastResult
-  public startById(eventId: string): boolean {
+  public startById(eventId: string, now: Instant = timeCore.now()): boolean {
     const event = getEntryWithId(eventId);
     if (!event || !isOntimeEvent(event)) {
       return false;
     }
-    const now = timeCore.now();
     const loaded = this.loadEvent(event, now);
     if (!loaded) {
       return false;
@@ -324,7 +324,7 @@ class RuntimeService {
    * @return {boolean} success - whether an event was started
    */
   @broadcastResult
-  public startByIndex(eventIndex: number): boolean {
+  public startByIndex(eventIndex: number, now: Instant = timeCore.now()): boolean {
     const rundown = getCurrentRundown();
     const { timedEventOrder } = getRundownMetadata();
 
@@ -334,7 +334,6 @@ class RuntimeService {
       return false;
     }
 
-    const now = timeCore.now();
     const loaded = this.loadEvent(event, now);
     if (!loaded) {
       return false;
@@ -349,7 +348,7 @@ class RuntimeService {
    * @return {boolean} success - whether an event was started
    */
   @broadcastResult
-  public startByCue(cue: string): boolean {
+  public startByCue(cue: string, now: Instant = timeCore.now()): boolean {
     const state = runtimeState.getState();
     const rundown = getCurrentRundown();
     const { timedEventOrder } = getRundownMetadata();
@@ -366,7 +365,6 @@ class RuntimeService {
       return false;
     }
 
-    const now = timeCore.now();
     const loaded = this.loadEvent(event, now);
     if (!loaded) {
       return false;
@@ -380,12 +378,12 @@ class RuntimeService {
    * @return {boolean} success - whether an event was loaded
    */
   @broadcastResult
-  public loadById(eventId: string): boolean {
+  public loadById(eventId: string, now: Instant = timeCore.now()): boolean {
     const event = getEntryWithId(eventId);
     if (!event || !isOntimeEvent(event)) {
       return false;
     }
-    return this.loadEvent(event, timeCore.now());
+    return this.loadEvent(event, now);
   }
 
   /**
@@ -394,7 +392,7 @@ class RuntimeService {
    * @return {boolean} success - whether an event was loaded
    */
   @broadcastResult
-  public loadByIndex(eventIndex: number): boolean {
+  public loadByIndex(eventIndex: number, now: Instant = timeCore.now()): boolean {
     const rundown = getCurrentRundown();
     const { timedEventOrder } = getRundownMetadata();
 
@@ -403,7 +401,7 @@ class RuntimeService {
     if (!event) {
       return false;
     }
-    return this.loadEvent(event, timeCore.now());
+    return this.loadEvent(event, now);
   }
 
   /**
@@ -412,7 +410,7 @@ class RuntimeService {
    * @return {boolean} success - whether an event was loaded
    */
   @broadcastResult
-  public loadByCue(cue: string): boolean {
+  public loadByCue(cue: string, now: Instant = timeCore.now()): boolean {
     const state = runtimeState.getState();
     const rundown = getCurrentRundown();
     const { playableEventOrder } = getRundownMetadata();
@@ -429,7 +427,7 @@ class RuntimeService {
       return false;
     }
 
-    return this.loadEvent(event, timeCore.now());
+    return this.loadEvent(event, now);
   }
 
   /**
@@ -458,8 +456,8 @@ class RuntimeService {
    * @return {boolean} success - whether an event was loaded
    */
   @broadcastResult
-  public loadPrevious(): boolean {
-    return this.handleLoadPrevious(timeCore.now());
+  public loadPrevious(now: Instant = timeCore.now()): boolean {
+    return this.handleLoadPrevious(now);
   }
 
   /**
@@ -494,8 +492,8 @@ class RuntimeService {
    * @return {boolean} success
    */
   @broadcastResult
-  public loadNext(): boolean {
-    return this.handleLoadNext(timeCore.now());
+  public loadNext(now: Instant = timeCore.now()): boolean {
+    return this.handleLoadNext(now);
   }
 
   /**
@@ -525,16 +523,15 @@ class RuntimeService {
    * Starts playback on selected event
    */
   @broadcastResult
-  public start(): boolean {
-    return this.handleStart(timeCore.now());
+  public start(now: Instant = timeCore.now()): boolean {
+    return this.handleStart(now);
   }
 
   /**
    * Starts playback on previous event
    */
   @broadcastResult
-  public startPrevious(): boolean {
-    const now = timeCore.now();
+  public startPrevious(now: Instant = timeCore.now()): boolean {
     const hasPrevious = this.handleLoadPrevious(now);
     if (!hasPrevious) {
       return false;
@@ -545,7 +542,6 @@ class RuntimeService {
 
   /**
    * Starts playback on next event
-   * @param {Instant} [now] - the PlayNext end action passes when the previous event ended, or now if that is long past
    */
   @broadcastResult
   public startNext(now: Instant = timeCore.now()): boolean {
@@ -560,13 +556,13 @@ class RuntimeService {
    * Pauses playback on selected event
    */
   @broadcastResult
-  public pause() {
+  public pause(now: Instant = timeCore.now()) {
     const state = runtimeState.getState();
     const canPause = validatePlayback(state.timer.playback, state.timer.phase).pause;
     if (!canPause) {
       return;
     }
-    runtimeState.pause(timeCore.now());
+    runtimeState.pause(now);
     const newState = runtimeState.getState();
     logger.info(LogOrigin.Playback, 'Playback changed', { state: newState.timer.playback });
     emitLifecycle({ cycle: TimerLifeCycle.onPause, state: newState });
@@ -576,13 +572,13 @@ class RuntimeService {
    * Stops timer and unloads any events
    */
   @broadcastResult
-  public stop(): boolean {
+  public stop(now: Instant = timeCore.now()): boolean {
     const previousState = runtimeState.getState();
     const canStop = validatePlayback(previousState.timer.playback, previousState.timer.phase).stop;
     if (!canStop) {
       return false;
     }
-    const didStop = runtimeState.stop(timeCore.now());
+    const didStop = runtimeState.stop(now);
     if (didStop) {
       const newState = runtimeState.getState();
       logger.info(LogOrigin.Playback, 'Playback changed', { state: newState.timer.playback });
@@ -597,10 +593,10 @@ class RuntimeService {
    * Reloads current event
    */
   @broadcastResult
-  public reload() {
+  public reload(now: Instant = timeCore.now()) {
     const state = runtimeState.getState();
     if (state.eventNow) {
-      return this.loadEvent(state.eventNow, timeCore.now());
+      return this.loadEvent(state.eventNow, now);
     }
     return false;
   }
@@ -609,8 +605,8 @@ class RuntimeService {
    * Sets playback to roll
    */
   @broadcastResult
-  public roll() {
-    this.handleRoll(timeCore.now());
+  public roll(now: Instant = timeCore.now()) {
+    this.handleRoll(now);
   }
 
   /**
@@ -673,13 +669,12 @@ class RuntimeService {
    * @param restorePoint
    */
   @broadcastResult
-  public resume(restorePoint: RuntimeRestore) {
+  public resume(restorePoint: RuntimeRestore, now: Instant = timeCore.now()) {
     if (restorePoint.rundownId !== getCurrentRundownId()) {
       logger.warning(LogOrigin.Server, 'Restore skipped', { reason: 'other-rundown', rundown: restorePoint.rundownId });
       return;
     }
 
-    const now = timeCore.now();
     const { selectedEventId, playback } = restorePoint;
     if (playback === Playback.Roll) {
       this.handleRoll(now);
@@ -710,8 +705,8 @@ class RuntimeService {
    * @param {number} time - time to add in milliseconds
    */
   @broadcastResult
-  public addTime(time: number) {
-    if (runtimeState.addTime(time, timeCore.now())) {
+  public addTime(time: number, now: Instant = timeCore.now()) {
+    if (runtimeState.addTime(time, now)) {
       logger.info(LogOrigin.Playback, 'Time adjusted', {
         by: `${time > 0 ? '+' : '-'}${millisToString(Math.abs(time))}`,
       });
