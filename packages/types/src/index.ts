@@ -56,6 +56,7 @@ export type {
   SharedFilterDTO,
   EventTrigger,
   AutomationUsage,
+  SharedItemUsage,
 } from './definitions/core/Automation.type.js';
 
 // ---> Project Data

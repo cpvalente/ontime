@@ -45,13 +45,13 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
   } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   /** the automation being deleted, with the events of every rundown that still use it */
-  const [deleting, setDeleting] = useState<{ id: string; usage: AutomationUsage } | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; title: string; usage: AutomationUsage } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const askDelete = async (id: string) => {
+  const askDelete = async (id: string, title: string) => {
     setDeleteError(null);
     try {
-      setDeleting({ id, usage: await getAutomationUsage(id) });
+      setDeleting({ id, title, usage: await getAutomationUsage(id) });
     } catch (error) {
       setDeleteError(maybeAxiosError(error));
     }
@@ -195,7 +195,7 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
                         <IconButton
                           variant='ghosted-destructive'
                           aria-label='Delete entry'
-                          onClick={() => askDelete(automationId)}
+                          onClick={() => askDelete(automationId, automation.title)}
                         >
                           <IoTrash />
                         </IconButton>
@@ -221,7 +221,7 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
         title='Delete automation'
         showBackdrop
         showCloseButton
-        bodyElements={deleting && <DeleteMessage usage={deleting.usage} />}
+        bodyElements={deleting && <DeleteMessage title={deleting.title} usage={deleting.usage} />}
         footerElements={
           <>
             <Button size='large' onClick={() => setDeleting(null)}>
@@ -242,22 +242,24 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
   );
 }
 
-function DeleteMessage({ usage }: { usage: AutomationUsage }) {
-  if (usage.length === 0) return 'You will permanently remove this automation. Are you sure?';
-
+function DeleteMessage({ title, usage }: { title: string; usage: AutomationUsage }) {
   return (
     <>
       <p>
-        Events below trigger this automation directly. Deleting it also removes it from those events, which cannot be
-        undone.
+        You will permanently remove the automation <strong>{title}</strong>. This cannot be undone.
       </p>
-      <ul>
-        {usage.map(({ rundownId, title, eventCount }) => (
-          <li key={rundownId}>
-            {title}: {eventCount === 1 ? '1 event' : `${eventCount} events`}
-          </li>
-        ))}
-      </ul>
+      {usage.length > 0 && (
+        <>
+          <p>This automation is used by events in:</p>
+          <ul>
+            {usage.map(({ rundownId, title, eventCount }) => (
+              <li key={rundownId}>
+                {title}: {eventCount === 1 ? '1 event' : `${eventCount} events`}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }

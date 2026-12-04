@@ -184,3 +184,6 @@ export type OntimeAction =
 
 /** How many events of each rundown trigger an automation, rundowns without any are left out */
 export type AutomationUsage = { rundownId: string; title: string; eventCount: number }[];
+
+/** The automations which use a shared filter or action */
+export type SharedItemUsage = { automationId: AutomationId; title: string }[];

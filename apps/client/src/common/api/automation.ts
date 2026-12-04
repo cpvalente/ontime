@@ -5,6 +5,7 @@ import type {
   AutomationOutput,
   AutomationSettings,
   AutomationUsage,
+  SharedItemUsage,
   SharedAction,
   SharedActionDTO,
   SharedFilter,
@@ -96,6 +97,21 @@ export function deleteFilter(id: string): Promise<void> {
 }
 
 /**
+ * Lists the automations which use a shared filter
+ */
+export async function getFilterUsage(id: string): Promise<SharedItemUsage> {
+  const res = await axios.get(`${automationsPath}/filter/${id}/usage`);
+  return res.data;
+}
+
+/**
+ * Gives every automation using a shared filter its own copy of it
+ */
+export function inlineFilter(id: string): Promise<void> {
+  return axios.post(`${automationsPath}/filter/${id}/inline`);
+}
+
+/**
  * HTTP request to create a shared action
  */
 export async function addAction(action: SharedActionDTO): Promise<SharedAction> {
@@ -116,6 +132,21 @@ export async function editAction(id: string, action: SharedActionDTO): Promise<S
  */
 export function deleteAction(id: string): Promise<void> {
   return axios.delete(`${automationsPath}/action/${id}`);
+}
+
+/**
+ * Lists the automations which use a shared action
+ */
+export async function getActionUsage(id: string): Promise<SharedItemUsage> {
+  const res = await axios.get(`${automationsPath}/action/${id}/usage`);
+  return res.data;
+}
+
+/**
+ * Gives every automation using a shared action its own copy of it
+ */
+export function inlineAction(id: string): Promise<void> {
+  return axios.post(`${automationsPath}/action/${id}/inline`);
 }
 
 /**

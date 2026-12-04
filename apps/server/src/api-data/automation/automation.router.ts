@@ -7,12 +7,16 @@ import {
   deleteAutomationTriggers,
   deleteFilter,
   editAutomation,
+  getActionUsage,
+  getFilterUsage,
   getAutomationUsage,
   getAutomationSettings,
   postAction,
   postAutomation,
   postAutomationSettings,
   postFilter,
+  postInlineAction,
+  postInlineFilter,
   putAction,
   putFilter,
   testOutput,
@@ -39,9 +43,13 @@ router.delete('/automation/:id/triggers', paramsWithId, deleteAutomationTriggers
 router.post('/filter', validateSharedFilter, postFilter);
 router.put('/filter/:id', paramsWithId, validateSharedFilter, putFilter);
 router.delete('/filter/:id', paramsWithId, deleteFilter);
+router.get('/filter/:id/usage', paramsWithId, getFilterUsage);
+router.post('/filter/:id/inline', paramsWithId, postInlineFilter);
 
 router.post('/action', validateSharedAction, postAction);
 router.put('/action/:id', paramsWithId, validateSharedAction, putAction);
 router.delete('/action/:id', paramsWithId, deleteAction);
+router.get('/action/:id/usage', paramsWithId, getActionUsage);
+router.post('/action/:id/inline', paramsWithId, postInlineAction);
 
 router.post('/test', validateTestPayload, testOutput);

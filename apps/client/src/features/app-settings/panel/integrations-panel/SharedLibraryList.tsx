@@ -1,11 +1,19 @@
-import { AutomationSettings } from 'ontime-types';
+import { AutomationSettings, SharedItemUsage } from 'ontime-types';
 import { type ReactNode, type Ref, useState } from 'react';
 import { IoAdd, IoPencil, IoTrash } from 'react-icons/io5';
 
-import { deleteAction, deleteFilter } from '../../../../common/api/automation';
+import {
+  deleteAction,
+  deleteFilter,
+  getActionUsage,
+  getFilterUsage,
+  inlineAction,
+  inlineFilter,
+} from '../../../../common/api/automation';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
+import Dialog from '../../../../common/components/dialog/Dialog';
 import Tag from '../../../../common/components/tag/Tag';
 import useAutomationSettings from '../../../../common/hooks-query/useAutomationSettings';
 import { summariseOutputs } from '../../../../common/utils/automationOutputs';
@@ -72,10 +80,10 @@ export default function SharedLibraryList({ settings, isLoading, filtersRef, act
   return (
     <>
       <div ref={filtersRef}>
-        <SharedTable kind='filter' rows={filterRows} isLoading={isLoading} onDelete={deleteFilter} />
+        <SharedTable kind='filter' rows={filterRows} isLoading={isLoading} />
       </div>
       <div ref={actionsRef}>
-        <SharedTable kind='action' rows={actionRows} isLoading={isLoading} onDelete={deleteAction} />
+        <SharedTable kind='action' rows={actionRows} isLoading={isLoading} />
       </div>
     </>
   );
@@ -85,22 +93,43 @@ interface SharedTableProps {
   kind: 'filter' | 'action';
   rows: SharedRow[];
   isLoading: boolean;
-  onDelete: (id: string) => Promise<void>;
 }
 
-function SharedTable({ kind, rows, isLoading, onDelete }: SharedTableProps) {
+const sharedApi = {
+  filter: { getUsage: getFilterUsage, inline: inlineFilter, remove: deleteFilter },
+  action: { getUsage: getActionUsage, inline: inlineAction, remove: deleteAction },
+};
+
+function SharedTable({ kind, rows, isLoading }: SharedTableProps) {
   const { refetch } = useAutomationSettings();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Pick<SharedRow, 'shared' | 'usedBy'> | null>(null);
   const create = () => setEditing({ shared: { kind }, usedBy: 0 });
 
-  const handleDelete = async (id: string) => {
+  /** the item being deleted, with the automations that still use it */
+  const [deleting, setDeleting] = useState<{ id: string; title: string; usage: SharedItemUsage } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const api = sharedApi[kind];
+
+  const askDelete = async (id: string, title: string) => {
     setDeleteError(null);
     try {
-      await onDelete(id);
+      setDeleting({ id, title, usage: await api.getUsage(id) });
+    } catch (error) {
+      setDeleteError(maybeAxiosError(error));
+    }
+  };
+
+  const handleDelete = async ({ id, usage }: { id: string; usage: SharedItemUsage }) => {
+    setIsDeleting(true);
+    try {
+      if (usage.length > 0) await api.inline(id);
+      await api.remove(id);
     } catch (error) {
       setDeleteError(maybeAxiosError(error));
     } finally {
+      setIsDeleting(false);
+      setDeleting(null);
       refetch();
     }
   };
@@ -158,9 +187,7 @@ function SharedTable({ kind, rows, isLoading, onDelete }: SharedTableProps) {
                       <IconButton
                         variant='ghosted-destructive'
                         aria-label={`Delete shared ${kind}`}
-                        title={usedBy > 0 ? 'Used by an automation, it cannot be deleted' : undefined}
-                        disabled={usedBy > 0}
-                        onClick={() => handleDelete(id)}
+                        onClick={() => askDelete(id, title)}
                       >
                         <IoTrash />
                       </IconButton>
@@ -179,6 +206,49 @@ function SharedTable({ kind, rows, isLoading, onDelete }: SharedTableProps) {
           </Panel.Table>
         </Panel.Section>
       </Panel.Card>
+      <Dialog
+        isOpen={deleting !== null}
+        onClose={() => setDeleting(null)}
+        title={`Delete shared ${kind}`}
+        showBackdrop
+        showCloseButton
+        bodyElements={
+          deleting && (
+            <>
+              <p>
+                You will permanently remove the {kind} <strong>{deleting.title}</strong>. This cannot be undone.
+              </p>
+              {deleting.usage.length > 0 && (
+                <>
+                  <p>
+                    This {kind} is used by {deleting.usage.length === 1 ? 'automation' : 'automations'}:
+                  </p>
+                  <ul>
+                    {deleting.usage.map(({ automationId, title }) => (
+                      <li key={automationId}>{title}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </>
+          )
+        }
+        footerElements={
+          <>
+            <Button size='large' onClick={() => setDeleting(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant='destructive'
+              size='large'
+              loading={isDeleting}
+              onClick={() => deleting && handleDelete(deleting)}
+            >
+              {deleting?.usage.length ? `Copy into automations and delete` : `Delete ${kind}`}
+            </Button>
+          </>
+        }
+      />
     </Panel.Section>
   );
 }

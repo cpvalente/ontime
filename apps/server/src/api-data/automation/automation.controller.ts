@@ -1,12 +1,19 @@
 import type { Request, Response } from 'express';
-import type { Automation, AutomationSettings, AutomationUsage, SharedAction, SharedFilter } from 'ontime-types';
+import type {
+  Automation,
+  AutomationSettings,
+  AutomationUsage,
+  SharedAction,
+  SharedFilter,
+  SharedItemUsage,
+} from 'ontime-types';
 
 import { oscServer } from '../../adapters/OscAdapter.js';
 import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { removeAutomationTriggers } from '../rundown/rundown.service.js';
 import * as automationDao from './automation.dao.js';
 import * as automationService from './automation.service.js';
-import { countAutomationUsage } from './automation.utils.js';
+import { countAutomationUsage, findAutomationsUsingAction, findAutomationsUsingFilter } from './automation.utils.js';
 import { parseOutput } from './automation.validation.js';
 
 /* handlers receive bodies parsed by the zod validators in automation.validation.ts */
@@ -68,6 +75,16 @@ export async function putFilter(req: Request, res: Response<SharedFilter>) {
   res.status(200).send(filter);
 }
 
+export function getFilterUsage(req: Request, res: Response<SharedItemUsage>) {
+  const { automations } = automationDao.getAutomationSettings();
+  res.status(200).json(toSharedItemUsage(findAutomationsUsingFilter(automations, req.params.id)));
+}
+
+export async function postInlineFilter(req: Request, res: Response<void>) {
+  await automationDao.inlineFilter(req.params.id);
+  res.status(204).send();
+}
+
 export async function deleteFilter(req: Request, res: Response<void>) {
   await automationDao.deleteFilter(req.params.id);
   res.status(204).send();
@@ -83,6 +100,16 @@ export async function putAction(req: Request, res: Response<SharedAction>) {
   res.status(200).send(action);
 }
 
+export function getActionUsage(req: Request, res: Response<SharedItemUsage>) {
+  const { automations } = automationDao.getAutomationSettings();
+  res.status(200).json(toSharedItemUsage(findAutomationsUsingAction(automations, req.params.id)));
+}
+
+export async function postInlineAction(req: Request, res: Response<void>) {
+  await automationDao.inlineAction(req.params.id);
+  res.status(204).send();
+}
+
 export async function deleteAction(req: Request, res: Response<void>) {
   await automationDao.deleteAction(req.params.id);
   res.status(204).send();
@@ -93,4 +120,8 @@ export function testOutput(req: Request, res: Response<void>) {
   const parsed = parseOutput(payload);
   automationService.testOutput(parsed);
   res.status(200).send();
+}
+
+function toSharedItemUsage(automations: Automation[]): SharedItemUsage {
+  return automations.map(({ id, title }) => ({ automationId: id, title }));
 }

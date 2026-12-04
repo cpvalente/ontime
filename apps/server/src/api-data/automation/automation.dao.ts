@@ -185,6 +185,26 @@ export async function deleteFilter(id: string): Promise<void> {
 }
 
 /**
+ * Gives every automation using the shared filter its own copy of it, so the filter can be deleted
+ */
+export async function inlineFilter(id: string): Promise<void> {
+  const { automations, filters } = getAutomationSettings();
+  const shared = filters[id];
+  const users = shared ? findAutomationsUsingFilter(automations, id) : [];
+  if (users.length === 0) return;
+
+  const { rule, conditions } = shared;
+  const updated = { ...automations };
+  for (const automation of users) {
+    updated[automation.id] = {
+      ...automation,
+      filter: { type: 'local', filter: { rule, conditions: [...conditions] } },
+    };
+  }
+  await saveChanges({ automations: updated });
+}
+
+/**
  * Adds a validated shared action to the store
  */
 export async function addAction(newAction: SharedActionDTO): Promise<SharedAction> {
@@ -226,6 +246,22 @@ export async function deleteAction(id: string): Promise<void> {
   const remaining = { ...actions };
   delete remaining[id];
   await saveChanges({ actions: remaining });
+}
+
+/**
+ * Gives every automation using the shared action its own copy of it, so the action can be deleted
+ */
+export async function inlineAction(id: string): Promise<void> {
+  const { automations, actions } = getAutomationSettings();
+  const shared = actions[id];
+  const users = shared ? findAutomationsUsingAction(automations, id) : [];
+  if (users.length === 0) return;
+
+  const updated = { ...automations };
+  for (const automation of users) {
+    updated[automation.id] = { ...automation, action: { type: 'local', outputs: [...shared.outputs] } };
+  }
+  await saveChanges({ automations: updated });
 }
 
 function assertReferencesExist(
