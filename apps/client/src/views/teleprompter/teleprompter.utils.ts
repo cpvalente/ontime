@@ -80,6 +80,11 @@ export function createScrollBatcher(send: (lines: number) => void, interval = sc
       send(lines);
       timer = setTimeout(flush, interval);
     },
+    /** sends what is waiting now, rather than at the end of the interval */
+    flush() {
+      if (timer) clearTimeout(timer);
+      flush();
+    },
     dispose() {
       if (timer) clearTimeout(timer);
       timer = null;

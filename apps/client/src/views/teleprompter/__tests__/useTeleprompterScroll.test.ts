@@ -32,10 +32,10 @@ describe('useTeleprompterScroll()', () => {
   const scroller = { scrollTop: 0, scrollHeight: 1000, clientHeight: 100 };
   const content = document.createElement('div');
   const onUserScroll = vi.fn<(row: number) => void>();
-  let showSentScroll: (lines: number) => void;
+  let scroll: ReturnType<typeof useTeleprompterScroll>;
 
   function Host({ sync, byHand }: { sync: TeleprompterSync; byHand: boolean }) {
-    showSentScroll = useTeleprompterScroll({
+    scroll = useTeleprompterScroll({
       scroller: scroller as unknown as HTMLElement,
       content,
       sync,
@@ -119,7 +119,7 @@ describe('useTeleprompterScroll()', () => {
   it('shows a scroll sent to the server straight away, and nothing more once the server answers', async () => {
     await render(pausedAt(2), false);
     await frames(1);
-    showSentScroll(0.3);
+    scroll.showSentScroll(0.3);
     await frames(1);
     expect(contentOffset()).toBe('translate3d(0, -23px, 0)');
 
@@ -128,10 +128,37 @@ describe('useTeleprompterScroll()', () => {
     expect(contentOffset()).toBe('translate3d(0, -23px, 0)');
   });
 
+  it('keeps the rows of a controller under a dragging finger, ignoring the server until it lifts', async () => {
+    await render(pausedAt(2), false);
+    await frames(1);
+    // the input groups the drag, so one scroll is sent and the next waits
+    scroll.drag.by(1);
+    scroll.showSentScroll(1);
+    scroll.drag.by(1);
+    await frames(1);
+    expect(contentOffset()).toBe('translate3d(0, -40px, 0)');
+
+    // the answer to the first scroll, without the second, does not pull the rows back
+    await render(pausedAt(3), false);
+    await frames(2);
+    expect(contentOffset()).toBe('translate3d(0, -40px, 0)');
+
+    // the finger lifts, which sends the second scroll
+    scroll.showSentScroll(1);
+    scroll.drag.end();
+    await frames(30);
+    expect(contentOffset()).toBe('translate3d(0, -40px, 0)');
+
+    // released, the rows follow the server again
+    await render(pausedAt(6), false);
+    await frames(30);
+    expect(contentOffset()).toBe('translate3d(0, -60px, 0)');
+  });
+
   it('trusts the server again when a scroll sent to it is not answered', async () => {
     await render(pausedAt(2), false);
     await frames(1);
-    showSentScroll(0.3);
+    scroll.showSentScroll(0.3);
     await frames(1);
     expect(contentOffset()).toBe('translate3d(0, -23px, 0)');
 
@@ -142,8 +169,8 @@ describe('useTeleprompterScroll()', () => {
   it('keeps showing the scrolls the server has not answered yet', async () => {
     await render(pausedAt(2), false);
     await frames(1);
-    showSentScroll(0.5);
-    showSentScroll(0.5);
+    scroll.showSentScroll(0.5);
+    scroll.showSentScroll(0.5);
     await frames(30);
     expect(contentOffset()).toBe('translate3d(0, -30px, 0)');
 
@@ -155,8 +182,8 @@ describe('useTeleprompterScroll()', () => {
   it('counts every answer when several arrive in one render', async () => {
     await render(pausedAt(2), false);
     await frames(1);
-    showSentScroll(0.5);
-    showSentScroll(0.5);
+    scroll.showSentScroll(0.5);
+    scroll.showSentScroll(0.5);
     await frames(30);
     expect(contentOffset()).toBe('translate3d(0, -30px, 0)');
 

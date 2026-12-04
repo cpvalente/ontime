@@ -42,6 +42,11 @@
   }
 }
 
+.teleprompter__scroller--draggable {
+  /* a controller sends a finger dragging the script as scroll commands, rather than let the browser pan the page */
+  touch-action: none;
+}
+
 .teleprompter__scroller--by-hand {
   /* a local view scrolls by hand, which the frame loop picks up as a move of its position */
   overflow-y: auto;

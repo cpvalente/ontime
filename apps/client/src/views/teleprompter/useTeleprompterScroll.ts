@@ -1,6 +1,6 @@
 import type { TeleprompterSync } from 'ontime-types';
 import { syncPositionAt, type TeleprompterLayout } from 'ontime-utils';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { runtimeStore } from '../../common/stores/runtime';
 import { serverNow } from './serverClock';
@@ -27,12 +27,14 @@ const sentScrollMs = 1000;
 
 /**
  * The position is calculated from the transport and the clock, the page is never measured to find it
- * @returns a function which shows a scroll command sent to the server straight away, until the server answers it
+ * @returns showSentScroll, which shows a scroll command sent to the server straight away, until the server answers it
+ * @returns drag, which keeps the rows of a controller under a finger dragging the script, see DragHold
  */
 export function useTeleprompterScroll(args: UseTeleprompterScrollArgs) {
   const latest = useRef(args);
   // scroll commands sent and not answered: the server publishes one sync for every command, in order
   const sent = useRef({ lines: [] as number[], at: 0 });
+  const dragHold = useRef<DragHold | null>(null);
   // hands the latest values to the frame loop, which runs for as long as the scroller exists
   useEffect(() => {
     latest.current = args;
@@ -52,6 +54,19 @@ export function useTeleprompterScroll(args: UseTeleprompterScrollArgs) {
     sent.current.lines.push(lines);
     sent.current.at = performance.now();
   }, []);
+
+  const drag = useMemo<TeleprompterDragInput>(
+    () => ({
+      by: (lines) => {
+        if (!dragHold.current) dragHold.current = { row: null, lines: 0, layout: latest.current.layout };
+        dragHold.current.lines += lines;
+      },
+      end: () => {
+        dragHold.current = null;
+      },
+    }),
+    [],
+  );
 
   const { scroller, content } = args;
 
@@ -96,6 +111,8 @@ export function useTeleprompterScroll(args: UseTeleprompterScrollArgs) {
 
       const pending = sent.current;
       if (pending.lines.length > 0 && timestamp - pending.at > sentScrollMs) pending.lines = [];
+      // the shown rows changed under the finger, so the screen shows the server again until the finger moves
+      if (dragHold.current?.layout !== layout) dragHold.current = null;
 
       // a screen holds its place between an edit and the refetch of the script
       const reading = isBehind
@@ -104,8 +121,17 @@ export function useTeleprompterScroll(args: UseTeleprompterScrollArgs) {
       const target = held?.row ?? reading ?? fallbackRow ?? lastTarget;
       lastTarget = target;
 
-      // a screen which connects late lands straight on the line the others show
-      shown = shown === null ? target : easeTowards(shown, target, frameDeltaSeconds(timestamp - lastFrame));
+      const dragged = dragHold.current;
+      if (dragged) {
+        // the rows stop where the shown script ends, so dragging back from past the end moves at once
+        const lastRow = layout.events.at(-1)?.endRow ?? 0;
+        dragged.row = Math.min(Math.max((dragged.row ?? shown ?? target) + dragged.lines, 0), lastRow);
+        dragged.lines = 0;
+        shown = dragged.row;
+      } else {
+        // a screen which connects late lands straight on the line the others show
+        shown = shown === null ? target : easeTowards(shown, target, frameDeltaSeconds(timestamp - lastFrame));
+      }
       lastFrame = timestamp;
 
       const desired = shown * rowHeight;
@@ -127,11 +153,32 @@ export function useTeleprompterScroll(args: UseTeleprompterScrollArgs) {
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(commit);
+      dragHold.current = null;
       content.style.transform = '';
     };
   }, [scroller, content]);
 
-  return showSentScroll;
+  return { showSentScroll, drag };
+}
+
+export interface TeleprompterDragInput {
+  by: (lines: number) => void;
+  end: () => void;
+}
+
+/**
+ * A controller keeps its rows under a dragging finger, without easing, and holds them there against the server
+ * Its answers arrive grouped and late, and would make the rows stutter under the finger
+ * Until the finger lifts, playback, other controllers, keys and the wheel do not move the rows, which ease there after
+ * The drag's scrolls are shown as sent, so lifting the finger with answers outstanding does not pull the rows back
+ */
+interface DragHold {
+  /** set by the frame loop, from the row shown when the drag started */
+  row: number | null;
+  /** moved since the last frame */
+  lines: number;
+  /** the rows the dragged row counts in */
+  layout: TeleprompterLayout;
 }
 
 function sentPositionAt(sync: TeleprompterSync, scriptLayout: TeleprompterLayout, sentLines: number[]): number {
