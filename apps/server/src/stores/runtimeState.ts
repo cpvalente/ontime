@@ -95,6 +95,7 @@ export type RuntimeState = {
   _groupStartedAt: Maybe<Instant>;
 };
 
+// oxlint-disable-next-line no-restricted-properties -- the store holds a clock before the first command or tick
 const initialNow = timeCore.now();
 
 const runtimeState: RuntimeState = {
