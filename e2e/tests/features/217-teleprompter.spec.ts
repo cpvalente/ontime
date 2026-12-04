@@ -226,6 +226,37 @@ test('a controller drives every remote screen with its keys, wheel and buttons',
   await request.get('api/stop');
 });
 
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('a controller drags the script with a finger, which remote screens follow', async ({ page, context }) => {
+    await page.goto('teleprompter?role=controller');
+    const remote = await context.newPage();
+    await remote.goto(remoteUrl);
+    await expect(remote.locator('.teleprompter__row--text').first()).toBeVisible();
+    await expect(page.locator('.teleprompter__row--text').first()).toBeVisible();
+    const before = await settledRow(remote);
+    const rowHeight = await page
+      .locator('.teleprompter__row')
+      .first()
+      .evaluate((row) => row.getBoundingClientRect().height);
+
+    // a finger moves up the screen by four rows
+    const touch = await context.newCDPSession(page);
+    const fromY = 600;
+    const toY = fromY - 4 * rowHeight;
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 640, y: fromY }] });
+    for (let step = 1; step <= 10; step++) {
+      const y = fromY + ((toY - fromY) * step) / 10;
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 640, y }] });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+    await expect.poll(async () => (await settledRow(remote)) - before).toBeCloseTo(4, 1);
+    await expect.poll(async () => Math.abs((await settledRow(page)) - (await settledRow(remote)))).toBeLessThan(0.001);
+  });
+});
+
 test('a controller changes the shared playback mode', async ({ page, request }) => {
   const transport = async () => (await (await request.get('api/poll')).json()).payload.teleprompter;
 

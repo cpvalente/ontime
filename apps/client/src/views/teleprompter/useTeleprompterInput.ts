@@ -2,10 +2,13 @@ import { useEffect, useRef } from 'react';
 
 import { resolveTeleprompterKey, type TeleprompterViewCommand } from './teleprompter.keymap';
 import { createScrollBatcher, linesPerScreen, wheelToLines } from './teleprompter.utils';
+import type { TeleprompterDragInput } from './useTeleprompterScroll';
 
 interface UseTeleprompterInputArgs {
   screen: HTMLElement | null;
   onCommand?: (command: TeleprompterViewCommand) => void;
+  /** a finger dragging the script, every move rather than grouped like the scroll commands */
+  drag?: TeleprompterDragInput;
   rowHeight: number;
   wheel: boolean;
 }
@@ -60,7 +63,8 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [hasCommands]);
 
-  // sends the mouse wheel, and scroll controllers which act as one, as grouped scroll commands
+  // sends the mouse wheel, scroll controllers which act as one, and a finger or pen dragging the script,
+  // as grouped scroll commands
   useEffect(() => {
     if (!screen || !hasCommands || !wheel) return;
 
@@ -73,10 +77,53 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
       if (lines !== 0) batcher.add(lines);
     }
 
+    // a mouse uses its wheel, so a click never becomes a drag
+    let drag: { pointerId: number; y: number; direction: 1 | -1 } | null = null;
+    function handlePointerDown(event: PointerEvent) {
+      if (event.pointerType === 'mouse' || !event.isPrimary || isDialogOpen()) return;
+      // the controls over the script keep their taps
+      if (!(event.target instanceof Element) || !event.target.closest('.teleprompter__scroller')) return;
+      // the screen still hears the finger lift when the row it touched is replaced
+      screen?.setPointerCapture(event.pointerId);
+      // the script follows the finger, also on a screen flipped upside down
+      const direction = screen?.closest('.teleprompter--flip-v') ? -1 : 1;
+      drag = { pointerId: event.pointerId, y: event.clientY, direction };
+    }
+    function handlePointerMove(event: PointerEvent) {
+      const { rowHeight } = latest.current;
+      if (event.pointerId !== drag?.pointerId || rowHeight <= 0) return;
+      const lines = ((drag.y - event.clientY) / rowHeight) * drag.direction;
+      drag.y = event.clientY;
+      if (lines === 0) return;
+      latest.current.drag?.by(lines);
+      batcher.add(lines);
+    }
+    function handlePointerUp(event: PointerEvent) {
+      if (event.pointerId === drag?.pointerId) endDrag();
+    }
+    function endDrag() {
+      drag = null;
+      // the last move is sent before the drag ends, so the screen shows it until the server answers
+      batcher.flush();
+      latest.current.drag?.end();
+    }
+
     screen.addEventListener('wheel', handleWheel, { passive: true });
+    screen.addEventListener('pointerdown', handlePointerDown);
+    screen.addEventListener('pointermove', handlePointerMove);
+    screen.addEventListener('pointerup', handlePointerUp);
+    screen.addEventListener('pointercancel', handlePointerUp);
+    screen.addEventListener('lostpointercapture', handlePointerUp);
     return () => {
       screen.removeEventListener('wheel', handleWheel);
+      screen.removeEventListener('pointerdown', handlePointerDown);
+      screen.removeEventListener('pointermove', handlePointerMove);
+      screen.removeEventListener('pointerup', handlePointerUp);
+      screen.removeEventListener('pointercancel', handlePointerUp);
+      screen.removeEventListener('lostpointercapture', handlePointerUp);
       batcher.dispose();
+      // no lift will arrive, and a held drag would keep the controller from following the server
+      if (drag) latest.current.drag?.end();
     };
   }, [screen, hasCommands, wheel]);
 }

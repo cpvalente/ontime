@@ -65,7 +65,7 @@ export default function TeleprompterScreen({
         if (anchor) onUserScroll(anchor);
       }
     : undefined;
-  const showSentScroll = useTeleprompterScroll({
+  const { showSentScroll, drag } = useTeleprompterScroll({
     scroller,
     content,
     sync,
@@ -76,15 +76,16 @@ export default function TeleprompterScreen({
     fallbackRow,
     onUserScroll: handleUserScroll,
   });
+  const isController = Boolean(onCommand) && !onUserScroll;
   // a controller shows its scrolls straight away, rather than wait for the server to send them back
   const handleCommand =
-    onCommand && !onUserScroll
+    onCommand && isController
       ? (command: TeleprompterViewCommand) => {
           if (command.type === 'scroll') showSentScroll(command.lines);
           onCommand(command);
         }
       : onCommand;
-  useTeleprompterInput({ screen, onCommand: handleCommand, rowHeight, wheel: !onUserScroll });
+  useTeleprompterInput({ screen, onCommand: handleCommand, drag, rowHeight, wheel: !onUserScroll });
 
   const screenStyles = {
     '--tp-font-size': `${fontSize}px`,
@@ -100,7 +101,11 @@ export default function TeleprompterScreen({
       ref={setScreen}
     >
       <div
-        className={cx(['teleprompter__scroller', onUserScroll && 'teleprompter__scroller--by-hand'])}
+        className={cx([
+          'teleprompter__scroller',
+          onUserScroll && 'teleprompter__scroller--by-hand',
+          isController && 'teleprompter__scroller--draggable',
+        ])}
         data-testid='teleprompter-scroller'
         ref={setScroller}
       >
