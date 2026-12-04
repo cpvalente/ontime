@@ -83,6 +83,17 @@ describe('createScrollBatcher()', () => {
     expect(send.mock.calls.length).toBeLessThanOrEqual(5);
     expect(send.mock.calls.reduce((total, [lines]) => total + lines, 0)).toBe(30);
   });
+
+  test('flush sends the waiting lines at once, and never sends them again', () => {
+    const send = vi.fn<(lines: number) => void>();
+    const batcher = createScrollBatcher(send, 100);
+    batcher.add(1);
+    batcher.add(2);
+    batcher.flush();
+    vi.advanceTimersByTime(200);
+
+    expect(send.mock.calls).toEqual([[1], [2]]);
+  });
 });
 
 describe('wheelToLines()', () => {
