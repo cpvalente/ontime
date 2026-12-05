@@ -49,6 +49,8 @@ Use temporal values by meaning: `Instant` for epoch time, `TimeOfDay` for local 
 
 The runtime's timer base (when playback, the event and the group started, when it paused, time given) is kept and saved as instants, with the offset reset baseline beside it; every value that changes each tick follows from it and the clock. Times of day in the store are derived from it, never the source. Measure time between instants on the local wall clock (`timeCore.wallTimeSince`), so a DST change keeps the planned times.
 
+A runtime command or tick has one instant, and every transition it makes uses it. A public `RuntimeService` command takes it as its last parameter, which defaults to `timeCore.now()`; the tick passes its own. The passed instant is named `at`, since it may be in the past (eg: play-next starts at the previous end); `now` is kept for reading the clock. `runtimeState` transitions and the runtime utils take the instant and never read the clock; the server lint enforces it.
+
 Active work: [runtimeState time-core migration](../migrations/runtime-state-time-core.md).
 
 ### Delays
