@@ -13,6 +13,7 @@ import {
   Settings,
   SupportedEntry,
   TimerLifeCycle,
+  TimerType,
   Trigger,
   URLPreset,
   ViewSettings,
@@ -425,6 +426,7 @@ export function migrateRundown(
           note: '', // leave blank
           entries: [], // leave empty
           targetDuration: null,
+          timerType: TimerType.None,
           colour: '', //leave default colour
           custom: {}, // leave empty
           // !==== RUNTIME METADATA ====! //
