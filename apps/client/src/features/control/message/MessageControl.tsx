@@ -55,6 +55,7 @@ function TimerMessageInput() {
 type Source = NonNullable<SecondarySource>;
 
 const secondarySourceOptions: { value: Source; label: string }[] = [
+  { value: 'event', label: 'Event' },
   { value: 'aux1', label: 'Aux 1' },
   { value: 'aux2', label: 'Aux 2' },
   { value: 'aux3', label: 'Aux 3' },

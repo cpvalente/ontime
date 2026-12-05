@@ -154,6 +154,7 @@ export default function OntimeActionForm({
               value={watch(`outputs.${index}.secondarySource`) ?? 'no-change'}
               options={[
                 { value: 'no-change', label: 'No change' },
+                { value: 'event', label: 'Event timer' },
                 { value: 'aux1', label: 'Auxiliary timer 1' },
                 { value: 'aux2', label: 'Auxiliary timer 2' },
                 { value: 'aux3', label: 'Auxiliary timer 3' },

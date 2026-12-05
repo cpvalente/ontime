@@ -1,16 +1,21 @@
 import {
+  GroupTimer,
+  GroupTimerType,
   MaybeNumber,
+  MaybeString,
   MessageState,
   OntimeEvent,
   Playback,
   RundownEntries,
+  SecondarySource,
   TimerMessage,
   TimerPhase,
+  TimerState,
   TimerType,
 } from 'ontime-types';
 import { isPlaybackActive } from 'ontime-utils';
 
-import { getFormattedTimer, getPropertyValue } from '../common/viewUtils';
+import { getFormattedTimer, getPropertyValue, getTimerByType } from '../common/viewUtils';
 
 /**
  * Whether a message should be shown
@@ -38,6 +43,13 @@ export function getTotalTime(duration: MaybeNumber, addedTime: MaybeNumber): num
  */
 export function getShowProgressBar(timerType: TimerType) {
   return timerType !== TimerType.None && timerType !== TimerType.Clock;
+}
+
+/**
+ * Whether the timer type counts, clock and none have no count to show
+ */
+export function isCountingTimer(timerType: TimerType): boolean {
+  return timerType === TimerType.CountDown || timerType === TimerType.CountUp;
 }
 
 /**
@@ -161,6 +173,76 @@ export function getSecondaryDisplay(
     return message.secondary;
   }
   return;
+}
+
+export interface ViewTimer {
+  time: TimerState;
+  timerType: TimerType;
+  countToEnd: boolean;
+  /** the entry the timer counts, a progress bar restarts when it changes */
+  id: MaybeString;
+}
+
+function toTimerState(group: GroupTimer, eventPlayback: Playback): TimerState {
+  return {
+    addedTime: 0,
+    current: group.current,
+    duration: group.duration,
+    elapsed: group.elapsed,
+    expectedFinish: null,
+    // a budget has no warning or danger thresholds, so overtime is its only phase
+    phase: group.current < 0 ? TimerPhase.Overtime : TimerPhase.Default,
+    // until the group starts it is as idle or armed as the event, after that it runs on the wall clock
+    playback: group.elapsed === null ? eventPlayback : Playback.Play,
+    secondaryTimer: null,
+    startedAt: null,
+    timeWarning: null,
+    timeDanger: null,
+  };
+}
+
+/**
+ * Which timer takes the main spot, and which, if any, takes the secondary line
+ * The group leads only when its timer setting asks for it, the secondary line only ever shows the operator's pick
+ */
+export function resolveViewTimers(
+  event: ViewTimer,
+  group: { timer: GroupTimer | null; timerType: GroupTimerType; id: MaybeString },
+  secondarySource: SecondarySource,
+  timerTypeOverride?: TimerType,
+): { main: ViewTimer; secondary: ViewTimer | null; groupLeads: boolean } {
+  // a screen given a timer type in its URL was set up for the event, so it keeps showing it
+  if (group.timer === null || group.timerType === TimerType.None || timerTypeOverride !== undefined) {
+    return { main: event, secondary: null, groupLeads: false };
+  }
+
+  const groupTimer: ViewTimer = {
+    time: toTimerState(group.timer, event.time.playback),
+    timerType: group.timerType,
+    // a group always has a budget, so overtime shows in either direction
+    countToEnd: true,
+    id: group.id,
+  };
+
+  // an event set to clock or none has no count to show, so the event pick leaves the line empty
+  const showEvent = secondarySource === 'event' && isCountingTimer(event.timerType);
+  return { main: groupTimer, secondary: showEvent ? event : null, groupLeads: true };
+}
+
+export function getSecondaryTimerDisplay(
+  timer: ViewTimer,
+  localisedMinutes: string,
+  removeSeconds: boolean,
+  removeLeadingZero: boolean,
+  hideSecondary: boolean,
+  freezeOvertime = false,
+): string | undefined {
+  if (hideSecondary) {
+    return;
+  }
+  // secondary timers are never clocks, so the clock value is not needed
+  const value = getTimerByType(freezeOvertime, timer.timerType, 0, timer.time);
+  return getFormattedTimer(value, timer.timerType, localisedMinutes, { removeSeconds, removeLeadingZero });
 }
 
 /** Swap puts the secondary content in the main spot, only while there is any */

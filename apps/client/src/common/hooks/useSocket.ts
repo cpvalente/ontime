@@ -46,6 +46,8 @@ export const useMessagePreview = createSelector((state: RuntimeStore) => ({
   playback: state.timer.playback,
   phase: state.timer.phase,
   blackout: state.message.timer.blackout,
+  swap: state.message.timer.swap,
+  secondarySource: state.message.timer.secondarySource,
 }));
 
 export const setMessage = {
@@ -271,6 +273,9 @@ export const useTimerSocket = createSelector((state: RuntimeStore) => ({
   time: state.timer,
   timerTypeNow: state.eventNow?.timerType ?? TimerType.CountDown,
   countToEndNow: state.eventNow?.countToEnd ?? false,
+  groupTimer: state.groupTimer,
+  groupTimerType: state.groupNow?.timerType ?? TimerType.None,
+  groupId: state.groupNow?.id ?? null,
   auxTimer: {
     aux1: state.auxtimer1.current,
     aux2: state.auxtimer2.current,

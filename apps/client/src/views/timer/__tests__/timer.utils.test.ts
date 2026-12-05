@@ -1,4 +1,14 @@
-import { MessageState, OntimeEvent, Playback, TimerPhase, TimerType } from 'ontime-types';
+import {
+  GroupTimer,
+  GroupTimerType,
+  MessageState,
+  OntimeEvent,
+  Playback,
+  TimerPhase,
+  TimerState,
+  TimerType,
+  runtimeStorePlaceholder,
+} from 'ontime-types';
 import { createEvent, createGroup } from 'ontime-utils';
 
 import {
@@ -6,10 +16,12 @@ import {
   getCurrentAux,
   getEstimatedFontSize,
   getSecondaryDisplay,
+  getSecondaryTimerDisplay,
   getTimerSpots,
   getShowMessage,
   getShowModifiers,
   getTotalTime,
+  resolveViewTimers,
   shouldPlayEndSound,
 } from '../timer.utils';
 
@@ -138,6 +150,8 @@ describe('getSecondaryDisplay()', () => {
 
   it('shows nothing when there is no source, no message, or the view hides the secondary field', () => {
     expect(display(message(null))).toBeUndefined();
+    // the event timer is resolved with the group timer, not here
+    expect(display(message('event'))).toBeUndefined();
     expect(display(message('secondary', ''))).toBeUndefined();
     expect(display(message('aux1'), true)).toBeUndefined();
   });
@@ -248,5 +262,105 @@ describe('getTimerSpots()', () => {
       isSwapped: false,
       fitMain: false,
     });
+  });
+});
+
+describe('resolveViewTimers()', () => {
+  const eventTime: TimerState = {
+    ...runtimeStorePlaceholder.timer,
+    current: 60_000,
+    elapsed: 0,
+    playback: Playback.Pause,
+  };
+  const groupTimer: GroupTimer = {
+    current: 600_000,
+    duration: 900_000,
+    elapsed: 300_000,
+  };
+  const event = { time: eventTime, timerType: TimerType.CountDown, countToEnd: false, id: 'event' };
+  const group: { timer: GroupTimer | null; timerType: GroupTimerType; id: string } = {
+    timer: groupTimer,
+    timerType: TimerType.CountDown,
+    id: 'group',
+  };
+
+  it('leaves the event leading without a group timer or with it off, whatever the pick', () => {
+    const noTimer = { ...group, timer: null };
+    const timerOff = { ...group, timerType: TimerType.None as const };
+    for (const notLeading of [noTimer, timerOff]) {
+      for (const source of [null, 'event', 'aux1'] as const) {
+        expect(resolveViewTimers(event, notLeading, source)).toEqual({
+          main: event,
+          secondary: null,
+          groupLeads: false,
+        });
+      }
+    }
+  });
+
+  it('keeps the event on a screen given a timer type in its URL', () => {
+    expect(resolveViewTimers(event, group, 'event', TimerType.Clock)).toEqual({
+      main: event,
+      secondary: null,
+      groupLeads: false,
+    });
+  });
+
+  it('leads with the group timer, running while the event is paused', () => {
+    const { main } = resolveViewTimers(event, group, null);
+    expect(main).toMatchObject({
+      id: 'group',
+      timerType: TimerType.CountDown,
+      time: { current: 600_000, phase: TimerPhase.Default, playback: Playback.Play },
+    });
+  });
+
+  it('is as armed as the event until the group starts', () => {
+    const { main } = resolveViewTimers(event, { ...group, timer: { ...groupTimer, elapsed: null } }, null);
+    expect(main.time.playback).toBe(Playback.Pause);
+  });
+
+  test.each([TimerType.CountDown, TimerType.CountUp])('shows the event pick on a %s event', (timerType) => {
+    const counting = { ...event, timerType };
+    expect(resolveViewTimers(counting, group, 'event').secondary).toEqual(counting);
+  });
+
+  it('leaves the secondary line to getSecondaryDisplay for any other pick', () => {
+    expect(resolveViewTimers(event, group, null).secondary).toBeNull();
+    expect(resolveViewTimers(event, group, 'aux1').secondary).toBeNull();
+  });
+
+  test.each([TimerType.Clock, TimerType.None])('shows nothing for the event pick on a %s event', (timerType) => {
+    const { main, secondary } = resolveViewTimers({ ...event, timerType }, group, 'event');
+    expect(main.id).toBe('group');
+    expect(secondary).toBeNull();
+  });
+
+  test.each<GroupTimerType>([TimerType.CountDown, TimerType.CountUp])(
+    'flags overtime on a %s group timer',
+    (timerType) => {
+      const overtime = { ...group, timer: { ...groupTimer, current: -1_000 }, timerType };
+      const { main } = resolveViewTimers(event, overtime, null);
+      expect(getShowModifiers(main.timerType, main.countToEnd, main.time.phase, false, '', false).showFinished).toBe(
+        true,
+      );
+    },
+  );
+});
+
+describe('getSecondaryTimerDisplay()', () => {
+  it('shows the remaining time when counting down and the elapsed time when counting up', () => {
+    const time: TimerState = { ...runtimeStorePlaceholder.timer, current: 50_000, elapsed: 10_000 };
+    const countDown = { time, timerType: TimerType.CountDown, countToEnd: false, id: null };
+    expect(getSecondaryTimerDisplay(countDown, 'min', false, false, false)).toBe('00:00:50');
+    expect(getSecondaryTimerDisplay({ ...countDown, timerType: TimerType.CountUp }, 'min', false, false, false)).toBe(
+      '00:00:10',
+    );
+  });
+
+  it('holds at zero on a screen that freezes overtime, like the main timer', () => {
+    const time: TimerState = { ...runtimeStorePlaceholder.timer, current: -5_000, elapsed: 65_000 };
+    const overtime = { time, timerType: TimerType.CountDown, countToEnd: false, id: null };
+    expect(getSecondaryTimerDisplay(overtime, 'min', false, false, false, true)).toBe('00:00:00');
   });
 });

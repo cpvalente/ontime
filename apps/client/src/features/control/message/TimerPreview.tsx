@@ -10,7 +10,8 @@ import { handleLinks } from '../../../common/utils/linkUtils';
 import { cx } from '../../../common/utils/styleUtils';
 import PipRoot from '../../../views/editor/pip-timer/PipRoot';
 import { PipTimer } from '../../../views/editor/pip-timer/PipTimer';
-import { getPreviewState, PreviewState } from './timerPreview.utils';
+import { useViewTimers } from '../../../views/timer/useViewTimers';
+import { getPreviewState, getShowsGroup, PreviewState } from './timerPreview.utils';
 
 import style from './TimerPreview.module.scss';
 
@@ -39,8 +40,15 @@ const timerTypeLabel = {
 };
 
 export default function TimerPreview() {
-  const { countToEnd, timerType, playback, phase, blackout } = useMessagePreview();
-  const stateTag = previewStateTag[getPreviewState(playback, phase, blackout)];
+  const { countToEnd, timerType, playback, phase, blackout, swap, secondarySource } = useMessagePreview();
+  const { main, secondary, groupLeads } = useViewTimers();
+  const showsGroup = getShowsGroup(groupLeads, swap, secondarySource, secondary !== null);
+  // the tags describe the timer in the main spot, so they never disagree with the picture
+  const state = showsGroup ? main.time : { playback, phase };
+  const stateTag = previewStateTag[getPreviewState(state.playback, state.phase, blackout)];
+  const typeTag = showsGroup
+    ? { icon: timerTypeIcon[main.timerType], label: 'Group', countToEnd: false }
+    : timerType && { icon: timerTypeIcon[timerType], label: timerTypeLabel[timerType], countToEnd };
 
   return (
     <div className={style.preview}>
@@ -51,12 +59,12 @@ export default function TimerPreview() {
           <Tag variant={stateTag.variant} className={cx([style.tag, style.state])}>
             {stateTag.label}
           </Tag>
-          {timerType && (
+          {typeTag && (
             // a written label rather than a tooltip, which touch screens cannot show
             <Tag className={cx([style.tag, style.timerType])}>
-              {timerTypeIcon[timerType]}
-              <span className={style.label}>{timerTypeLabel[timerType]}</span>
-              {countToEnd && (
+              {typeTag.icon}
+              <span className={style.label}>{typeTag.label}</span>
+              {typeTag.countToEnd && (
                 <span className={style.countToEnd}>
                   <LuArrowDownToLine />
                   <span className={style.label}>to end</span>
