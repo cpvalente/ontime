@@ -38,12 +38,17 @@ export type OntimeMilestone = OntimeBaseEvent & {
   revision: number;
 };
 
+/** Clock is left out: a group budget is a duration, so only counting timers make sense */
+export type GroupTimerType = TimerType.CountDown | TimerType.CountUp | TimerType.None;
+
 export type OntimeGroup = OntimeBaseEvent & {
   type: SupportedEntry.Group;
   title: string;
   note: string;
   entries: EntryId[];
   targetDuration: MaybeNumber;
+  /** with a counting type, the group timer takes the main timer for every child */
+  timerType: GroupTimerType;
   colour: string;
   custom: EntryCustomFields;
   // !==== RUNTIME METADATA ====! //

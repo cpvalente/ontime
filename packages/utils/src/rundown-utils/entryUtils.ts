@@ -3,7 +3,7 @@ import { SupportedEntry, TimeStrategy } from 'ontime-types';
 
 import { generateId } from '../generate-id/generateId.js';
 import { parsePhaseOverride } from '../phase-thresholds/phaseThresholds.js';
-import { validateEndAction, validateTimerType } from '../validate-events/validateEvent.js';
+import { validateEndAction, validateGroupTimerType, validateTimerType } from '../validate-events/validateEvent.js';
 import { validateTimes } from '../validate-times/validateTimes.js';
 import { event as eventDef, group as groupDef, milestone as milestoneDef } from './entryDefinitions.js';
 
@@ -68,6 +68,7 @@ export function createGroup(patch?: Partial<OntimeGroup>): OntimeGroup {
     note: patch.note ?? '',
     entries: patch.entries ?? [],
     targetDuration: patch.targetDuration ?? null,
+    timerType: validateGroupTimerType(patch.timerType),
     colour: makeString(patch.colour, ''),
     custom: patch.custom ?? {},
     revision: 0,

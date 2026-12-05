@@ -1,10 +1,11 @@
-import { MaybeNumber, OntimeGroup } from 'ontime-types';
+import { GroupTimerType, MaybeNumber, OntimeGroup, TimerType } from 'ontime-types';
 import { millisToString } from 'ontime-utils';
 import { useCallback } from 'react';
 
 import * as Editor from '../../../common/components/editor-utils/EditorUtils';
 import SwatchSelect from '../../../common/components/input/colour-input/SwatchSelect';
 import AppLink from '../../../common/components/link/app-link/AppLink';
+import Select from '../../../common/components/select/Select';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
 import useCustomFields from '../../../common/hooks-query/useCustomFields';
 import { getOffsetState } from '../../../common/utils/offset';
@@ -94,6 +95,22 @@ export default function GroupEditor({ group }: GroupEditorProps) {
             targetDuration={group.targetDuration}
             submitHandler={handleSubmit}
           />
+          <div>
+            <Editor.Label htmlFor='groupTimerType'>Group timer</Editor.Label>
+            <Select
+              id='groupTimerType'
+              value={group.timerType}
+              onValueChange={(timerType: GroupTimerType | null) => {
+                if (timerType === null) return;
+                updateEntry({ id: group.id, timerType });
+              }}
+              options={[
+                { value: TimerType.None, label: 'None' },
+                { value: TimerType.CountDown, label: 'Count down' },
+                { value: TimerType.CountUp, label: 'Count up' },
+              ]}
+            />
+          </div>
         </div>
       </div>
 

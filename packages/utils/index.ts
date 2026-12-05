@@ -87,7 +87,7 @@ export { obfuscate, unobfuscate } from './src/generic/generic.js';
 export { isNumeric } from './src/types/types.js';
 
 // model validation
-export { validateEndAction, validateTimerType } from './src/validate-events/validateEvent.js';
+export { validateEndAction, validateGroupTimerType, validateTimerType } from './src/validate-events/validateEvent.js';
 
 // feature business logic
 
