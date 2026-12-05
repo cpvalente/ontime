@@ -4,12 +4,14 @@ import type { MessageState } from './MessageControl.type.js';
 import type { Offset } from './Offset.type.js';
 import type { RundownState } from './RundownState.type.js';
 import type { TeleprompterState, TeleprompterSync } from './Teleprompter.type.js';
-import type { TimerState } from './TimerState.type.js';
+import type { GroupTimer, TimerState } from './TimerState.type.js';
 
 export type RuntimeStore = {
   // timer data
   clock: number;
   timer: TimerState;
+  /** set when the loaded group sets a timer */
+  groupTimer: GroupTimer | null;
 
   // messages service
   message: MessageState;

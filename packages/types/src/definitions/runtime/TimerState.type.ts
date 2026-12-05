@@ -38,3 +38,18 @@ export type TimerState = {
   /** Remaining time at which the loaded event enters danger, the event value or else the project threshold */
   timeDanger: MaybeNumber;
 };
+
+/**
+ * The loaded group's timer, counting the group budget on the wall clock
+ * Overtime is a negative current, the group has no warning or danger
+ */
+export type GroupTimer = {
+  /** time left of the group budget */
+  current: number;
+  /** the group budget: its target duration, else its planned span */
+  duration: number;
+  /** null until the first event of the group starts */
+  elapsed: MaybeNumber;
+  startedAt: MaybeNumber;
+  expectedFinish: MaybeNumber;
+};

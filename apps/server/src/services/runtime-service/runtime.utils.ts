@@ -1,6 +1,7 @@
 import { deepEqual } from 'fast-equals';
 import {
   EntryId,
+  GroupTimer,
   MaybeNumber,
   Offset,
   OntimeEvent,
@@ -53,6 +54,19 @@ export function getShouldTimerUpdate(previousValue: TimerState | undefined, curr
     previousValue.timeDanger !== currentValue.timeDanger
     // elapsed - this is derived from current / duration / addedTime, so the fields above cover it
     // expectedFinish - this will be moved out by the current value going into over time, no need to check
+  );
+}
+
+export function getShouldGroupTimerUpdate(
+  previousValue: GroupTimer | null | undefined,
+  currentValue: GroupTimer | null,
+): boolean {
+  if (previousValue === undefined) return true;
+  if (previousValue === null || currentValue === null) return previousValue !== currentValue;
+  return (
+    isNewSecond(previousValue.current, currentValue.current) ||
+    previousValue.duration !== currentValue.duration ||
+    previousValue.startedAt !== currentValue.startedAt
   );
 }
 

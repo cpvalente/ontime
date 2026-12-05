@@ -1,6 +1,7 @@
 import { deepEqual } from 'fast-equals';
 import {
   EndAction,
+  GroupTimer,
   EntryId,
   Instant,
   LogOrigin,
@@ -43,6 +44,7 @@ import {
   getEventAtIndex,
   getShouldClockUpdate,
   getShouldOffsetUpdate,
+  getShouldGroupTimerUpdate,
   getShouldTimerUpdate,
   isNewSecond,
 } from './runtime.utils.js';
@@ -67,6 +69,8 @@ class RuntimeService {
 
   /** last known state */
   static previousState: RuntimeState;
+  /** undefined until the first broadcast, so the first one always sends it */
+  static previousGroupTimer: GroupTimer | null | undefined;
 
   constructor() {
     RuntimeService.previousState = {} as RuntimeState;
@@ -831,11 +835,19 @@ function broadcastResult(_target: any, _propertyKey: string, descriptor: Propert
       RuntimeService.previousState.timer = { ...state.timer };
     }
 
+    const groupTimer = runtimeState.getGroupTimerState(state);
+    const updateGroupTimer = getShouldGroupTimerUpdate(RuntimeService.previousGroupTimer, groupTimer);
+    if (updateGroupTimer) {
+      batch.add('groupTimer', groupTimer);
+      RuntimeService.previousGroupTimer = groupTimer;
+    }
+
     /**
      * clock has changed by a second or more.
-     * or the timer updated so we ensure that the timer and clock ticks are in sync
+     * or a timer updated so we ensure that the timer and clock ticks are in sync
      */
-    const updateClock = updateTimer || getShouldClockUpdate(RuntimeService.previousState.clock, state.clock);
+    const updateClock =
+      updateTimer || updateGroupTimer || getShouldClockUpdate(RuntimeService.previousState.clock, state.clock);
     if (updateClock) {
       batch.add('clock', state.clock);
       RuntimeService.previousState.clock = state.clock;

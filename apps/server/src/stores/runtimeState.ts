@@ -1,6 +1,7 @@
 import {
   Day,
   Duration,
+  GroupTimer,
   Instant,
   Maybe,
   MaybeNumber,
@@ -48,6 +49,7 @@ import {
   getElapsed,
   getExpectedFinish,
   getExpectedTimes,
+  getGroupTimer,
   getRuntimeOffset,
   getTimeToBoundary,
   getTimerPhase,
@@ -623,6 +625,17 @@ export function addTime(amount: number, now: Instant) {
   updateExpectedTimes();
 
   return true;
+}
+
+/**
+ * Derived on read rather than kept in state: it depends only on the group, its start and the clock
+ */
+export function getGroupTimerState(state: Readonly<RuntimeState> = runtimeState): Maybe<GroupTimer> {
+  return getGroupTimer({
+    group: state.groupNow,
+    sinceGroupStart: state._groupStartedAt === null ? null : timeCore.wallTimeSince(state._now, state._groupStartedAt),
+    groupStartedAt: state.rundown.actualGroupStart as Maybe<TimeOfDay>,
+  });
 }
 
 /**
