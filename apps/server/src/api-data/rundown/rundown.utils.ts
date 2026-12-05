@@ -36,6 +36,7 @@ import {
   maxDuration,
   validateEndAction,
   parsePhaseOverride,
+  validateGroupTimerType,
   validateTimerType,
   validateTimes,
 } from 'ontime-utils';
@@ -240,6 +241,7 @@ export function createGroupPatch(originalGroup: OntimeGroup, patchGroup: Partial
     note: makeString(patchGroup.note, originalGroup.note),
     entries: patchGroup.entries ?? originalGroup.entries,
     targetDuration: maybeTargetDuration(),
+    timerType: validateGroupTimerType(patchGroup.timerType, originalGroup.timerType),
     colour: makeString(patchGroup.colour, originalGroup.colour),
     revision: originalGroup.revision,
     timeStart: originalGroup.timeStart,
@@ -343,6 +345,8 @@ function buildImportPatch(entry: OntimeEntry, providedFields: ImportedFields): P
   const source = entry as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
   for (const field of providedFields.event) {
+    // for a group the timer type column only marks the row as a group, so it holds no group timer
+    if (field === 'timerType' && isOntimeGroup(entry)) continue;
     patch[field] = source[field];
   }
   if (providedFields.custom.length > 0) {

@@ -7,6 +7,7 @@ export {
   type EntryId,
   type OntimeBaseEvent,
   type OntimeDelay,
+  type GroupTimerType,
   type OntimeGroup,
   type OntimeEntryCommonKeys,
   type OntimeEntry,

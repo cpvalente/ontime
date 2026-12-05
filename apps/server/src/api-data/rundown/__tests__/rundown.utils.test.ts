@@ -7,6 +7,7 @@ import {
   SupportedEntry,
   TimeStrategy,
   TimerLifeCycle,
+  TimerType,
   Trigger,
 } from 'ontime-types';
 import {
@@ -29,6 +30,7 @@ import {
 } from '../__mocks__/rundown.mocks.js';
 import { parseRundown } from '../rundown.parser.js';
 import {
+  applyPatchToEntry,
   applyRundownDefaults,
   calculateDayOffset,
   cleanupCustomFields,
@@ -116,6 +118,22 @@ describe('test event validator', () => {
       throw new Error('unexpected value');
     }
     expect(typeof validated.title).toEqual('string');
+  });
+});
+
+// patches (editor, integration API) may carry any event timer type, and a group only counts its budget
+describe('applyPatchToEntry() on a group timer', () => {
+  it('takes a counting type and keeps it through unrelated edits', () => {
+    const group = createGroup({ id: 'group' });
+    const counting = applyPatchToEntry(group, { timerType: TimerType.CountUp }) as OntimeGroup;
+    const renamed = applyPatchToEntry(counting, { title: 'new title' }) as OntimeGroup;
+    expect(renamed.timerType).toBe(TimerType.CountUp);
+  });
+
+  it('ignores a clock type', () => {
+    const group = createGroup({ id: 'group', timerType: TimerType.CountDown });
+    const patched = applyPatchToEntry(group, { timerType: TimerType.Clock }) as OntimeGroup;
+    expect(patched.timerType).toBe(TimerType.CountDown);
   });
 });
 
@@ -492,20 +510,36 @@ describe('mergeRundownPreservingFields()', () => {
     const current = makeRundown({
       id: 'show-rundown',
       order: ['session'],
-      entries: { session: makeOntimeGroup({ id: 'session', title: 'Old session', targetDuration: 3_600_000 }) },
+      entries: {
+        session: makeOntimeGroup({
+          id: 'session',
+          title: 'Old session',
+          targetDuration: 3_600_000,
+          timerType: TimerType.CountUp,
+        }),
+      },
     });
-    // the sheet cannot express a group's target duration, so the incoming group does not carry one
+    // the sheet cannot express a group's target duration or timer, so the incoming group has the defaults
     const incoming = makeRundown({
       id: 'spreadsheet-rundown',
       order: ['session'],
-      entries: { session: makeOntimeGroup({ id: 'session', title: 'New session', targetDuration: null }) },
+      entries: {
+        session: makeOntimeGroup({
+          id: 'session',
+          title: 'New session',
+          targetDuration: null,
+          timerType: TimerType.None,
+        }),
+      },
     });
 
-    const merged = mergeRundownPreservingFields(incoming, current, { event: ['title'], custom: [] });
+    // the timer type column is mapped by default, and for a group row it only says "group"
+    const merged = mergeRundownPreservingFields(incoming, current, { event: ['title', 'timerType'], custom: [] });
     const session = merged.entries.session as OntimeGroup;
 
     expect(session.title).toBe('New session');
     expect(session.targetDuration).toBe(3_600_000);
+    expect(session.timerType).toBe(TimerType.CountUp);
   });
 
   it('merges a matched milestone, keeping the fields the sheet did not map', () => {

@@ -29,8 +29,13 @@ import { parseExcelDate } from '../../utils/time.js';
 import { SheetMetadata, generateImportHandlers, getCustomFieldData, parseBooleanString } from './excel.utils.js';
 
 type MergedOntimeEntry = Prettify<
-  Omit<Omit<Omit<OntimeEvent, keyof OntimeGroup> & OntimeGroup, keyof OntimeMilestone> & OntimeMilestone, 'type'> & {
+  Omit<
+    Omit<Omit<OntimeEvent, keyof OntimeGroup> & OntimeGroup, keyof OntimeMilestone> & OntimeMilestone,
+    'type' | 'timerType'
+  > & {
     type: SupportedEntry | 'group-end';
+    // the timer type column only carries event timer types, groups keep their default
+    timerType: TimerType;
   }
 >;
 
