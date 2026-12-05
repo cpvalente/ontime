@@ -58,7 +58,8 @@ test('a following screen has no control bar and answers only to ?', async ({ pag
   await expect(page.getByText(firstScriptLine, { exact: true })).toBeVisible();
   await page.mouse.move(960, 900);
   await expect(page.getByTestId('teleprompter-controls')).toHaveCount(0);
-  const before = await readingRow(page);
+  // the screen glides onto the position when it connects, so the keys are tried once it rests there
+  const before = await settledRow(page);
 
   for (const key of ['Space', 'ArrowDown', 'ArrowRight', 'PageDown', 'Shift+ArrowDown']) {
     await page.keyboard.press(key);
@@ -535,7 +536,8 @@ test('heading visibility preserves sync and script text stays readable outside t
   await expect(hidden.locator('.teleprompter__row--text').first()).toBeAttached();
   await expect(hidden.locator('.teleprompter__row--heading').first()).toHaveCSS('visibility', 'hidden');
   expect(await rowTexts(hidden)).toEqual(await rowTexts(page));
-  // the heading of the event being read, as rows far from the reading line are not laid out
+  // the heading of the event being read, as rows far from the reading line are not laid out until the screen reaches it
+  await settledRow(hidden);
   const headingHeight = await hidden
     .locator('.teleprompter__row--heading')
     .nth(2)

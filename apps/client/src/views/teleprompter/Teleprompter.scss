@@ -38,6 +38,8 @@
   scroll-behavior: auto;
 
   &:not(.teleprompter__scroller--by-hand) .teleprompter__content {
+    /* glides through a late server clock or a busy frame, rather than step, at the cost of trailing the position a little */
+    transition: transform 0.25s linear;
     will-change: transform;
   }
 }

@@ -137,6 +137,7 @@ describe('useTeleprompterScroll()', () => {
     scroll.drag.by(1);
     await frames(1);
     expect(contentOffset()).toBe('translate3d(0, -40px, 0)');
+    expect(content.style.transition).toBe('none');
 
     // the answer to the first scroll, without the second, does not pull the rows back
     await render(pausedAt(3), false);
@@ -148,6 +149,7 @@ describe('useTeleprompterScroll()', () => {
     scroll.drag.end();
     await frames(30);
     expect(contentOffset()).toBe('translate3d(0, -40px, 0)');
+    expect(content.style.transition).toBe('');
 
     // released, the rows follow the server again
     await render(pausedAt(6), false);

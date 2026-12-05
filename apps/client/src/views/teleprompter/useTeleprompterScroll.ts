@@ -137,6 +137,9 @@ export function useTeleprompterScroll(args: UseTeleprompterScrollArgs) {
       const desired = shown * rowHeight;
       if (!onUserScroll) {
         // a screen which only follows moves its rows on the compositor, smoothly between whole pixels
+        // rows under a finger move with it, rather than trail it
+        const transition = dragged ? 'none' : '';
+        if (content.style.transition !== transition) content.style.transition = transition;
         if (desired !== lastWritten) {
           content.style.transform = `translate3d(0, ${-desired}px, 0)`;
           lastWritten = desired;
@@ -155,6 +158,7 @@ export function useTeleprompterScroll(args: UseTeleprompterScrollArgs) {
       clearTimeout(commit);
       dragHold.current = null;
       content.style.transform = '';
+      content.style.transition = '';
     };
   }, [scroller, content]);
 
