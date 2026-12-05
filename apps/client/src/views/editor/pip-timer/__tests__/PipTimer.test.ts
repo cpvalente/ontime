@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { TimerType } from 'ontime-types';
-import { MILLIS_PER_HOUR, createEvent } from 'ontime-utils';
+import { TimerType, runtimeStorePlaceholder } from 'ontime-types';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent, createGroup } from 'ontime-utils';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,7 @@ describe('PipTimer', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     // the browser is on UTC
     vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(0);
+    runtimeStore.setState({ ...runtimeStorePlaceholder });
     container = document.createElement('div');
     root = createRoot(container);
   });
@@ -38,6 +39,26 @@ describe('PipTimer', () => {
 
     expect(container.textContent).toContain('10:00:00');
     expect(container.textContent).not.toContain('09:00:00');
+  });
+
+  it('shows the group timer in the main spot and the event timer on the secondary line', () => {
+    runtimeStore.setState({
+      eventNow: createEvent({ timerType: TimerType.Clock }),
+      timer: { ...runtimeStorePlaceholder.timer, current: 5 * MILLIS_PER_MINUTE },
+      groupNow: createGroup({ title: 'Keynotes', timerType: TimerType.CountDown }),
+      groupTimer: {
+        current: 20 * MILLIS_PER_MINUTE,
+        duration: 30 * MILLIS_PER_MINUTE,
+        elapsed: 10 * MILLIS_PER_MINUTE,
+        startedAt: 0,
+        expectedFinish: 30 * MILLIS_PER_MINUTE,
+      },
+    });
+
+    act(() => root.render(createElement(PipTimer, {})));
+
+    expect(container.querySelector('.timer')?.textContent).toBe('20:00');
+    expect(container.querySelector('.secondary')?.textContent).toBe('5:00');
   });
 
   it('indicates blackout without hiding the timer', () => {

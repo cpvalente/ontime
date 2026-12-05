@@ -1,16 +1,19 @@
 import {
+  GroupTimer,
   MaybeNumber,
+  MaybeString,
   MessageState,
   OntimeEvent,
   Playback,
   RundownEntries,
   TimerMessage,
   TimerPhase,
+  TimerState,
   TimerType,
 } from 'ontime-types';
 import { isPlaybackActive } from 'ontime-utils';
 
-import { getFormattedTimer, getPropertyValue } from '../common/viewUtils';
+import { getFormattedTimer, getPropertyValue, getTimerByType } from '../common/viewUtils';
 
 /**
  * Whether a message should be shown
@@ -161,6 +164,90 @@ export function getSecondaryDisplay(
     return message.secondary;
   }
   return;
+}
+
+export interface ViewTimer {
+  time: TimerState;
+  timerType: TimerType;
+  countToEnd: boolean;
+  /** the entry the timer counts, a progress bar restarts when it changes */
+  id: MaybeString;
+}
+
+/**
+ * Swap moves the group timer out of the main spot,
+ * for the event timer or for the operator's secondary source
+ */
+export function getGroupTimerLeads(hasGroupTimer: boolean, swap: boolean) {
+  return hasGroupTimer && !swap;
+}
+
+function toTimerState(group: GroupTimer, eventPlayback: Playback): TimerState {
+  return {
+    addedTime: 0,
+    current: group.current,
+    duration: group.duration,
+    elapsed: group.elapsed,
+    expectedFinish: group.expectedFinish,
+    // a group has no warning or danger, only overtime
+    phase: group.current < 0 ? TimerPhase.Overtime : TimerPhase.Default,
+    // until the group starts it is as idle or armed as the event, after that it runs on the wall clock
+    playback: group.elapsed === null ? eventPlayback : Playback.Play,
+    secondaryTimer: null,
+    startedAt: group.startedAt,
+    timeWarning: null,
+    timeDanger: null,
+  };
+}
+
+/**
+ * Which timer takes the main spot, and which, if any, takes the secondary line
+ * The returned swap is what is left for getTimerSpots once the timers are placed
+ */
+export function resolveViewTimers(
+  event: ViewTimer,
+  group: { timer: GroupTimer | null; timerType: TimerType; id: MaybeString },
+  timerMessage: Pick<TimerMessage, 'swap' | 'secondarySource'>,
+): { main: ViewTimer; secondary: ViewTimer | null; swap: boolean } {
+  if (group.timer === null) {
+    return { main: event, secondary: null, swap: timerMessage.swap };
+  }
+
+  const groupTimer: ViewTimer = {
+    time: toTimerState(group.timer, event.time.playback),
+    timerType: group.timerType === TimerType.CountUp ? TimerType.CountUp : TimerType.CountDown,
+    // a group always has a budget, so overtime shows in either direction
+    countToEnd: true,
+    id: group.id,
+  };
+
+  // the operator's source keeps the secondary line, swap then acts on it as without a group
+  if (timerMessage.secondarySource !== null) {
+    return { main: groupTimer, secondary: null, swap: timerMessage.swap };
+  }
+
+  if (timerMessage.swap) {
+    return { main: event, secondary: groupTimer, swap: false };
+  }
+
+  // a clock or hidden timer would say nothing about the event on the secondary line
+  const eventSecondaryType = event.timerType === TimerType.CountUp ? TimerType.CountUp : TimerType.CountDown;
+  return { main: groupTimer, secondary: { ...event, timerType: eventSecondaryType }, swap: false };
+}
+
+export function getSecondaryTimerDisplay(
+  timer: ViewTimer,
+  localisedMinutes: string,
+  removeSeconds: boolean,
+  removeLeadingZero: boolean,
+  hideSecondary: boolean,
+): string | undefined {
+  if (hideSecondary) {
+    return;
+  }
+  // secondary timers are never clocks, so the clock value is not needed
+  const value = getTimerByType(false, timer.timerType, 0, timer.time);
+  return getFormattedTimer(value, timer.timerType, localisedMinutes, { removeSeconds, removeLeadingZero });
 }
 
 /** Swap puts the secondary content in the main spot, only while there is any */

@@ -27,7 +27,8 @@ export const useTimerViewControl = createSelector((state: RuntimeStore) => ({
   blackout: state.message.timer.blackout,
   blink: state.message.timer.blink,
   swap: state.message.timer.swap,
-  hasSecondary: state.message.timer.secondarySource !== null,
+  // a group timer puts the event timer on the secondary line, so swap has something to act on
+  hasSecondary: state.message.timer.secondarySource !== null || state.groupTimer !== null,
 }));
 
 export const useTimerMessageInput = createSelector((state: RuntimeStore) => ({
@@ -46,6 +47,8 @@ export const useMessagePreview = createSelector((state: RuntimeStore) => ({
   playback: state.timer.playback,
   phase: state.timer.phase,
   blackout: state.message.timer.blackout,
+  groupTimerType: state.groupTimer === null ? null : (state.groupNow?.timerType ?? null),
+  swap: state.message.timer.swap,
 }));
 
 export const setMessage = {
@@ -271,6 +274,9 @@ export const useTimerSocket = createSelector((state: RuntimeStore) => ({
   time: state.timer,
   timerTypeNow: state.eventNow?.timerType ?? TimerType.CountDown,
   countToEndNow: state.eventNow?.countToEnd ?? false,
+  groupTimer: state.groupTimer,
+  groupTimerType: state.groupNow?.timerType ?? TimerType.None,
+  groupId: state.groupNow?.id ?? null,
   auxTimer: {
     aux1: state.auxtimer1.current,
     aux2: state.auxtimer2.current,
