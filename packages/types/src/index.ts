@@ -7,6 +7,7 @@ export {
   type EntryId,
   type OntimeBaseEvent,
   type OntimeDelay,
+  type GroupTimerType,
   type OntimeGroup,
   type OntimeEntryCommonKeys,
   type OntimeEntry,
@@ -141,7 +142,7 @@ export type {
   TeleprompterSync,
   TeleprompterTransport,
 } from './definitions/runtime/Teleprompter.type.js';
-export { type TimerState, TimerPhase } from './definitions/runtime/TimerState.type.js';
+export { type GroupTimer, type TimerState, TimerPhase } from './definitions/runtime/TimerState.type.js';
 
 // ---> Extra Timer
 export { type SimpleTimerState, SimplePlayback, SimpleDirection } from './definitions/runtime/AuxTimer.type.js';

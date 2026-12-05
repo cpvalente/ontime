@@ -52,6 +52,7 @@ export const group: Omit<OntimeGroup, 'id'> = {
   note: '',
   entries: [],
   targetDuration: null,
+  timerType: TimerType.None,
   colour: '',
   custom: {},
   // !==== RUNTIME METADATA ====! //

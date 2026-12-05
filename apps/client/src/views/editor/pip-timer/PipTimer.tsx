@@ -11,12 +11,14 @@ import {
   getEstimatedFontSize,
   getIsPlaying,
   getSecondaryDisplay,
+  getSecondaryTimerDisplay,
   getShowMessage,
   getShowModifiers,
   getShowProgressBar,
   getTimerSpots,
   getTotalTime,
 } from '../../timer/timer.utils';
+import { useViewTimers } from '../../timer/useViewTimers';
 
 import './PipTimer.scss';
 
@@ -26,38 +28,43 @@ interface PipTimerProps {
 }
 
 export function PipTimer({ inline }: PipTimerProps) {
-  const { eventNow, message, time, timerTypeNow, countToEndNow, auxTimer } = useTimerSocket();
+  const { message, auxTimer } = useTimerSocket();
   const clock = useAutoTickingClock();
+
+  const viewTimers = useViewTimers();
+  const mainTimer = viewTimers.main;
 
   // gather modifiers
   const showOverlay = getShowMessage(message.timer);
   const { showFinished, showWarning, showDanger } = getShowModifiers(
-    timerTypeNow,
-    countToEndNow,
-    time.phase,
+    mainTimer.timerType,
+    mainTimer.countToEnd,
+    mainTimer.time.phase,
     false,
     '',
     false,
   );
-  const isPlaying = getIsPlaying(time.playback);
-  const subduePaused = !isPlaying && timerTypeNow !== TimerType.Clock;
-  const showProgressBar = getShowProgressBar(timerTypeNow);
+  const isPlaying = getIsPlaying(mainTimer.time.playback);
+  const subduePaused = !isPlaying && mainTimer.timerType !== TimerType.Clock;
+  const showProgressBar = getShowProgressBar(mainTimer.timerType);
 
   // gather timer data
-  const totalTime = getTotalTime(time.duration, time.addedTime);
-  const stageTimer = getTimerByType(false, timerTypeNow, clock, time, timerTypeNow);
-  const display = getFormattedTimer(stageTimer, timerTypeNow, 'min', {
+  const totalTime = getTotalTime(mainTimer.time.duration, mainTimer.time.addedTime);
+  const stageTimer = getTimerByType(false, mainTimer.timerType, clock, mainTimer.time);
+  const display = getFormattedTimer(stageTimer, mainTimer.timerType, 'min', {
     removeSeconds: false,
     removeLeadingZero: true,
   });
 
   const currentAux = getCurrentAux(message, auxTimer);
 
-  const secondaryContent = getSecondaryDisplay(message, currentAux, 'min', false, true, false);
+  const secondaryContent = viewTimers.secondary
+    ? getSecondaryTimerDisplay(viewTimers.secondary, 'min', false, true, false)
+    : getSecondaryDisplay(message, currentAux, 'min', false, true, false);
   const spots = getTimerSpots(
     display,
     secondaryContent,
-    message.timer.swap,
+    viewTimers.swap,
     message.timer.secondarySource === 'secondary',
   );
 
@@ -103,8 +110,8 @@ export function PipTimer({ inline }: PipTimerProps) {
               !spots.isSwapped && subduePaused && 'timer--paused',
               !spots.isSwapped && showFinished && 'timer--finished',
             ])}
-            data-type={spots.isSwapped ? undefined : timerTypeNow}
-            data-phase={!spots.isSwapped && (showWarning || showDanger) ? time.phase : undefined}
+            data-type={spots.isSwapped ? undefined : mainTimer.timerType}
+            data-phase={!spots.isSwapped && (showWarning || showDanger) ? mainTimer.time.phase : undefined}
           >
             {spots.main}
           </div>
@@ -121,11 +128,11 @@ export function PipTimer({ inline }: PipTimerProps) {
       {showProgressBar && (
         <MultiPartProgressBar
           className={cx(['progress-container', !isPlaying && 'progress-container--paused'])}
-          now={time.current}
+          now={mainTimer.time.current}
           complete={totalTime}
-          eventId={eventNow?.id}
-          warning={time.timeWarning}
-          danger={time.timeDanger}
+          eventId={mainTimer.id ?? undefined}
+          warning={mainTimer.time.timeWarning}
+          danger={mainTimer.time.timeDanger}
           hideOvertime={!showFinished}
         />
       )}

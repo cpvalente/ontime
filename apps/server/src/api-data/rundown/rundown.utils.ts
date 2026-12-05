@@ -36,6 +36,7 @@ import {
   maxDuration,
   validateEndAction,
   parsePhaseOverride,
+  validateGroupTimerType,
   validateTimerType,
   validateTimes,
 } from 'ontime-utils';
@@ -240,6 +241,7 @@ export function createGroupPatch(originalGroup: OntimeGroup, patchGroup: Partial
     note: makeString(patchGroup.note, originalGroup.note),
     entries: patchGroup.entries ?? originalGroup.entries,
     targetDuration: maybeTargetDuration(),
+    timerType: validateGroupTimerType(patchGroup.timerType, originalGroup.timerType),
     colour: makeString(patchGroup.colour, originalGroup.colour),
     revision: originalGroup.revision,
     timeStart: originalGroup.timeStart,
@@ -343,6 +345,8 @@ function buildImportPatch(entry: OntimeEntry, providedFields: ImportedFields): P
   const source = entry as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
   for (const field of providedFields.event) {
+    // for a group the timer type column only marks the row as a group, so it holds no group timer
+    if (field === 'timerType' && isOntimeGroup(entry)) continue;
     patch[field] = source[field];
   }
   if (providedFields.custom.length > 0) {
@@ -383,7 +387,8 @@ export function mergeRundownPreservingFields(
 
     // merge the sheet's data onto the existing entry through the canonical patch function, which
     // keeps every unmapped field and infers an event's time strategy from the provided times
-    const merged = applyPatchToEntry(existingEntry, buildImportPatch(incomingEntry, providedFields));
+    // the patch step bumps the revision in place when it has nothing to change
+    const merged = applyPatchToEntry(cloneEntryData(existingEntry), buildImportPatch(incomingEntry, providedFields));
     // grouping comes from the sheet structure, not a data column: a group owns its children, every
     // other entry knows its parent
     const structure = isOntimeGroup(incomingEntry)

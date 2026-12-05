@@ -786,6 +786,23 @@ describe('processRundown()', () => {
         '303': { id: '303', timeStart: 1100, timeEnd: 1200, duration: 100 },
       });
     });
+
+    it('leaves the gap before the group out of its duration when the group opens with a non-playable entry', () => {
+      const rundown = makeRundown({
+        order: ['0', '1'],
+        entries: {
+          '0': makeOntimeEvent({ id: '0', timeStart: 0, timeEnd: 10, duration: 10 }),
+          '1': makeOntimeGroup({ id: '1', entries: ['milestone', '101', '102'] }),
+          milestone: makeOntimeMilestone({ id: 'milestone' }),
+          '101': makeOntimeEvent({ id: '101', timeStart: 100, timeEnd: 200, duration: 100, linkStart: false }),
+          '102': makeOntimeEvent({ id: '102', timeStart: 250, timeEnd: 350, duration: 100, linkStart: false }),
+        },
+      });
+      const { entries } = processRundown(rundown, []);
+
+      expect(entries['101']).toMatchObject({ gap: 90 });
+      expect(entries['1']).toMatchObject({ timeStart: 100, timeEnd: 350, duration: 250 });
+    });
   });
 });
 

@@ -1,4 +1,4 @@
-import { CustomFields, OntimeEvent, OntimeGroup, Rundown, SupportedEntry } from 'ontime-types';
+import { CustomFields, OntimeEvent, OntimeGroup, Rundown, SupportedEntry, TimerType } from 'ontime-types';
 
 import { makeNewRundown } from '../../../models/dataModel.js';
 import { makeOntimeEvent, makeOntimeGroup, makeOntimeMilestone } from '../__mocks__/rundown.mocks.js';
@@ -274,6 +274,28 @@ describe('parseRundown()', () => {
       '1': { id: '1', type: SupportedEntry.Event },
       '2': { id: '2', type: SupportedEntry.Milestone },
     });
+  });
+
+  // files from before group timers have no timerType, so loading defaults it instead of a migration
+  it('defaults the group timer to none unless the file holds a counting type', () => {
+    const { timerType: _omitted, ...groupWithoutTimer } = makeOntimeGroup({ id: 'old', entries: [] });
+    const rundown = {
+      id: 'test',
+      title: '',
+      order: ['old', 'clock', 'countUp'],
+      flatOrder: ['old', 'clock', 'countUp'],
+      entries: {
+        old: groupWithoutTimer,
+        clock: makeOntimeGroup({ id: 'clock', entries: [], timerType: TimerType.Clock as never }),
+        countUp: makeOntimeGroup({ id: 'countUp', entries: [], timerType: TimerType.CountUp }),
+      },
+      revision: 1,
+    } as Rundown;
+
+    const { entries } = parseRundown(rundown, []);
+    expect(entries.old).toMatchObject({ timerType: TimerType.None });
+    expect(entries.clock).toMatchObject({ timerType: TimerType.None });
+    expect(entries.countUp).toMatchObject({ timerType: TimerType.CountUp });
   });
 
   it('parses events nested in groups', () => {

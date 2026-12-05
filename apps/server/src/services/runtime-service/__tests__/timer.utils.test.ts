@@ -1,9 +1,10 @@
-import { Day, Duration, Playback, TimeOfDay, TimerPhase } from 'ontime-types';
+import { Day, Duration, Playback, TimeOfDay, TimerPhase, TimerType } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, MILLIS_PER_SECOND, dayInMs, millisToString } from 'ontime-utils';
 
 import { makeOntimeEvent } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import type { RuntimeState } from '../../../stores/runtimeState.js';
 import {
+  getGroupTimer,
   type CurrentInput,
   type ElapsedInput,
   type ExpectedFinishInput,
@@ -986,5 +987,29 @@ describe('getExpectedTimes()', () => {
     expect(
       getExpectedTimes(makeInput({ offset: absoluteOffset(2 * MILLIS_PER_HOUR), end: countToEnd })).expectedRundownEnd,
     ).toBe(4 * MILLIS_PER_HOUR);
+  });
+});
+
+describe('getGroupTimer()', () => {
+  const input = {
+    group: { timerType: TimerType.CountDown, targetDuration: null, duration: MILLIS_PER_HOUR },
+    sinceGroupStart: (10 * MILLIS_PER_MINUTE) as Duration,
+  };
+
+  it('is absent when the group sets no timer', () => {
+    expect(getGroupTimer({ ...input, group: { ...input.group, timerType: TimerType.None } })).toBeNull();
+  });
+
+  it('is absent when the group has nothing planned, which would only show overtime', () => {
+    expect(getGroupTimer({ ...input, group: { ...input.group, duration: 0 } })).toBeNull();
+  });
+
+  it('counts the target duration when the group has one, rather than its planned span', () => {
+    const timer = getGroupTimer({ ...input, group: { ...input.group, targetDuration: 90 * MILLIS_PER_MINUTE } });
+    expect(timer).toStrictEqual({
+      current: 80 * MILLIS_PER_MINUTE,
+      duration: 90 * MILLIS_PER_MINUTE,
+      elapsed: 10 * MILLIS_PER_MINUTE,
+    });
   });
 });
