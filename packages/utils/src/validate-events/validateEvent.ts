@@ -1,4 +1,4 @@
-import { EndAction, TimeStrategy, TimerType } from 'ontime-types';
+import { EndAction, type GroupTimerType, TimeStrategy, TimerType } from 'ontime-types';
 
 /**
  * Check if a given value is a valid time strategy, returns the fallback otherwise
@@ -27,6 +27,15 @@ export function validateEndAction(maybeAction: unknown, fallback = EndAction.Non
  */
 export function validateTimerType(maybeTimerType: unknown, fallback = TimerType.CountDown): TimerType {
   return Object.values(TimerType).includes(maybeTimerType as TimerType) ? (maybeTimerType as TimerType) : fallback;
+}
+
+export function validateGroupTimerType(
+  maybeTimerType: unknown,
+  fallback: GroupTimerType = TimerType.None,
+): GroupTimerType {
+  const isGroupTimerType =
+    maybeTimerType === TimerType.CountDown || maybeTimerType === TimerType.CountUp || maybeTimerType === TimerType.None;
+  return isGroupTimerType ? maybeTimerType : fallback;
 }
 
 export function isKnownTimerType(maybeTimerType: unknown) {

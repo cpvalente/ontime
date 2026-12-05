@@ -1,4 +1,11 @@
-import { SupportedEntry, type EventPostPayload, type OntimeEntry, type PatchWithId, type Rundown } from 'ontime-types';
+import {
+  SupportedEntry,
+  TimerType,
+  type EventPostPayload,
+  type OntimeEntry,
+  type PatchWithId,
+  type Rundown,
+} from 'ontime-types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const addEntryMock = vi.hoisted(() => vi.fn());
@@ -238,6 +245,7 @@ describe('mcp.service', () => {
           colour: '',
           custom: {},
           targetDuration: null,
+          timerType: TimerType.None,
           entries: ['entry-1', 'entry-2'],
           revision: 0,
           timeStart: null,

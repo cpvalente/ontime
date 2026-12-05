@@ -9,6 +9,7 @@ import {
   type Rundown,
   SupportedEntry,
   TimerPhase,
+  TimerType,
 } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, defaultPhaseThresholds } from 'ontime-utils';
 
@@ -1449,6 +1450,7 @@ describe('roll mode', () => {
             revision: 0,
             isFirstLinked: false,
             targetDuration: null,
+            timerType: TimerType.None,
           },
           [eventId]: {
             ...mockEvent,

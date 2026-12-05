@@ -7,6 +7,7 @@ import {
   SupportedEntry,
   TimeStrategy,
   TimerLifeCycle,
+  TimerType,
   Trigger,
 } from 'ontime-types';
 import {
@@ -29,6 +30,7 @@ import {
 } from '../__mocks__/rundown.mocks.js';
 import { parseRundown } from '../rundown.parser.js';
 import {
+  applyPatchToEntry,
   applyRundownDefaults,
   calculateDayOffset,
   cleanupCustomFields,
@@ -116,6 +118,15 @@ describe('test event validator', () => {
       throw new Error('unexpected value');
     }
     expect(typeof validated.title).toEqual('string');
+  });
+});
+
+// a group budget is a duration, so a clock patch must not stick
+describe('applyPatchToEntry() on a group timer', () => {
+  it('ignores a clock type', () => {
+    const group = createGroup({ id: 'group', timerType: TimerType.CountDown });
+    const patched = applyPatchToEntry(group, { timerType: TimerType.Clock }) as OntimeGroup;
+    expect(patched.timerType).toBe(TimerType.CountDown);
   });
 });
 
@@ -492,20 +503,48 @@ describe('mergeRundownPreservingFields()', () => {
     const current = makeRundown({
       id: 'show-rundown',
       order: ['session'],
-      entries: { session: makeOntimeGroup({ id: 'session', title: 'Old session', targetDuration: 3_600_000 }) },
+      entries: {
+        session: makeOntimeGroup({
+          id: 'session',
+          title: 'Old session',
+          targetDuration: 3_600_000,
+          timerType: TimerType.CountUp,
+        }),
+      },
     });
-    // the sheet cannot express a group's target duration, so the incoming group does not carry one
+    // the sheet cannot express a group's target duration or timer, so the incoming group has the defaults
     const incoming = makeRundown({
       id: 'spreadsheet-rundown',
       order: ['session'],
-      entries: { session: makeOntimeGroup({ id: 'session', title: 'New session', targetDuration: null }) },
+      entries: {
+        session: makeOntimeGroup({
+          id: 'session',
+          title: 'New session',
+          targetDuration: null,
+          timerType: TimerType.None,
+        }),
+      },
     });
 
-    const merged = mergeRundownPreservingFields(incoming, current, { event: ['title'], custom: [] });
+    // the sheet's timer type column marks a group row, so it must not overwrite the group timer
+    const merged = mergeRundownPreservingFields(incoming, current, { event: ['title', 'timerType'], custom: [] });
     const session = merged.entries.session as OntimeGroup;
 
     expect(session.title).toBe('New session');
     expect(session.targetDuration).toBe(3_600_000);
+    expect(session.timerType).toBe(TimerType.CountUp);
+  });
+
+  it('leaves the current rundown untouched when the sheet changes nothing on a group', () => {
+    const current = makeRundown({
+      order: ['session'],
+      entries: { session: makeOntimeGroup({ id: 'session', revision: 2 }) },
+    });
+    const incoming = makeRundown({ order: ['session'], entries: { session: makeOntimeGroup({ id: 'session' }) } });
+
+    // the current rundown stays live if the import fails later
+    mergeRundownPreservingFields(incoming, current, { event: ['timerType'], custom: [] });
+    expect(current.entries.session.revision).toBe(2);
   });
 
   it('merges a matched milestone, keeping the fields the sheet did not map', () => {
