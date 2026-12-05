@@ -53,6 +53,21 @@
 
       transition-property: font-size;
       transition-duration: $viewer-transition-time;
+      // the label sits above the timer without moving it
+      position: relative;
+
+      &__label {
+        position: absolute;
+        bottom: 100%;
+        inset-inline: 0;
+        overflow: hidden;
+        font-size: max(10px, 2.5cqw);
+        line-height: 1.2;
+        letter-spacing: normal;
+        color: $viewer-label-color;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
 
       &--paused {
         opacity: 0.45;
@@ -264,7 +279,8 @@
     }
 
     .blackout-label,
-    .hidden-timer {
+    .hidden-timer,
+    .timer-container .timer__label {
       font-size: max(10px, 2.5vw);
     }
 

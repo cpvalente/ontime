@@ -10,6 +10,7 @@ import { handleLinks } from '../../../common/utils/linkUtils';
 import { cx } from '../../../common/utils/styleUtils';
 import PipRoot from '../../../views/editor/pip-timer/PipRoot';
 import { PipTimer } from '../../../views/editor/pip-timer/PipTimer';
+import { getGroupTimerLeads } from '../../../views/timer/timer.utils';
 import { getPreviewState, PreviewState } from './timerPreview.utils';
 
 import style from './TimerPreview.module.scss';
@@ -39,8 +40,10 @@ const timerTypeLabel = {
 };
 
 export default function TimerPreview() {
-  const { countToEnd, timerType, playback, phase, blackout } = useMessagePreview();
+  const { countToEnd, timerType, playback, phase, blackout, hasGroupTimer, swap, secondarySource } =
+    useMessagePreview();
   const stateTag = previewStateTag[getPreviewState(playback, phase, blackout)];
+  const groupTimerLeads = getGroupTimerLeads(hasGroupTimer, { swap, secondarySource });
 
   return (
     <div className={style.preview}>
@@ -64,6 +67,7 @@ export default function TimerPreview() {
               )}
             </Tag>
           )}
+          {groupTimerLeads && <Tag className={cx([style.tag, style.group])}>Group</Tag>}
         </div>
       </div>
     </div>
