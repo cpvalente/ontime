@@ -1,5 +1,30 @@
 {
   "$schema": "../../node_modules/oxlint/configuration_schema.json",
   "extends": ["../../.oxlintrc.json"],
-  "plugins": ["unicorn", "typescript", "oxc", "vitest", "node", "promise"]
+  "plugins": ["unicorn", "typescript", "oxc", "vitest", "node", "promise"],
+  "overrides": [
+    {
+      "files": ["src/stores/runtimeState.ts", "src/services/runtime-service/*.utils.ts"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "timeCore",
+            "property": "now",
+            "message": "Runtime transitions take the instant of their command or tick, see domain-invariants.md"
+          },
+          {
+            "object": "timeCore",
+            "property": "timeOfDayNow",
+            "message": "Runtime transitions take the instant of their command or tick, see domain-invariants.md"
+          },
+          {
+            "object": "Date",
+            "property": "now",
+            "message": "Runtime transitions take the instant of their command or tick, see domain-invariants.md"
+          }
+        ]
+      }
+    }
+  ]
 }

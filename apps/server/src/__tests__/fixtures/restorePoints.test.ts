@@ -5,6 +5,7 @@ import { type Instant, runtimeStorePlaceholder } from 'ontime-types';
 import { parseDatabaseModel } from '../../api-data/db/db.parser.js';
 import { rundownCache } from '../../api-data/rundown/rundown.dao.js';
 import { getFileToRead, initPersistence } from '../../classes/data-provider/DataProvider.js';
+import * as timeCore from '../../lib/time-core/timeCore.js';
 import { parseRestorePoint } from '../../services/restore-service/restore.parser.js';
 import { restoreService } from '../../services/restore-service/restore.service.js';
 import { runtimeService } from '../../services/runtime-service/runtime.service.js';
@@ -57,7 +58,7 @@ async function resume(point: FixtureRestorePoint, every: number, late = 0): Prom
     const at = (point.from + step * point.step) as Instant;
     vi.setSystemTime(at + late);
     // as the timer interval does on every update
-    (runtimeService as unknown as TimerUpdate).checkTimerUpdate(runtimeState.update(at));
+    (runtimeService as unknown as TimerUpdate).checkTimerUpdate(runtimeState.update(at), at);
     samples.set(step, sample(timeOf(at)));
     // nothing was left to run outside the samples
     expect(vi.getTimerCount()).toBe(timers);
@@ -74,7 +75,7 @@ beforeEach(() => {
 afterEach(async () => {
   runtimeService.shutdown();
   runtimeService.stop();
-  runtimeState.clearState();
+  runtimeState.clearState(timeCore.now());
   await getFileToRead();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -107,7 +108,7 @@ describe.each(Object.entries(restorePoints))('resuming from %s', (name, point) =
   test('gives the same timer when updated less often and late', async () => {
     const every = await resume(point, 1);
     runtimeService.shutdown();
-    runtimeState.clearState();
+    runtimeState.clearState(timeCore.now());
     const fewer = await resume(point, 3, 7);
     for (const [step, values] of fewer) expect(values, `step ${step}`).toEqual(every.get(step));
   });
