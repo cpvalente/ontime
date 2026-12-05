@@ -130,6 +130,20 @@ describe('runtime service playback', () => {
     });
   });
 
+  it('runs a command at the instant it is given, not at the clock', async () => {
+    await loadRundown(makeEvent('given'));
+    const startedAt = (Date.now() - 2000) as Instant;
+
+    runtimeService.startById('given', startedAt);
+    runtimeService.pause((startedAt + 1000) as Instant);
+
+    expect(runtimeState.snapshotPlayback(runtimeState.getState(), getCurrentRundownId())).toMatchObject({
+      playback: Playback.Pause,
+      startedAt,
+      pausedAt: startedAt + 1000,
+    });
+  });
+
   it('observes the end of an event ahead of its nominal end', async () => {
     await loadRundown(makeEvent('end'));
 

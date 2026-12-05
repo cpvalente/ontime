@@ -3,6 +3,7 @@ import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent, dayInMs } from 'ontime
 
 import { makeOntimeDelay, makeRundown } from '../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { processRundown } from '../../api-data/rundown/rundown.dao.js';
+import * as timeCore from '../../lib/time-core/timeCore.js';
 import {
   clearState,
   getState,
@@ -44,11 +45,11 @@ function prepare(entries: OntimeEntry[]) {
 beforeEach(() => {
   vi.useFakeTimers();
   at(0);
-  clearState();
+  clearState(timeCore.now());
 });
 
 afterEach(() => {
-  clearState();
+  clearState(timeCore.now());
   vi.useRealTimers();
 });
 
@@ -57,8 +58,8 @@ describe('roll schedule', () => {
     const { rundown, metadata } = prepare([event('now', hour, 2 * hour)]);
     at(hour + 15 * minute);
 
-    expect(roll(rundown, metadata)).toEqual({ eventId: 'now', didLoad: true, didStart: true });
-    update();
+    expect(roll(rundown, metadata, timeCore.now())).toEqual({ eventId: 'now', didLoad: true, didStart: true });
+    update(timeCore.now());
 
     expect(getState()).toMatchObject({
       timer: { playback: Playback.Roll, startedAt: hour, current: 45 * minute, elapsed: 15 * minute },
@@ -76,8 +77,8 @@ describe('roll schedule', () => {
     ]);
     at(2 * hour + 5 * minute);
 
-    expect(roll(rundown, metadata)).toEqual({ eventId: 'next', didLoad: true, didStart: true });
-    update();
+    expect(roll(rundown, metadata, timeCore.now())).toEqual({ eventId: 'next', didLoad: true, didStart: true });
+    update(timeCore.now());
     expect(getState().timer).toMatchObject({ startedAt: 2 * hour, current: 55 * minute });
   });
 });
@@ -100,7 +101,7 @@ describe('starting roll', () => {
     const { rundown, metadata } = dailyShow();
     at(clock);
 
-    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'day 1', didStart: false });
+    expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ eventId: 'day 1', didStart: false });
     expect(getState()).toMatchObject({ timer: { phase: TimerPhase.Pending, secondaryTimer } });
   });
 
@@ -108,30 +109,30 @@ describe('starting roll', () => {
     const { rundown, metadata } = dailyShow();
     at(15 * hour + 30 * minute);
 
-    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'day 2', didStart: true });
-    update();
+    expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ eventId: 'day 2', didStart: true });
+    update(timeCore.now());
     expect(getState()).toMatchObject({ timer: { current: 90 * minute }, offset: { absolute: 0 } });
   });
 
   test('roll takes over a playing event without loading it again', () => {
     const { rundown, metadata } = dailyShow();
     at(15 * hour + 30 * minute);
-    load(rundown.entries['day 2'] as PlayableEvent, rundown, metadata);
-    start();
+    load(rundown.entries['day 2'] as PlayableEvent, rundown, metadata, timeCore.now());
+    start(timeCore.now());
 
-    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'day 2', didLoad: false });
+    expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ eventId: 'day 2', didLoad: false });
     expect(getState().timer.playback).toBe(Playback.Roll);
   });
 
   test('roll from a pause finds its place by the clock', () => {
     const { rundown, metadata } = dailyShow();
     at(14 * hour + 30 * minute);
-    load(rundown.entries['day 1'] as PlayableEvent, rundown, metadata);
-    start();
-    pause();
+    load(rundown.entries['day 1'] as PlayableEvent, rundown, metadata, timeCore.now());
+    start(timeCore.now());
+    pause(timeCore.now());
 
     at(15 * hour + 30 * minute);
-    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'day 2', didStart: true });
+    expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ eventId: 'day 2', didStart: true });
   });
 
   test('after the first day, roll waits for the first event when a skipped event comes before it', () => {
@@ -139,7 +140,7 @@ describe('starting roll', () => {
     const { rundown, metadata } = prepare([skipped, event('A', 9 * hour, 10 * hour), event('B', 8 * hour, 12 * hour)]);
     at(11 * hour);
 
-    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'A', didStart: false });
+    expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ eventId: 'A', didStart: false });
     expect(getState()).toMatchObject({
       eventNow: { id: 'A' },
       timer: { phase: TimerPhase.Pending, secondaryTimer: 22 * hour },
@@ -154,7 +155,7 @@ describe('starting roll', () => {
     ]);
     at(11 * hour);
 
-    expect(roll(rundown, metadata)).toMatchObject({ eventId: 'A', didStart: false });
+    expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ eventId: 'A', didStart: false });
     expect(getState()).toMatchObject({
       eventNow: { id: 'A' },
       timer: { phase: TimerPhase.Pending, secondaryTimer: 22 * hour },
@@ -170,7 +171,7 @@ describe('starting roll', () => {
         const epoch = at(clock % dayInMs === 0 ? clock + 30 : clock);
         const { hasTimerFinished, hasSecondaryTimerFinished } = update(epoch);
         const result = hasSecondaryTimerFinished
-          ? roll(rundown, metadata, undefined, epoch)
+          ? roll(rundown, metadata, epoch)
           : hasTimerFinished
             ? rollNext(rundown, metadata, epoch)
             : null;
@@ -183,7 +184,7 @@ describe('starting roll', () => {
     };
 
     at(13 * hour);
-    roll(rundown, metadata);
+    roll(rundown, metadata, timeCore.now());
     run(13 * hour, 2 * dayInMs + 5 * hour);
 
     const day = ['day 1 at 14h', 'day 2 at 15h', 'evening 1 at 0h', 'evening 2 at 2h'];
@@ -197,8 +198,8 @@ describe('roll across midnight (edge cases for overnight shows)', () => {
     const next = event('midnight', 0, hour);
     const { rundown, metadata } = prepare([next]);
     at(dayInMs - 100);
-    load(next, rundown, metadata);
-    roll(rundown, metadata);
+    load(next, rundown, metadata, timeCore.now());
+    roll(rundown, metadata, timeCore.now());
     expect(getState().timer.secondaryTimer).toBe(100);
 
     expect(update(at(dayInMs))).toMatchObject({ hasSecondaryTimerFinished: true });
@@ -209,7 +210,7 @@ describe('roll across midnight (edge cases for overnight shows)', () => {
     const { rundown, metadata } = prepare([event('overnight', 23 * hour, hour)]);
     at(hour);
 
-    roll(rundown, metadata);
+    roll(rundown, metadata, timeCore.now());
 
     expect(getState()).toMatchObject({
       eventNow: { id: 'overnight' },
@@ -224,7 +225,7 @@ describe('roll across midnight (edge cases for overnight shows)', () => {
       event('later', hour, 2 * hour),
     ]);
     at(23 * hour + 50 * minute);
-    roll(rundown, metadata);
+    roll(rundown, metadata, timeCore.now());
 
     update(at(dayInMs + 30 * minute));
     expect(rollNext(rundown, metadata, at(dayInMs + 30 * minute))).toMatchObject({ eventId: 'after', didStart: true });
@@ -245,8 +246,8 @@ describe('roll across midnight (edge cases for overnight shows)', () => {
     const next = event('midnight', 0, hour);
     const { rundown, metadata } = prepare([next]);
     at(dayInMs - 100);
-    load(next, rundown, metadata);
-    roll(rundown, metadata);
+    load(next, rundown, metadata, timeCore.now());
+    roll(rundown, metadata, timeCore.now());
 
     expect(update(at(dayInMs + 32))).toMatchObject({ hasSecondaryTimerFinished: true });
   });
@@ -256,8 +257,8 @@ describe('roll across midnight (edge cases for overnight shows)', () => {
     const { rundown, metadata } = prepare([overnight]);
     at(30 * minute);
 
-    roll(rundown, metadata);
-    update();
+    roll(rundown, metadata, timeCore.now());
+    update(timeCore.now());
 
     expect(getState().timer.current).toBe(30 * minute);
   });
@@ -268,9 +269,9 @@ describe('roll carrying a runtime delay', () => {
     const next = event('next', hour, 2 * hour);
     const { rundown, metadata } = prepare([next]);
     at(50 * minute);
-    load(next, rundown, metadata);
+    load(next, rundown, metadata, timeCore.now());
     const offset = { ...getState().offset, absolute: 5 * minute, relative: 5 * minute };
-    roll(rundown, metadata, offset);
+    roll(rundown, metadata, timeCore.now(), offset);
     expect(getState().timer.secondaryTimer).toBe(15 * minute);
 
     update(at(51 * minute));
@@ -281,13 +282,13 @@ describe('roll carrying a runtime delay', () => {
     const next = event('next', 11 * hour, 12 * hour);
     const { rundown, metadata } = prepare([next]);
     at(10 * hour + 40 * minute);
-    load(next, rundown, metadata);
-    roll(rundown, metadata, { ...getState().offset, absolute: -10 * minute, relative: -10 * minute });
+    load(next, rundown, metadata, timeCore.now());
+    roll(rundown, metadata, timeCore.now(), { ...getState().offset, absolute: -10 * minute, relative: -10 * minute });
 
     expect(update(at(10 * hour + 55 * minute))).toMatchObject({ hasSecondaryTimerFinished: false });
     expect(getState().timer.secondaryTimer).toBe(5 * minute);
     expect(update(at(11 * hour))).toMatchObject({ hasSecondaryTimerFinished: true });
-    expect(roll(rundown, metadata, undefined, at(11 * hour))).toMatchObject({ eventId: 'next', didStart: true });
+    expect(roll(rundown, metadata, at(11 * hour))).toMatchObject({ eventId: 'next', didStart: true });
 
     update(at(11 * hour + minute));
     expect(getState()).toMatchObject({
@@ -300,12 +301,12 @@ describe('roll carrying a runtime delay', () => {
     const next = event('next', 2 * minute, hour);
     const { rundown, metadata } = prepare([next]);
     at(23 * hour + 50 * minute);
-    load(next, rundown, metadata);
-    roll(rundown, metadata, { ...getState().offset, absolute: -5 * minute, relative: -5 * minute });
+    load(next, rundown, metadata, timeCore.now());
+    roll(rundown, metadata, timeCore.now(), { ...getState().offset, absolute: -5 * minute, relative: -5 * minute });
 
     expect(update(at(23 * hour + 57 * minute))).toMatchObject({ hasSecondaryTimerFinished: false });
     expect(update(at(dayInMs + 2 * minute))).toMatchObject({ hasSecondaryTimerFinished: true });
-    expect(roll(rundown, metadata, undefined, at(dayInMs + 2 * minute))).toMatchObject({
+    expect(roll(rundown, metadata, at(dayInMs + 2 * minute))).toMatchObject({
       eventId: 'next',
       didStart: true,
     });
@@ -321,8 +322,8 @@ describe('roll carrying a runtime delay', () => {
     const next = event('next', 11 * hour, 12 * hour);
     const { rundown, metadata } = prepare([next]);
     at(10 * hour + 40 * minute);
-    load(next, rundown, metadata);
-    roll(rundown, metadata, { ...getState().offset, absolute: -30 * minute, relative: -30 * minute });
+    load(next, rundown, metadata, timeCore.now());
+    roll(rundown, metadata, timeCore.now(), { ...getState().offset, absolute: -30 * minute, relative: -30 * minute });
 
     expect(getState().timer).toMatchObject({ phase: TimerPhase.Pending, secondaryTimer: 20 * minute });
   });
@@ -331,8 +332,8 @@ describe('roll carrying a runtime delay', () => {
     const next = event('next', 11 * hour, 12 * hour);
     const { rundown, metadata } = prepare([next]);
     at(10 * hour + 40 * minute);
-    load(next, rundown, metadata);
-    roll(rundown, metadata, { ...getState().offset, absolute: -10 * minute, relative: -10 * minute });
+    load(next, rundown, metadata, timeCore.now());
+    roll(rundown, metadata, timeCore.now(), { ...getState().offset, absolute: -10 * minute, relative: -10 * minute });
     update(at(10 * hour + 55 * minute));
 
     updateLoaded({ ...next, title: 'edited' });
@@ -344,11 +345,11 @@ describe('roll carrying a runtime delay', () => {
     const next = event('next', hour, 2 * hour);
     const { rundown, metadata } = prepare([next]);
     at(hour + 10 * minute);
-    load(next, rundown, metadata);
+    load(next, rundown, metadata, timeCore.now());
     const offset = { ...getState().offset, absolute: 5 * minute, relative: 5 * minute };
 
-    roll(rundown, metadata, offset);
-    update();
+    roll(rundown, metadata, timeCore.now(), offset);
+    update(timeCore.now());
 
     expect(getState().timer.current).toBe(55 * minute);
     expect(getState().offset.absolute).toBe(5 * minute);
@@ -360,7 +361,7 @@ describe('starting roll after the show has finished (edge cases for repeated run
     const { rundown, metadata } = prepare([event('zero', hour, hour), event('next', hour, 2 * hour)]);
     at(3 * hour);
 
-    roll(rundown, metadata);
+    roll(rundown, metadata, timeCore.now());
 
     expect(getState()).toMatchObject({
       eventNow: { id: 'next' },
@@ -373,7 +374,7 @@ describe('starting roll after the show has finished (edge cases for repeated run
     const { rundown, metadata } = prepare([skipped, event('next', hour, 2 * hour)]);
     at(3 * hour);
 
-    roll(rundown, metadata);
+    roll(rundown, metadata, timeCore.now());
 
     expect(getState()).toMatchObject({
       eventNow: { id: 'next' },

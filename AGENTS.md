@@ -19,4 +19,5 @@ Load multiple guides when needed. Skip unrelated guides for mechanical work.
 
 - Check the final diff for scope, stale comments, temporary code, redundant tests, generated files.
 - If work reveals a missing, stable, reusable system, domain, or product invariant, update its owning guide. Exclude guesses, one-off bugs, and implementation details.
+- When such an invariant is a rule about code (which module may call or read what), also enforce it with a lint rule scoped to the files it governs, e.g. the clock reads restricted in `apps/server/.oxlintrc.json`.
 - Follow [workflow verification](docs/agent-guides/workflow.md). Report only observed results.
