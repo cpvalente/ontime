@@ -33,4 +33,10 @@ describe('validateTimerMessage()', () => {
 
     expect(validateTimerMessage(payload)).toStrictEqual(expected);
   });
+  it('accepts the event as secondary source', () => {
+    expect(validateTimerMessage({ secondarySource: 'event' })).toStrictEqual({ secondarySource: 'event' });
+  });
+  it('clears a secondary source it does not know', () => {
+    expect(validateTimerMessage({ secondarySource: 'nope' })).toStrictEqual({ secondarySource: null });
+  });
 });

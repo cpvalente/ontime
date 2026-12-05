@@ -7,6 +7,7 @@ import {
   findPreviousPlayableId,
   getEventAtIndex,
   getShouldClockUpdate,
+  getShouldGroupTimerUpdate,
   getShouldOffsetUpdate,
   getShouldTimerUpdate,
   isNewSecond,
@@ -221,5 +222,27 @@ describe('getEventAtIndex()', () => {
   it('returns undefined when the index is out of range', () => {
     expect(getEventAtIndex(rundown, ['1', '2'], 5)).toBeUndefined();
     expect(getEventAtIndex(rundown, [], 0)).toBeUndefined();
+  });
+});
+
+describe('getShouldGroupTimerUpdate()', () => {
+  const timer = { current: 10_000, duration: 60_000, elapsed: 50_000 };
+
+  it('sends the group timer when it appears or goes, but not an absence it already sent', () => {
+    expect(getShouldGroupTimerUpdate(undefined, null)).toBe(true);
+    expect(getShouldGroupTimerUpdate(null, timer)).toBe(true);
+    expect(getShouldGroupTimerUpdate(timer, null)).toBe(true);
+    expect(getShouldGroupTimerUpdate(null, null)).toBe(false);
+  });
+
+  it('sends a running group timer once a second', () => {
+    expect(getShouldGroupTimerUpdate(timer, { ...timer, current: 9_500 })).toBe(false);
+    expect(getShouldGroupTimerUpdate(timer, { ...timer, current: 8_999 })).toBe(true);
+  });
+
+  it('sends a new budget or the group start without waiting for the next second', () => {
+    expect(getShouldGroupTimerUpdate(timer, { ...timer, duration: 120_000 })).toBe(true);
+    const armed = { current: 60_000, duration: 60_000, elapsed: null };
+    expect(getShouldGroupTimerUpdate(armed, { ...armed, elapsed: 0 })).toBe(true);
   });
 });

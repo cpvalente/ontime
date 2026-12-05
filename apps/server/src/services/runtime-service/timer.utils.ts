@@ -1,4 +1,16 @@
-import { Day, Duration, Maybe, MaybeNumber, Offset, OntimeEvent, Playback, TimeOfDay, TimerPhase } from 'ontime-types';
+import {
+  Day,
+  Duration,
+  GroupTimer,
+  Maybe,
+  MaybeNumber,
+  Offset,
+  OntimeEvent,
+  OntimeGroup,
+  Playback,
+  TimeOfDay,
+  TimerPhase,
+} from 'ontime-types';
 import {
   MILLIS_PER_HOUR,
   checkIsNow,
@@ -326,4 +338,31 @@ export function findDayOffset(plannedStart: number, clock: number): Day {
   if (distance >= 12 * MILLIS_PER_HOUR) return -1 as Day;
   if (distance < -12 * MILLIS_PER_HOUR) return 1 as Day;
   return 0 as Day;
+}
+
+export type GroupTimerInput = {
+  group: Maybe<Pick<OntimeGroup, 'targetDuration' | 'duration'>>;
+  sinceGroupStart: Maybe<Duration>;
+};
+
+/**
+ * The loaded group's timer, whatever the group's timer setting: the setting only decides whether views lead with it
+ * It runs on the wall clock from the group start, so pause and add time move only the event timer
+ */
+export function getGroupTimer(input: GroupTimerInput): Maybe<GroupTimer> {
+  const { group, sinceGroupStart } = input;
+  if (group === null) {
+    return null;
+  }
+
+  const budget = group.targetDuration ?? group.duration;
+  // a group with nothing planned would only ever show overtime, the event timer says more
+  if (budget <= 0) {
+    return null;
+  }
+
+  if (sinceGroupStart === null) {
+    return { current: budget, duration: budget, elapsed: null };
+  }
+  return { current: budget - sinceGroupStart, duration: budget, elapsed: sinceGroupStart };
 }

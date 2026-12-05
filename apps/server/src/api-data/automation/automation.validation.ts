@@ -280,6 +280,7 @@ function indeterminateText(value: string): string | undefined {
  * Helper function to validate the secondary source
  */
 function chooseSecondarySource(value: string): SecondarySource {
+  if (value === 'event') return 'event';
   if (value === 'aux1') return 'aux1';
   if (value === 'aux2') return 'aux2';
   if (value === 'aux3') return 'aux3';

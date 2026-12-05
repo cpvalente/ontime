@@ -1,4 +1,4 @@
-import { Duration, EndAction, Instant, Playback, RefetchKey } from 'ontime-types';
+import { Duration, EndAction, Instant, Playback, RefetchKey, TimerType } from 'ontime-types';
 import { MILLIS_PER_HOUR, defaultPhaseThresholds } from 'ontime-utils';
 
 import { makeOntimeEvent, makeOntimeGroup, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
@@ -42,6 +42,7 @@ vi.mock('../../../stores/runtimeState.js', async (importOriginal) => ({
   // the saved restore point is built by the real helper
   snapshotPlayback: (await importOriginal<typeof import('../../../stores/runtimeState.js')>()).snapshotPlayback,
   getState: () => stateRef.current,
+  getGroupTimerState: (await importOriginal<typeof import('../../../stores/runtimeState.js')>()).getGroupTimerState,
   clearOffsetReset: vi.fn(() => false),
   stop: vi.fn(() => true),
   updateAll: vi.fn(),
@@ -168,6 +169,15 @@ describe('broadcastResult()', () => {
     expect(keys).toContain('groupNow');
     // and they go out together
     expect(store.sendCount).toBe(1);
+  });
+
+  it('publishes the group timer when the loaded group budget changes', () => {
+    const group = makeOntimeGroup({ id: 'timed-group', duration: MILLIS_PER_HOUR, timerType: TimerType.None });
+    broadcastWith(makeRuntimeStateData({ groupNow: group }));
+
+    const keys = broadcastWith(makeRuntimeStateData({ groupNow: { ...group, targetDuration: 2 * MILLIS_PER_HOUR } }));
+
+    expect(keys).toContain('groupTimer');
   });
 
   it('publishes a later entry change even when the loaded event changed first', () => {

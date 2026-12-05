@@ -211,6 +211,15 @@ describe('parseOutput', () => {
         parseOutput({
           type: 'ontime',
           action: 'message-secondary',
+          secondarySource: 'event',
+        }),
+      ).toMatchObject({
+        secondarySource: 'event',
+      });
+      expect(
+        parseOutput({
+          type: 'ontime',
+          action: 'message-secondary',
           secondarySource: 'secondary',
         }),
       ).toMatchObject({
