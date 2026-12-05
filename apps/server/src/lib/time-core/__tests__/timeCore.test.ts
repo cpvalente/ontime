@@ -1,7 +1,6 @@
 import { Duration, Instant, TimeOfDay } from 'ontime-types';
 import { dayInMs, MILLIS_PER_HOUR, MILLIS_PER_MINUTE, millisToString } from 'ontime-utils';
 
-import { timeNow } from '../../../utils/time.js';
 import * as timeCore from '../timeCore.js';
 
 beforeAll(() => {
@@ -17,19 +16,19 @@ afterAll(() => {
 
 describe('toTimeofDay() converts an instant to local milliseconds since midnight', () => {
   const testTimes = [
-    { time: '2025-01-15T08:30:00Z', label: 'winter morning' },
-    { time: '2025-06-15T14:00:00Z', label: 'summer afternoon' },
-    { time: '2025-01-01T00:00:00Z', label: 'midnight UTC on new years' },
-    { time: '2025-07-01T23:59:59Z', label: 'just before midnight UTC in summer' },
-    { time: '2025-03-15T12:00:00Z', label: 'noon UTC in winter' },
-    { time: '2025-09-15T12:00:00Z', label: 'noon UTC in summer' },
+    { time: '2025-01-15T08:30:00Z', local: '09:30:00', label: 'winter morning' },
+    { time: '2025-06-15T14:00:00Z', local: '16:00:00', label: 'summer afternoon' },
+    { time: '2025-01-01T00:00:00Z', local: '01:00:00', label: 'midnight UTC on new years' },
+    { time: '2025-07-01T23:59:59Z', local: '01:59:59', label: 'just before midnight UTC in summer' },
+    { time: '2025-03-15T12:00:00Z', local: '13:00:00', label: 'noon UTC in winter' },
+    { time: '2025-09-15T12:00:00Z', local: '14:00:00', label: 'noon UTC in summer' },
   ];
 
-  test.each(testTimes)('produces the correct local time for $label ($time)', ({ time }) => {
+  test.each(testTimes)('produces the correct local time for $label ($time)', ({ time, local }) => {
     vi.setSystemTime(time);
 
     const result = timeCore.toTimeOfDay(timeCore.now());
-    expect(result).toBe(timeNow());
+    expect(millisToString(result)).toBe(local);
   });
 
   it('returns a value in the range [0, dayInMs)', () => {

@@ -34,9 +34,9 @@ const at = (offset: number) => (base + offset) as Instant;
 
 function loadEvent() {
   vi.setSystemTime(base);
-  clearState();
+  clearState(at(0));
   const { rundown, metadata } = rundownCache.get();
-  load(event, rundown, metadata);
+  load(event, rundown, metadata, at(0));
 }
 
 describe('runtime driven by the instant things happened', () => {
@@ -54,11 +54,11 @@ describe('runtime driven by the instant things happened', () => {
     const commands = (lateBy: number) => {
       loadEvent();
       vi.setSystemTime(at(MILLIS_PER_MINUTE + lateBy));
-      start(undefined, at(MILLIS_PER_MINUTE));
+      start(at(MILLIS_PER_MINUTE));
       vi.setSystemTime(at(3 * MILLIS_PER_MINUTE + lateBy));
-      pause(undefined, at(3 * MILLIS_PER_MINUTE));
+      pause(at(3 * MILLIS_PER_MINUTE));
       vi.setSystemTime(at(5 * MILLIS_PER_MINUTE + lateBy));
-      start(undefined, at(5 * MILLIS_PER_MINUTE));
+      start(at(5 * MILLIS_PER_MINUTE));
       addTime(MILLIS_PER_MINUTE, at(5 * MILLIS_PER_MINUTE));
       vi.setSystemTime(at(7 * MILLIS_PER_MINUTE));
       update(at(7 * MILLIS_PER_MINUTE));
@@ -74,7 +74,7 @@ describe('runtime driven by the instant things happened', () => {
     ['on a late tick', 7],
   ])('the end is placed at the instant the timer reached it when noticed %s', (_label, noticedAfterEnd) => {
     loadEvent();
-    start(undefined, at(0));
+    start(at(0));
     const noticedAt = at(event.duration + noticedAfterEnd);
     vi.setSystemTime(noticedAt);
 
@@ -83,7 +83,7 @@ describe('runtime driven by the instant things happened', () => {
 
   test('removing more time than remains ends the timer at the instant it was removed', () => {
     loadEvent();
-    start(undefined, at(0));
+    start(at(0));
     addTime(-20 * MILLIS_PER_MINUTE, at(MILLIS_PER_MINUTE));
     const noticedAt = at(MILLIS_PER_MINUTE + 25);
     vi.setSystemTime(noticedAt);
@@ -95,9 +95,9 @@ describe('runtime driven by the instant things happened', () => {
   test('a roll applied late with its instant reaches the same state as on time', () => {
     const rollAt = (lateBy: number) => {
       vi.setSystemTime(at(2 * MILLIS_PER_MINUTE + lateBy));
-      clearState();
+      clearState(at(2 * MILLIS_PER_MINUTE + lateBy));
       const { rundown, metadata } = rundownCache.get();
-      roll(rundown, metadata, undefined, at(2 * MILLIS_PER_MINUTE));
+      roll(rundown, metadata, at(2 * MILLIS_PER_MINUTE));
       return getState();
     };
 
