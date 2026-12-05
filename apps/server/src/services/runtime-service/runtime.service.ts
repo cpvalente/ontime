@@ -10,6 +10,7 @@ import {
   RuntimeStore,
   TimerLifeCycle,
   TimerPhase,
+  TimerState,
   isOntimeEvent,
   isPlayableEvent,
 } from 'ontime-types';
@@ -43,6 +44,7 @@ import {
   getEventAtIndex,
   getShouldClockUpdate,
   getShouldOffsetUpdate,
+  getShouldGroupTimerUpdate,
   getShouldTimerUpdate,
   isNewSecond,
 } from './runtime.utils.js';
@@ -67,6 +69,8 @@ class RuntimeService {
 
   /** last known state */
   static previousState: RuntimeState;
+  /** undefined until the first broadcast, so the first one always sends it */
+  static previousGroupTimer: TimerState | null | undefined;
 
   constructor() {
     RuntimeService.previousState = {} as RuntimeState;
@@ -829,6 +833,12 @@ function broadcastResult(_target: any, _propertyKey: string, descriptor: Propert
     if (updateTimer) {
       batch.add('timer', state.timer);
       RuntimeService.previousState.timer = { ...state.timer };
+    }
+
+    const groupTimer = runtimeState.getGroupTimerState(state);
+    if (getShouldGroupTimerUpdate(RuntimeService.previousGroupTimer, groupTimer)) {
+      batch.add('groupTimer', groupTimer);
+      RuntimeService.previousGroupTimer = groupTimer;
     }
 
     /**

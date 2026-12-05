@@ -1,15 +1,26 @@
-import { MessageState, OntimeEvent, Playback, TimerPhase, TimerType } from 'ontime-types';
+import {
+  MessageState,
+  OntimeEvent,
+  Playback,
+  TimerPhase,
+  TimerState,
+  TimerType,
+  runtimeStorePlaceholder,
+} from 'ontime-types';
 import { createEvent, createGroup } from 'ontime-utils';
 
 import {
   getCardData,
   getCurrentAux,
   getEstimatedFontSize,
+  getGroupTimerLeads,
   getSecondaryDisplay,
+  getSecondaryTimerDisplay,
   getTimerSpots,
   getShowMessage,
   getShowModifiers,
   getTotalTime,
+  resolveViewTimers,
   shouldPlayEndSound,
 } from '../timer.utils';
 
@@ -248,5 +259,108 @@ describe('getTimerSpots()', () => {
       isSwapped: false,
       fitMain: false,
     });
+  });
+});
+
+describe('resolveViewTimers()', () => {
+  const eventTime: TimerState = { ...runtimeStorePlaceholder.timer, current: 60_000, elapsed: 0 };
+  const groupTime: TimerState = {
+    ...runtimeStorePlaceholder.timer,
+    current: 600_000,
+    elapsed: 0,
+    phase: TimerPhase.Default,
+    playback: Playback.Play,
+  };
+  const event = { time: eventTime, timerType: TimerType.CountDown, countToEnd: false };
+  const group = { time: groupTime, timerType: TimerType.CountDown };
+  const noMessage = { swap: false, secondarySource: null };
+
+  it('keeps the event timer and the swap as they are without a group timer', () => {
+    expect(resolveViewTimers(event, { time: null, timerType: TimerType.None }, { ...noMessage, swap: true })).toEqual({
+      main: { ...event, isGroup: false },
+      secondary: null,
+      swap: true,
+    });
+  });
+
+  it('leads with the group timer and moves the event timer to the secondary line', () => {
+    const { main, secondary, swap } = resolveViewTimers(event, group, noMessage);
+    expect(main).toMatchObject({ time: groupTime, timerType: TimerType.CountDown, isGroup: true });
+    expect(secondary).toMatchObject({ time: eventTime, timerType: TimerType.CountDown, isGroup: false });
+    expect(swap).toBe(false);
+  });
+
+  it('brings the event timer back to the main spot on swap', () => {
+    const countUpEvent = { ...event, timerType: TimerType.CountUp, countToEnd: true };
+    const { main, secondary, swap } = resolveViewTimers(countUpEvent, group, { ...noMessage, swap: true });
+    expect(main).toEqual({ ...countUpEvent, isGroup: false });
+    expect(secondary).toMatchObject({ time: groupTime, isGroup: true });
+    expect(swap).toBe(false);
+  });
+
+  it('gives the secondary line to the operator source, which swap then acts on', () => {
+    const { main, secondary, swap } = resolveViewTimers(event, group, { swap: true, secondarySource: 'aux1' });
+    expect(main.isGroup).toBe(true);
+    expect(secondary).toBeNull();
+    expect(swap).toBe(true);
+  });
+
+  test.each([TimerType.Clock, TimerType.None])(
+    'shows a %s event as a count down on the secondary line',
+    (timerType) => {
+      const { secondary } = resolveViewTimers({ ...event, timerType }, group, noMessage);
+      expect(secondary?.timerType).toBe(TimerType.CountDown);
+    },
+  );
+
+  it('keeps a count up event counting up on the secondary line', () => {
+    const { secondary } = resolveViewTimers({ ...event, timerType: TimerType.CountUp }, group, noMessage);
+    expect(secondary?.timerType).toBe(TimerType.CountUp);
+  });
+
+  test.each([TimerPhase.Warning, TimerPhase.Danger])(
+    'drops the %s phase the group timer mirrors from the event before it starts',
+    (phase) => {
+      const { main } = resolveViewTimers(event, { ...group, time: { ...groupTime, phase } }, noMessage);
+      expect(getShowModifiers(main.timerType, main.countToEnd, main.time.phase, false, '', false)).toMatchObject({
+        showWarning: false,
+        showDanger: false,
+      });
+    },
+  );
+
+  test.each([TimerType.CountDown, TimerType.CountUp])('flags overtime on a %s group timer', (timerType) => {
+    const overtime = { time: { ...groupTime, phase: TimerPhase.Overtime }, timerType };
+    const { main } = resolveViewTimers(event, overtime, noMessage);
+    expect(main.timerType).toBe(timerType);
+    expect(getShowModifiers(main.timerType, main.countToEnd, main.time.phase, false, '', false).showFinished).toBe(
+      true,
+    );
+  });
+});
+
+describe('getGroupTimerLeads()', () => {
+  it('is false only when there is no group timer or swap brings the event timer back', () => {
+    expect(getGroupTimerLeads(false, { swap: false, secondarySource: null })).toBe(false);
+    expect(getGroupTimerLeads(true, { swap: true, secondarySource: null })).toBe(false);
+    expect(getGroupTimerLeads(true, { swap: false, secondarySource: null })).toBe(true);
+    expect(getGroupTimerLeads(true, { swap: true, secondarySource: 'secondary' })).toBe(true);
+  });
+});
+
+describe('getSecondaryTimerDisplay()', () => {
+  const time: TimerState = { ...runtimeStorePlaceholder.timer, current: 50_000, elapsed: 10_000 };
+
+  it('shows the remaining time when counting down and the elapsed time when counting up', () => {
+    const countDown = { time, timerType: TimerType.CountDown, countToEnd: false, isGroup: false };
+    expect(getSecondaryTimerDisplay(countDown, 'min', false, false, false)).toBe('00:00:50');
+    expect(getSecondaryTimerDisplay({ ...countDown, timerType: TimerType.CountUp }, 'min', false, false, false)).toBe(
+      '00:00:10',
+    );
+  });
+
+  it('shows nothing when the view hides the secondary field', () => {
+    const countDown = { time, timerType: TimerType.CountDown, countToEnd: false, isGroup: false };
+    expect(getSecondaryTimerDisplay(countDown, 'min', false, false, true)).toBeUndefined();
   });
 });

@@ -1,4 +1,17 @@
-import { Day, Duration, Maybe, MaybeNumber, Offset, OntimeEvent, Playback, TimeOfDay, TimerPhase } from 'ontime-types';
+import {
+  Day,
+  Duration,
+  Maybe,
+  MaybeNumber,
+  Offset,
+  OntimeEvent,
+  OntimeGroup,
+  Playback,
+  TimeOfDay,
+  TimerPhase,
+  TimerState,
+  TimerType,
+} from 'ontime-types';
 import {
   MILLIS_PER_HOUR,
   checkIsNow,
@@ -326,4 +339,48 @@ export function findDayOffset(plannedStart: number, clock: number): Day {
   if (distance >= 12 * MILLIS_PER_HOUR) return -1 as Day;
   if (distance < -12 * MILLIS_PER_HOUR) return 1 as Day;
   return 0 as Day;
+}
+
+export type GroupTimerInput = {
+  group: Maybe<Pick<OntimeGroup, 'timerType' | 'targetDuration' | 'duration'>>;
+  /** time since the group started, null before its first event starts */
+  sinceGroupStart: Maybe<Duration>;
+  groupStartedAt: Maybe<TimeOfDay>;
+  /** before the group starts, the group timer is as idle or armed as the event timer */
+  eventTimer: Pick<TimerState, 'playback'>;
+};
+
+/**
+ * The loaded group's timer, when the group sets one
+ * It runs on the wall clock from the group start, so pause and add time move only the event timer
+ */
+export function getGroupTimer(input: GroupTimerInput): Maybe<TimerState> {
+  const { group, sinceGroupStart, groupStartedAt, eventTimer } = input;
+  if (group === null || group.timerType === TimerType.None) {
+    return null;
+  }
+
+  const budget = group.targetDuration ?? group.duration;
+  const hasStarted = sinceGroupStart !== null && groupStartedAt !== null;
+  const current = hasStarted ? budget - sinceGroupStart : budget;
+
+  let phase = TimerPhase.None;
+  if (hasStarted) {
+    phase = current < 0 ? TimerPhase.Overtime : TimerPhase.Default;
+  }
+
+  return {
+    addedTime: 0,
+    current,
+    duration: budget,
+    elapsed: hasStarted ? sinceGroupStart : null,
+    expectedFinish: hasStarted ? (groupStartedAt + budget) % dayInMs : null,
+    phase,
+    playback: hasStarted ? Playback.Play : eventTimer.playback,
+    secondaryTimer: null,
+    startedAt: groupStartedAt,
+    // the group has no warning or danger, only overtime
+    timeWarning: null,
+    timeDanger: null,
+  };
 }

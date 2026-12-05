@@ -54,7 +54,8 @@
 
 // a tiny picture keeps only the playback state, leaving the timer clear
 @container (max-width: 19rem) {
-  .timerType {
+  .timerType,
+  .group {
     display: none;
   }
 }

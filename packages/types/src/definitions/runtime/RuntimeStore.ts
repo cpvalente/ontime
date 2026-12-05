@@ -24,6 +24,7 @@ export const runtimeStorePlaceholder: Readonly<RuntimeStore> = {
     timeWarning: null, // only changes if event or thresholds change
     timeDanger: null, // only changes if event or thresholds change
   },
+  groupTimer: null,
   message: {
     timer: {
       text: '',

@@ -6,11 +6,12 @@ import {
   RundownEntries,
   TimerMessage,
   TimerPhase,
+  TimerState,
   TimerType,
 } from 'ontime-types';
 import { isPlaybackActive } from 'ontime-utils';
 
-import { getFormattedTimer, getPropertyValue } from '../common/viewUtils';
+import { getFormattedTimer, getPropertyValue, getTimerByType } from '../common/viewUtils';
 
 /**
  * Whether a message should be shown
@@ -161,6 +162,78 @@ export function getSecondaryDisplay(
     return message.secondary;
   }
   return;
+}
+
+export interface ViewTimer {
+  time: TimerState;
+  timerType: TimerType;
+  countToEnd: boolean;
+  isGroup: boolean;
+}
+
+/**
+ * The group timer leads unless swap brings the event timer back,
+ * an operator's secondary source keeps the secondary line and leaves swap to act on it
+ */
+export function getGroupTimerLeads(
+  hasGroupTimer: boolean,
+  timerMessage: Pick<TimerMessage, 'swap' | 'secondarySource'>,
+) {
+  return hasGroupTimer && !(timerMessage.swap && timerMessage.secondarySource === null);
+}
+
+/**
+ * Which timer takes the main spot, and which, if any, takes the secondary line
+ * The returned swap is what is left for getTimerSpots once the timers are placed
+ */
+export function resolveViewTimers(
+  event: { time: TimerState; timerType: TimerType; countToEnd: boolean },
+  group: { time: TimerState | null; timerType: TimerType },
+  timerMessage: Pick<TimerMessage, 'swap' | 'secondarySource'>,
+): { main: ViewTimer; secondary: ViewTimer | null; swap: boolean } {
+  const eventTimer: ViewTimer = { ...event, isGroup: false };
+  if (group.time === null) {
+    return { main: eventTimer, secondary: null, swap: timerMessage.swap };
+  }
+
+  const groupTimer: ViewTimer = {
+    // before the group starts its phase mirrors the event, a group only signals overtime
+    time: { ...group.time, phase: group.time.phase === TimerPhase.Overtime ? TimerPhase.Overtime : TimerPhase.Default },
+    timerType: group.timerType === TimerType.CountUp ? TimerType.CountUp : TimerType.CountDown,
+    // a group always has a budget, so overtime shows in either direction
+    countToEnd: true,
+    isGroup: true,
+  };
+
+  if (!getGroupTimerLeads(true, timerMessage)) {
+    return { main: eventTimer, secondary: groupTimer, swap: false };
+  }
+
+  if (timerMessage.secondarySource !== null) {
+    return { main: groupTimer, secondary: null, swap: timerMessage.swap };
+  }
+
+  // a clock or hidden timer would say nothing about the event on the secondary line
+  const eventSecondaryType = event.timerType === TimerType.CountUp ? TimerType.CountUp : TimerType.CountDown;
+  return { main: groupTimer, secondary: { ...eventTimer, timerType: eventSecondaryType }, swap: false };
+}
+
+/**
+ * Formats a timer for the secondary line
+ */
+export function getSecondaryTimerDisplay(
+  timer: ViewTimer,
+  localisedMinutes: string,
+  removeSeconds: boolean,
+  removeLeadingZero: boolean,
+  hideSecondary: boolean,
+): string | undefined {
+  if (hideSecondary) {
+    return;
+  }
+  // secondary timers are never clocks, so the clock value is not needed
+  const value = getTimerByType(false, timer.timerType, 0, timer.time);
+  return getFormattedTimer(value, timer.timerType, localisedMinutes, { removeSeconds, removeLeadingZero });
 }
 
 /** Swap puts the secondary content in the main spot, only while there is any */
