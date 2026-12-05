@@ -39,8 +39,15 @@ const timerTypeLabel = {
 };
 
 export default function TimerPreview() {
-  const { countToEnd, timerType, playback, phase, blackout } = useMessagePreview();
+  const { countToEnd, timerType, playback, phase, blackout, groupTimerType, swap, secondarySource } =
+    useMessagePreview();
   const stateTag = previewStateTag[getPreviewState(playback, phase, blackout)];
+  // one tag for what the main timer counts, so the tags never disagree with the picture
+  const typeTag =
+    // with a secondary source, swap moves that source over the group, not the event
+    groupTimerType !== null && (!swap || secondarySource !== null)
+      ? { icon: timerTypeIcon[groupTimerType], label: 'Group', countToEnd: false }
+      : timerType && { icon: timerTypeIcon[timerType], label: timerTypeLabel[timerType], countToEnd };
 
   return (
     <div className={style.preview}>
@@ -51,12 +58,12 @@ export default function TimerPreview() {
           <Tag variant={stateTag.variant} className={cx([style.tag, style.state])}>
             {stateTag.label}
           </Tag>
-          {timerType && (
+          {typeTag && (
             // a written label rather than a tooltip, which touch screens cannot show
             <Tag className={cx([style.tag, style.timerType])}>
-              {timerTypeIcon[timerType]}
-              <span className={style.label}>{timerTypeLabel[timerType]}</span>
-              {countToEnd && (
+              {typeTag.icon}
+              <span className={style.label}>{typeTag.label}</span>
+              {typeTag.countToEnd && (
                 <span className={style.countToEnd}>
                   <LuArrowDownToLine />
                   <span className={style.label}>to end</span>

@@ -24,6 +24,7 @@ import {
   getEstimatedFontSize,
   getIsPlaying,
   getSecondaryDisplay,
+  getSecondaryTimerDisplay,
   getShowClock,
   getShowMessage,
   getShowModifiers,
@@ -32,9 +33,10 @@ import {
   getTotalTime,
 } from './timer.utils';
 import { TimerData, useTimerData } from './useTimerData';
+import { useTimerSound } from './useTimerSound';
+import { useViewTimers } from './useViewTimers';
 
 import './Timer.scss';
-import { useTimerSound } from './useTimerSound';
 
 export default function TimerLoader() {
   const { data, status } = useTimerData();
@@ -53,7 +55,7 @@ export default function TimerLoader() {
 }
 
 function Timer({ customFields, projectData, isMirrored, settings, entries }: TimerData) {
-  const { eventNext, eventNow, message, time, timerTypeNow, countToEndNow, auxTimer } = useTimerSocket();
+  const { eventNext, eventNow, message, time, auxTimer } = useTimerSocket();
   const clock = useAutoTickingClock();
   const {
     hideClock,
@@ -80,20 +82,24 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
   const { getLocalizedString } = useTranslation();
   const localisedMinutes = getLocalizedString('common.minutes');
 
+  // the end of the event stays the cue, whichever timer leads
   const showSoundPrompt = useTimerSound(time.phase, endSound);
 
+  const viewTimers = useViewTimers();
+  const mainTimer = viewTimers.main;
+
   // gather modifiers
-  const viewTimerType = timerType ?? timerTypeNow;
+  const viewTimerType = timerType ?? mainTimer.timerType;
   const showOverlay = getShowMessage(message.timer);
   const { showEndMessage, showFinished, showWarning, showDanger } = getShowModifiers(
     viewTimerType,
-    countToEndNow,
-    time.phase,
+    mainTimer.countToEnd,
+    mainTimer.time.phase,
     freezeOvertime,
     freezeMessage,
     hidePhase,
   );
-  const isPlaying = getIsPlaying(time.playback);
+  const isPlaying = getIsPlaying(mainTimer.time.playback);
   const showClock = !hideClock && getShowClock(viewTimerType);
   const showProgressBar = !hideProgress && getShowProgressBar(viewTimerType);
 
@@ -109,8 +115,8 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
   );
 
   // gather timer data
-  const totalTime = getTotalTime(time.duration, time.addedTime);
-  const stageTimer = getTimerByType(freezeOvertime, timerTypeNow, clock, time, timerType);
+  const totalTime = getTotalTime(mainTimer.time.duration, mainTimer.time.addedTime);
+  const stageTimer = getTimerByType(freezeOvertime, mainTimer.timerType, clock, mainTimer.time, timerType);
   const display = getFormattedTimer(stageTimer, viewTimerType, localisedMinutes, {
     removeSeconds: hideTimerSeconds,
     removeLeadingZero: removeLeadingZeros,
@@ -119,19 +125,20 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
 
   const currentAux = getCurrentAux(message, auxTimer);
 
-  const secondaryContent = getSecondaryDisplay(
-    message,
-    currentAux,
-    localisedMinutes,
-    hideTimerSeconds,
-    removeLeadingZeros,
-    hideSecondary,
-  );
+  const secondaryContent = viewTimers.secondary
+    ? getSecondaryTimerDisplay(
+        viewTimers.secondary,
+        localisedMinutes,
+        hideTimerSeconds,
+        removeLeadingZeros,
+        hideSecondary,
+      )
+    : getSecondaryDisplay(message, currentAux, localisedMinutes, hideTimerSeconds, removeLeadingZeros, hideSecondary);
 
   const spots = getTimerSpots(
     display,
     secondaryContent,
-    message.timer.swap && !showEndMessage,
+    viewTimers.swap && !showEndMessage,
     message.timer.secondarySource === 'secondary',
   );
 
@@ -197,7 +204,7 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
             ])}
             style={{ fontSize: `${timerFontSize}vw` }}
             data-type={spots.isSwapped ? undefined : viewTimerType}
-            data-phase={!spots.isSwapped && (showWarning || showDanger) ? time.phase : undefined}
+            data-phase={!spots.isSwapped && (showWarning || showDanger) ? mainTimer.time.phase : undefined}
           >
             {spots.main}
           </div>
@@ -214,11 +221,11 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
       {showProgressBar && (
         <MultiPartProgressBar
           className={cx(['progress-container', !isPlaying && 'progress-container--paused'])}
-          now={time.current}
+          now={mainTimer.time.current}
           complete={totalTime}
-          eventId={eventNow?.id}
-          warning={time.timeWarning}
-          danger={time.timeDanger}
+          eventId={mainTimer.id ?? undefined}
+          warning={mainTimer.time.timeWarning}
+          danger={mainTimer.time.timeDanger}
           hideOvertime={!showFinished}
         />
       )}

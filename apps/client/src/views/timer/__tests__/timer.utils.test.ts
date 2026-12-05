@@ -1,4 +1,13 @@
-import { MessageState, OntimeEvent, Playback, TimerPhase, TimerType } from 'ontime-types';
+import {
+  GroupTimer,
+  MessageState,
+  OntimeEvent,
+  Playback,
+  TimerPhase,
+  TimerState,
+  TimerType,
+  runtimeStorePlaceholder,
+} from 'ontime-types';
 import { createEvent, createGroup } from 'ontime-utils';
 
 import {
@@ -6,10 +15,12 @@ import {
   getCurrentAux,
   getEstimatedFontSize,
   getSecondaryDisplay,
+  getSecondaryTimerDisplay,
   getTimerSpots,
   getShowMessage,
   getShowModifiers,
   getTotalTime,
+  resolveViewTimers,
   shouldPlayEndSound,
 } from '../timer.utils';
 
@@ -248,5 +259,88 @@ describe('getTimerSpots()', () => {
       isSwapped: false,
       fitMain: false,
     });
+  });
+});
+
+describe('resolveViewTimers()', () => {
+  const eventTime: TimerState = {
+    ...runtimeStorePlaceholder.timer,
+    current: 60_000,
+    elapsed: 0,
+    playback: Playback.Pause,
+  };
+  const groupTimer: GroupTimer = {
+    current: 600_000,
+    duration: 900_000,
+    elapsed: 300_000,
+  };
+  const event = { time: eventTime, timerType: TimerType.CountDown, countToEnd: false, id: 'event' };
+  const group = { timer: groupTimer, timerType: TimerType.CountDown, id: 'group' };
+  const noMessage = { swap: false, secondarySource: null };
+
+  it('keeps the event timer and the swap as they are without a group timer', () => {
+    const noGroup = { timer: null, timerType: TimerType.None, id: null };
+    expect(resolveViewTimers(event, noGroup, { ...noMessage, swap: true })).toEqual({
+      main: event,
+      secondary: null,
+      swap: true,
+    });
+  });
+
+  it('leads with the group timer, running while the event is paused, and moves the event timer to the secondary line', () => {
+    const { main, secondary, swap } = resolveViewTimers(event, group, noMessage);
+    expect(main).toMatchObject({
+      id: 'group',
+      timerType: TimerType.CountDown,
+      time: { current: 600_000, phase: TimerPhase.Default, playback: Playback.Play },
+    });
+    expect(secondary).toEqual(event);
+    expect(swap).toBe(false);
+  });
+
+  it('is as armed as the event until the group starts', () => {
+    const { main } = resolveViewTimers(event, { ...group, timer: { ...groupTimer, elapsed: null } }, noMessage);
+    expect(main.time.playback).toBe(Playback.Pause);
+  });
+
+  it('brings the event timer back to the main spot on swap', () => {
+    const countUpEvent = { ...event, timerType: TimerType.CountUp, countToEnd: true };
+    const { main, secondary, swap } = resolveViewTimers(countUpEvent, group, { ...noMessage, swap: true });
+    expect(main).toEqual(countUpEvent);
+    expect(secondary?.id).toBe('group');
+    expect(swap).toBe(false);
+  });
+
+  it('gives the secondary line to the operator source, which swap then acts on', () => {
+    const { main, secondary, swap } = resolveViewTimers(event, group, { swap: true, secondarySource: 'aux1' });
+    expect(main.id).toBe('group');
+    expect(secondary).toBeNull();
+    expect(swap).toBe(true);
+  });
+
+  test.each([TimerType.Clock, TimerType.None])('keeps a %s event off the secondary line', (timerType) => {
+    const { main, secondary } = resolveViewTimers({ ...event, timerType }, group, noMessage);
+    expect(main.id).toBe('group');
+    expect(secondary).toBeNull();
+  });
+
+  test.each([TimerType.CountDown, TimerType.CountUp])('flags overtime on a %s group timer', (timerType) => {
+    const overtime = { ...group, timer: { ...groupTimer, current: -1_000 }, timerType };
+    const { main } = resolveViewTimers(event, overtime, noMessage);
+    expect(main.timerType).toBe(timerType);
+    expect(getShowModifiers(main.timerType, main.countToEnd, main.time.phase, false, '', false).showFinished).toBe(
+      true,
+    );
+  });
+});
+
+describe('getSecondaryTimerDisplay()', () => {
+  it('shows the remaining time when counting down and the elapsed time when counting up', () => {
+    const time: TimerState = { ...runtimeStorePlaceholder.timer, current: 50_000, elapsed: 10_000 };
+    const countDown = { time, timerType: TimerType.CountDown, countToEnd: false, id: null };
+    expect(getSecondaryTimerDisplay(countDown, 'min', false, false, false)).toBe('00:00:50');
+    expect(getSecondaryTimerDisplay({ ...countDown, timerType: TimerType.CountUp }, 'min', false, false, false)).toBe(
+      '00:00:10',
+    );
   });
 });
