@@ -1,6 +1,7 @@
 import {
   Day,
   Duration,
+  GroupTimer,
   Instant,
   Maybe,
   MaybeNumber,
@@ -48,6 +49,7 @@ import {
   getElapsed,
   getExpectedFinish,
   getExpectedTimes,
+  getGroupTimer,
   getRuntimeOffset,
   getTimeToBoundary,
   getTimerPhase,
@@ -215,6 +217,8 @@ function clearStartAnchor(state = runtimeState) {
   state.rundown.currentDay = null;
   state._startDayOffset = null;
   state._offsetBaseline = null;
+  // a new run can land in the group it left, which must count again from its own start
+  setGroupStartedAt(state, null);
 }
 
 /**
@@ -626,6 +630,16 @@ export function addTime(amount: number, at: Instant) {
 }
 
 /**
+ * Derived on read rather than kept in state: it depends only on the group, its start and the clock
+ */
+export function getGroupTimerState(state: Readonly<RuntimeState> = runtimeState): Maybe<GroupTimer> {
+  return getGroupTimer({
+    group: state.groupNow,
+    sinceGroupStart: state._groupStartedAt === null ? null : timeCore.wallTimeSince(state._now, state._groupStartedAt),
+  });
+}
+
+/**
  * Time until the next playback boundary, see getTimeToBoundary()
  * Reads the state directly since this is checked on every tick
  */
@@ -800,7 +814,7 @@ export function roll(rundown: Rundown, metadata: RundownMetadata, at: Instant, o
       runtimeState.timer.secondaryTimer = null;
 
       if (runtimeState.groupNow !== null && runtimeState._groupStartedAt === null) {
-        setGroupStartedAt(runtimeState, plannedStart);
+        setGroupStartedAt(runtimeState, getPlannedGroupStart(runtimeState.groupNow, plannedStart, at));
       }
 
       // the event starts on plan, so a reset has nothing left to measure from
@@ -903,11 +917,19 @@ export function roll(rundown: Rundown, metadata: RundownMetadata, at: Instant, o
 
   // update runtime
   if (runtimeState.groupNow !== null && runtimeState._groupStartedAt === null) {
-    setGroupStartedAt(runtimeState, plannedStart);
+    setGroupStartedAt(runtimeState, getPlannedGroupStart(runtimeState.groupNow, plannedStart, at));
   }
   backdateShowStart(plannedStart);
 
   return { eventId: runtimeState.eventNow.id, didLoad: runtimeState.eventNow.id !== previousEventId, didStart: true };
+}
+
+/**
+ * Roll backdates to the plan, so rolling into the middle of a group starts the group where it was planned
+ */
+function getPlannedGroupStart(group: OntimeGroup, eventPlannedStart: Instant, at: Instant): Instant {
+  if (group.timeStart === null) return eventPlannedStart;
+  return timeCore.lastInstantAt(group.timeStart as TimeOfDay, at);
 }
 
 /**
@@ -919,7 +941,9 @@ export function rollNext(rundown: Rundown, metadata: RundownMetadata, at: Instan
   const offset = { ...runtimeState.offset };
   const next = findNextRollEvent(rundown, metadata, runtimeState.eventNow?.id);
   // looping back to an earlier event starts a new run, measured from its own start
-  if (next === null || next.dayOffset < (runtimeState.eventNow?.dayOffset ?? 0)) {
+  const { playableEventOrder } = metadata;
+  const fromIndex = runtimeState.eventNow ? playableEventOrder.indexOf(runtimeState.eventNow.id) : -1;
+  if (next === null || playableEventOrder.indexOf(next.id) <= fromIndex) {
     clearStartAnchor();
   }
   if (next && load(next, rundown, metadata, at)) {
