@@ -7,6 +7,7 @@ import {
   findPreviousPlayableId,
   getEventAtIndex,
   getShouldClockUpdate,
+  getShouldGroupTimerUpdate,
   getShouldOffsetUpdate,
   getShouldTimerUpdate,
   isNewSecond,
@@ -221,5 +222,16 @@ describe('getEventAtIndex()', () => {
   it('returns undefined when the index is out of range', () => {
     expect(getEventAtIndex(rundown, ['1', '2'], 5)).toBeUndefined();
     expect(getEventAtIndex(rundown, [], 0)).toBeUndefined();
+  });
+});
+
+describe('getShouldGroupTimerUpdate()', () => {
+  const timer = { current: 10_000 } as TimerState;
+
+  it('sends the group timer when it appears or goes, but not an absence it already sent', () => {
+    expect(getShouldGroupTimerUpdate(undefined, null)).toBe(true);
+    expect(getShouldGroupTimerUpdate(null, timer)).toBe(true);
+    expect(getShouldGroupTimerUpdate(timer, null)).toBe(true);
+    expect(getShouldGroupTimerUpdate(null, null)).toBe(false);
   });
 });

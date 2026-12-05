@@ -42,6 +42,7 @@ vi.mock('../../../stores/runtimeState.js', async (importOriginal) => ({
   // the saved restore point is built by the real helper
   snapshotPlayback: (await importOriginal<typeof import('../../../stores/runtimeState.js')>()).snapshotPlayback,
   getState: () => stateRef.current,
+  getGroupTimerState: vi.fn(() => null),
   clearOffsetReset: vi.fn(() => false),
   stop: vi.fn(() => true),
   updateAll: vi.fn(),

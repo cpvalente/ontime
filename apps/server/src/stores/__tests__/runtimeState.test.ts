@@ -9,6 +9,7 @@ import {
   type Rundown,
   SupportedEntry,
   TimerPhase,
+  TimerType,
 } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, defaultPhaseThresholds } from 'ontime-utils';
 
@@ -28,6 +29,7 @@ import {
   addTime,
   clearOffsetReset,
   clearState,
+  getGroupTimerState,
   getState,
   load,
   loadGroupFlagAndEnd,
@@ -520,6 +522,52 @@ describe('mutation on runtimeState', () => {
       expect(state._timer.pausedDuration).toBe(12 * MILLIS_PER_MINUTE);
       expect(state.timer.current).toBe(42 * MILLIS_PER_MINUTE);
       expect(state.timer.elapsed).toBe(18 * MILLIS_PER_MINUTE);
+    });
+
+    test('a group timer counts the group from its start on the wall clock, whatever the event timer does', async () => {
+      clearState(timeCore.now());
+      const group = makeOntimeGroup({ id: 'group', entries: ['first', 'second'], timerType: TimerType.CountDown });
+      const first = {
+        ...mockEvent,
+        id: 'first',
+        timeStart: 10 * MILLIS_PER_HOUR,
+        timeEnd: 10.5 * MILLIS_PER_HOUR,
+        duration: 0.5 * MILLIS_PER_HOUR,
+        parent: group.id,
+      };
+      const second = {
+        ...first,
+        id: 'second',
+        timeStart: 10.5 * MILLIS_PER_HOUR,
+        timeEnd: 11 * MILLIS_PER_HOUR,
+      };
+      await initTestRundown(makeRundown({ entries: { [group.id]: group, first, second }, order: [group.id] }));
+      const { metadata, rundown } = rundownCache.get();
+
+      vi.setSystemTime('jan 1 10:00');
+      load(first, rundown, metadata, timeCore.now());
+      // armed, the group budget is the planned span of its events
+      expect(getGroupTimerState()).toMatchObject({ current: MILLIS_PER_HOUR, elapsed: null });
+
+      start(timeCore.now());
+      vi.setSystemTime('jan 1 10:10');
+      pause(timeCore.now());
+      addTime(5 * MILLIS_PER_MINUTE, timeCore.now());
+      vi.setSystemTime('jan 1 10:15');
+      update(timeCore.now());
+      expect(getState().timer.current).toBe(25 * MILLIS_PER_MINUTE);
+      expect(getGroupTimerState()).toMatchObject({
+        current: 45 * MILLIS_PER_MINUTE,
+        elapsed: 15 * MILLIS_PER_MINUTE,
+        playback: Playback.Play,
+      });
+
+      // the next event in the same group keeps the group start
+      load(second, rundown, metadata, timeCore.now());
+      start(timeCore.now());
+      vi.setSystemTime('jan 1 11:05');
+      update(timeCore.now());
+      expect(getGroupTimerState()).toMatchObject({ current: -5 * MILLIS_PER_MINUTE, phase: TimerPhase.Overtime });
     });
 
     test('resume keeps the group start and the start day it was saved with', async () => {

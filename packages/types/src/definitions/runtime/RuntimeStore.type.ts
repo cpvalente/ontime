@@ -10,6 +10,8 @@ export type RuntimeStore = {
   // timer data
   clock: number;
   timer: TimerState;
+  /** the loaded group's timer when the group sets one, it takes the main timer in views */
+  groupTimer: TimerState | null;
 
   // messages service
   message: MessageState;
