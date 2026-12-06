@@ -1,7 +1,6 @@
 import {
   type EntryId,
   OntimeView,
-  type TeleprompterAnchor,
   type TeleprompterScript,
   type TeleprompterState,
   type TeleprompterSync,
@@ -22,6 +21,7 @@ import { sendSocket } from '../../common/utils/socket';
 import { cx } from '../../common/utils/styleUtils';
 import { getScriptSourceLabel } from '../../common/utils/teleprompterScriptSource';
 import Loader from '../common/loader/Loader';
+import { localNow, serverNow } from './clockSrc';
 import ControlOverlay, { type LoadedEvent } from './control-overlay/ControlOverlay';
 import HelpOverlay from './help-overlay/HelpOverlay';
 import TransportShortcuts from './help-overlay/TransportShortcuts';
@@ -36,7 +36,7 @@ import {
 import { composeFlip, filterToLoadedEvent, toTeleprompterPayload } from './teleprompter.utils';
 import TeleprompterScreen from './TeleprompterScreen';
 import { useLocalTransport } from './useLocalTransport';
-import { isDialogOpen, isTypingTarget, useTeleprompterInput } from './useTeleprompterInput';
+import { isDialogOpen, isTypingTarget, usePreventPinchZoom, useTeleprompterInput } from './useTeleprompterInput';
 
 import './Teleprompter.scss';
 
@@ -57,6 +57,7 @@ export default function Teleprompter() {
 
   useWindowTitle('Teleprompter');
   useViewKeys(toggleHelp);
+  usePreventPinchZoom();
 
   const { role } = options;
   const flip = composeFlip(options.flipH, options.flipV, isMirrored);
@@ -140,6 +141,7 @@ function SharedTeleprompter({ options, emptyText, onToggleHelp }: TeleprompterVi
       status={status}
       state={state}
       sync={sync}
+      clock={serverNow}
       isBehind={script?.revision !== sync.revision}
       options={options}
       emptyText={emptyText}
@@ -158,7 +160,7 @@ function LocalTeleprompter({
 }: TeleprompterViewProps & { source: string | undefined }) {
   const { data: script, status } = useTeleprompterScript(source);
   const loadedEventId = useSelectedEventId();
-  const { sync, isBehind, state, layout, handleCommand, moveToAnchor } = useLocalTransport({
+  const { sync, isBehind, state, layout, handleCommand } = useLocalTransport({
     events: script?.events ?? noEvents,
     initialMode: options.mode,
     initialSpeed: options.speed,
@@ -172,11 +174,11 @@ function LocalTeleprompter({
       status={status}
       state={state}
       sync={sync}
+      clock={localNow}
       isBehind={isBehind}
       options={options}
       emptyText={emptyText}
       onCommand={handleCommand}
-      onUserScroll={moveToAnchor}
       onToggleHelp={onToggleHelp}
     />
   );
@@ -195,12 +197,12 @@ interface ScriptContentProps {
   status: 'pending' | 'error' | 'success';
   state: TeleprompterState;
   sync: TeleprompterSync;
+  clock: () => number;
   isBehind: boolean;
   options: TeleprompterOptions;
   emptyText: string;
   onCommand?: (command: TeleprompterViewCommand) => void;
   isController?: boolean;
-  onUserScroll?: (anchor: TeleprompterAnchor) => void;
   onToggleHelp: () => void;
 }
 
@@ -210,12 +212,12 @@ function ScriptContent({
   status,
   state,
   sync,
+  clock,
   isBehind,
   options,
   emptyText,
   onCommand,
   isController = false,
-  onUserScroll,
   onToggleHelp,
 }: ScriptContentProps) {
   const loadedEventId: EntryId | null = useSelectedEventId();
@@ -261,6 +263,7 @@ function ScriptContent({
       events={shown.events}
       charsPerLine={script.charsPerLine}
       sync={sync}
+      clock={clock}
       scriptLayout={scriptLayout}
       isBehind={isBehind}
       ended={state.ended}
@@ -268,7 +271,6 @@ function ScriptContent({
       loadedEventId={loadedEventId}
       fallbackRow={options.onlyLoaded ? shown.events[0]?.lines.findIndex((line) => line.kind === 'text') : undefined}
       onCommand={onCommand}
-      onUserScroll={onUserScroll}
     >
       {controls}
     </TeleprompterScreen>
@@ -280,7 +282,7 @@ function WaitingScript({
   onCommand,
   children,
 }: PropsWithChildren<{ text: string; onCommand: ScriptContentProps['onCommand'] }>) {
-  useTeleprompterInput({ screen: null, onCommand, rowHeight: 0, wheel: false });
+  useTeleprompterInput({ screen: null, onCommand, rowHeight: 0 });
 
   return (
     <>

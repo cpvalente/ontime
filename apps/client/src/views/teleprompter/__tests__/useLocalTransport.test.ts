@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLocalTransport } from '../useLocalTransport';
 
 let now = 0;
-vi.mock('../serverClock', () => ({ serverNow: () => now }));
 
 /** An event with a heading, some lines of text 10 characters apart, and a blank line */
 function makeEvent(id: string, textLines: number): TeleprompterScriptEvent {
@@ -42,12 +41,16 @@ describe('useLocalTransport()', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.useFakeTimers();
     now = 0;
+    // the view times its transport on the browser's clock, which starts at midnight here
+    vi.spyOn(performance, 'timeOrigin', 'get').mockReturnValue(0);
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
     root = createRoot(document.createElement('div'));
   });
 
   afterEach(async () => {
     await act(async () => root.unmount());
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -115,5 +118,19 @@ describe('useLocalTransport()', () => {
     await act(async () => transport.handleCommand({ type: 'goto', target: 'loaded' }));
     expect(transport.transport.anchor).toEqual({ eventId: 'b', charOffset: 0, lines: 0 });
     expect(transport.state.event).toMatchObject({ id: 'b', cue: 'B' });
+  });
+
+  it('moves the reader by the lines the user scrolls, while paused and while playing', async () => {
+    await render([makeEvent('a', 6), makeEvent('b', 6)], 'script');
+    const start = readingRow();
+    await act(async () => transport.handleCommand({ type: 'scroll', lines: 3 }));
+    expect(readingRow()).toBe(start + 3);
+
+    await act(async () => transport.handleCommand({ type: 'play' }));
+    // 30 lines per minute
+    now = 2000;
+    expect(readingRow()).toBe(start + 4);
+    await act(async () => transport.handleCommand({ type: 'scroll', lines: -2 }));
+    expect(readingRow()).toBe(start + 2);
   });
 });

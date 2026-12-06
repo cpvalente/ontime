@@ -1,5 +1,5 @@
-import type { ApiAction, EntryId, TeleprompterScriptEvent } from 'ontime-types';
-import { eventAtRow, type TeleprompterLayout } from 'ontime-utils';
+import type { ApiAction, EntryId, TeleprompterScriptEvent, TeleprompterSync } from 'ontime-types';
+import { eventAtRow, syncPositionAt, type TeleprompterLayout } from 'ontime-utils';
 
 import type { TeleprompterViewCommand } from './teleprompter.keymap';
 
@@ -32,65 +32,24 @@ export function rowInShown(
   return row - event.firstRow + shown.firstRow;
 }
 
-/** Longest frame to animate over, so a tab returning from the background does not lurch */
-const maxFrameSeconds = 0.1;
-/** Closer than this, the screen follows the position exactly, as it does during playback */
-const jumpRows = 0.5;
-const catchUpRate = 8;
-
-export function frameDeltaSeconds(deltaMs: number): number {
-  if (!Number.isFinite(deltaMs) || deltaMs < 0) return 0;
-  return Math.min(deltaMs / 1000, maxFrameSeconds);
+export interface TeleprompterPosition {
+  sync: TeleprompterSync;
+  /** now, on the clock the sync is timed against: the server's for the shared playback, the browser's for a view on its own */
+  clock: () => number;
+  scriptLayout: TeleprompterLayout;
+  /** the sync refers to a script the screen has not received yet, so the screen holds its place */
+  isBehind: boolean;
+  /** the rows shown, which are fewer than the script's when the screen shows only the loaded event */
+  layout: TeleprompterLayout;
+  /** where to rest while the position is outside the rows shown */
+  fallbackRow?: number;
 }
 
-/**
- * Animates the screen towards the reading position after a jump, at the same pace at any framerate
- * Playback moves less than a row per frame, which the screen follows exactly
- */
-export function easeTowards(shown: number, target: number, deltaSeconds: number): number {
-  if (Math.abs(target - shown) < jumpRows) return target;
-  return target + (shown - target) * Math.exp(-catchUpRate * deltaSeconds);
-}
-
-const scrollInterval = 50;
-
-/**
- * Groups scrolling into one command per interval, so a fast spin does not flood the server
- * The first move is sent straight away, so a single step does not wait
- */
-export function createScrollBatcher(send: (lines: number) => void, interval = scrollInterval) {
-  let pending = 0;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-
-  const flush = () => {
-    timer = null;
-    if (pending === 0) return;
-    const lines = pending;
-    pending = 0;
-    send(lines);
-    timer = setTimeout(flush, interval);
-  };
-
-  return {
-    add(lines: number) {
-      if (timer) {
-        pending += lines;
-        return;
-      }
-      send(lines);
-      timer = setTimeout(flush, interval);
-    },
-    /** sends what is waiting now, rather than at the end of the interval */
-    flush() {
-      if (timer) clearTimeout(timer);
-      flush();
-    },
-    dispose() {
-      if (timer) clearTimeout(timer);
-      timer = null;
-      pending = 0;
-    },
-  };
+/** The row of the shown rows to put at the reading line, which stays where it is when there is none */
+export function positionInShown(position: TeleprompterPosition, shown: number): number {
+  const { sync, clock, scriptLayout, isBehind, layout, fallbackRow } = position;
+  if (isBehind) return shown;
+  return rowInShown(syncPositionAt(sync, clock()), scriptLayout, layout) ?? fallbackRow ?? shown;
 }
 
 const wheelDeltaLine = 1;
@@ -124,4 +83,25 @@ export function toTeleprompterPayload(command: TeleprompterViewCommand): Telepro
     default:
       return command.type;
   }
+}
+
+/**
+ * Moves the rows back to where they were before the content moved, for the transition in the styles to ease them to rest
+ * A command while the rows are still easing continues from where they are
+ */
+export function generateCssTransition(rows: HTMLElement, movedPx: number) {
+  const from = movedPx + currentOffset(rows);
+  // the offset itself is placed at once, a transition here would ease it in and leave nothing to ease out
+  rows.style.transition = 'none';
+  rows.style.transform = `translate3d(0, ${from}px, 0)`;
+  // commits the offset, so removing it transitions rather than replace it
+  rows.getBoundingClientRect();
+  rows.style.transition = '';
+  rows.style.transform = '';
+}
+
+function currentOffset(element: HTMLElement): number {
+  const transform = getComputedStyle(element).transform;
+  if (!transform || transform === 'none') return 0;
+  return new DOMMatrixReadOnly(transform).m42;
 }

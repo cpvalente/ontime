@@ -4,6 +4,8 @@
   --tp-flip-x: 1;
   --tp-flip-y: 1;
 
+  /* a pinch never zooms the page on a touch screen, panels can still be scrolled */
+  touch-action: pan-x pan-y;
   position: relative;
   height: 100vh;
   height: 100dvh;
@@ -33,34 +35,26 @@
 .teleprompter__scroller {
   height: 100%;
   /* the frame loop is the only writer of the position, which it moves the rows to */
-  overflow: hidden;
-  overflow-anchor: none;
-  scroll-behavior: auto;
+  /* clip rather than hidden, so find in page or a focus cannot scroll the rows away from it */
+  overflow: clip;
+}
 
-  &:not(.teleprompter__scroller--by-hand) .teleprompter__content {
-    /* glides through a late server clock or a busy frame, rather than step, at the cost of trailing the position a little */
-    transition: transform 0.25s linear;
-    will-change: transform;
+/* a command moves the content at once and offsets the rows back, which this eases away */
+.teleprompter__rows {
+  transition: transform 0.1s linear;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 }
 
 .teleprompter__scroller--draggable {
-  /* a controller sends a finger dragging the script as scroll commands, rather than let the browser pan the page */
+  /* a finger dragging the script is sent as scroll commands, rather than let the browser pan the page */
   touch-action: none;
 }
 
-.teleprompter__scroller--by-hand {
-  /* a local view scrolls by hand, which the frame loop picks up as a move of its position */
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
 .teleprompter__content {
+  will-change: transform;
   width: var(--tp-text-width);
   margin-inline: auto;
   font-size: var(--tp-font-size);

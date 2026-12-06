@@ -69,7 +69,8 @@ Roll behaviour is specified in [the roll spec](../../apps/spec/roll.md): read it
 - One shared script, shaped only by the project's teleprompter settings, serves controllers, following screens and integrations. Only a local view may read another field. View options change how the script looks, never its lines.
 - Skipped events and events without script are not in the script. Every way of naming an event (index, cue, id, loaded) resolves in it.
 - Only commands change the transport's mode and speed. Views never assert the shared transport's state when they load or connect, and following views send no commands.
-- The reading position is a place in the text, carried through edits; nothing stores an event index or row. Screens derive rows from a sync and the server clock, never by measuring the page, and hold their place until they have the script the sync names. So a row must sit at its row times the current row height, including in events the browser skips out of view.
+- The reading position is a place in the text, carried through edits; nothing stores an event index or row. Screens derive rows from a sync and the clock it is timed against (the server's for shared playback, the browser's for a local view), never by measuring the page, and hold their place until they have the script the sync names. So a row must sit at its row times the current row height, including in events the browser skips out of view.
+- Screens never scroll natively: the frame loop is the only writer of the rows' position, which it moves with a transform. A wheel or a finger becomes scroll commands, and the rows stay under the user until they let go.
 - The script source is a custom field reference, renamed or reset with the field like any other usage.
 - Shared playback never carries into another project.
 - The teleprompter state holds no countdown and is published only when it changes; time moves it only when playback stops at an end or the reader reaches another event.
