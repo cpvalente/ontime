@@ -4,6 +4,8 @@
   --tp-flip-x: 1;
   --tp-flip-y: 1;
 
+  /* a pinch never zooms the page on a touch screen, panels can still be scrolled */
+  touch-action: pan-x pan-y;
   position: relative;
   height: 100vh;
   height: 100dvh;

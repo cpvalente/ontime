@@ -3,7 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useTeleprompterInput } from '../useTeleprompterInput';
+import { usePreventPinchZoom, useTeleprompterInput } from '../useTeleprompterInput';
 
 describe('useTeleprompterInput()', () => {
   let root: Root;
@@ -19,6 +19,7 @@ describe('useTeleprompterInput()', () => {
 
   function Host() {
     useTeleprompterInput({ screen, onCommand, control, rowHeight: 10 });
+    usePreventPinchZoom();
     return null;
   }
 
@@ -67,13 +68,25 @@ describe('useTeleprompterInput()', () => {
     ]);
   });
 
-  it('leaves a pinch on a trackpad to zoom the page', () => {
-    const pinch = new WheelEvent('wheel', { deltaY: 1, deltaMode: 1 });
+  it('stops a pinch on a trackpad from zooming the page or scrolling the script', () => {
+    const pinch = new WheelEvent('wheel', { deltaY: 1, deltaMode: 1, bubbles: true, cancelable: true });
     // happy-dom leaves out the modifier keys of a wheel event
     Object.defineProperty(pinch, 'ctrlKey', { value: true });
+    view.ownerDocument.body.append(view);
     screen.dispatchEvent(pinch);
+    view.remove();
+    expect(pinch.defaultPrevented).toBe(true);
     expect(control.by).not.toHaveBeenCalled();
     expect(onCommand).not.toHaveBeenCalled();
+  });
+
+  it('leaves the wheel to scroll the script', () => {
+    const turn = new WheelEvent('wheel', { deltaY: 1, deltaMode: 1, bubbles: true, cancelable: true });
+    view.ownerDocument.body.append(view);
+    screen.dispatchEvent(turn);
+    view.remove();
+    expect(turn.defaultPrevented).toBe(false);
+    expect(onCommand).toHaveBeenCalledWith({ type: 'scroll', lines: 1 });
   });
 
   it('gives the user control of the rows while a finger drags them, and lets go when it lifts', () => {
