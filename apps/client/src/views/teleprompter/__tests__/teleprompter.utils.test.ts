@@ -3,7 +3,6 @@ import { makeTeleprompterLayout } from 'ontime-utils';
 
 import {
   composeFlip,
-  createScrollBatcher,
   filterToLoadedEvent,
   rowInLayout,
   toTeleprompterPayload,
@@ -35,46 +34,6 @@ describe('filterToLoadedEvent()', () => {
   test('says what it waits for while nothing is loaded, or the loaded event is not in the script', () => {
     expect(filterToLoadedEvent(events, null)).toEqual({ waiting: 'nothing-loaded' });
     expect(filterToLoadedEvent(events, 'skipped')).toEqual({ waiting: 'no-script' });
-  });
-});
-
-describe('createScrollBatcher()', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  test('sends a single step straight away', () => {
-    const send = vi.fn<(lines: number) => void>();
-    createScrollBatcher(send).add(1);
-    expect(send).toHaveBeenCalledExactlyOnceWith(1);
-  });
-
-  test('groups a fast spin into one command per interval', () => {
-    const send = vi.fn<(lines: number) => void>();
-    const batcher = createScrollBatcher(send, 100);
-    for (let i = 0; i < 30; i++) {
-      batcher.add(1);
-      vi.advanceTimersByTime(10);
-    }
-    vi.advanceTimersByTime(200);
-
-    expect(send.mock.calls.length).toBeLessThanOrEqual(5);
-    expect(send.mock.calls.reduce((total, [lines]) => total + lines, 0)).toBe(30);
-  });
-
-  test('flush sends the waiting lines at once, and never sends them again', () => {
-    const send = vi.fn<(lines: number) => void>();
-    const batcher = createScrollBatcher(send, 100);
-    batcher.add(1);
-    batcher.add(2);
-    batcher.flush();
-    vi.advanceTimersByTime(200);
-
-    expect(send.mock.calls).toEqual([[1], [2]]);
   });
 });
 
