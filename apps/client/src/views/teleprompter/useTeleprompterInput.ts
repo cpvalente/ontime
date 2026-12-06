@@ -2,16 +2,18 @@ import { useEffect, useRef } from 'react';
 
 import { resolveTeleprompterKey, type TeleprompterViewCommand } from './teleprompter.keymap';
 import { createScrollBatcher, linesPerScreen, wheelToLines } from './teleprompter.utils';
-import type { TeleprompterDragInput } from './useTeleprompterScroll';
+import type { TeleprompterControlInput } from './useUserScroll';
 
 interface UseTeleprompterInputArgs {
   screen: HTMLElement | null;
   onCommand?: (command: TeleprompterViewCommand) => void;
-  /** a finger dragging the script, every move rather than grouped like the scroll commands */
-  drag?: TeleprompterDragInput;
+  /** the user scrolling the script by finger or wheel, every move rather than grouped like the scroll commands */
+  control?: TeleprompterControlInput;
   rowHeight: number;
-  wheel: boolean;
 }
+
+/** How long the wheel rests before the user lets go of the script */
+const wheelRestMs = 150;
 
 const ignoredTags = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 
@@ -35,7 +37,7 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
     latest.current = args;
   });
 
-  const { screen, wheel } = args;
+  const { screen } = args;
   const hasCommands = Boolean(args.onCommand);
 
   // maps keyboard shortcuts to commands
@@ -45,7 +47,7 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
     function handleKeyDown(event: KeyboardEvent) {
       const { onCommand, rowHeight } = latest.current;
       if (!onCommand || isDialogOpen()) return;
-      // Space always plays and pauses, even with a button focused: a key in a studio does one thing
+      // Space always plays and pauses, even with a button focused
       if (isTypingTarget(event.target)) return;
 
       const action = resolveTeleprompterKey(event);
@@ -66,15 +68,23 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
   // sends the mouse wheel, scroll controllers which act as one, and a finger or pen dragging the script,
   // as grouped scroll commands
   useEffect(() => {
-    if (!screen || !hasCommands || !wheel) return;
+    if (!screen || !hasCommands) return;
 
     const batcher = createScrollBatcher((lines) => latest.current.onCommand?.({ type: 'scroll', lines }));
+    let wheelRest: ReturnType<typeof setTimeout> | undefined;
     function handleWheel(event: WheelEvent) {
       const { rowHeight } = latest.current;
-      if (isDialogOpen()) return;
+      // a pinch on a trackpad zooms the page
+      if (event.ctrlKey || isDialogOpen()) return;
       const screenLines = linesPerScreen(window.innerHeight, rowHeight);
       const lines = wheelToLines(event.deltaY, event.deltaMode, rowHeight, screenLines);
-      if (lines !== 0) batcher.add(lines);
+      if (lines === 0) return;
+      scroll(lines);
+      clearTimeout(wheelRest);
+      wheelRest = setTimeout(() => {
+        // a finger still on the script keeps control
+        if (!drag) release();
+      }, wheelRestMs);
     }
 
     // a mouse uses its wheel, so a click never becomes a drag
@@ -95,17 +105,25 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
       const lines = ((drag.y - event.clientY) / rowHeight) * drag.direction;
       drag.y = event.clientY;
       if (lines === 0) return;
-      latest.current.drag?.by(lines);
-      batcher.add(lines);
+      scroll(lines);
     }
     function handlePointerUp(event: PointerEvent) {
       if (event.pointerId === drag?.pointerId) endDrag();
     }
     function endDrag() {
       drag = null;
-      // the last move is sent before the drag ends, so the screen shows it until the server answers
+      clearTimeout(wheelRest);
+      release();
+    }
+
+    function scroll(lines: number) {
+      latest.current.control?.by(lines);
+      batcher.add(lines);
+    }
+
+    function release() {
       batcher.flush();
-      latest.current.drag?.end();
+      latest.current.control?.end();
     }
 
     screen.addEventListener('wheel', handleWheel, { passive: true });
@@ -121,9 +139,10 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
       screen.removeEventListener('pointerup', handlePointerUp);
       screen.removeEventListener('pointercancel', handlePointerUp);
       screen.removeEventListener('lostpointercapture', handlePointerUp);
+      clearTimeout(wheelRest);
       batcher.dispose();
-      // no lift will arrive, and a held drag would keep the controller from following the server
-      if (drag) latest.current.drag?.end();
+      // no lift or rest will arrive, and a held control would keep the controller from following the server
+      latest.current.control?.end();
     };
-  }, [screen, hasCommands, wheel]);
+  }, [screen, hasCommands]);
 }

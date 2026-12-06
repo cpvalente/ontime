@@ -1,20 +1,20 @@
 import type {
   EntryId,
-  TeleprompterAnchor,
   TeleprompterLine,
   TeleprompterScriptEvent,
   TeleprompterStop,
   TeleprompterSync,
 } from 'ontime-types';
-import { anchorAtRow, makeTeleprompterLayout, type TeleprompterLayout } from 'ontime-utils';
+import { makeTeleprompterLayout, type TeleprompterLayout } from 'ontime-utils';
 import { type CSSProperties, memo, type PropsWithChildren, useMemo, useState } from 'react';
 
 import { cx } from '../../common/utils/styleUtils';
 import type { TeleprompterViewCommand } from './teleprompter.keymap';
 import type { TeleprompterOptions } from './teleprompter.options';
 import { useFitText } from './useFitText';
+import { useFollowScroll } from './useFollowScroll';
 import { useTeleprompterInput } from './useTeleprompterInput';
-import { useTeleprompterScroll } from './useTeleprompterScroll';
+import { useUserScroll } from './useUserScroll';
 
 interface TeleprompterScreenProps {
   events: TeleprompterScriptEvent[];
@@ -29,7 +29,6 @@ interface TeleprompterScreenProps {
   /** where to rest while the position is outside the rows shown */
   fallbackRow?: number;
   onCommand?: (command: TeleprompterViewCommand) => void;
-  onUserScroll?: (anchor: TeleprompterAnchor) => void;
 }
 
 export default function TeleprompterScreen({
@@ -43,12 +42,11 @@ export default function TeleprompterScreen({
   loadedEventId,
   fallbackRow,
   onCommand,
-  onUserScroll,
   children,
 }: PropsWithChildren<TeleprompterScreenProps>) {
   const [screen, setScreen] = useState<HTMLDivElement | null>(null);
-  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
+  const [rows, setRows] = useState<HTMLDivElement | null>(null);
 
   const layout = useMemo(
     () => (options.onlyLoaded ? makeTeleprompterLayout(events) : scriptLayout),
@@ -59,33 +57,13 @@ export default function TeleprompterScreen({
   const fontSize = useFitText(content, lines, charsPerLine, options.textWidth);
   const rowHeight = fontSize * options.lineHeight;
 
-  const handleUserScroll = onUserScroll
-    ? (row: number) => {
-        const anchor = anchorAtRow(layout, row);
-        if (anchor) onUserScroll(anchor);
-      }
-    : undefined;
-  const { showSentScroll, drag } = useTeleprompterScroll({
-    scroller,
-    content,
-    sync,
-    scriptLayout,
-    isBehind,
-    layout,
-    rowHeight,
-    fallbackRow,
-    onUserScroll: handleUserScroll,
-  });
-  const isController = Boolean(onCommand) && !onUserScroll;
-  // a controller shows its scrolls straight away, rather than wait for the server to send them back
-  const handleCommand =
-    onCommand && isController
-      ? (command: TeleprompterViewCommand) => {
-          if (command.type === 'scroll') showSentScroll(command.lines);
-          onCommand(command);
-        }
-      : onCommand;
-  useTeleprompterInput({ screen, onCommand: handleCommand, drag, rowHeight, wheel: !onUserScroll });
+  // a screen with commands, a controller or an independent screen, can be scrolled by its user
+  const canScroll = Boolean(onCommand);
+  const position = { sync, scriptLayout, isBehind, layout, fallbackRow };
+  // only one of the scroll hooks runs, the other has no element to move
+  const { control } = useUserScroll({ ...position, content: canScroll ? content : null, rows, rowHeight });
+  useFollowScroll({ ...position, content: canScroll ? null : content, rows, rowHeight });
+  useTeleprompterInput({ screen, onCommand, control, rowHeight });
 
   const screenStyles = {
     '--tp-font-size': `${fontSize}px`,
@@ -101,19 +79,16 @@ export default function TeleprompterScreen({
       ref={setScreen}
     >
       <div
-        className={cx([
-          'teleprompter__scroller',
-          onUserScroll && 'teleprompter__scroller--by-hand',
-          isController && 'teleprompter__scroller--draggable',
-        ])}
+        className={cx(['teleprompter__scroller', canScroll && 'teleprompter__scroller--draggable'])}
         data-testid='teleprompter-scroller'
-        ref={setScroller}
       >
         <div className='teleprompter__content' ref={setContent}>
           {/* rows wait for the text size, so the script is laid out once */}
           {/* content-visibility: auto keeps the last drawn height of an event out of view, which a new row height
               would make wrong and move every row below it off the position, so new rows replace them */}
-          {fontSize > 0 && <ScriptRows key={rowHeight} events={events} loadedEventId={loadedEventId} />}
+          <div className='teleprompter__rows' ref={setRows}>
+            {fontSize > 0 && <ScriptRows key={rowHeight} events={events} loadedEventId={loadedEventId} />}
+          </div>
         </div>
       </div>
 
