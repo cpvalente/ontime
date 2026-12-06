@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useThrottler } from '@tanstack/react-pacer';
+import { type RefObject, useEffect, useRef } from 'react';
 
 import { resolveTeleprompterKey, type TeleprompterViewCommand } from './teleprompter.keymap';
-import { createScrollBatcher, linesPerScreen, wheelToLines } from './teleprompter.utils';
+import { linesPerScreen, wheelToLines } from './teleprompter.utils';
 import type { TeleprompterControlInput } from './useUserScroll';
 
 interface UseTeleprompterInputArgs {
@@ -12,6 +13,8 @@ interface UseTeleprompterInputArgs {
   rowHeight: number;
 }
 
+/** At most one scroll command is sent per this interval, the first straight away, so a fast spin does not flood the server */
+const scrollIntervalMs = 50;
 /** How long the wheel rests before the user lets go of the script */
 const wheelRestMs = 150;
 
@@ -40,6 +43,16 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
   const { screen } = args;
   const hasCommands = Boolean(args.onCommand);
 
+  // lines moved and not sent yet, which the throttled command sends as one
+  const unsentLines = useRef(0);
+  const scrollThrottler = useThrottler(
+    (lines: RefObject<number>) => {
+      if (lines.current) latest.current.onCommand?.({ type: 'scroll', lines: lines.current });
+      lines.current = 0;
+    },
+    { wait: scrollIntervalMs },
+  );
+
   // maps keyboard shortcuts to commands
   useEffect(() => {
     if (!hasCommands) return;
@@ -66,11 +79,10 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
   }, [hasCommands]);
 
   // sends the mouse wheel, scroll controllers which act as one, and a finger or pen dragging the script,
-  // as grouped scroll commands
+  // as throttled scroll commands
   useEffect(() => {
     if (!screen || !hasCommands) return;
 
-    const batcher = createScrollBatcher((lines) => latest.current.onCommand?.({ type: 'scroll', lines }));
     let wheelRest: ReturnType<typeof setTimeout> | undefined;
     function handleWheel(event: WheelEvent) {
       const { rowHeight } = latest.current;
@@ -118,11 +130,12 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
 
     function scroll(lines: number) {
       latest.current.control?.by(lines);
-      batcher.add(lines);
+      unsentLines.current += lines;
+      scrollThrottler.maybeExecute(unsentLines);
     }
 
     function release() {
-      batcher.flush();
+      scrollThrottler.flush();
       latest.current.control?.end();
     }
 
@@ -140,9 +153,9 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
       screen.removeEventListener('pointercancel', handlePointerUp);
       screen.removeEventListener('lostpointercapture', handlePointerUp);
       clearTimeout(wheelRest);
-      batcher.dispose();
+      scrollThrottler.cancel();
       // no lift or rest will arrive, and a held control would keep the controller from following the server
       latest.current.control?.end();
     };
-  }, [screen, hasCommands]);
+  }, [screen, hasCommands, scrollThrottler]);
 }
