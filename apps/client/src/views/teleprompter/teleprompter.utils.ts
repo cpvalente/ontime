@@ -49,47 +49,6 @@ export function positionInShown(position: TeleprompterPosition, shown: number): 
   return rowInLayout(syncPositionAt(sync, clock()), scriptLayout, layout) ?? fallbackRow ?? shown;
 }
 
-const scrollInterval = 50;
-
-/**
- * Groups scrolling into one command per interval, so a fast spin does not flood the server
- * The first move is sent straight away, so a single step does not wait
- */
-export function createScrollBatcher(send: (lines: number) => void, interval = scrollInterval) {
-  let pending = 0;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-
-  const flush = () => {
-    timer = null;
-    if (pending === 0) return;
-    const lines = pending;
-    pending = 0;
-    send(lines);
-    timer = setTimeout(flush, interval);
-  };
-
-  return {
-    add(lines: number) {
-      if (timer) {
-        pending += lines;
-        return;
-      }
-      send(lines);
-      timer = setTimeout(flush, interval);
-    },
-    /** sends what is waiting now, rather than at the end of the interval */
-    flush() {
-      if (timer) clearTimeout(timer);
-      flush();
-    },
-    dispose() {
-      if (timer) clearTimeout(timer);
-      timer = null;
-      pending = 0;
-    },
-  };
-}
-
 const wheelDeltaLine = 1;
 const wheelDeltaPage = 2;
 
