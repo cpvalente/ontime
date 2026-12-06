@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/override';
 
@@ -16,14 +16,16 @@ async function resetTeleprompter(request: APIRequestContext) {
   }
 }
 
-/** The row at the reading line, as a fraction between rows: a local view scrolls, a screen which only follows moves its rows */
+/** The row at the reading line, as a fraction between rows */
 function readingRow(page: Page) {
   return page.getByTestId('teleprompter-scroller').evaluate((scroller) => {
     const content = scroller.querySelector<HTMLElement>('.teleprompter__content');
+    const rows = scroller.querySelector<HTMLElement>('.teleprompter__rows');
     const row = scroller.querySelector('.teleprompter__row');
-    if (!content || !row) throw new Error('No rows rendered');
-    const moved = -new DOMMatrix(getComputedStyle(content).transform).m42;
-    return (scroller.scrollTop + moved) / Number.parseFloat(getComputedStyle(row).height);
+    if (!content || !rows || !row) throw new Error('No rows rendered');
+    // the content moves to the position, and the rows ease a command there
+    const offset = (element: HTMLElement) => new DOMMatrix(getComputedStyle(element).transform).m42;
+    return -(offset(content) + offset(rows)) / Number.parseFloat(getComputedStyle(row).height);
   });
 }
 
@@ -39,6 +41,26 @@ async function settledRow(page: Page) {
     })
     .toBe(true);
   return last;
+}
+
+function rowHeightOf(page: Page) {
+  return page
+    .locator('.teleprompter__row')
+    .first()
+    .evaluate((row) => row.getBoundingClientRect().height);
+}
+
+/** A finger moves up the screen by a number of rows */
+async function dragUp(context: BrowserContext, page: Page, rows: number) {
+  const touch = await context.newCDPSession(page);
+  const fromY = 600;
+  const toY = fromY - rows * (await rowHeightOf(page));
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 640, y: fromY }] });
+  for (let step = 1; step <= 10; step++) {
+    const y = fromY + ((toY - fromY) * step) / 10;
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 640, y }] });
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
 function rowTexts(page: Page) {
@@ -169,11 +191,7 @@ test('a screen keeps the line it shows after its window changes size', async ({ 
   const before = await shownAndCounted();
   expect(before.shown).toBe(before.counted);
 
-  const rowHeight = () =>
-    page
-      .locator('.teleprompter__row')
-      .first()
-      .evaluate((row) => row.getBoundingClientRect().height);
+  const rowHeight = () => rowHeightOf(page);
   const heightBefore = await rowHeight();
   await page.setViewportSize({ width: 700, height: 500 });
   // the text is sized for the new width before the rows are compared
@@ -237,24 +255,22 @@ test.describe('on a touch screen', () => {
     await expect(remote.locator('.teleprompter__row--text').first()).toBeVisible();
     await expect(page.locator('.teleprompter__row--text').first()).toBeVisible();
     const before = await settledRow(remote);
-    const rowHeight = await page
-      .locator('.teleprompter__row')
-      .first()
-      .evaluate((row) => row.getBoundingClientRect().height);
 
-    // a finger moves up the screen by four rows
-    const touch = await context.newCDPSession(page);
-    const fromY = 600;
-    const toY = fromY - 4 * rowHeight;
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 640, y: fromY }] });
-    for (let step = 1; step <= 10; step++) {
-      const y = fromY + ((toY - fromY) * step) / 10;
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 640, y }] });
-    }
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await dragUp(context, page, 4);
 
     await expect.poll(async () => (await settledRow(remote)) - before).toBeCloseTo(4, 1);
     await expect.poll(async () => Math.abs((await settledRow(page)) - (await settledRow(remote)))).toBeLessThan(0.001);
+  });
+
+  test('the script follows the finger on a screen flipped upside down', async ({ page, context }) => {
+    await page.goto('teleprompter?flipV=true');
+    await expect(page.locator('.teleprompter__row--text').first()).toBeVisible();
+    await page.keyboard.press('Shift+ArrowDown');
+    const before = await settledRow(page);
+
+    await dragUp(context, page, 2);
+
+    await expect.poll(async () => before - (await settledRow(page))).toBeCloseTo(2, 1);
   });
 });
 
@@ -356,6 +372,54 @@ test('a local view runs its own transport over the same script', async ({ page, 
 
   expect(await transport()).toMatchObject({ playback: 'pause', speed: startSpeed });
   await expect.poll(async () => (await transport()).playback).toBe('pause');
+});
+
+test('a local view moves its rows rather than scroll the page, so only its position moves them', async ({ page }) => {
+  await page.goto('teleprompter');
+  await expect(page.locator('.teleprompter__row--text').first()).toBeVisible();
+  const scroller = page.getByTestId('teleprompter-scroller');
+  const start = await settledRow(page);
+
+  await page.mouse.move(960, 500);
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => readingRow(page)).toBeGreaterThan(start + 2);
+  const scrolledTo = await settledRow(page);
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
+
+  // find in page or a focus scroll the element, which never moves the rows
+  await scroller.evaluate((element) => {
+    element.scrollTop = 500;
+  });
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
+  expect(await readingRow(page)).toBeCloseTo(scrolledTo, 1);
+});
+
+test('a local view eases a jump to the next event, and lands on a whole row', async ({ page }) => {
+  await page.goto('teleprompter');
+  await expect(page.locator('.teleprompter__row--text').first()).toBeVisible();
+  const start = await settledRow(page);
+
+  // the offsets the rows ease through, frame by frame, from before the jump until after it
+  const offsets = page.locator('.teleprompter__rows').evaluate(
+    (rows) =>
+      new Promise<number[]>((resolve) => {
+        const seen: number[] = [];
+        const from = performance.now();
+        (function sample() {
+          seen.push(new DOMMatrix(getComputedStyle(rows).transform).m42);
+          if (performance.now() - from < 600) requestAnimationFrame(sample);
+          else resolve(seen);
+        })();
+      }),
+  );
+  await page.keyboard.press('Shift+ArrowDown');
+  const eased = await offsets;
+
+  expect(Math.max(...eased)).toBeGreaterThan(0);
+  expect(eased.at(-1)).toBe(0);
+  const landed = await settledRow(page);
+  expect(landed).toBeGreaterThan(start);
+  expect(landed).toBeCloseTo(Math.round(landed), 2);
 });
 
 test('event by event, loading an event brings every remote screen to its first line', async ({ page, request }) => {
@@ -471,15 +535,18 @@ test('scrolling a local view which shows only the loaded event keeps the reader 
   await page.waitForTimeout(500);
   expect(await readingRow(page)).toBeCloseTo(scrolledTo, 1);
 
+  // past the end of the event, the rows stop at its end and stay there once the user lets go
+  await page.mouse.wheel(0, 4000);
+  await expect.poll(() => readingRow(page)).toBeGreaterThan(scrolledTo);
+  const atEnd = await readingRow(page);
+  await page.waitForTimeout(500);
+  expect(await readingRow(page)).toBeCloseTo(atEnd, 1);
+
   await request.get('api/stop');
 });
 
 test('a local view keeps its place when a smaller window shrinks the text', async ({ page }) => {
-  const rowHeight = () =>
-    page
-      .locator('.teleprompter__row')
-      .first()
-      .evaluate((row) => row.getBoundingClientRect().height);
+  const rowHeight = () => rowHeightOf(page);
   const frames = () =>
     page.evaluate(
       () =>
@@ -492,12 +559,10 @@ test('a local view keeps its place when a smaller window shrinks the text', asyn
   await page.goto('teleprompter?mode=script');
   await expect(page.locator('.teleprompter__row--text').first()).toBeVisible();
 
-  // a reader three quarters down the script, past where the smaller text lets the page scroll to
-  await page.getByTestId('teleprompter-scroller').evaluate((scroller) => {
-    scroller.scrollTop = 0.75 * (scroller.scrollHeight - scroller.clientHeight);
-  });
-  await frames();
-  const before = await readingRow(page);
+  // a reader a few screens down the script
+  for (let press = 0; press < 3; press++) await page.keyboard.press('PageDown');
+  const before = await settledRow(page);
+  expect(before).toBeGreaterThan(0);
   const largeRows = await rowHeight();
 
   await page.setViewportSize({ width: 800, height: 900 });

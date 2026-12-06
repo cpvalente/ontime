@@ -1,7 +1,6 @@
 import {
   type EntryId,
   OntimeView,
-  type TeleprompterAnchor,
   type TeleprompterScript,
   type TeleprompterState,
   type TeleprompterSync,
@@ -158,7 +157,7 @@ function LocalTeleprompter({
 }: TeleprompterViewProps & { source: string | undefined }) {
   const { data: script, status } = useTeleprompterScript(source);
   const loadedEventId = useSelectedEventId();
-  const { sync, isBehind, state, layout, handleCommand, moveToAnchor } = useLocalTransport({
+  const { sync, isBehind, state, layout, handleCommand } = useLocalTransport({
     events: script?.events ?? noEvents,
     initialMode: options.mode,
     initialSpeed: options.speed,
@@ -176,7 +175,6 @@ function LocalTeleprompter({
       options={options}
       emptyText={emptyText}
       onCommand={handleCommand}
-      onUserScroll={moveToAnchor}
       onToggleHelp={onToggleHelp}
     />
   );
@@ -200,7 +198,6 @@ interface ScriptContentProps {
   emptyText: string;
   onCommand?: (command: TeleprompterViewCommand) => void;
   isController?: boolean;
-  onUserScroll?: (anchor: TeleprompterAnchor) => void;
   onToggleHelp: () => void;
 }
 
@@ -215,7 +212,6 @@ function ScriptContent({
   emptyText,
   onCommand,
   isController = false,
-  onUserScroll,
   onToggleHelp,
 }: ScriptContentProps) {
   const loadedEventId: EntryId | null = useSelectedEventId();
@@ -268,7 +264,6 @@ function ScriptContent({
       loadedEventId={loadedEventId}
       fallbackRow={options.onlyLoaded ? shown.events[0]?.lines.findIndex((line) => line.kind === 'text') : undefined}
       onCommand={onCommand}
-      onUserScroll={onUserScroll}
     >
       {controls}
     </TeleprompterScreen>
@@ -280,7 +275,7 @@ function WaitingScript({
   onCommand,
   children,
 }: PropsWithChildren<{ text: string; onCommand: ScriptContentProps['onCommand'] }>) {
-  useTeleprompterInput({ screen: null, onCommand, rowHeight: 0, wheel: false });
+  useTeleprompterInput({ screen: null, onCommand, rowHeight: 0 });
 
   return (
     <>
