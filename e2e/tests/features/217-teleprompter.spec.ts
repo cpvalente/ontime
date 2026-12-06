@@ -274,6 +274,22 @@ test.describe('on a touch screen', () => {
   });
 });
 
+test('a pinch on a trackpad neither zooms the page nor scrolls the script', async ({ page }) => {
+  await page.goto('teleprompter');
+  await expect(page.locator('.teleprompter__row--text').first()).toBeVisible();
+  const start = await settledRow(page);
+
+  const isPrevented = await page.getByTestId('teleprompter-scroller').evaluate((scroller) => {
+    const pinch = new WheelEvent('wheel', { deltaY: 200, ctrlKey: true, bubbles: true, cancelable: true });
+    scroller.dispatchEvent(pinch);
+    return pinch.defaultPrevented;
+  });
+
+  expect(isPrevented).toBe(true);
+  await page.waitForTimeout(300);
+  expect(await readingRow(page)).toBeCloseTo(start, 2);
+});
+
 test('a controller changes the shared playback mode', async ({ page, request }) => {
   const transport = async () => (await (await request.get('api/poll')).json()).payload.teleprompter;
 

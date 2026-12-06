@@ -36,7 +36,7 @@ import {
 import { composeFlip, filterToLoadedEvent, toTeleprompterPayload } from './teleprompter.utils';
 import TeleprompterScreen from './TeleprompterScreen';
 import { useLocalTransport } from './useLocalTransport';
-import { isDialogOpen, isTypingTarget, useTeleprompterInput } from './useTeleprompterInput';
+import { isDialogOpen, isTypingTarget, usePreventPinchZoom, useTeleprompterInput } from './useTeleprompterInput';
 
 import './Teleprompter.scss';
 
@@ -57,6 +57,7 @@ export default function Teleprompter() {
 
   useWindowTitle('Teleprompter');
   useViewKeys(toggleHelp);
+  usePreventPinchZoom();
 
   const { role } = options;
   const flip = composeFlip(options.flipH, options.flipV, isMirrored);
