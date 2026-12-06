@@ -43,6 +43,23 @@ async function settledRow(page: Page) {
   return last;
 }
 
+/** Turns the wheel for a while, so the user keeps scrolling */
+function spinWheel(page: Page) {
+  return page.getByTestId('teleprompter-scroller').evaluate(
+    (scroller) =>
+      new Promise<void>((resolve) => {
+        let turns = 0;
+        const timer = setInterval(() => {
+          scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true }));
+          if (++turns === 30) {
+            clearInterval(timer);
+            resolve();
+          }
+        }, 50);
+      }),
+  );
+}
+
 function rowHeightOf(page: Page) {
   return page
     .locator('.teleprompter__row')
@@ -290,6 +307,29 @@ test('a pinch on a trackpad neither zooms the page nor scrolls the script', asyn
   expect(await readingRow(page)).toBeCloseTo(start, 2);
 });
 
+test('a controller pauses the shared playback while its user scrolls, and plays it again once they let go', async ({
+  page,
+  request,
+}) => {
+  const playback = async () => (await (await request.get('api/poll')).json()).payload.teleprompter.playback;
+  await page.goto('teleprompter?role=controller');
+  await expect(page.locator('.teleprompter__row--text').first()).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect.poll(playback).toBe('play');
+
+  const spinning = spinWheel(page);
+  await expect.poll(playback).toBe('pause');
+  await spinning;
+  await expect.poll(playback).toBe('play');
+
+  // scrolling a paused script leaves it paused
+  await page.keyboard.press('Space');
+  await expect.poll(playback).toBe('pause');
+  await spinWheel(page);
+  await page.waitForTimeout(500);
+  expect(await playback()).toBe('pause');
+});
+
 test('a controller changes the shared playback mode', async ({ page, request }) => {
   const transport = async () => (await (await request.get('api/poll')).json()).payload.teleprompter;
 
@@ -436,6 +476,20 @@ test('a local view eases a jump to the next event, and lands on a whole row', as
   const landed = await settledRow(page);
   expect(landed).toBeGreaterThan(start);
   expect(landed).toBeCloseTo(Math.round(landed), 2);
+});
+
+test('a local view pauses while its user scrolls, and plays again once they let go', async ({ page }) => {
+  const play = page.getByTestId('teleprompter-play');
+  await page.goto('teleprompter');
+  await expect(page.locator('.teleprompter__row--text').first()).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+
+  const spinning = spinWheel(page);
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
+  await spinning;
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Space');
 });
 
 test('event by event, loading an event brings every remote screen to its first line', async ({ page, request }) => {
