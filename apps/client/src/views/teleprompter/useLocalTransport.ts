@@ -11,7 +11,7 @@ import {
 } from 'ontime-utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { serverNow } from './serverClock';
+import { localNow } from './clockSrc';
 import type { TeleprompterViewCommand } from './teleprompter.keymap';
 
 interface UseLocalTransportArgs {
@@ -40,7 +40,7 @@ export function useLocalTransport({ events, initialMode, initialSpeed, loadedEve
   }));
   // reading on into another event renders again, to describe the event being read
   const [, setReaderId] = useState<EntryId | null>(null);
-  const state = describeTransport(transport, layout, serverNow());
+  const state = describeTransport(transport, layout, localNow());
   // screens only compare revisions with the shared transport, a view holding its own knows when it is behind
   const sync = useMemo(() => describeSync(transport, layout, 0), [transport, layout]);
   // until the transport is carried over to new events, its anchor may not be in them, and the view holds its place
@@ -55,7 +55,7 @@ export function useLocalTransport({ events, initialMode, initialSpeed, loadedEve
   const apply = useCallback((command: TeleprompterTransportCommand) => {
     const { layout } = latest.current;
     if (command.type === 'goto' && !layout.events.some((event) => event.id === command.eventId)) return;
-    setTransport((current) => applyTransportCommand(current, command, layout, serverNow()));
+    setTransport((current) => applyTransportCommand(current, command, layout, localNow()));
   }, []);
 
   const handleCommand = useCallback(
@@ -78,7 +78,7 @@ export function useLocalTransport({ events, initialMode, initialSpeed, loadedEve
     if (previous.events === events) return;
     const next = { events, layout };
     shownScript.current = next;
-    const now = serverNow();
+    const now = localNow();
     setTransport((current) => reanchorTransport(current, previous, next, now));
   }, [events, layout]);
 
@@ -114,7 +114,7 @@ export function useLocalTransport({ events, initialMode, initialSpeed, loadedEve
     if (!isPlaying) return;
     const timer = setInterval(() => {
       const { layout, transport } = latest.current;
-      const now = serverNow();
+      const now = localNow();
       setTransport((current) => settle(current, layout, now));
       setReaderId(describeTransport(transport, layout, now).event?.id ?? null);
     }, tickMs);

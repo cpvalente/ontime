@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 
-import { serverNow } from './serverClock';
 import { generateCssTransition, positionInShown, type TeleprompterPosition } from './teleprompter.utils';
 
 interface UseFollowScrollArgs extends TeleprompterPosition {
@@ -40,7 +39,7 @@ export function useFollowScroll(args: UseFollowScrollArgs) {
 
     let frame = requestAnimationFrame(function loop() {
       const { readHold, rowHeight, sync } = latest.current;
-      const position = positionInShown(latest.current, serverNow(), shown);
+      const position = positionInShown(latest.current, shown);
       const held = readHold?.(shown) ?? null;
       shown = held ?? position;
       const desired = shown * rowHeight;

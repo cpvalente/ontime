@@ -34,6 +34,8 @@ export function rowInShown(
 
 export interface TeleprompterPosition {
   sync: TeleprompterSync;
+  /** now, on the clock the sync is timed against: the server's for the shared playback, the browser's for a view on its own */
+  clock: () => number;
   scriptLayout: TeleprompterLayout;
   /** the sync refers to a script the screen has not received yet, so the screen holds its place */
   isBehind: boolean;
@@ -44,10 +46,10 @@ export interface TeleprompterPosition {
 }
 
 /** The row of the shown rows to put at the reading line, which stays where it is when there is none */
-export function positionInShown(position: TeleprompterPosition, now: number, shown: number): number {
-  const { sync, scriptLayout, isBehind, layout, fallbackRow } = position;
+export function positionInShown(position: TeleprompterPosition, shown: number): number {
+  const { sync, clock, scriptLayout, isBehind, layout, fallbackRow } = position;
   if (isBehind) return shown;
-  return rowInShown(syncPositionAt(sync, now), scriptLayout, layout) ?? fallbackRow ?? shown;
+  return rowInShown(syncPositionAt(sync, clock()), scriptLayout, layout) ?? fallbackRow ?? shown;
 }
 
 const scrollInterval = 50;

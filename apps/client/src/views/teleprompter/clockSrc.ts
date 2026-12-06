@@ -25,3 +25,8 @@ runtimeStore.subscribe((state, previous) => {
 export function serverNow(): number {
   return (baseline.clock + performance.now() - baseline.receivedAt) % dayInMs;
 }
+
+/** Now, as the browser's time of day in UTC, which a view playing on its own times its transport against */
+export function localNow(): number {
+  return (performance.timeOrigin + performance.now()) % dayInMs;
+}

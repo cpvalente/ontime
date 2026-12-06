@@ -7,9 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useFollowScroll } from '../useFollowScroll';
 
-let now = 0;
-vi.mock('../serverClock', () => ({ serverNow: () => now }));
-
 const rowHeight = 10;
 const lines: TeleprompterLine[] = Array.from({ length: 20 }, (_, i) => ({
   kind: 'text',
@@ -38,11 +35,13 @@ describe('useFollowScroll()', () => {
     return new DOMRect();
   };
 
+  let now = 0;
   function Host({ sync }: { sync: TeleprompterSync }) {
     useFollowScroll({
       content,
       rows,
       sync,
+      clock: () => now,
       scriptLayout: layout,
       isBehind: false,
       layout,
