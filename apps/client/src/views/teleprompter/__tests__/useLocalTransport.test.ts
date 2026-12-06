@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLocalTransport } from '../useLocalTransport';
 
 let now = 0;
-vi.mock('../serverClock', () => ({ serverNow: () => now }));
 
 /** An event with a heading, some lines of text 10 characters apart, and a blank line */
 function makeEvent(id: string, textLines: number): TeleprompterScriptEvent {
@@ -42,12 +41,16 @@ describe('useLocalTransport()', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.useFakeTimers();
     now = 0;
+    // the view times its transport on the browser's clock, which starts at midnight here
+    vi.spyOn(performance, 'timeOrigin', 'get').mockReturnValue(0);
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
     root = createRoot(document.createElement('div'));
   });
 
   afterEach(async () => {
     await act(async () => root.unmount());
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
