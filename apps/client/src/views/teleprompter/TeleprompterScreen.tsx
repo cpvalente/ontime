@@ -20,6 +20,8 @@ interface TeleprompterScreenProps {
   events: TeleprompterScriptEvent[];
   charsPerLine: number;
   sync: TeleprompterSync;
+  /** now, on the clock the sync is timed against */
+  clock: () => number;
   scriptLayout: TeleprompterLayout;
   /** the sync refers to a script the screen has not received yet, so the screen holds its place */
   isBehind: boolean;
@@ -35,6 +37,7 @@ export default function TeleprompterScreen({
   events,
   charsPerLine,
   sync,
+  clock,
   scriptLayout,
   isBehind,
   ended,
@@ -59,7 +62,7 @@ export default function TeleprompterScreen({
 
   // a screen with commands, a controller or an independent screen, can be scrolled by its user
   const canScroll = Boolean(onCommand);
-  const position = { sync, scriptLayout, isBehind, layout, fallbackRow };
+  const position = { sync, clock, scriptLayout, isBehind, layout, fallbackRow };
   // only one of the scroll hooks runs, the other has no element to move
   const { control } = useUserScroll({ ...position, content: canScroll ? content : null, rows, rowHeight });
   useFollowScroll({ ...position, content: canScroll ? null : content, rows, rowHeight });

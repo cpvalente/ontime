@@ -21,6 +21,7 @@ import { sendSocket } from '../../common/utils/socket';
 import { cx } from '../../common/utils/styleUtils';
 import { getScriptSourceLabel } from '../../common/utils/teleprompterScriptSource';
 import Loader from '../common/loader/Loader';
+import { localNow, serverNow } from './clockSrc';
 import ControlOverlay, { type LoadedEvent } from './control-overlay/ControlOverlay';
 import HelpOverlay from './help-overlay/HelpOverlay';
 import TransportShortcuts from './help-overlay/TransportShortcuts';
@@ -139,6 +140,7 @@ function SharedTeleprompter({ options, emptyText, onToggleHelp }: TeleprompterVi
       status={status}
       state={state}
       sync={sync}
+      clock={serverNow}
       isBehind={script?.revision !== sync.revision}
       options={options}
       emptyText={emptyText}
@@ -171,6 +173,7 @@ function LocalTeleprompter({
       status={status}
       state={state}
       sync={sync}
+      clock={localNow}
       isBehind={isBehind}
       options={options}
       emptyText={emptyText}
@@ -193,6 +196,7 @@ interface ScriptContentProps {
   status: 'pending' | 'error' | 'success';
   state: TeleprompterState;
   sync: TeleprompterSync;
+  clock: () => number;
   isBehind: boolean;
   options: TeleprompterOptions;
   emptyText: string;
@@ -207,6 +211,7 @@ function ScriptContent({
   status,
   state,
   sync,
+  clock,
   isBehind,
   options,
   emptyText,
@@ -257,6 +262,7 @@ function ScriptContent({
       events={shown.events}
       charsPerLine={script.charsPerLine}
       sync={sync}
+      clock={clock}
       scriptLayout={scriptLayout}
       isBehind={isBehind}
       ended={state.ended}

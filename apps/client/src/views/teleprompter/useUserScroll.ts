@@ -1,7 +1,6 @@
 import { syncPositionAt, type TeleprompterLayout } from 'ontime-utils';
 import { useEffect, useMemo, useRef } from 'react';
 
-import { serverNow } from './serverClock';
 import { rowInLayout, type TeleprompterPosition } from './teleprompter.utils';
 import { useFollowScroll } from './useFollowScroll';
 
@@ -36,14 +35,14 @@ export function useUserScroll(args: UseUserScrollArgs) {
       },
       commit: () => {
         const hold = controlHold.current;
-        const { layout, scriptLayout, sync, isBehind } = latest.current;
+        const { layout, scriptLayout, sync, clock, isBehind } = latest.current;
         if (!hold || hold.layout !== layout) return 0;
         const target = rowInLayout(
           clampToLayout(layout, (hold.row ?? lastShown.current) + hold.lines),
           layout,
           scriptLayout,
         );
-        const from = hold.committed ?? (isBehind ? null : syncPositionAt(sync, serverNow()));
+        const from = hold.committed ?? (isBehind ? null : syncPositionAt(sync, clock()));
         if (target === null || from === null) return 0;
         hold.committed = target;
         return target - from;
