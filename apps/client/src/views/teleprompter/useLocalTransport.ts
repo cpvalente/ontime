@@ -1,10 +1,4 @@
-import type {
-  EntryId,
-  TeleprompterAnchor,
-  TeleprompterMode,
-  TeleprompterScriptEvent,
-  TeleprompterTransport,
-} from 'ontime-types';
+import type { EntryId, TeleprompterMode, TeleprompterScriptEvent, TeleprompterTransport } from 'ontime-types';
 import {
   applyTransportCommand,
   describeSync,
@@ -76,15 +70,6 @@ export function useLocalTransport({ events, initialMode, initialSpeed, loadedEve
     [apply],
   );
 
-  const moveToAnchor = useCallback((anchor: TeleprompterAnchor) => {
-    const { layout } = latest.current;
-    setTransport((current) => {
-      const now = serverNow();
-      const settled = settle(current, layout, now);
-      return settle({ ...settled, anchor, at: now, ended: null }, layout, now);
-    });
-  }, []);
-
   const shownScript = useRef(emptyScript);
   // carries the reader over to a new script, which starts them at the top the first time
   // declared before the starting mode, so a script and a mode which change together apply in that order
@@ -136,5 +121,5 @@ export function useLocalTransport({ events, initialMode, initialSpeed, loadedEve
     return () => clearInterval(timer);
   }, [isPlaying]);
 
-  return { transport, layout, sync, isBehind, state, handleCommand, moveToAnchor };
+  return { transport, layout, sync, isBehind, state, handleCommand };
 }
