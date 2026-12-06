@@ -10,6 +10,10 @@ interface UseUserScrollArgs extends TeleprompterPosition {
   /** the rows inside the content, which a command offsets for the transition to ease */
   rows: HTMLElement | null;
   rowHeight: number;
+  /** the user starts scrolling the rows, by finger or wheel */
+  onScrollStart?: () => void;
+  /** the user lets go of the rows */
+  onScrollEnd?: () => void;
 }
 
 /**
@@ -18,19 +22,28 @@ interface UseUserScrollArgs extends TeleprompterPosition {
  */
 export function useUserScroll(args: UseUserScrollArgs) {
   const controlHold = useRef<ControlHold | null>(null);
-  const layoutRef = useRef(args.layout);
+  // the user is scrolling, from their first move until they let go, also while the hold starts again in new rows
+  const isScrolling = useRef(false);
+  const latest = useRef(args);
   useEffect(() => {
-    layoutRef.current = args.layout;
+    latest.current = args;
   });
 
   const control = useMemo<TeleprompterControlInput>(
     () => ({
       by: (lines) => {
-        if (!controlHold.current) controlHold.current = { row: null, lines: 0, layout: layoutRef.current };
+        if (!isScrolling.current) {
+          isScrolling.current = true;
+          latest.current.onScrollStart?.();
+        }
+        if (!controlHold.current) controlHold.current = { row: null, lines: 0, layout: latest.current.layout };
         controlHold.current.lines += lines;
       },
       end: () => {
         controlHold.current = null;
+        if (!isScrolling.current) return;
+        isScrolling.current = false;
+        latest.current.onScrollEnd?.();
       },
     }),
     [],

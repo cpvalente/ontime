@@ -35,6 +35,8 @@ describe('useUserScroll()', () => {
     return new DOMRect();
   };
   let scroll: ReturnType<typeof useUserScroll>;
+  const onScrollStart = vi.fn();
+  const onScrollEnd = vi.fn();
 
   function Host({ sync }: { sync: TeleprompterSync }) {
     scroll = useUserScroll({
@@ -46,6 +48,8 @@ describe('useUserScroll()', () => {
       isBehind: false,
       layout,
       rowHeight,
+      onScrollStart,
+      onScrollEnd,
     });
     return null;
   }
@@ -56,6 +60,8 @@ describe('useUserScroll()', () => {
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    onScrollStart.mockClear();
+    onScrollEnd.mockClear();
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
     });
@@ -100,5 +106,22 @@ describe('useUserScroll()', () => {
     await frames(1);
     expect(contentOffset()).toBe('translate3d(0, -20px, 0)');
     expect(offsets).toEqual(['translate3d(0, -50px, 0)']);
+  });
+
+  it('tells when the user starts scrolling and when they let go, once for each scroll', async () => {
+    await render(pausedAt(2));
+    await frames(1);
+    scroll.control.end();
+    expect(onScrollEnd).not.toHaveBeenCalled();
+
+    scroll.control.by(1);
+    scroll.control.by(1);
+    await frames(1);
+    expect(onScrollStart).toHaveBeenCalledTimes(1);
+    expect(onScrollEnd).not.toHaveBeenCalled();
+
+    scroll.control.end();
+    scroll.control.end();
+    expect(onScrollEnd).toHaveBeenCalledTimes(1);
   });
 });

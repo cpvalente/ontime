@@ -6,7 +6,7 @@ import type {
   TeleprompterSync,
 } from 'ontime-types';
 import { makeTeleprompterLayout, type TeleprompterLayout } from 'ontime-utils';
-import { type CSSProperties, memo, type PropsWithChildren, useMemo, useState } from 'react';
+import { type CSSProperties, memo, type PropsWithChildren, useMemo, useRef, useState } from 'react';
 
 import { cx } from '../../common/utils/styleUtils';
 import type { TeleprompterViewCommand } from './teleprompter.keymap';
@@ -50,6 +50,8 @@ export default function TeleprompterScreen({
   const [screen, setScreen] = useState<HTMLDivElement | null>(null);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   const [rows, setRows] = useState<HTMLDivElement | null>(null);
+  // playback pauses while the user scrolls, and plays again once they let go, if the scroll paused it
+  const pausedByScroll = useRef(false);
 
   const layout = useMemo(
     () => (options.onlyLoaded ? makeTeleprompterLayout(events) : scriptLayout),
@@ -64,7 +66,22 @@ export default function TeleprompterScreen({
   const canScroll = Boolean(onCommand);
   const position = { sync, clock, scriptLayout, isBehind, layout, fallbackRow };
   // only one of the scroll hooks runs, the other has no element to move
-  const { control } = useUserScroll({ ...position, content: canScroll ? content : null, rows, rowHeight });
+  const { control } = useUserScroll({
+    ...position,
+    content: canScroll ? content : null,
+    rows,
+    rowHeight,
+    onScrollStart: () => {
+      if (sync.playback !== 'play') return;
+      pausedByScroll.current = true;
+      onCommand?.({ type: 'pause' });
+    },
+    onScrollEnd: () => {
+      if (!pausedByScroll.current) return;
+      pausedByScroll.current = false;
+      onCommand?.({ type: 'play' });
+    },
+  });
   useFollowScroll({ ...position, content: canScroll ? null : content, rows, rowHeight });
   useTeleprompterInput({ screen, onCommand, control, rowHeight });
 
