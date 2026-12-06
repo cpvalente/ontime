@@ -33,6 +33,29 @@ export function isDialogOpen(): boolean {
   return document.querySelector('[role="dialog"]') !== null;
 }
 
+/**
+ * Keeps the page at its size, so a pinch never zooms the script away from the reading line
+ * A pinch on a trackpad, or Ctrl and the wheel, is a wheel event with the Ctrl key; Safari sends its own gesture events
+ * A pinch on a touch screen is stopped in the styles, with touch-action
+ */
+export function usePreventPinchZoom() {
+  useEffect(() => {
+    const preventZoom = (event: Event) => {
+      if (event instanceof WheelEvent && !event.ctrlKey) return;
+      event.preventDefault();
+    };
+    // the listener must not be passive, or the browser zooms before it can be prevented
+    window.addEventListener('wheel', preventZoom, { passive: false });
+    document.addEventListener('gesturestart', preventZoom);
+    document.addEventListener('gesturechange', preventZoom);
+    return () => {
+      window.removeEventListener('wheel', preventZoom);
+      document.removeEventListener('gesturestart', preventZoom);
+      document.removeEventListener('gesturechange', preventZoom);
+    };
+  }, []);
+}
+
 export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
   const latest = useRef(args);
   // keeps the latest values for the listeners, which are registered once
@@ -88,7 +111,7 @@ export function useTeleprompterInput(args: UseTeleprompterInputArgs) {
     let wheelRest: ReturnType<typeof setTimeout> | undefined;
     function handleWheel(event: WheelEvent) {
       const { rowHeight } = latest.current;
-      // a pinch on a trackpad zooms the page
+      // a pinch on a trackpad never scrolls, see usePreventPinchZoom
       if (event.ctrlKey || isDialogOpen()) return;
       const screenLines = linesPerScreen(window.innerHeight, rowHeight);
       const lines = wheelToLines(event.deltaY, event.deltaMode, rowHeight, screenLines);
