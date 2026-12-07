@@ -20,6 +20,7 @@ interface RundownEntryProps {
   totalGap: number;
   isLinkedToLoaded: boolean;
   groupDurationFit: GroupDurationFit;
+  isInTimedGroup: boolean;
 }
 
 export default function RundownEntry({
@@ -36,6 +37,7 @@ export default function RundownEntry({
   totalGap,
   isLinkedToLoaded,
   groupDurationFit,
+  isInTimedGroup,
 }: RundownEntryProps) {
   'use memo';
 
@@ -74,6 +76,7 @@ export default function RundownEntry({
         totalGap={totalGap}
         isLinkedToLoaded={isLinkedToLoaded}
         hasTriggers={data.triggers.length > 0}
+        isInTimedGroup={isInTimedGroup}
       />
     );
   } else if (isOntimeDelay(data)) {

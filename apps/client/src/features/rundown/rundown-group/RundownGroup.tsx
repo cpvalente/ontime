@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { EntryId, OntimeGroup } from 'ontime-types';
+import { EntryId, OntimeGroup, TimerType } from 'ontime-types';
 import { MILLIS_PER_MINUTE } from 'ontime-utils';
 import { MouseEvent, useCallback } from 'react';
 import {
@@ -12,6 +12,7 @@ import {
   IoTrash,
   IoLockClosed,
 } from 'react-icons/io5';
+import { MdOutlineLockClock } from 'react-icons/md';
 import { TbClockPin } from 'react-icons/tb';
 
 import IconButton from '../../../common/components/buttons/IconButton';
@@ -24,6 +25,7 @@ import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { formatDuration, formatTime } from '../../../common/utils/time';
 import TitleEditor from '../common/TitleEditor';
+import { groupTimerHint } from '../rundown.utils';
 import { useEventSelection } from '../useEventSelection';
 
 import style from './RundownGroup.module.scss';
@@ -45,6 +47,12 @@ export default function RundownGroup({ data, hasCursor, collapsed, onCollapse }:
   const isCopyTarget = useIsEntryCopyTarget(data.id);
 
   const isDurationMatching = data.targetDuration !== null && data.targetDuration === data.duration;
+  const durationTooltip = [
+    data.targetDuration !== null && 'Group has target duration',
+    data.timerType !== TimerType.None && groupTimerHint,
+  ]
+    .filter(Boolean)
+    .join('. ');
 
   const [planOffset, offset] = (() => {
     if (data.targetDuration === null) {
@@ -178,11 +186,12 @@ export default function RundownGroup({ data, hasCursor, collapsed, onCollapse }:
             <div className={style.metaLabel}>End</div>
             <div>{formatTime(data.timeEnd)}</div>
           </div>
-          <Tooltip text={'Group has target duration'} disabled={data.targetDuration === null}>
+          <Tooltip text={durationTooltip} disabled={durationTooltip === ''}>
             <div className={style.metaEntry}>
               <div className={style.metaLabel}>
                 Duration
-                {data.targetDuration !== null && <IoLockClosed className={style.lockIcon} />}
+                {data.targetDuration !== null && <IoLockClosed className={style.metaIcon} />}
+                {data.timerType !== TimerType.None && <MdOutlineLockClock className={style.metaIcon} />}
               </div>
               <div className={cx([style.duration, planOffset && style.warning])}>
                 <span className={style.strike}>{formatDuration(data.duration)}</span>

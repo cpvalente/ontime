@@ -247,6 +247,10 @@ $skip-opacity: 0.2;
     color: $orange-500;
   }
 
+  .statusIcon.placeholder {
+    visibility: hidden;
+  }
+
   .statusIcon.disabled {
     color: $gray-1000;
   }

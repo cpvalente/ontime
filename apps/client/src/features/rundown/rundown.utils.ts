@@ -301,3 +301,5 @@ export function getAdjacentDayStarts(rundown: Pick<Rundown, 'entries' | 'flatOrd
   }
   return { previous, next: null };
 }
+
+export const groupTimerHint = "Group timer: timer views show the group's time in the main spot";

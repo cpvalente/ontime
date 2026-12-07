@@ -68,6 +68,7 @@ interface RundownEventProps {
   totalGap: number;
   isLinkedToLoaded: boolean;
   hasTriggers: boolean;
+  isInTimedGroup: boolean;
 }
 
 export default function RundownEvent({
@@ -103,6 +104,7 @@ export default function RundownEvent({
   totalGap,
   isLinkedToLoaded,
   hasTriggers,
+  isInTimedGroup,
 }: RundownEventProps) {
   'use memo';
 
@@ -349,6 +351,7 @@ export default function RundownEvent({
         totalGap={totalGap}
         isLinkedToLoaded={isLinkedToLoaded}
         hasTriggers={hasTriggers}
+        isInTimedGroup={isInTimedGroup}
       />
     </div>
   );

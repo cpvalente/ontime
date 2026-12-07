@@ -11,11 +11,13 @@ import {
   IoTime,
 } from 'react-icons/io5';
 import { LuArrowDownToLine } from 'react-icons/lu';
+import { MdOutlineLockClock } from 'react-icons/md';
 
 import Tooltip from '../../../common/components/tooltip/Tooltip';
 import { cx } from '../../../common/utils/styleUtils';
 import { AppMode } from '../../../ontimeConfig';
 import TitleEditor from '../common/TitleEditor';
+import { groupTimerHint } from '../rundown.utils';
 import TimeInputFlow from '../time-input-flow/TimeInputFlow';
 import { useEditorFollowMode } from '../useEditorFollowMode';
 import RundownEventChip from './composite/RundownEventChip';
@@ -49,6 +51,7 @@ interface RundownEventInnerProps {
   totalGap: number;
   isLinkedToLoaded: boolean;
   hasTriggers: boolean;
+  isInTimedGroup: boolean;
 }
 
 export default memo(RundownEventInner);
@@ -76,6 +79,7 @@ function RundownEventInner({
   totalGap,
   isLinkedToLoaded,
   hasTriggers,
+  isInTimedGroup,
 }: RundownEventInnerProps) {
   const { editorMode } = useEditorFollowMode();
 
@@ -149,6 +153,14 @@ function RundownEventInner({
           {loaded && <EventBlockProgressBar showPhases={timerType === TimerType.CountDown || countToEnd} />}
         </div>
         <div className={style.eventStatus} tabIndex={-1}>
+          {isInTimedGroup ? (
+            <Tooltip text={groupTimerHint} render={<span />}>
+              <MdOutlineLockClock className={style.statusIcon} />
+            </Tooltip>
+          ) : (
+            // hidden rather than left out, so the other icons keep their place
+            <MdOutlineLockClock className={cx([style.statusIcon, style.placeholder])} />
+          )}
           <Tooltip text={`Time type: ${timerType}`} render={<span />}>
             <TimerIcon type={timerType} className={style.statusIcon} />
           </Tooltip>

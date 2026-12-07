@@ -5,6 +5,7 @@ import {
   Playback,
   type Rundown as RundownType,
   SupportedEntry,
+  TimerType,
   isOntimeEvent,
   isOntimeGroup,
 } from 'ontime-types';
@@ -300,6 +301,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
                   totalGap={entryMetadata.totalGap}
                   isLinkedToLoaded={entryMetadata.isLinkedToLoaded}
                   groupDurationFit={isOntimeGroup(parentGroup) ? getGroupDurationFit(parentGroup) : null}
+                  isInTimedGroup={isOntimeGroup(parentGroup) && parentGroup.timerType !== TimerType.None}
                 />
               </div>
             </div>
