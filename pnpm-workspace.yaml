@@ -22,3 +22,4 @@ overrides:
   'hono': '^4.12.34' # @modelcontextprotocol/node - CVE-2026-71849
   'jws': '^4.0.1' # googleapis - CVE-2025-65945
   'cross-spawn': '^7.1.1' # electron-builder - CVE-2026-137197
+  'zod': '^4.6.6' #  @modelcontextprotocol - CVE-2023-54404
