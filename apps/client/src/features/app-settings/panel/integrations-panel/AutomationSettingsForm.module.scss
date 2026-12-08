@@ -1,0 +1,7 @@
+.automationGroup > li {
+  border-bottom: 1px solid $white-10;
+}
+
+.oscGroup > li:not(:last-child) {
+  border-bottom: none;
+}

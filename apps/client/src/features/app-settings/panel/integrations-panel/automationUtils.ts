@@ -1,4 +1,17 @@
-import { Automation, AutomationDTO, AutomationFilter, CustomFields, TimerLifeCycle, Trigger } from 'ontime-types';
+import {
+  Automation,
+  AutomationDTO,
+  AutomationFilter,
+  AutomationOutput,
+  AutomationTrigger,
+  CustomFields,
+  FilterCondition,
+  FilterRule,
+  isOntimeEvent,
+  OntimeEvent,
+  Rundown,
+  TimerLifeCycle,
+} from 'ontime-types';
 
 import { lifecycleLabels } from '../../../../common/constants/timerLifecycle';
 
@@ -71,24 +84,68 @@ export function makeFieldList(customFields: CustomFields): SelectableField[] {
       value: `eventNext.custom.${key}`,
       label: `Next custom: ${label}`,
     })),
+    { value: 'rundown.selectedEventIndex', label: 'Event index (from 0)' },
   ];
 }
 
-/**
- * We warn the user if they have created multiple links between the same automation and a trigger
- */
-export function checkDuplicates(triggers: Trigger[]) {
-  const seen = new Set<string>();
-  const duplicates: number[] = [];
+/** The automation as the editor holds it, a flat shape so the output forms keep their field paths */
+export type AutomationFormValues = {
+  title: string;
+  triggers: TriggerRow[];
+  filterRule: FilterRule;
+  filters: FilterCondition[];
+  outputs: AutomationOutput[];
+};
 
-  for (const [index, trigger] of triggers.entries()) {
-    const key = `${trigger.trigger}:${trigger.automationId}`;
+export type TriggerRow = {
+  cycle: TimerLifeCycle;
+  /** only read on start */
+  skipOnResume: boolean;
+};
 
-    if (seen.has(key)) {
-      duplicates.push(index);
-    } else {
-      seen.add(key);
-    }
+export function toFormValues(automation: Automation | AutomationDTO): AutomationFormValues {
+  return {
+    title: automation.title,
+    triggers: automation.triggers.map((trigger) => ({
+      cycle: trigger.cycle,
+      skipOnResume: trigger.cycle === TimerLifeCycle.onStart && trigger.skipOnResume,
+    })),
+    filterRule: automation.filter.rule,
+    filters: automation.filter.conditions,
+    outputs: automation.outputs,
+  };
+}
+
+export function toAutomationDTO(values: AutomationFormValues): AutomationDTO {
+  return {
+    title: values.title,
+    triggers: values.triggers.map(toAutomationTrigger),
+    filter: { rule: values.filterRule, conditions: values.filters },
+    outputs: values.outputs,
+  };
+}
+
+export function toAutomationTrigger({ cycle, skipOnResume }: TriggerRow): AutomationTrigger {
+  return cycle === TimerLifeCycle.onStart ? { cycle, skipOnResume } : { cycle };
+}
+
+/** Indexes of rows which repeat a lifecycle of an earlier row */
+export function findRepeatedCycles(rows: TriggerRow[]): Set<number> {
+  const seen = new Set<TimerLifeCycle>();
+  const repeated = new Set<number>();
+  for (const [index, row] of rows.entries()) {
+    if (seen.has(row.cycle)) repeated.add(index);
+    seen.add(row.cycle);
   }
-  return duplicates.length > 0 ? duplicates : undefined;
+  return repeated;
+}
+
+/** Events in rundown order which trigger the automation themselves */
+export function findEventsUsingAutomation(rundown: Rundown, automationId: string): OntimeEvent[] {
+  return rundown.flatOrder
+    .map((entryId) => rundown.entries[entryId])
+    .filter(
+      (entry): entry is OntimeEvent =>
+        isOntimeEvent(entry) && entry.triggers.some((trigger) => trigger.automationId === automationId),
+    );
 }

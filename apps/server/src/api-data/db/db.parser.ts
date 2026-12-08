@@ -13,6 +13,7 @@ import { parseTeleprompter } from '../teleprompter/teleprompter.parser.js';
 import { parseViewSettings } from '../view-settings/viewSettings.parser.js';
 import * as v3 from './migration/db.migration.v3.js';
 import * as v4 from './migration/db.migration.v4.js';
+import * as v5Automation from './migration/db.migration.v5.automation.js';
 import * as v5 from './migration/db.migration.v5.js';
 
 type ParsingError = {
@@ -67,6 +68,23 @@ export function parseDatabaseModel(
   if (v5.shouldMigrateToV5(migratedData)) {
     migrated = true;
     migratedData = v5.migrateToV5(migratedData);
+  }
+
+  if (v5Automation.shouldMigrateAutomations(migratedData)) {
+    migrated = true;
+    const { db, droppedTriggers } = v5Automation.migrateAutomations(migratedData);
+    if (droppedTriggers > 0) {
+      logger.warning(LogOrigin.Server, 'Automation triggers dropped in migration', {
+        reason: 'missing-automation',
+        count: droppedTriggers,
+      });
+    }
+    migratedData = db;
+  }
+
+  if (v5Automation.shouldMigrateEventTriggers(migratedData)) {
+    migrated = true;
+    migratedData = v5Automation.migrateEventTriggers(migratedData);
   }
 
   // we need to parse settings first to make sure the data is ours

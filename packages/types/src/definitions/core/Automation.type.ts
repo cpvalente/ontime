@@ -5,7 +5,6 @@ export type AutomationSettings = {
   enabledAutomations: boolean;
   enabledOscIn: boolean;
   oscPortIn: number;
-  triggers: Trigger[];
   automations: NormalisedAutomation;
 };
 
@@ -15,8 +14,9 @@ export type FilterRule = 'all' | 'any';
 export type Automation = {
   id: AutomationId;
   title: string;
-  filterRule: FilterRule;
-  filters: AutomationFilter[];
+  /** may be empty, the automation then only runs from events that use it */
+  triggers: AutomationTrigger[];
+  filter: Filter;
   outputs: AutomationOutput[];
 };
 
@@ -24,19 +24,36 @@ export type AutomationDTO = Omit<Automation, 'id'>;
 
 export type NormalisedAutomation = Record<AutomationId, Automation>;
 
-export type Trigger = {
+/** belongs to one automation, which has at most one trigger per lifecycle */
+export type AutomationTrigger =
+  | {
+      cycle: Exclude<TimerLifeCycle, TimerLifeCycle.onStart>;
+    }
+  | {
+      cycle: TimerLifeCycle.onStart;
+      /** onStart only, does not run when playback resumes from a pause */
+      skipOnResume: boolean;
+    };
+
+/** an event starting an automation itself, the event decides the lifecycle */
+export type EventTrigger = AutomationTrigger & {
   id: string;
-  title: string;
-  trigger: TimerLifeCycle;
   automationId: AutomationId;
 };
 
-export type TriggerDTO = Omit<Trigger, 'id'>;
-
-export type AutomationFilter = {
+export type FilterCondition = {
   field: string; // this should be a key of a OntimeEvent + custom fields
   operator: 'equals' | 'not_equals' | 'greater_than' | 'less_than' | 'contains' | 'not_contains';
   value: string; // we use string but would coerce to the field value
+};
+
+/** @deprecated a single row of a filter, use FilterCondition */
+export type AutomationFilter = FilterCondition;
+
+/** a filter without conditions lets every event through */
+export type Filter = {
+  rule: FilterRule;
+  conditions: FilterCondition[];
 };
 
 export type AutomationOutput = OSCOutput | HTTPOutput | OntimeAction;
@@ -124,3 +141,6 @@ export type OntimeAction =
       secondarySource?: SecondarySource;
       text?: string;
     };
+
+/** How many events of each rundown trigger an automation, rundowns without any are left out */
+export type AutomationUsage = { rundownId: string; title: string; eventCount: number }[];
