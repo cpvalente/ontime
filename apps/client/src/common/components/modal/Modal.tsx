@@ -37,7 +37,7 @@ export default function Modal({
       disablePointerDismissal
     >
       <BaseDialog.Portal>
-        {showBackdrop && <BaseDialog.Backdrop forceRender className={style.backdrop} />}
+        {showBackdrop && <BaseDialog.Backdrop className={style.backdrop} />}
         <BaseDialog.Popup aria-label={title} className={cx([style.modal, style[size]])}>
           <div className={style.title}>
             {title ? <BaseDialog.Title className={style.titleText}>{title}</BaseDialog.Title> : <div />}
