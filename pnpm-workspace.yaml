@@ -23,3 +23,4 @@ overrides:
   'cross-spawn': '^7.1.1' # electron-builder - CVE-2026-137197
   'zod': '^4.6.6' #  @modelcontextprotocol - CVE-2023-54404
   'path-to-regexp': '8.4.0' # server>express>router>path-to-regexp - CVE-2026-4926
+  'js-yaml': '^4.3.3' # client>vite-plugin-svgr>cosmiconfig - CVE-2026-84375
