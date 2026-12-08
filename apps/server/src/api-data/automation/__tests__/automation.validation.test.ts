@@ -6,25 +6,22 @@ describe('automationSchema', () => {
   const automation = {
     title: 'QLab: GO',
     triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
-    filter: { type: 'local', filter: { rule: 'all', conditions: [] } },
-    action: { type: 'local', outputs: [] },
+    filter: { rule: 'all', conditions: [] },
+    outputs: [],
   };
 
   it('cleans up the outputs it keeps', () => {
     const output = { type: 'osc', targetIP: ' 127.0.0.1 ', targetPort: 53000, address: '/test', args: '' };
 
-    const withOutput = (outputs: object[]) => ({ ...automation, action: { type: 'local', outputs } });
+    const withOutput = (outputs: object[]) => ({ ...automation, outputs });
 
-    expect(automationSchema.parse(withOutput([output])).action).toStrictEqual({
-      type: 'local',
-      outputs: [{ ...output, targetIP: '127.0.0.1' }],
-    });
+    expect(automationSchema.parse(withOutput([output])).outputs).toStrictEqual([{ ...output, targetIP: '127.0.0.1' }]);
     expect(automationSchema.safeParse(withOutput([{ ...output, targetPort: 0 }])).success).toBe(false);
   });
 
   it('accepts every filter operator, not_contains included', () => {
     const condition = { field: 'eventNow.title', operator: 'not_contains', value: 'break' };
-    const filter = { type: 'local', filter: { rule: 'any', conditions: [condition] } };
+    const filter = { rule: 'any', conditions: [condition] };
 
     expect(automationSchema.parse({ ...automation, filter }).filter).toStrictEqual(filter);
   });
@@ -46,16 +43,6 @@ describe('automationSchema', () => {
       { cycle: TimerLifeCycle.onFinish },
     ]);
   });
-
-  it('accepts a shared filter and action by id', () => {
-    const shared = {
-      ...automation,
-      filter: { type: 'shared', filterId: 'filter-1' },
-      action: { type: 'shared', actionId: 'action-1' },
-    };
-
-    expect(automationSchema.parse(shared)).toStrictEqual(shared);
-  });
 });
 
 describe('automationSettingsSchema', () => {
@@ -69,8 +56,8 @@ describe('automationSettingsSchema', () => {
           id: 'another-id',
           title: 'Lights',
           triggers: [],
-          filter: { type: 'local', filter: { rule: 'all', conditions: [] } },
-          action: { type: 'local', outputs: [] },
+          filter: { rule: 'all', conditions: [] },
+          outputs: [],
         },
       },
     });

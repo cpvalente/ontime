@@ -6,13 +6,9 @@ export type AutomationSettings = {
   enabledOscIn: boolean;
   oscPortIn: number;
   automations: NormalisedAutomation;
-  filters: NormalisedFilters;
-  actions: NormalisedActions;
 };
 
 type AutomationId = string;
-export type FilterId = string;
-export type ActionId = string;
 export type FilterRule = 'all' | 'any';
 
 export type Automation = {
@@ -20,8 +16,8 @@ export type Automation = {
   title: string;
   /** may be empty, the automation then only runs from events that use it */
   triggers: AutomationTrigger[];
-  filter: FilterSource;
-  action: ActionSource;
+  filter: Filter;
+  outputs: AutomationOutput[];
 };
 
 export type AutomationDTO = Omit<Automation, 'id'>;
@@ -59,31 +55,6 @@ export type Filter = {
   rule: FilterRule;
   conditions: FilterCondition[];
 };
-
-export type SharedFilter = Filter & {
-  id: FilterId;
-  title: string;
-};
-
-export type SharedFilterDTO = Omit<SharedFilter, 'id'>;
-
-export type NormalisedFilters = Record<FilterId, SharedFilter>;
-
-/** an automation keeps its own filter, or uses a shared one */
-export type FilterSource = { type: 'local'; filter: Filter } | { type: 'shared'; filterId: FilterId };
-
-export type SharedAction = {
-  id: ActionId;
-  title: string;
-  outputs: AutomationOutput[];
-};
-
-export type SharedActionDTO = Omit<SharedAction, 'id'>;
-
-export type NormalisedActions = Record<ActionId, SharedAction>;
-
-/** an automation keeps its own outputs, or uses a shared action */
-export type ActionSource = { type: 'local'; outputs: AutomationOutput[] } | { type: 'shared'; actionId: ActionId };
 
 export type AutomationOutput = OSCOutput | HTTPOutput | OntimeAction;
 
@@ -173,6 +144,3 @@ export type OntimeAction =
 
 /** How many events of each rundown trigger an automation, rundowns without any are left out */
 export type AutomationUsage = { rundownId: string; title: string; eventCount: number }[];
-
-/** The automations which use a shared filter or action */
-export type SharedItemUsage = { automationId: AutomationId; title: string }[];

@@ -64,12 +64,10 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
       return null;
     }
     setError(undefined);
-    const { filter, outputs } = recipe.build(trimmed);
     return {
       title: title.trim(),
       triggers: trigger === null ? [] : [toAutomationTrigger({ cycle: trigger, skipOnResume })],
-      filter: { type: 'local', filter },
-      action: { type: 'local', outputs },
+      ...recipe.build(trimmed),
     };
   };
 

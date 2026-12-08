@@ -35,8 +35,8 @@ describe('shouldMigrateAutomations()', () => {
     ['separate triggers', { automation: makeLegacySettings() }, true],
     ['an automation with filters and outputs', { automation: { automations: { a: { filters: [] } } } }, true],
     [
-      'split automations',
-      { automation: { automations: { a: { action: { type: 'local', outputs: [] } } }, filters: {}, actions: {} } },
+      'automations with their triggers',
+      { automation: { automations: { a: { filter: { rule: 'all', conditions: [] }, outputs: [] } } } },
       false,
     ],
     ['no automation settings', {}, false],
@@ -46,7 +46,7 @@ describe('shouldMigrateAutomations()', () => {
 });
 
 describe('migrateAutomations()', () => {
-  test('moves each trigger onto its automation and keeps the filters and outputs as its own', () => {
+  test('moves each trigger onto its automation and turns its filter rule and filters into its filter', () => {
     const { db, droppedTriggers } = migrateAutomations({ automation: makeLegacySettings() } as object);
 
     expect(db.automation).toStrictEqual({
@@ -59,22 +59,17 @@ describe('migrateAutomations()', () => {
           title: 'QLab GO',
           // the repeated start trigger collapses into the first, which keeps skipOnResume
           triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: true }, { cycle: TimerLifeCycle.onLoad }],
-          filter: {
-            type: 'local',
-            filter: { rule: 'any', conditions: [{ field: 'eventNow.cue', operator: 'not_equals', value: '' }] },
-          },
-          action: { type: 'local', outputs: [osc] },
+          filter: { rule: 'any', conditions: [{ field: 'eventNow.cue', operator: 'not_equals', value: '' }] },
+          outputs: [osc],
         },
         a2: {
           id: 'a2',
           title: 'Unused',
           triggers: [],
-          filter: { type: 'local', filter: { rule: 'all', conditions: [] } },
-          action: { type: 'local', outputs: [] },
+          filter: { rule: 'all', conditions: [] },
+          outputs: [],
         },
       },
-      filters: {},
-      actions: {},
     });
     expect(droppedTriggers).toBe(1);
   });

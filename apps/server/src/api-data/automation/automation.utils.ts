@@ -1,12 +1,7 @@
 import {
-  ActionSource,
   Automation,
-  AutomationOutput,
   AutomationUsage,
-  AutomationSettings,
   EntryId,
-  Filter,
-  FilterSource,
   MaybeNumber,
   Offset,
   OntimeAction,
@@ -235,51 +230,4 @@ export function buildTriggerIndex(automations: Record<string, Automation>): Trig
     }
   }
   return index;
-}
-
-/** The filter an automation runs, undefined when the shared filter it uses is gone */
-export function resolveFilter(source: FilterSource, filters: AutomationSettings['filters']): Filter | undefined {
-  if (source.type === 'local') return source.filter;
-  return filters[source.filterId];
-}
-
-/** The outputs an automation sends, undefined when the shared action it uses is gone */
-export function resolveOutputs(
-  source: ActionSource,
-  actions: AutomationSettings['actions'],
-): AutomationOutput[] | undefined {
-  if (source.type === 'local') return source.outputs;
-  return actions[source.actionId]?.outputs;
-}
-
-/** Automations which use a shared filter */
-export function findAutomationsUsingFilter(automations: Record<string, Automation>, filterId: string): Automation[] {
-  return Object.values(automations).filter(
-    (automation) => automation.filter.type === 'shared' && automation.filter.filterId === filterId,
-  );
-}
-
-/** Automations which use a shared action */
-export function findAutomationsUsingAction(automations: Record<string, Automation>, actionId: string): Automation[] {
-  return Object.values(automations).filter(
-    (automation) => automation.action.type === 'shared' && automation.action.actionId === actionId,
-  );
-}
-
-type MissingReference = { automationTitle: string; kind: 'filter' | 'action'; id: string };
-
-/** The first shared filter or action an automation uses which is not in the settings */
-export function findMissingReference(
-  automations: Automation[],
-  settings: Pick<AutomationSettings, 'filters' | 'actions'>,
-): MissingReference | undefined {
-  for (const automation of automations) {
-    if (automation.filter.type === 'shared' && !Object.hasOwn(settings.filters, automation.filter.filterId)) {
-      return { automationTitle: automation.title, kind: 'filter', id: automation.filter.filterId };
-    }
-    if (automation.action.type === 'shared' && !Object.hasOwn(settings.actions, automation.action.actionId)) {
-      return { automationTitle: automation.title, kind: 'action', id: automation.action.actionId };
-    }
-  }
-  return undefined;
 }

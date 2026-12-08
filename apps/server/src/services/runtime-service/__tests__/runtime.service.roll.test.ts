@@ -61,8 +61,8 @@ function httpAutomation(title: string, triggers: AutomationTrigger[] = []): Auto
   return {
     title,
     triggers,
-    filter: { type: 'local', filter: { rule: 'all', conditions: [] } },
-    action: { type: 'local', outputs: [{ type: 'http', url: title }] },
+    filter: { rule: 'all', conditions: [] },
+    outputs: [{ type: 'http', url: title }],
   };
 }
 

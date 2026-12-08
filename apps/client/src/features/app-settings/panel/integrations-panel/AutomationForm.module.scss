@@ -65,8 +65,7 @@
 }
 
 .triggerRow,
-.eventsRow,
-.sharedRow {
+.eventsRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -96,28 +95,7 @@
   color: $label-gray;
 }
 
-.sharedSummary {
-  margin-left: 0.5rem;
-  font-size: calc(1rem - 3px);
-  color: $label-gray;
-}
-
 .sectionFooter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.headerEnd {
-  margin-left: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.saveShared {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

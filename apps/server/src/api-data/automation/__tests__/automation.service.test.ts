@@ -1,13 +1,12 @@
 import { AutomationDTO, PlayableEvent, RuntimeStore, TimerLifeCycle } from 'ontime-types';
 import { testConditions } from 'ontime-utils';
 
-import { getDataProvider } from '../../../classes/data-provider/DataProvider.js';
 import { makeRuntimeStoreData } from '../../../stores/__mocks__/runtimeStore.mocks.js';
 import { eventStore } from '../../../stores/EventStore.js';
 import { RuntimeState } from '../../../stores/runtimeState.js';
 import * as logger from '../../logs/logs.service.js';
 import { makeOntimeEvent } from '../../rundown/__mocks__/rundown.mocks.js';
-import { addAction, addAutomation, addFilter, deleteAll, getAutomationSettings } from '../automation.dao.js';
+import { addAutomation, deleteAll } from '../automation.dao.js';
 import { testOutput, triggerAutomations } from '../automation.service.js';
 import * as httpClient from '../clients/http.client.js';
 import * as oscClient from '../clients/osc.client.js';
@@ -30,8 +29,6 @@ vi.mock('../../../classes/data-provider/DataProvider.js', () => {
     enabledOscIn: true,
     oscPortIn: 8888,
     automations: {},
-    filters: {},
-    actions: {},
   };
   return {
     getDataProvider: vi.fn().mockImplementation(() => {
@@ -51,8 +48,8 @@ function makeAutomation(automation: Partial<AutomationDTO> = {}): AutomationDTO 
   return {
     title: 'test',
     triggers: [],
-    filter: { type: 'local', filter: { rule: 'all', conditions: [] } },
-    action: { type: 'local', outputs: [makeHTTPAction()] },
+    filter: { rule: 'all', conditions: [] },
+    outputs: [makeHTTPAction()],
     ...automation,
   };
 }
@@ -74,7 +71,7 @@ describe('triggerAction()', () => {
       makeAutomation({
         title: 'test-osc',
         triggers: [{ cycle: TimerLifeCycle.onLoad }],
-        action: { type: 'local', outputs: [makeOSCAction()] },
+        outputs: [makeOSCAction()],
       }),
     );
     await addAutomation(makeAutomation({ title: 'test-http', triggers: [{ cycle: TimerLifeCycle.onFinish }] }));
@@ -129,28 +126,6 @@ describe('triggerAction()', () => {
     expect(httpSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('runs shared filters and actions', async () => {
-    const filter = await addFilter({
-      title: 'Is the keynote',
-      rule: 'all',
-      conditions: [{ field: 'eventNow.title', operator: 'equals', value: 'keynote' }],
-    });
-    const action = await addAction({ title: 'Ping', outputs: [makeHTTPAction()] });
-    await addAutomation(
-      makeAutomation({
-        triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
-        filter: { type: 'shared', filterId: filter.id },
-        action: { type: 'shared', actionId: action.id },
-      }),
-    );
-
-    triggerAutomations(TimerLifeCycle.onStart, { eventNow: makeOntimeEvent({ title: 'Coffee' }) });
-    expect(httpSpy).not.toBeCalled();
-
-    triggerAutomations(TimerLifeCycle.onStart, { eventNow: makeOntimeEvent({ title: 'Keynote' }) });
-    expect(httpSpy).toHaveBeenCalledTimes(1);
-  });
-
   it('never sends OSC in Ontime Cloud', () => {
     environment.isOntimeCloud = true;
     onTestFinished(() => {
@@ -177,14 +152,11 @@ describe('triggerAction()', () => {
         title: 'test-carried',
         triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
         filter: {
-          type: 'local',
-          filter: {
-            rule: 'all',
-            conditions: [
-              { field: 'eventNow.id', operator: 'equals', value: 'finished' },
-              { field: 'message.timer.text', operator: 'equals', value: 'from the store' },
-            ],
-          },
+          rule: 'all',
+          conditions: [
+            { field: 'eventNow.id', operator: 'equals', value: 'finished' },
+            { field: 'message.timer.text', operator: 'equals', value: 'from the store' },
+          ],
         },
       }),
     );
@@ -215,10 +187,7 @@ describe('triggerAction()', () => {
         makeAutomation({
           title: 'test-filtered',
           triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
-          filter: {
-            type: 'local',
-            filter: { rule: 'all', conditions: [{ field: 'eventNow.title', operator: 'equals', value: 'never' }] },
-          },
+          filter: { rule: 'all', conditions: [{ field: 'eventNow.title', operator: 'equals', value: 'never' }] },
         }),
       );
 
@@ -232,38 +201,12 @@ describe('triggerAction()', () => {
       });
     });
 
-    it('says when an automation uses a shared action which is gone', async () => {
-      // the API refuses missing references, only a project file edited by hand can hold one
-      const settings = getAutomationSettings();
-      const automation = {
-        ...makeAutomation({
-          title: 'test-missing',
-          triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
-        }),
-        id: 'missing-action',
-        action: { type: 'shared' as const, actionId: 'gone' },
-      };
-      await getDataProvider().setAutomation({
-        ...settings,
-        automations: { ...settings.automations, [automation.id]: automation },
-      });
-
-      triggerAutomations(TimerLifeCycle.onStart);
-
-      expect(httpSpy).not.toBeCalled();
-      expect(warningSpy).toHaveBeenCalledWith('AUTOMATION', 'Automation skipped', {
-        reason: 'missing-action',
-        title: 'test-missing',
-        trigger: 'onStart',
-      });
-    });
-
     it('logs nothing for automations which fire every second', async () => {
       await addAutomation(
         makeAutomation({
           title: 'test-every-second',
           triggers: [{ cycle: TimerLifeCycle.onUpdate }],
-          action: { type: 'local', outputs: [makeOSCAction()] },
+          outputs: [makeOSCAction()],
         }),
       );
 

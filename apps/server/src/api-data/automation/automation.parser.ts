@@ -1,13 +1,4 @@
-import type {
-  ActionSource,
-  Automation,
-  AutomationSettings,
-  DatabaseModel,
-  FilterSource,
-  NormalisedActions,
-  NormalisedAutomation,
-  NormalisedFilters,
-} from 'ontime-types';
+import type { Automation, AutomationSettings, DatabaseModel, Filter, NormalisedAutomation } from 'ontime-types';
 
 import { getPartialProject } from '../../models/dataModel.js';
 import { is } from '../../utils/is.js';
@@ -29,14 +20,7 @@ export function parseAutomationSettings(data: Partial<DatabaseModel>, emitError?
     enabledOscIn: data.automation.enabledOscIn ?? defaultAutomation.enabledOscIn,
     oscPortIn: data.automation.oscPortIn ?? defaultAutomation.oscPortIn,
     automations: parseAutomations(data.automation.automations),
-    filters: parseRecord<NormalisedFilters>(data.automation.filters),
-    actions: parseRecord<NormalisedActions>(data.automation.actions),
   };
-}
-
-function parseRecord<T extends object>(maybeRecord: unknown): T {
-  if (!is.object(maybeRecord)) return {} as T;
-  return maybeRecord as T;
 }
 
 function parseAutomations(maybeAutomations: unknown): NormalisedAutomation {
@@ -51,31 +35,13 @@ function parseAutomations(maybeAutomations: unknown): NormalisedAutomation {
       id,
       title: is.string(automation.title) ? automation.title : '',
       triggers: is.array(automation.triggers) ? automation.triggers : [],
-      filter: isFilterSource(automation.filter) ? automation.filter : emptyFilter(),
-      action: isActionSource(automation.action) ? automation.action : emptyAction(),
+      filter: isFilter(automation.filter) ? automation.filter : { rule: 'all', conditions: [] },
+      outputs: is.array(automation.outputs) ? automation.outputs : [],
     };
   }
   return automations;
 }
 
-function isFilterSource(value: unknown): value is FilterSource {
-  if (!is.object(value)) return false;
-  if (is.objectWithKeys(value, ['type', 'filter']) && value.type === 'local') return is.object(value.filter);
-  if (is.objectWithKeys(value, ['type', 'filterId']) && value.type === 'shared') return is.string(value.filterId);
-  return false;
-}
-
-function isActionSource(value: unknown): value is ActionSource {
-  if (!is.object(value)) return false;
-  if (is.objectWithKeys(value, ['type', 'outputs']) && value.type === 'local') return is.array(value.outputs);
-  if (is.objectWithKeys(value, ['type', 'actionId']) && value.type === 'shared') return is.string(value.actionId);
-  return false;
-}
-
-function emptyFilter(): FilterSource {
-  return { type: 'local', filter: { rule: 'all', conditions: [] } };
-}
-
-function emptyAction(): ActionSource {
-  return { type: 'local', outputs: [] };
+function isFilter(value: unknown): value is Filter {
+  return is.object(value) && is.objectWithKeys(value, ['rule', 'conditions']) && is.array(value.conditions);
 }

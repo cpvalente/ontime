@@ -1,4 +1,4 @@
-import { Automation, AutomationDTO, AutomationSettings, AutomationUsage } from 'ontime-types';
+import { Automation, AutomationDTO, AutomationSettings, AutomationUsage, Filter } from 'ontime-types';
 import { Fragment, type ReactElement, useMemo, useState } from 'react';
 import { IoAdd, IoPencil, IoTrash } from 'react-icons/io5';
 
@@ -13,7 +13,7 @@ import Tag from '../../../../common/components/tag/Tag';
 import { lifecycleLabels } from '../../../../common/constants/timerLifecycle';
 import useAutomationSettings from '../../../../common/hooks-query/useAutomationSettings';
 import { useLoadedRundown } from '../../../../common/hooks-query/useLoadedRundown';
-import { getAutomationOutputs, summariseOutputs } from '../../../../common/utils/automationOutputs';
+import { summariseOutputs } from '../../../../common/utils/automationOutputs';
 import * as Panel from '../../panel-utils/PanelUtils';
 import AutomationForm from './AutomationForm';
 import { findEventsUsingAutomation } from './automationUtils';
@@ -24,8 +24,8 @@ import style from './AutomationsList.module.scss';
 const automationPlaceholder: AutomationDTO = {
   title: '',
   triggers: [],
-  filter: { type: 'local', filter: { rule: 'all', conditions: [] } },
-  action: { type: 'local', outputs: [] },
+  filter: { rule: 'all', conditions: [] },
+  outputs: [],
 };
 
 interface AutomationsListProps {
@@ -35,7 +35,7 @@ interface AutomationsListProps {
 }
 
 export default function AutomationsList({ settings, enabledAutomations, isLoading }: AutomationsListProps) {
-  const { automations, filters, actions } = settings;
+  const { automations } = settings;
   const { refetch } = useAutomationSettings();
   const { data: rundown } = useLoadedRundown();
   const [automationFormData, setAutomationFormData] = useState<Automation | AutomationDTO | null>(null);
@@ -131,7 +131,6 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
                   return null;
                 }
                 const automation = automations[automationId];
-                const outputs = getAutomationOutputs(automation, actions);
                 const eventCount = eventCounts[automationId] ?? 0;
                 return (
                   <Fragment key={automationId}>
@@ -149,15 +148,13 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
                         </div>
                       </td>
                       <td>
-                        <FilterSummary automation={automation} filters={filters} />
+                        <FilterSummary filter={automation.filter} />
                       </td>
                       <td>
-                        {outputs === undefined ? (
-                          <Tag variant='warning'>Missing shared action</Tag>
-                        ) : outputs.length === 0 ? (
+                        {automation.outputs.length === 0 ? (
                           <Tag variant='warning'>No outputs</Tag>
                         ) : (
-                          summariseOutputs(outputs).map(({ type, label, count }) => (
+                          summariseOutputs(automation.outputs).map(({ type, label, count }) => (
                             <Tag key={type}>{count > 1 ? `${label} ×${count}` : label}</Tag>
                           ))
                         )}
@@ -242,13 +239,8 @@ function DeleteMessage({ title, usage }: { title: string; usage: AutomationUsage
   );
 }
 
-function FilterSummary({ automation, filters }: { automation: Automation; filters: AutomationSettings['filters'] }) {
-  const { filter } = automation;
-  if (filter.type === 'shared') {
-    const shared = filters[filter.filterId];
-    return shared ? <Tag>{shared.title}</Tag> : <Tag variant='warning'>Missing shared filter</Tag>;
-  }
-  const count = filter.filter.conditions.length;
+function FilterSummary({ filter }: { filter: Filter }) {
+  const count = filter.conditions.length;
   if (count === 0) return <Tag>Every event</Tag>;
-  return <Tag>{count === 1 ? '1 condition' : `${count} conditions, ${filter.filter.rule}`}</Tag>;
+  return <Tag>{count === 1 ? '1 condition' : `${count} conditions, ${filter.rule}`}</Tag>;
 }

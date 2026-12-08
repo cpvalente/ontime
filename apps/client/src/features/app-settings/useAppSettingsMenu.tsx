@@ -164,16 +164,6 @@ export const staticOptions = [
           'on update',
         ],
       },
-      {
-        id: 'integrations__filters',
-        label: 'Filters',
-        keywords: ['shared filters', 'filter', 'conditions'],
-      },
-      {
-        id: 'integrations__actions',
-        label: 'Actions',
-        keywords: ['shared actions', 'outputs', 'sends'],
-      },
     ],
   },
   {

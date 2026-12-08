@@ -54,29 +54,10 @@ const triggersSchema = z
     message: 'An automation can only have one trigger per lifecycle',
   });
 
-const filterSourceSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('local'), filter: filterSchema }),
-  z.object({ type: z.literal('shared'), filterId: z.string().trim().min(1) }),
-]);
-
-const actionSourceSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('local'), outputs: z.array(outputSchema) }),
-  z.object({ type: z.literal('shared'), actionId: z.string().trim().min(1) }),
-]);
-
 export const automationSchema = z.object({
   title: z.string(),
   triggers: triggersSchema,
-  filter: filterSourceSchema,
-  action: actionSourceSchema,
-});
-
-export const sharedFilterSchema = filterSchema.extend({
-  title: z.string().trim().min(1),
-});
-
-export const sharedActionSchema = z.object({
-  title: z.string().trim().min(1),
+  filter: filterSchema,
   outputs: z.array(outputSchema),
 });
 
@@ -90,14 +71,10 @@ export const automationSettingsSchema = z.object({
   enabledOscIn: z.boolean(),
   oscPortIn: z.number().int().min(0).max(65535),
   automations: z.record(z.string(), automationSchema).transform(withIds).optional(),
-  filters: z.record(z.string(), sharedFilterSchema).transform(withIds).optional(),
-  actions: z.record(z.string(), sharedActionSchema).transform(withIds).optional(),
 });
 
 export const validateAutomationSettings = validateBody(automationSettingsSchema);
 export const validateAutomation = validateBody(automationSchema);
-export const validateSharedFilter = validateBody(sharedFilterSchema);
-export const validateSharedAction = validateBody(sharedActionSchema);
 
 export const validateTestPayload = [body().custom(parseOutput), requestValidationFunction];
 

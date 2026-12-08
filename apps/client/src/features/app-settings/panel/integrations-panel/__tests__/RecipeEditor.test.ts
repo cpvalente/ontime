@@ -50,11 +50,8 @@ describe('RecipeEditor', () => {
     expect(addAutomation).toHaveBeenCalledExactlyOnceWith({
       title: 'QLab: GO',
       triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: true }],
-      filter: { type: 'local', filter: { rule: 'all', conditions: [] } },
-      action: {
-        type: 'local',
-        outputs: [{ type: 'osc', targetIP: '127.0.0.1', targetPort: 53000, address: '/go', args: '' }],
-      },
+      filter: { rule: 'all', conditions: [] },
+      outputs: [{ type: 'osc', targetIP: '127.0.0.1', targetPort: 53000, address: '/go', args: '' }],
     });
     expect(onClose).toHaveBeenCalledTimes(1);
   });

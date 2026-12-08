@@ -47,8 +47,6 @@ const dbModel: Omit<DatabaseModel, 'projectId'> = {
     enabledOscIn: false,
     oscPortIn: 8888,
     automations: {},
-    filters: {},
-    actions: {},
   },
   teleprompter: { ...defaultTeleprompterSettings },
 };

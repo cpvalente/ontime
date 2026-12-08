@@ -2,17 +2,11 @@ import { AutomationDTO, ProjectRundowns, TimerLifeCycle } from 'ontime-types';
 
 import { makeOntimeEvent } from '../../rundown/__mocks__/rundown.mocks.js';
 import {
-  addAction,
   addAutomation,
-  addFilter,
-  deleteAction,
   deleteAll,
   deleteAutomation,
-  deleteFilter,
   editAutomation,
   editAutomationSettings,
-  editFilter,
-  getAutomationSettings,
   getAutomations,
   getTriggerIndex,
 } from '../automation.dao.js';
@@ -25,8 +19,6 @@ vi.mock('../../../classes/data-provider/DataProvider.js', () => {
     enabledOscIn: true,
     oscPortIn: 8888,
     automations: {},
-    filters: {},
-    actions: {},
   };
   return {
     getDataProvider: vi.fn().mockImplementation(() => {
@@ -46,8 +38,8 @@ function makeAutomation(automation: Partial<AutomationDTO> = {}): AutomationDTO 
   return {
     title: 'test',
     triggers: [],
-    filter: { type: 'local', filter: { rule: 'all', conditions: [] } },
-    action: { type: 'local', outputs: [] },
+    filter: { rule: 'all', conditions: [] },
+    outputs: [],
     ...automation,
   };
 }
@@ -78,19 +70,12 @@ describe('addAutomation()', () => {
   it('stores an automation with its triggers', async () => {
     const testData = makeAutomation({
       triggers: [{ cycle: TimerLifeCycle.onLoad }],
-      action: { type: 'local', outputs: [makeOSCAction(), makeHTTPAction()] },
+      outputs: [makeOSCAction(), makeHTTPAction()],
     });
 
     const automation = await addAutomation(testData);
 
     expect(getAutomations()[automation.id]).toStrictEqual({ ...testData, id: automation.id });
-  });
-
-  it('refuses a shared filter which does not exist', async () => {
-    await expect(
-      addAutomation(makeAutomation({ title: 'Lights', filter: { type: 'shared', filterId: 'missing' } })),
-    ).rejects.toThrow('Automation Lights uses filter missing, which does not exist');
-    expect(getAutomations()).toStrictEqual({});
   });
 });
 
@@ -131,48 +116,6 @@ describe('deleteAutomation()', () => {
 
     await expect(deleteAutomation(makeRundownsUsing(id), id)).rejects.toThrow(/used in rundown/);
     expect(getAutomations()[id]).toBeDefined();
-  });
-});
-
-describe('shared filters and actions', () => {
-  it('an automation using a shared filter runs its edits', async () => {
-    const filter = await addFilter({ title: 'Cue is set', rule: 'all', conditions: [] });
-    await addAutomation(makeAutomation({ filter: { type: 'shared', filterId: filter.id } }));
-
-    const conditions = [{ field: 'eventNow.cue', operator: 'not_equals' as const, value: '' }];
-    await editFilter(filter.id, { title: 'Cue is set', rule: 'all', conditions });
-
-    expect(getAutomationSettings().filters[filter.id]).toStrictEqual({ ...filter, conditions });
-  });
-
-  it('refuses to delete a filter an automation uses', async () => {
-    const filter = await addFilter({ title: 'Cue is set', rule: 'all', conditions: [] });
-    await addAutomation(makeAutomation({ title: 'QLab GO', filter: { type: 'shared', filterId: filter.id } }));
-
-    await expect(deleteFilter(filter.id)).rejects.toThrow('Unable to delete filter used in automation QLab GO');
-    expect(getAutomationSettings().filters[filter.id]).toBeDefined();
-  });
-
-  it('refuses to delete an action an automation uses, and deletes it once unused', async () => {
-    const action = await addAction({ title: 'Panic', outputs: [makeOSCAction()] });
-    const { id } = await addAutomation(makeAutomation({ action: { type: 'shared', actionId: action.id } }));
-
-    await expect(deleteAction(action.id)).rejects.toThrow(/Unable to delete action/);
-
-    await deleteAutomation({}, id);
-    await deleteAction(action.id);
-    expect(getAutomationSettings().actions).toStrictEqual({});
-  });
-
-  it('refuses settings where an automation uses a missing action', async () => {
-    const { id } = await addAutomation(makeAutomation());
-    const automation = { ...makeAutomation({ title: 'Lights' }), id };
-
-    await expect(
-      editAutomationSettings({
-        automations: { [id]: { ...automation, action: { type: 'shared', actionId: 'missing' } } },
-      }),
-    ).rejects.toThrow('Automation Lights uses action missing, which does not exist');
   });
 });
 

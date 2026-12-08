@@ -188,12 +188,10 @@ describe('safeMerge', () => {
             id: 'automation-1',
             title: 'Automation 1',
             triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
-            filter: { type: 'local', filter: { rule: 'all', conditions: [] } },
-            action: { type: 'local', outputs: [] },
+            filter: { rule: 'all', conditions: [] },
+            outputs: [],
           },
         } satisfies AutomationSettings['automations'],
-        filters: {},
-        actions: {},
       },
     };
 
@@ -206,12 +204,10 @@ describe('safeMerge', () => {
           id: 'automation-2',
           title: 'Automation 2',
           triggers: [{ cycle: TimerLifeCycle.onStop }],
-          filter: { type: 'local', filter: { rule: 'any', conditions: [] } },
-          action: { type: 'local', outputs: [] },
+          filter: { rule: 'any', conditions: [] },
+          outputs: [],
         },
       },
-      filters: {},
-      actions: {},
     };
 
     const result = safeMerge(existing, { automation: newAutomation });

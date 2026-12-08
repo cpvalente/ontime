@@ -92,12 +92,8 @@ export function makeFieldList(customFields: CustomFields): SelectableField[] {
 export type AutomationFormValues = {
   title: string;
   triggers: TriggerRow[];
-  /** set while the automation uses a shared filter, the conditions below are then unused */
-  filterId: string | null;
   filterRule: FilterRule;
   filters: FilterCondition[];
-  /** set while the automation uses a shared action, the outputs below are then unused */
-  actionId: string | null;
   outputs: AutomationOutput[];
 };
 
@@ -108,18 +104,15 @@ export type TriggerRow = {
 };
 
 export function toFormValues(automation: Automation | AutomationDTO): AutomationFormValues {
-  const { filter, action } = automation;
   return {
     title: automation.title,
     triggers: automation.triggers.map((trigger) => ({
       cycle: trigger.cycle,
       skipOnResume: trigger.cycle === TimerLifeCycle.onStart && trigger.skipOnResume,
     })),
-    filterId: filter.type === 'shared' ? filter.filterId : null,
-    filterRule: filter.type === 'local' ? filter.filter.rule : 'all',
-    filters: filter.type === 'local' ? filter.filter.conditions : [],
-    actionId: action.type === 'shared' ? action.actionId : null,
-    outputs: action.type === 'local' ? action.outputs : [],
+    filterRule: automation.filter.rule,
+    filters: automation.filter.conditions,
+    outputs: automation.outputs,
   };
 }
 
@@ -127,14 +120,8 @@ export function toAutomationDTO(values: AutomationFormValues): AutomationDTO {
   return {
     title: values.title,
     triggers: values.triggers.map(toAutomationTrigger),
-    filter:
-      values.filterId === null
-        ? { type: 'local', filter: { rule: values.filterRule, conditions: values.filters } }
-        : { type: 'shared', filterId: values.filterId },
-    action:
-      values.actionId === null
-        ? { type: 'local', outputs: values.outputs }
-        : { type: 'shared', actionId: values.actionId },
+    filter: { rule: values.filterRule, conditions: values.filters },
+    outputs: values.outputs,
   };
 }
 

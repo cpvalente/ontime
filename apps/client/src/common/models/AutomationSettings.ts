@@ -5,6 +5,4 @@ export const automationPlaceholderSettings: AutomationSettings = {
   enabledOscIn: false,
   oscPortIn: 8888,
   automations: {},
-  filters: {},
-  actions: {},
 };

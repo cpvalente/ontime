@@ -9,7 +9,7 @@ import {
 import { is } from '../../../utils/is.js';
 
 /**
- * Automation settings as saved before triggers, filters and actions were split
+ * Automation settings as saved before the triggers moved onto their automations
  * Kept here for the migrations which produce or read this shape
  */
 export type LegacyAutomationSettings = {
@@ -45,14 +45,13 @@ export function shouldMigrateAutomations(jsonData: Partial<DatabaseModel>): bool
   if (!is.object(automation)) return false;
   if (is.objectWithKeys(automation, ['triggers'])) return true;
   if (!is.objectWithKeys(automation, ['automations']) || !is.object(automation.automations)) return false;
-  return Object.values(automation.automations).some((entry) => is.object(entry) && !('action' in entry));
+  return Object.values(automation.automations).some((entry) => is.object(entry) && !('filter' in entry));
 }
 
 /**
- * Splits the automations into triggers, filter and action
+ * Moves the triggers onto their automations
  * - each global trigger moves onto its automation, at most one per lifecycle
- * - each automation keeps its filters and outputs, as its own filter and action
- * - the shared filters and actions start empty
+ * - the filter rule and filters of each automation become its filter
  * Trigger titles are dropped, and triggers of an automation which does not exist are dropped and counted
  * Event triggers are migrated separately, see migrateEventTriggers()
  */
@@ -63,10 +62,7 @@ export function migrateAutomations(jsonData: Partial<DatabaseModel>): {
   const legacy: unknown = jsonData.automation;
   if (!is.object(legacy)) return { db: jsonData, droppedTriggers: 0 };
 
-  const { triggers: maybeTriggers, ...settings } = legacy as Partial<LegacyAutomationSettings> & {
-    filters?: unknown;
-    actions?: unknown;
-  };
+  const { triggers: maybeTriggers, ...settings } = legacy as Partial<LegacyAutomationSettings>;
   const legacyAutomations: object = is.object(settings.automations) ? settings.automations : {};
   const triggers = is.array(maybeTriggers) ? maybeTriggers.filter(isLegacyTrigger) : [];
 
@@ -74,7 +70,7 @@ export function migrateAutomations(jsonData: Partial<DatabaseModel>): {
   for (const [id, entry] of Object.entries(legacyAutomations)) {
     if (!is.object(entry)) continue;
     // an automation already in the new shape is left as it is
-    if ('action' in entry) {
+    if ('filter' in entry) {
       automations[id] = entry;
       continue;
     }
@@ -83,21 +79,13 @@ export function migrateAutomations(jsonData: Partial<DatabaseModel>): {
       ...rest,
       id,
       triggers: toAutomationTriggers(triggers.filter((trigger) => trigger.automationId === id)),
-      filter: {
-        type: 'local',
-        filter: { rule: filterRule === 'any' ? 'any' : 'all', conditions: is.array(filters) ? filters : [] },
-      },
-      action: { type: 'local', outputs: is.array(outputs) ? outputs : [] },
+      filter: { rule: filterRule === 'any' ? 'any' : 'all', conditions: is.array(filters) ? filters : [] },
+      outputs: is.array(outputs) ? outputs : [],
     };
   }
 
   const droppedTriggers = triggers.filter((trigger) => !Object.hasOwn(automations, trigger.automationId)).length;
-  const automation = {
-    ...settings,
-    automations,
-    filters: is.object(settings.filters) ? settings.filters : {},
-    actions: is.object(settings.actions) ? settings.actions : {},
-  } as DatabaseModel['automation'];
+  const automation = { ...settings, automations } as DatabaseModel['automation'];
 
   return { db: { ...jsonData, automation }, droppedTriggers };
 }

@@ -1,4 +1,10 @@
-import { type AutomationOutput, type CustomFields, type Filter, type OSCOutput, TimerLifeCycle } from 'ontime-types';
+import {
+  type AutomationDTO,
+  type AutomationOutput,
+  type CustomFields,
+  type OSCOutput,
+  TimerLifeCycle,
+} from 'ontime-types';
 
 const builtInEventFields = {
   title: { value: 'eventNow.title', label: 'Title' },
@@ -18,8 +24,7 @@ export type RecipeField<K extends string = string> = {
   | { kind: 'eventField'; builtIn: BuiltInEventField[] }
 );
 
-/** stored as the automation's own filter and action */
-type RecipeAutomation = { filter: Filter; outputs: AutomationOutput[] };
+type RecipeAutomation = Pick<AutomationDTO, 'filter' | 'outputs'>;
 
 export type AutomationRecipe<K extends string = string> = {
   /** names the recipe and the automation it creates */

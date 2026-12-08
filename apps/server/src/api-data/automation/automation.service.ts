@@ -13,7 +13,7 @@ import { isOntimeCloud } from '../../setup/environment.js';
 import { eventStore } from '../../stores/EventStore.js';
 import * as logger from '../logs/logs.service.js';
 import { getAutomationSettings, getTriggerIndex } from './automation.dao.js';
-import { type AutomationState, resolveFilter, resolveOutputs, toAutomationState } from './automation.utils.js';
+import { type AutomationState, toAutomationState } from './automation.utils.js';
 import { emitHTTP } from './clients/http.client.js';
 import { toOntimeAction } from './clients/ontime.client.js';
 import { emitOSC } from './clients/osc.client.js';
@@ -60,26 +60,12 @@ export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<Runti
       continue;
     }
 
-    const outputs = resolveOutputs(automation.action, settings.actions);
-    const filter = resolveFilter(automation.filter, settings.filters);
-    if (!outputs || !filter) {
-      // the delete guards keep references whole, this covers a project file edited by hand
-      if (shouldLog) {
-        logger.warning(LogOrigin.Automation, 'Automation skipped', {
-          reason: outputs ? 'missing-filter' : 'missing-action',
-          title: automation.title,
-          trigger: cycle,
-        });
-      }
-      continue;
-    }
-
-    const availableOutputs = outputs.filter(isAvailable);
+    const availableOutputs = automation.outputs.filter(isAvailable);
     if (availableOutputs.length === 0) {
       continue;
     }
 
-    if (testConditions(filter.conditions, filter.rule, store)) {
+    if (testConditions(automation.filter.conditions, automation.filter.rule, store)) {
       if (shouldLog) {
         logger.info(LogOrigin.Automation, 'Automation sent', { title: automation.title, trigger: cycle });
       }

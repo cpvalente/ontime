@@ -88,8 +88,6 @@ export const demoDb: Omit<DatabaseModel, 'projectId'> = {
     enabledOscIn: false,
     oscPortIn: 8888,
     automations: {},
-    filters: {},
-    actions: {},
   },
   // the presenters read the Script field, the note holds production notes
   teleprompter: { ...defaultTeleprompterSettings, script: scriptSourceOfCustomField('Script') },
