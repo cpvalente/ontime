@@ -178,6 +178,7 @@
 }
 
 .teleprompter__group,
+.teleprompter__view-actions,
 .teleprompter__speed-control {
   display: flex;
   align-items: center;
@@ -233,11 +234,10 @@
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: 'transport help' 'mode speed';
     width: min(100% - 16px, 320px);
-
-    > button:last-child {
-      grid-area: help;
-      justify-self: end;
-    }
+  }
+  .teleprompter__view-actions {
+    grid-area: help;
+    justify-self: end;
   }
   .teleprompter__group {
     grid-area: transport;

@@ -387,6 +387,26 @@ test('a controller blacks out the following screens, which keep reading undernea
   expect(await transport()).toMatchObject({ playback: 'play', blackout: 'off' });
 });
 
+test('a pinned control bar stays visible while the user is idle', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('teleprompter');
+  const controls = page.getByTestId('teleprompter-controls');
+  const pin = page.getByTestId('teleprompter-pin');
+  await expect(controls).toBeVisible();
+
+  await pin.click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(10, 10);
+  await page.clock.fastForward(5000);
+  await expect(controls).not.toHaveClass(/teleprompter__controls--idle/);
+
+  await pin.click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'false');
+  await page.mouse.move(10, 10);
+  await page.clock.fastForward(5000);
+  await expect(controls).toHaveClass(/teleprompter__controls--idle/);
+});
+
 test('a local view has no blackout', async ({ page, request }) => {
   await page.goto('teleprompter');
   await expect(page.getByTestId('teleprompter-controls')).toBeAttached();
