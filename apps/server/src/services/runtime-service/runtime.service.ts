@@ -35,7 +35,7 @@ import { type Change, onChange } from '../change-service/change.service.js';
 import { restoreService } from '../restore-service/restore.service.js';
 import type { RuntimeRestore } from '../restore-service/restore.types.js';
 import { followLoadedEvent, onClockTick } from '../teleprompter-service/teleprompter.service.js';
-import { findNextRollEvent } from './roll.utils.js';
+import { type RollStep, findNextRollEvent } from './roll.utils.js';
 import {
   findNextPlayableId,
   findNextPlayableWithCue,
@@ -47,7 +47,6 @@ import {
   isNewSecond,
 } from './runtime.utils.js';
 import { createTickingTimer } from './tickingTimer.js';
-import { skippedOutOfEvent } from './timer.utils.js';
 
 /**
  * Service manages runtime status of app
@@ -97,10 +96,7 @@ class RuntimeService {
    * This is the only exception of a private method that has broadcast result
    * */
   @broadcastResult
-  private checkTimerUpdate(
-    { hasTimerFinished, finishedAt, hasSecondaryTimerFinished }: runtimeState.UpdateResult,
-    at: Instant,
-  ) {
+  private checkTimerUpdate(result: runtimeState.UpdateResult, at: Instant) {
     const newState = runtimeState.getState();
     // 1. find if we need to dispatch integrations related to the phase
     const timerPhaseChanged = RuntimeService.previousState.timer?.phase !== newState.timer.phase;
@@ -114,27 +110,26 @@ class RuntimeService {
 
     // 2. roll moves on by itself, the runtime decides where to
     if (newState.timer.playback === Playback.Roll) {
-      if (hasSecondaryTimerFinished) {
+      if (result.hasSecondaryTimerFinished) {
         // the loaded event we were waiting for is due
         this.handleRollTransition(newState, () => runtimeState.roll(getCurrentRundown(), getRundownMetadata(), at));
-      } else if (hasTimerFinished) {
+      } else if (result.hasTimerFinished) {
+        // time the clock jumped is no lateness, so after a jump, or an event loop stall over a real end, the event
+        // ended for roll when it ran out, keeping the lateness it had
+        const endedAt = result.hasClockJumped ? result.finishedAt : at;
         emitLifecycle({ cycle: TimerLifeCycle.onFinish, state: newState });
-        this.handleRollTransition(newState, () => runtimeState.rollNext(getCurrentRundown(), getRundownMetadata(), at));
-      } else if (
-        // if there is no previous clock, we could not have skipped
-        RuntimeService.previousState?.clock &&
-        skippedOutOfEvent(newState, RuntimeService.previousState.clock, timerConfig.skipLimit)
-      ) {
-        // if we have skipped out of the event, we will recall roll
-        // to push the playback to the right place
-        // this comes with the caveat that we will lose our runtime data
+        this.handleRollTransition(newState, () =>
+          runtimeState.rollNext(getCurrentRundown(), getRundownMetadata(), at, endedAt),
+        );
+      } else if (result.hasClockJumped) {
+        // roll finds its place again by the clock, the time given to the event is lost
         logger.warning(LogOrigin.Playback, 'Roll reloaded', { reason: 'time-skip' });
         this.handleRoll(at, true);
       }
     }
 
     // 3. find if we need to process actions related to the timer finishing
-    if (newState.timer.playback === Playback.Play && hasTimerFinished) {
+    if (newState.timer.playback === Playback.Play && result.hasTimerFinished) {
       emitLifecycle({ cycle: TimerLifeCycle.onFinish, state: newState });
 
       // handle end action if there was a timer playing
@@ -150,7 +145,7 @@ class RuntimeService {
           // the next event starts when this one ends, which may be a moment after it was detected
           const finishedId = newState.eventNow.id;
           const finishedFields = eventFields(newState.eventNow);
-          const end = finishedAt ?? at;
+          const end = result.finishedAt;
           setTimeout(
             () => {
               // playback may have changed while waiting
@@ -640,19 +635,32 @@ class RuntimeService {
    * @param stateBefore - the runtime before the transition, reported as unloaded if the transition loads an event
    * @returns whether the transition ran
    */
-  private handleRollTransition(
-    stateBefore: Readonly<RuntimeState>,
-    transition: () => runtimeState.RollResult,
-  ): boolean {
+  private handleRollTransition(stateBefore: Readonly<RuntimeState>, transition: () => RollStep): boolean {
     try {
-      const { didLoad, didStart } = transition();
+      const step = transition();
       const newState = runtimeState.getState();
 
-      if (didLoad) {
+      if (step.type === 'takeover') {
+        if (stateBefore.timer.playback === Playback.Pause) {
+          emitLifecycle({ cycle: TimerLifeCycle.onStart, state: newState });
+        }
+        return true;
+      }
+      if (step.type === 'over') {
+        logger.warning(LogOrigin.Playback, 'Roll skipped', { reason: step.reason });
+        // roll which waited stops, see runtimeState.applyRollStep()
+        if (stateBefore.timer.playback !== Playback.Stop && newState.timer.playback === Playback.Stop) {
+          emitLifecycle({ cycle: TimerLifeCycle.onStop, state: newState, unloaded: stateBefore });
+        }
+        return true;
+      }
+      logMissed(step.missed);
+      // roll picking up the event it was on, eg: after a restart, does not run its automations again
+      if (step.loads && step.resumed === null) {
         logger.info(LogOrigin.Playback, 'Event loaded', eventFields(newState.eventNow));
         emitLifecycle({ cycle: TimerLifeCycle.onLoad, state: newState, unloaded: stateBefore });
       }
-      if (didStart) {
+      if (step.type === 'start' && step.resumed !== 'started') {
         emitLifecycle({ cycle: TimerLifeCycle.onStart, state: newState });
       }
       return true;
@@ -674,25 +682,29 @@ class RuntimeService {
     }
 
     const { selectedEventId, playback } = restorePoint;
-    if (playback === Playback.Roll) {
-      this.handleRoll(at);
-      return;
-    }
+    const rundown = getCurrentRundown();
+    const metadata = getRundownMetadata();
 
-    if (!selectedEventId) {
+    if (playback === Playback.Roll) {
+      this.handleRollTransition(runtimeState.getState(), () =>
+        runtimeState.resumeRoll(restorePoint, rundown, metadata, at),
+      );
       return;
     }
 
     // the db would have to change for the event not to exist
     // we do not know the reason for the crash, so we check anyway
-    const event = getEntryWithId(selectedEventId);
-    if (!isOntimeEvent(event) || !isPlayableEvent(event)) {
+    const event = selectedEventId ? getEntryWithId(selectedEventId) : undefined;
+    const isPlayable = isOntimeEvent(event) && isPlayableEvent(event);
+
+    if (!selectedEventId) {
+      return;
+    }
+    if (!isPlayable) {
       logger.warning(LogOrigin.Server, 'Restore skipped', { reason: 'event-not-playable', id: selectedEventId });
       return;
     }
 
-    const rundown = getCurrentRundown();
-    const metadata = getRundownMetadata();
     runtimeState.resume(restorePoint, event, rundown, metadata, at);
 
     logger.info(LogOrigin.Playback, 'Playback resumed', { state: playback, ...eventFields(event) });
@@ -761,6 +773,12 @@ function toCarriedStore(state: Readonly<RuntimeState>): Partial<RuntimeStore> {
     eventFlag: state.eventFlag,
     groupNow: state.groupNow,
   };
+}
+
+function logMissed(missed: EntryId[]) {
+  for (const id of missed) {
+    logger.warning(LogOrigin.Playback, 'Event missed', eventFields(getCurrentRundown().entries[id] as OntimeEvent));
+  }
 }
 
 /** identifies an event as users know it, by cue and title, with the id only when both are empty */

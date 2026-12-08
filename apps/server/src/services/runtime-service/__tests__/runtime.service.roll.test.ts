@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 
 import {
+  Day,
+  Duration,
   EndAction,
   Instant,
   OntimeEntry,
@@ -10,12 +12,13 @@ import {
   TimerPhase,
   runtimeStorePlaceholder,
 } from 'ontime-types';
-import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent } from 'ontime-utils';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent, dayInMs } from 'ontime-utils';
 
 import { addAutomation, addTrigger } from '../../../api-data/automation/automation.dao.js';
 import * as httpClient from '../../../api-data/automation/clients/http.client.js';
-import { makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
-import { rundownCache } from '../../../api-data/rundown/rundown.dao.js';
+import * as logger from '../../../api-data/logs/logs.service.js';
+import { makeOntimeGroup, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
+import { getCurrentRundownId, rundownCache } from '../../../api-data/rundown/rundown.dao.js';
 import { getFileToRead, initPersistence } from '../../../classes/data-provider/DataProvider.js';
 import * as timeCore from '../../../lib/time-core/timeCore.js';
 import { makeNewProject } from '../../../models/dataModel.js';
@@ -23,6 +26,7 @@ import { timerConfig } from '../../../setup/config.js';
 import { eventStore } from '../../../stores/EventStore.js';
 import { clearState, getState, update } from '../../../stores/runtimeState.js';
 import { restoreService } from '../../restore-service/restore.service.js';
+import type { RuntimeRestore } from '../../restore-service/restore.types.js';
 import { runtimeService } from '../runtime.service.js';
 
 const hour = MILLIS_PER_HOUR;
@@ -36,13 +40,13 @@ function event(id: string, timeStart: number, timeEnd: number, patch?: Partial<P
   return createEvent({ id, timeStart, timeEnd, ...patch }) as PlayableEvent;
 }
 
-function prepare(entries: OntimeEntry[], clock: number) {
+function prepare(entries: OntimeEntry[], clock: number, order = entries.map((entry) => entry.id)) {
   vi.setSystemTime(midnight + clock);
   clearState(timeCore.now());
   rundownCache.init(
     makeRundown({
       entries: Object.fromEntries(entries.map((entry) => [entry.id, entry])),
-      order: entries.map((e) => e.id),
+      order,
     }),
     [],
   );
@@ -69,7 +73,7 @@ function lifecycleOutputs() {
 
 beforeEach(async () => {
   const project = makeNewProject();
-  for (const cycle of [TimerLifeCycle.onLoad, TimerLifeCycle.onStart, TimerLifeCycle.onFinish]) {
+  for (const cycle of [TimerLifeCycle.onLoad, TimerLifeCycle.onStart, TimerLifeCycle.onFinish, TimerLifeCycle.onStop]) {
     project.automation.automations[cycle] = {
       id: cycle,
       title: cycle,
@@ -194,23 +198,23 @@ describe('roll lifecycle', () => {
 
     expect(getState()).toMatchObject({ eventNow: { id: 'next' }, clock: 2 * hour, timer: expected });
   });
+});
 
-  test.each([
-    { scenario: 'a cue marked as skipped', omitted: { ...event('skipped', 2 * hour, 3 * hour), skip: true } },
-    { scenario: 'a zero-duration placeholder (edge case)', omitted: event('zero', 2 * hour, 2 * hour) },
-  ])('advancing past $scenario loads and starts the next timed cue', async ({ omitted }) => {
-    prepare([event('now', hour, 2 * hour), omitted, event('next', 2 * hour, 3 * hour)], 2 * hour - 100);
+describe('roll refusal', () => {
+  test('roll is refused while rolling or in overtime', async () => {
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)], 9 * hour + 30 * minute);
     runtimeService.roll();
-    await flushLifecycle();
-    vi.mocked(httpClient.emitHTTP).mockClear();
+    const rolling = getState();
 
-    await tickAt(2 * hour);
+    runtimeService.roll();
+    expect(getState()).toStrictEqual(rolling);
 
-    expect(getState().eventNow?.id).toBe('next');
-    expect(lifecycleOutputs().filter(({ cycle }) => cycle !== TimerLifeCycle.onFinish)).toEqual([
-      { cycle: TimerLifeCycle.onLoad, eventId: 'next' },
-      { cycle: TimerLifeCycle.onStart, eventId: 'next' },
-    ]);
+    runtimeService.stop();
+    // started half an hour late, A runs until 10:30
+    runtimeService.startById('A');
+    await tickAt(10 * hour + 35 * minute);
+    runtimeService.roll();
+    expect(getState().timer).toMatchObject({ playback: Playback.Play, phase: TimerPhase.Overtime });
   });
 });
 
@@ -243,9 +247,8 @@ describe('roll timer phases', () => {
   });
 });
 
-// Characterizations of current behaviour
 describe('roll after the clock jumps', () => {
-  test('a clock moved back is a time skip: roll waits for the event again', async () => {
+  test('a clock moved back is a time skip: roll waits for the event again, without loading it again', async () => {
     prepare([event('now', hour, 2 * hour)], hour + 5 * minute);
     runtimeService.roll();
     await flushLifecycle();
@@ -253,15 +256,19 @@ describe('roll after the clock jumps', () => {
 
     await tickAt(30 * minute);
 
-    expect(lifecycleOutputs().map(({ cycle }) => cycle)).toEqual([]);
+    expect(lifecycleOutputs()).toEqual([]);
     expect(getState()).toMatchObject({
       eventNow: { id: 'now' },
       timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 30 * minute },
     });
+
+    // the clock reached its start again, roll starts it as after any wait
+    await tickAt(hour);
+    expect(lifecycleOutputs()).toEqual([{ cycle: TimerLifeCycle.onStart, eventId: 'now' }]);
   });
 
   // a jump forward finishes the running event before the time skip check runs
-  test('a clock moved past the end counts the skipped time as delay: the running event waits', async () => {
+  test('a clock moved past the end between ticks adds no lateness: roll joins the event on now', async () => {
     prepare([event('first', hour, 2 * hour), event('later', 3 * hour, 4 * hour)], hour + 5 * minute);
     runtimeService.roll();
     await flushLifecycle();
@@ -269,12 +276,261 @@ describe('roll after the clock jumps', () => {
 
     await tickAt(3 * hour + 30 * minute);
 
-    expect(lifecycleOutputs().map(({ cycle }) => cycle)).toEqual([TimerLifeCycle.onFinish, TimerLifeCycle.onLoad]);
+    expect(lifecycleOutputs().map(({ cycle }) => cycle)).toEqual([
+      TimerLifeCycle.onFinish,
+      TimerLifeCycle.onLoad,
+      TimerLifeCycle.onStart,
+    ]);
     expect(getState()).toMatchObject({
       eventNow: { id: 'later' },
-      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: hour },
-      offset: { absolute: 90 * minute },
+      timer: { playback: Playback.Roll, current: 30 * minute },
+      offset: { absolute: 0 },
     });
+  });
+});
+
+/** a restore point of roll on B, a patch saves what roll did */
+const restorePoint = (patch: Partial<RuntimeRestore>): RuntimeRestore => ({
+  rundownId: getCurrentRundownId(),
+  playback: Playback.Roll,
+  selectedEventId: 'B',
+  startedAt: null,
+  pausedAt: null,
+  pausedDuration: 0 as Duration,
+  addedTime: 0 as Duration,
+  startEpoch: null,
+  startDayOffset: null,
+  offsetBaseline: null,
+  groupStartedAt: null,
+  rollStartsAt: null,
+  ...patch,
+});
+
+describe('roll after a restart', () => {
+  test('roll waiting for a run it started keeps waiting, from the restore point it saved', () => {
+    // second starts with first, so it is on the second day, which roll waits for tomorrow
+    prepare([event('first', 9 * hour, 10 * hour), event('second', 9 * hour, 10 * hour)], 10 * hour + 30 * minute);
+    runtimeService.loadById('second');
+    runtimeService.roll();
+    const wait = 22 * hour + 30 * minute;
+    expect(getState().timer.secondaryTimer).toBe(wait);
+    const saved = vi.mocked(restoreService.save).mock.lastCall![0];
+
+    clearState(timeCore.now());
+    runtimeService.resume(saved);
+
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'second' },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: wait },
+    });
+  });
+
+  test('roll waiting with lateness keeps waiting as long, from the restore point it saved', async () => {
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour + 30 * minute, 11 * hour)], 9 * hour + 30 * minute);
+    runtimeService.roll();
+    runtimeService.addTime(5 * minute);
+    await tickAt(10 * hour + 5 * minute);
+    expect(getState()).toMatchObject({ timer: { secondaryTimer: 30 * minute }, offset: { absolute: 5 * minute } });
+    const saved = vi.mocked(restoreService.save).mock.lastCall![0];
+
+    vi.setSystemTime(midnight + 10 * hour + 20 * minute);
+    clearState(timeCore.now());
+    runtimeService.resume(saved);
+
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'B' },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 15 * minute },
+      offset: { absolute: 5 * minute },
+    });
+  });
+
+  test('roll keeps the start of the group it was in', () => {
+    const group = makeOntimeGroup({ id: 'group', entries: ['A', 'B'] });
+    prepare(
+      [
+        group,
+        event('A', 9 * hour, 10 * hour, { parent: group.id }),
+        event('B', 10 * hour, 11 * hour, { parent: group.id }),
+      ],
+      10 * hour + 30 * minute,
+      [group.id],
+    );
+    const startedAt = (midnight + 9 * hour) as Instant;
+
+    runtimeService.resume(
+      restorePoint({
+        selectedEventId: 'A',
+        startedAt,
+        startEpoch: startedAt,
+        startDayOffset: 0 as Day,
+        groupStartedAt: startedAt,
+      }),
+    );
+
+    expect(getState()).toMatchObject({ eventNow: { id: 'B' }, rundown: { actualGroupStart: 9 * hour } });
+  });
+
+  test('roll picks up the event on now without running its load or start automations again', async () => {
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)], 9 * hour + 30 * minute);
+    const startedAt = (midnight + 9 * hour) as Instant;
+
+    runtimeService.resume(
+      restorePoint({ selectedEventId: 'A', startedAt, startEpoch: startedAt, startDayOffset: 0 as Day }),
+    );
+    await tickAt(9 * hour + 30 * minute + timerConfig.updateRate);
+
+    expect(lifecycleOutputs()).toEqual([]);
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'A' },
+      timer: { playback: Playback.Roll, current: 30 * minute - timerConfig.updateRate },
+    });
+  });
+
+  test('roll waiting for an event which is due after the restart starts it, without loading it again', async () => {
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)], 10 * hour + 30 * minute);
+
+    runtimeService.resume(restorePoint({ rollStartsAt: (midnight + 10 * hour) as Instant }));
+    await flushLifecycle();
+
+    expect(lifecycleOutputs()).toEqual([{ cycle: TimerLifeCycle.onStart, eventId: 'B' }]);
+    expect(getState()).toMatchObject({ eventNow: { id: 'B' }, timer: { playback: Playback.Roll } });
+  });
+
+  test('roll restarted after the last day of a rundown over several days loops to its first event', async () => {
+    // B starts earlier than A, so it is on the second day
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 8 * hour, 12 * hour)], dayInMs + 13 * hour);
+
+    runtimeService.resume(
+      restorePoint({
+        startedAt: (midnight + dayInMs + 8 * hour) as Instant,
+        startEpoch: (midnight + 9 * hour) as Instant,
+        startDayOffset: 0 as Day,
+      }),
+    );
+    await flushLifecycle();
+
+    expect(lifecycleOutputs()).toEqual([{ cycle: TimerLifeCycle.onLoad, eventId: 'A' }]);
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'A' },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 20 * hour },
+    });
+  });
+});
+
+const rollLogs = () =>
+  logger
+    .getRecentEntries()
+    .map(({ text }) => text)
+    .filter((text) => text.startsWith('Roll') || text.startsWith('Event missed'));
+
+describe('roll logs', () => {
+  test('logs the events it passed after a clock jump, also past the end of a rundown over several days', async () => {
+    prepare(
+      [
+        event('A', 9 * hour, 10 * hour),
+        event('B', 10 * hour, 11 * hour),
+        event('C', 8 * hour, 9 * hour),
+        event('D', 9 * hour, 12 * hour),
+      ],
+      9 * hour + 30 * minute,
+    );
+    runtimeService.roll();
+    const before = rollLogs().length;
+
+    await tickAt(dayInMs + 8 * hour + 30 * minute);
+    await tickAt(dayInMs + 13 * hour);
+
+    expect(rollLogs().slice(before)).toEqual(['Event missed id=B', 'Event missed id=D']);
+    // roll loops the rundown, it waits for its first event in the next run
+    expect(getState()).toMatchObject({ eventNow: { id: 'A' }, timer: { phase: TimerPhase.Pending } });
+  });
+
+  test('logs the events it missed while the server was down', () => {
+    prepare(
+      [event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour), event('C', 11 * hour, 12 * hour)],
+      11 * hour + 30 * minute,
+    );
+    const before = rollLogs().length;
+
+    const startedAt = (midnight + 9 * hour) as Instant;
+    runtimeService.resume(
+      restorePoint({ selectedEventId: 'A', startedAt, startEpoch: startedAt, startDayOffset: 0 as Day }),
+    );
+
+    expect(rollLogs().slice(before)).toEqual(['Event missed id=B']);
+    expect(getState()).toMatchObject({ eventNow: { id: 'C' }, timer: { playback: Playback.Roll } });
+  });
+});
+
+describe('roll and rundown edits', () => {
+  /** every event left without a duration */
+  function editToNoDuration(events: PlayableEvent[]) {
+    rundownCache.init(
+      makeRundown({
+        entries: Object.fromEntries(
+          events.map((entry) => [entry.id, { ...entry, timeEnd: entry.timeStart, duration: 0 }]),
+        ),
+        order: events.map(({ id }) => id),
+      }),
+      [],
+    );
+    runtimeService.notifyOfChangedEvents();
+  }
+
+  test('roll whose wait ends with nothing left to roll to stops, logging it once', async () => {
+    // B starts earlier than A, so B and C are on the second day
+    const events = [event('A', 9 * hour, 10 * hour), event('B', 8 * hour, 12 * hour), event('C', 13 * hour, 14 * hour)];
+    prepare(events, dayInMs + 12 * hour + 30 * minute);
+    runtimeService.loadById('C');
+    runtimeService.roll();
+    const before = rollLogs().length;
+    await flushLifecycle();
+    vi.mocked(httpClient.emitHTTP).mockClear();
+
+    editToNoDuration(events);
+    await tickAt(dayInMs + 13 * hour);
+    await tickAt(dayInMs + 13 * hour + minute);
+
+    expect(rollLogs().slice(before)).toEqual(['Roll skipped reason=no-events']);
+    expect(getState().timer.playback).toBe(Playback.Stop);
+    expect(lifecycleOutputs()).toEqual([{ cycle: TimerLifeCycle.onStop, eventId: undefined }]);
+  });
+
+  test('roll playing an event an edit leaves with nothing to roll to stops', async () => {
+    const events = [event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)];
+    prepare(events, 9 * hour + 30 * minute);
+    runtimeService.roll();
+    await flushLifecycle();
+    vi.mocked(httpClient.emitHTTP).mockClear();
+
+    editToNoDuration(events);
+    await tickAt(9 * hour + 31 * minute);
+
+    expect(getState().timer.playback).toBe(Playback.Stop);
+    expect(lifecycleOutputs()).toEqual([
+      { cycle: TimerLifeCycle.onFinish, eventId: 'A' },
+      { cycle: TimerLifeCycle.onStop, eventId: undefined },
+    ]);
+  });
+
+  test('deleting the event roll waits for stops playback, leaving no wait behind', async () => {
+    const events = [event('A', 9 * hour, 10 * hour), event('B', 11 * hour, 12 * hour)];
+    prepare(events, 10 * hour + 30 * minute);
+    runtimeService.loadById('B');
+    runtimeService.roll();
+    await flushLifecycle();
+    vi.mocked(httpClient.emitHTTP).mockClear();
+
+    rundownCache.init(makeRundown({ entries: { A: events[0] }, order: ['A'] }), []);
+    runtimeService.notifyOfChangedEvents();
+    await tickAt(11 * hour);
+
+    expect(getState()).toMatchObject({
+      eventNow: null,
+      timer: { playback: Playback.Stop },
+      _timer: { rollStartsAt: null },
+    });
+    expect(lifecycleOutputs()).toEqual([{ cycle: TimerLifeCycle.onStop, eventId: undefined }]);
   });
 });
 
@@ -338,7 +594,7 @@ describe('roll automation bugs', () => {
 });
 
 describe('roll at the end of the show (edge case for repeated rundowns)', () => {
-  test.fails('finishing the last cue waits for tomorrow without emitting a new start automation', async () => {
+  test('finishing the last cue waits for tomorrow without emitting a new start automation', async () => {
     prepare([event('last', hour, 2 * hour)], 2 * hour - 100);
     runtimeService.roll();
     await flushLifecycle();

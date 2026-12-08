@@ -30,6 +30,7 @@ const stopped: Omit<RuntimeRestore, 'playback' | 'selectedEventId'> = {
   startDayOffset: null,
   offsetBaseline: null,
   groupStartedAt: null,
+  rollStartsAt: null,
 };
 
 /** an event playing since the given time, the first one started */

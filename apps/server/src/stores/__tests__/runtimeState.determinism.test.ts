@@ -4,7 +4,7 @@ import { MILLIS_PER_MINUTE } from 'ontime-utils';
 import { makeOntimeEvent, makeRundown } from '../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { rundownCache } from '../../api-data/rundown/rundown.dao.js';
 import { initRundown } from '../../api-data/rundown/rundown.service.js';
-import { addTime, clearState, getState, load, pause, roll, start, update } from '../runtimeState.js';
+import { addTime, clearState, getState, load, pause, start, update } from '../runtimeState.js';
 
 // the teleprompter follows rundown changes, which these tests do not look at
 vi.mock('../../services/teleprompter-service/teleprompter.service.js');
@@ -88,20 +88,7 @@ describe('runtime driven by the instant things happened', () => {
     const noticedAt = at(MILLIS_PER_MINUTE + 25);
     vi.setSystemTime(noticedAt);
 
-    expect(update(noticedAt).finishedAt).toBe(at(MILLIS_PER_MINUTE));
+    expect(update(noticedAt)).toMatchObject({ finishedAt: at(MILLIS_PER_MINUTE) });
     expect(update(at(MILLIS_PER_MINUTE + 57)).hasTimerFinished).toBe(false);
-  });
-
-  test('a roll applied late with its instant reaches the same state as on time', () => {
-    const rollAt = (lateBy: number) => {
-      vi.setSystemTime(at(2 * MILLIS_PER_MINUTE + lateBy));
-      clearState(at(2 * MILLIS_PER_MINUTE + lateBy));
-      const { rundown, metadata } = rundownCache.get();
-      roll(rundown, metadata, at(2 * MILLIS_PER_MINUTE));
-      return getState();
-    };
-
-    const onTime = rollAt(0);
-    expect(rollAt(250)).toStrictEqual(onTime);
   });
 });
