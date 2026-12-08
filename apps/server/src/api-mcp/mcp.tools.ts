@@ -118,13 +118,13 @@ export const TOOL_DEFINITIONS = [
           type: 'string',
           enum: ['event', 'delay', 'milestone', 'group'],
           description:
-            'Entry type, defaults to event. event: timed show item; milestone: non-timed marker; delay: schedule shift; group: named container of entries',
+            'Entry type, defaults to event. event: timed show item; milestone: non-timed marker; delay: announced change to the plan that moves later events; group: named container of entries',
         },
         timeStart: { type: 'number', description: 'Event start time in ms from midnight (e.g. 09:00 = 32400000)' },
         timeEnd: { type: 'number', description: 'Event end time in ms from midnight' },
         duration: {
           type: 'number',
-          description: 'Duration in ms (events: should equal timeEnd - timeStart; delays: the schedule shift)',
+          description: 'Duration in ms (events: should equal timeEnd - timeStart; delays: how far later events move)',
         },
         targetDuration: { type: 'number', description: 'Groups only: planned length of the group in ms' },
         after: {

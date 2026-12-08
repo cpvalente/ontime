@@ -79,7 +79,7 @@ Steps:
 Entry type guidance:
 - Use \`event\` for anything with a scheduled time and duration (talks, panels, breaks, meals).
 - Use \`milestone\` for non-timed markers that don't advance playback (e.g. "Doors open", "Broadcast start").
-- Use \`delay\` only when the user explicitly wants to model schedule drift that shifts all following events.
+- Use \`delay\` only when the user announces a change to the plan (eg: "we start 10 minutes late"): it moves every later event by its value until a gap or a count-to-end event absorbs it.
 - Use \`group\` to collect related events into a named block. In ontime_batch_create_entries, put grouped items in the group's \`children\` array. A group may include \`title\`, \`colour\`, \`note\`, \`custom\`, and \`targetDuration\`; groups cannot be nested.
 
 Event timing:
@@ -115,7 +115,7 @@ Linking (linkStart):
 
 Flags (flag):
 - Set \`flag: true\` on events that are critical operational markers (keynote starts, broadcast moments, VIP arrivals).
-- The operator view shows a countdown to the next flagged event — use sparingly for maximum impact.
+- The editor overview counts down to the next flagged event, the cuesheet has a flag column, and automations can use its expected start (\`offset.expectedFlagStart\`) — use sparingly for maximum impact.
 
 Structure and colours:
 - Read the ontime://style-guide resource before deciding on structure or colours.
@@ -152,6 +152,7 @@ Strategy:
 Time shift mechanics:
 - All time fields are milliseconds from midnight; compute arithmetic before calling the tools.
 - timeEnd - timeStart = duration. When shifting times, decide whether to keep duration fixed (timeEnd moves with timeStart) or keep timeEnd fixed (duration shrinks). Provide only the fields you intend to change — the server infers the strategy from which fields are present.
+- If the user reports lateness on the day (eg: "we start 15 minutes late"), propose a delay entry before the first affected event instead of rewriting times: the planned times stay and the crew sees the change.
 - For "shift everything N minutes later": update timeStart and timeEnd per event (or just timeStart on the anchor event of a linkStart chain). Do not use ontime_batch_update_entries for this unless every target event should receive the exact same timeStart/timeEnd values.
 
 Automation risks:
@@ -182,7 +183,7 @@ Schedule integrity:
 
 Timing and linking:
 - \`metadata.totalDays > 0\`: show spans midnight — confirm this is intentional
-- \`metadata.totalDelay !== 0\`: active delay entries are shifting the schedule by this many ms; report the net shift
+- \`metadata.totalDelay !== 0\`: delay entries move the end of the rundown by this many ms, after gaps and count-to-end events absorbed what they could. Delays are announced changes to the plan, not errors: list them so the user can confirm they are current
 - Events with \`linkStart: true\` that are first in the rundown (no predecessor to link to)
 - Events with \`countToEnd: true\`: confirm the operator expects countdowns to target scheduled end time instead of event duration, especially if starts can drift.
 

@@ -20,7 +20,7 @@ Conventions for tidy, scannable rundowns. Read before creating or restyling a ru
 - Group events into blocks matching the show's segments; 10+ ungrouped events is a wall — propose groups.
 - Set \`targetDuration\` on groups so operators can track time to block completion.
 - Use \`milestone\` for non-timed markers (doors open, broadcast start), not zero-duration events.
-- Use \`delay\` only to model schedule drift, never as padding.
+- A \`delay\` entry announces a change to the plan, eg: "we start 10 minutes late". It is not padding.
 - Schedule changeovers and buffers as real events (grey; orange when technical), not invisible gaps — 5–10 min between major segments stops one overrun cascading through the day.
 - Model contingency segments as \`skip: true\` events: visible in the rundown, excluded from playback, one edit to activate.
 - Before show day, duplicate the rundown for rehearsal so the show copy stays clean.
@@ -59,6 +59,7 @@ Prefer Ontime's default palette — the editor's swatches — so colours look na
 
 - \`linkStart\` events inside a block so schedule edits propagate.
 - \`flag\` sparingly — it marks critical moments and dilutes with overuse.
+- Each event has three times: planned (\`timeStart\`), delayed (planned plus \`delay\`, what the crew was told) and expected (delayed plus the runtime offset). A delay moves every later event until a gap or a count-to-end event absorbs it, and the offset is measured from the delayed times. Applying a delay in the editor makes the delayed times the planned ones and changes no expected time.
 - Warning and danger thresholds come from the project settings, as a time before the end of each event. Set \`timeWarning\` / \`timeDanger\` on an event only when it needs its own values, eg: where a moderator would signal the speaker to wrap; \`null\` returns it to the inherited thresholds.
 - Hard out? Backtime: build the closing items from the end with \`timeEnd\` + \`duration\` (Ontime calculates \`timeStart\`), protect their ends with \`timeStrategy: lock-end\`, and use \`countToEnd\` for true curfew items.
 
@@ -106,7 +107,7 @@ Example for a branded stage screen without the clock:
 
 ## URL presets
 
-Presets bundle a configured view under a short alias (e.g. \`/camera-op\`), optionally shown in the nav menu. Managed in **Editor → Sharing and reporting → URL Presets**. When recommending a configured view, spell out the view and query string and suggest saving it as a preset.
+Presets bundle a configured view under a short alias, opened at \`/preset/<alias>\` (e.g. \`/preset/camera-op\`) and optionally shown in the nav menu. Managed in **Editor → Sharing and reporting → URL Presets**. When recommending a configured view, spell out the view and query string and suggest saving it as a preset.
 Docs: https://docs.getontime.no/features/url-presets/
 
 ## Custom views
