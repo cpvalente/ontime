@@ -42,7 +42,7 @@ $skip-opacity: 0.2;
   }
 
   &.roll {
-    background-color: rgba($ontime-roll, 0.6);
+    background-color: $active-roll;
     @include declare-overrides;
   }
 
