@@ -10,10 +10,10 @@ export type Offset = {
   absolute: number;
   /** Offset since the last reset, the absolute offset when there is none */
   relative: number;
-  /** Timestamp of the expected start of the next flag */
+  /** Expected end of the current group: a time of day, plus a day for each later rundown day */
   expectedGroupEnd: MaybeNumber;
-  /** Timestamp of the expected end of the current group */
+  /** Expected end of the loaded rundown: a time of day, plus a day for each later rundown day */
   expectedRundownEnd: MaybeNumber;
-  /** Timestamp of the expected end of the loaded rundown */
+  /** Expected start of the next flag: a time of day, plus a day for each later rundown day */
   expectedFlagStart: MaybeNumber;
 };

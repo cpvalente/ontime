@@ -23,7 +23,7 @@ export type TimerState = {
   duration: MaybeNumber;
   /** Active time elapsed since the timer started */
   elapsed: MaybeNumber;
-  /** Timestamp of the expected finish time */
+  /** Time of day the running timer is expected to finish */
   expectedFinish: MaybeNumber;
   /** Current phase of the running event */
   phase: TimerPhase;
@@ -31,7 +31,7 @@ export type TimerState = {
   playback: Playback;
   /** Secondary timer, used to count to an event start in roll mode */
   secondaryTimer: MaybeNumber;
-  /** Timestamp when the timer started */
+  /** Time of day the timer started */
   startedAt: MaybeNumber;
   /** Remaining time at which the loaded event enters warning, the event value or else the project threshold */
   timeWarning: MaybeNumber;
