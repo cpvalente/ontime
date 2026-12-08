@@ -82,7 +82,6 @@ export function PipTimer({ inline }: PipTimerProps) {
         <FitText mode='multi' min={12} max={256} className={cx(['message', message.timer.blink && 'blink'])}>
           {message.timer.text}
         </FitText>
-        <div className='hidden-timer'>Timer {display}</div>
       </div>
 
       <div
