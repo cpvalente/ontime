@@ -1,6 +1,5 @@
+import { useDebouncedCallback, useThrottledCallback } from '@tanstack/react-pacer';
 import { useEffect, useState } from 'react';
-
-import { throttle } from '../utils/throttle';
 
 const inactiveTime = 3000; // 3 seconds
 
@@ -10,33 +9,28 @@ const inactiveTime = 3000; // 3 seconds
 export const useFadeOutOnInactivity = (initialState = false) => {
   const [isUserActive, setIsUserActive] = useState(initialState);
 
+  const fadeOut = useDebouncedCallback(() => setIsUserActive(false), { wait: inactiveTime });
+  const showMenu = useThrottledCallback(
+    () => {
+      setIsUserActive(true);
+      fadeOut();
+    },
+    { wait: 1000 },
+  );
+
   // show on mouse move
   useEffect(() => {
-    let fadeOut: NodeJS.Timeout | null = null;
-    const setShowMenuTrue = () => {
-      setIsUserActive(true);
-      if (fadeOut) {
-        clearTimeout(fadeOut);
-      }
-      fadeOut = setTimeout(() => setIsUserActive(false), inactiveTime);
-    };
-
-    const throttledShowMenu = throttle(setShowMenuTrue, 1000);
-
     // we call the function on mount, to make sure the menu is hidden
-    throttledShowMenu();
+    showMenu();
 
-    document.addEventListener('mousemove', throttledShowMenu);
-    document.addEventListener('keydown', throttledShowMenu);
+    document.addEventListener('mousemove', showMenu);
+    document.addEventListener('keydown', showMenu);
 
     return () => {
-      document.removeEventListener('mousemove', throttledShowMenu);
-      document.removeEventListener('keydown', throttledShowMenu);
-      if (fadeOut) {
-        clearTimeout(fadeOut);
-      }
+      document.removeEventListener('mousemove', showMenu);
+      document.removeEventListener('keydown', showMenu);
     };
-  }, []);
+  }, [showMenu]);
 
   return isUserActive;
 };

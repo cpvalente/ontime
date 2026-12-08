@@ -1,4 +1,4 @@
-import { useDebouncedCallback } from '@mantine/hooks';
+import { useDebouncedCallback } from '@tanstack/react-pacer';
 import { ViewSettings } from 'ontime-types';
 import { UseControllerProps, useController } from 'react-hook-form';
 import { IoEyedrop } from 'react-icons/io5';
@@ -18,9 +18,7 @@ interface SwatchPickerProps {
 export default function SwatchPicker(props: SwatchPickerProps) {
   const { color, onChange, isSelected, alwaysDisplayColor } = props;
 
-  const debouncedOnChange = useDebouncedCallback((newValue: string) => {
-    onChange(newValue);
-  }, 100);
+  const debouncedOnChange = useDebouncedCallback((newValue: string) => onChange(newValue), { wait: 250 });
 
   const displayColor = alwaysDisplayColor || isSelected ? color : '';
   const { color: iconColor } = getAccessibleColour(displayColor);

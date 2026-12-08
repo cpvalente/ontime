@@ -1,8 +1,8 @@
 import { useLocalStorage } from '@mantine/hooks';
+import { useDebouncedCallback } from '@tanstack/react-pacer';
 import { ColumnSizingState, Updater } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { debounce } from '../../../common/utils/debounce';
 import { makeStageKey } from '../../../common/utils/localStorage';
 import type { CuesheetColumnDef } from './cuesheetTable.features';
 
@@ -20,13 +20,15 @@ export function useColumnSizes(tableRoot: TableRoot = 'cuesheet') {
     }
   });
 
+  const saveSizesToStorage = useDebouncedCallback(
+    (sizes: Record<string, number>) => localStorage.setItem(tableSizesKey, JSON.stringify(sizes)),
+    // a resize just before leaving the table is still saved
+    { wait: 500, onUnmount: (debouncer) => debouncer.flush() },
+  );
   // save sizes to localStorage whenever they change (debounced)
   useEffect(() => {
-    const saveSizesToStorage = debounce((sizes: Record<string, number>) => {
-      localStorage.setItem(tableSizesKey, JSON.stringify(sizes));
-    }, 500);
     saveSizesToStorage(columnSizing);
-  }, [columnSizing, tableSizesKey]);
+  }, [columnSizing, saveSizesToStorage]);
 
   const setColumnSizing = useCallback((sizesOrUpdater: Updater<ColumnSizingState>) => {
     setColumnSizingState(sizesOrUpdater);
