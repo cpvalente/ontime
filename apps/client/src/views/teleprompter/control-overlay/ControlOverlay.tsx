@@ -11,6 +11,7 @@ import {
   IoRemove,
 } from 'react-icons/io5';
 import { LuMonitorOff } from 'react-icons/lu';
+import { TbPinned, TbPinnedFilled } from 'react-icons/tb';
 
 import Button from '../../../common/components/buttons/Button';
 import IconButton from '../../../common/components/buttons/IconButton';
@@ -92,7 +93,8 @@ export default function ControlOverlay({
   const isActive = useFadeOutOnInactivity(true);
   const [isHovered, setIsHovered] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
-  const isVisible = isActive || isHovered || hasFocus;
+  const [isPinned, setIsPinned] = useState(false);
+  const isVisible = isPinned || isActive || isHovered || hasFocus;
   const isPlaying = state.playback === 'play';
   const isBlackout = state.blackout === 'on';
   const canGoToLoaded = loadedEvent !== null && loadedEvent.inScript && state.event?.id !== loadedEvent.id;
@@ -211,9 +213,29 @@ export default function ControlOverlay({
           <IoAdd />
         </ControlButton>
       </div>
-      <ControlButton label='Keyboard shortcuts (?)' accessibleLabel='Keyboard shortcuts' onPress={onToggleHelp}>
-        <IoHelpCircleOutline />
-      </ControlButton>
+      <div className='teleprompter__view-actions'>
+        <Tooltip
+          text={isPinned ? 'Unpin controls' : 'Pin controls'}
+          render={
+            <IconButton
+              variant={isPinned ? 'primary' : 'subtle-white'}
+              size='large'
+              aria-pressed={isPinned}
+              aria-label='Pin controls'
+              onClick={(event) => {
+                blurOnPointer(event);
+                setIsPinned((current) => !current);
+              }}
+              data-testid='teleprompter-pin'
+            />
+          }
+        >
+          {isPinned ? <TbPinnedFilled /> : <TbPinned />}
+        </Tooltip>
+        <ControlButton label='Keyboard shortcuts (?)' accessibleLabel='Keyboard shortcuts' onPress={onToggleHelp}>
+          <IoHelpCircleOutline />
+        </ControlButton>
+      </div>
     </div>
   );
 }
