@@ -74,21 +74,21 @@ function lifecycleOutputs() {
 
 beforeEach(async () => {
   const project = makeNewProject();
-  for (const cycle of [
+  const cycles = [
     TimerLifeCycle.onLoad,
     TimerLifeCycle.onStart,
     TimerLifeCycle.onPlay,
     TimerLifeCycle.onFinish,
     TimerLifeCycle.onStop,
-  ]) {
+  ];
+  for (const cycle of cycles) {
     project.automation.automations[cycle] = {
       id: cycle,
       title: cycle,
-      filters: [],
-      filterRule: 'all',
+      triggers: [cycle],
+      filter: { rule: 'all', conditions: [] },
       outputs: [{ type: 'http', url: cycle }],
     };
-    project.automation.triggers.push({ id: cycle, title: cycle, trigger: cycle, automationId: cycle });
   }
   await initPersistence(join(process.env.ONTIME_DATA!, 'roll.json'), project);
   vi.useFakeTimers();

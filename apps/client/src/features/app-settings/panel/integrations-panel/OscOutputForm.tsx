@@ -1,9 +1,9 @@
-import type { AutomationDTO, OSCOutput } from 'ontime-types';
+import type { OSCOutput } from 'ontime-types';
 import type { UseFormRegister } from 'react-hook-form';
 
 import Input from '../../../../common/components/input/input/Input';
 import * as Panel from '../../panel-utils/PanelUtils';
-import type { OutputErrors } from './automationUtils';
+import type { AutomationFormValues, OutputErrors } from './automationUtils';
 import TemplateInput from './template-input/TemplateInput';
 
 import style from './AutomationForm.module.scss';
@@ -11,7 +11,7 @@ import style from './AutomationForm.module.scss';
 interface OscOutputFormProps {
   index: number;
   output: OSCOutput;
-  register: UseFormRegister<AutomationDTO>;
+  register: UseFormRegister<AutomationFormValues>;
   rowErrors?: OutputErrors;
 }
 

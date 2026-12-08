@@ -1,34 +1,40 @@
-import { isHTTPOutput, isOSCOutput } from 'ontime-types';
+import { defaultValues, findInvalidField, forOntimeCloud, recipeGroups } from '../automationRecipes';
 
-import { recipeGroups, withoutOscRecipes } from '../automationRecipes';
-import { makeFieldList } from '../automationUtils';
+const recipes = recipeGroups.flatMap(({ recipes }) => recipes);
+const findRecipe = (title: string) => recipes.find((recipe) => recipe.title === title)!;
 
 describe('automationRecipes', () => {
-  const recipes = recipeGroups.flatMap(({ recipes }) => recipes);
-  const outputs = recipes.flatMap(({ automation }) => automation.outputs);
+  it('builds the filter and outputs from the entered values', () => {
+    const qlab = findRecipe('QLab: fire the matching cue');
 
-  it('names every recipe uniquely', () => {
-    const titles = recipes.map(({ automation }) => automation.title);
-    expect(new Set(titles).size).toBe(titles.length);
+    expect(qlab.build({ ...defaultValues(qlab), host: '10.0.0.5', cue: 'eventNow.custom.QLab' })).toEqual({
+      filter: { rule: 'all', conditions: [{ field: 'eventNow.custom.QLab', operator: 'not_equals', value: '' }] },
+      outputs: [
+        {
+          type: 'osc',
+          targetIP: '10.0.0.5',
+          targetPort: 53000,
+          address: '/cue/{{eventNow.custom.QLab}}/start',
+          args: '',
+        },
+      ],
+    });
   });
 
-  it('only filters on fields the form can show', () => {
-    const fields = makeFieldList([]).map(({ value }) => value);
-    for (const filter of recipes.flatMap(({ automation }) => automation.filters)) {
-      expect(fields).toContain(filter.field);
-    }
+  it('requires every field and a valid port', () => {
+    const qlab = findRecipe('QLab: GO');
+
+    expect(findInvalidField(qlab, { host: '127.0.0.1', port: '53000' })).toBeUndefined();
+    expect(findInvalidField(qlab, { host: '', port: '53000' })).toBe('IP address is required');
+    expect(findInvalidField(qlab, { host: '127.0.0.1', port: '70000' })).toBe(
+      'Port must be a number between 1 and 65535',
+    );
   });
 
-  it('points every external target at this machine', () => {
-    expect(outputs.filter(isOSCOutput).filter(({ targetIP }) => targetIP !== '127.0.0.1')).toEqual([]);
-    expect(outputs.filter(isHTTPOutput).filter(({ url }) => !url.startsWith('http://127.0.0.1:'))).toEqual([]);
-  });
+  it('leaves out OSC recipes on Ontime Cloud', () => {
+    const cloudSoftware = forOntimeCloud(recipeGroups).map(({ software }) => software);
 
-  it('leaves out OSC recipes, and the software left without recipes', () => {
-    const cloudGroups = withoutOscRecipes(recipeGroups);
-    const cloudOutputs = cloudGroups.flatMap(({ recipes }) => recipes.flatMap(({ automation }) => automation.outputs));
-
-    expect(cloudOutputs.filter(isOSCOutput)).toEqual([]);
-    expect(cloudGroups.map(({ software }) => software)).toEqual(['Ontime', 'vMix', 'ProPresenter']);
+    expect(cloudSoftware).not.toContain('QLab');
+    expect(cloudSoftware).toContain('Companion');
   });
 });

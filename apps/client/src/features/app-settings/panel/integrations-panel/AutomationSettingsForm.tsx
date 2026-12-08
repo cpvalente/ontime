@@ -10,6 +10,8 @@ import { isOnlyNumbers } from '../../../../common/utils/regex';
 import { capabilities } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
 
+import style from './AutomationSettingsForm.module.scss';
+
 const oscApiDocsUrl = 'https://docs.getontime.no/api/protocols/osc/';
 
 interface AutomationSettings {
@@ -77,7 +79,9 @@ export default function AutomationSettingsForm({
           />
         </Panel.SubHeader>
         <Panel.Error>{errors.root?.message}</Panel.Error>
-        <Help docsUrl={oscApiDocsUrl}>An automation is what to send, a trigger is when to send it.</Help>
+        <Help docsUrl={oscApiDocsUrl}>
+          An automation sends its action when one of its triggers fires and the event passes its filter.
+        </Help>
 
         <Panel.Section
           as='form'
@@ -85,8 +89,7 @@ export default function AutomationSettingsForm({
           onSubmit={handleSubmit(onSubmit)}
           onKeyDown={(event) => preventEscape(event, onReset)}
         >
-          <Panel.Title>Automation</Panel.Title>
-          <Panel.ListGroup>
+          <Panel.ListGroup className={style.automationGroup}>
             <Panel.ListItem>
               <Panel.Field
                 title='Enable automations'
@@ -103,8 +106,8 @@ export default function AutomationSettingsForm({
               />
             </Panel.ListItem>
           </Panel.ListGroup>
-          <Panel.Title>OSC input</Panel.Title>
-          <Panel.ListGroup>
+
+          <Panel.ListGroup className={style.oscGroup}>
             {!capabilities.canUseOsc && (
               <Help>For security reasons OSC integrations are not available in the cloud service.</Help>
             )}
