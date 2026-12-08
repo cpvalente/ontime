@@ -23,6 +23,7 @@ import {
 } from './automationRecipes';
 import { cycles, toAutomationTrigger } from './automationUtils';
 import RecipeList from './RecipeList';
+import RecipePreview from './RecipePreview';
 
 import style from './RecipeEditor.module.scss';
 
@@ -71,6 +72,12 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
     };
   };
 
+  const preview: AutomationDTO | null = recipe && {
+    title,
+    triggers: trigger === null ? [] : [toAutomationTrigger({ cycle: trigger, skipOnResume })],
+    ...recipe.build(Object.fromEntries(recipe.fields.map(({ key }) => [key, (values[key] ?? '').trim()]))),
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const automation = buildAutomation();
@@ -94,7 +101,7 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
       onClose={onClose}
       showBackdrop
       showCloseButton
-      size='compact'
+      size={recipe ? 'large' : 'compact'}
       title={recipe ? recipe.title : 'New automation from a recipe'}
       bodyElements={
         recipe ? (
@@ -143,6 +150,7 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
                 Skip when resuming from pause
               </label>
             )}
+            {preview && <RecipePreview automation={preview} />}
           </form>
         ) : (
           <RecipeList groups={availableGroups} onPick={pickRecipe} />
