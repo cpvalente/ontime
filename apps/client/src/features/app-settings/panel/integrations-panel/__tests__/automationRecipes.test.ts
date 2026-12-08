@@ -23,7 +23,7 @@ describe('automationRecipes', () => {
 
   it('only filters on fields the form can show', () => {
     const fields = makeFieldList([]).map(({ value }) => value);
-    for (const filter of builtWithDefaults.flatMap(({ filters }) => filters)) {
+    for (const filter of builtWithDefaults.flatMap(({ filter }) => filter.conditions)) {
       expect(fields).toContain(filter.field);
     }
   });
@@ -66,11 +66,11 @@ describe('automationRecipes', () => {
   it('matches a cue from the event cue by default, or from a custom field', () => {
     const qlab = findRecipe('QLab: fire the matching cue');
     expect(qlab.build(defaultValues(qlab))).toMatchObject({
-      filters: [{ field: 'eventNow.cue', operator: 'not_equals', value: '' }],
+      filter: { conditions: [{ field: 'eventNow.cue', operator: 'not_equals', value: '' }] },
       outputs: [{ address: '/cue/{{eventNow.cue}}/start' }],
     });
     expect(qlab.build({ host: '127.0.0.1', port: '53000', cue: 'eventNow.custom.QLab' })).toMatchObject({
-      filters: [{ field: 'eventNow.custom.QLab', operator: 'not_equals', value: '' }],
+      filter: { conditions: [{ field: 'eventNow.custom.QLab', operator: 'not_equals', value: '' }] },
       outputs: [{ address: '/cue/{{eventNow.custom.QLab}}/start' }],
     });
   });

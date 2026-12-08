@@ -47,8 +47,8 @@ describe('AutomationForm output tests', () => {
           createElement(AutomationForm, {
             automation: {
               title: 'HTTP output',
-              filterRule: 'all',
-              filters: [],
+              triggers: [],
+              filter: { rule: 'all', conditions: [] },
               outputs: [{ type: 'http', url: 'http://localhost/first' }],
             },
             onClose: vi.fn(),
