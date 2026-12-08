@@ -68,7 +68,7 @@
     "@types/react-dom": "^19.2.9",
     "@vitejs/plugin-legacy": "^8.0.1",
     "@vitejs/plugin-react": "6.1.2",
-    "happy-dom": "21.0.3",
+    "happy-dom": "21.0.4",
     "ontime-types": "workspace:*",
     "ontime-utils": "workspace:*",
     "oxc-transform-react": "^0.155.0",
