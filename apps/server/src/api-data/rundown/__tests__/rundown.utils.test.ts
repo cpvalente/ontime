@@ -297,6 +297,22 @@ describe('mergeRundownPreservingFields()', () => {
     automationId: 'automation-onair',
   };
 
+  it('leaves the current rundown untouched when the sheet provides no fields for an entry', () => {
+    const current = makeRundown({
+      order: ['welcome'],
+      entries: { welcome: makeOntimeEvent({ id: 'welcome', title: 'Welcome', revision: 2 }) },
+    });
+    const incoming = makeRundown({
+      order: ['welcome'],
+      entries: { welcome: makeOntimeEvent({ id: 'welcome', title: 'Welcome' }) },
+    });
+
+    const merged = mergeRundownPreservingFields(incoming, current, { event: [], custom: [] });
+
+    expect(current.entries.welcome.revision).toBe(2);
+    expect(merged.entries.welcome.revision).toBe(3);
+  });
+
   it('keeps the current rundown identity but takes structure and order from the incoming rundown', () => {
     const current = makeRundown({
       id: 'show-rundown',
