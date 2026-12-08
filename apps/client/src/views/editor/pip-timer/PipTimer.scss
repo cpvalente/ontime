@@ -194,15 +194,6 @@
     }
   }
 
-  .hidden-timer {
-    position: absolute;
-    right: 0.5em;
-    bottom: 0.25em;
-    font-size: max(10px, 2.5cqw);
-    font-weight: 600;
-    color: $viewer-secondary-color;
-  }
-
   .message {
     display: grid;
     place-content: center;
@@ -263,8 +254,7 @@
       height: max(12px, 5vw);
     }
 
-    .blackout-label,
-    .hidden-timer {
+    .blackout-label {
       font-size: max(10px, 2.5vw);
     }
 
