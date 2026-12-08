@@ -94,7 +94,7 @@ html {
 
 body,
 html {
-  font-size: 15px;
+  font-size: 14px;
   font-family: $ontime-font-family;
   -webkit-font-smoothing: antialiased;
   line-height: 1.5;
@@ -172,12 +172,12 @@ input[type='number'] {
   -moz-appearance: textfield;
 }
 
-/* smaller root size for MacOS laptops */
-@media (max-width: 1600px) {
+/* smaller root size for MacOS laptops, phones keep the base size for touch targets */
+@media (min-width: 600px) and (max-width: 1600px) {
   body,
   html,
   .App {
-    font-size: 14px;
+    font-size: 13px;
   }
 }
 
