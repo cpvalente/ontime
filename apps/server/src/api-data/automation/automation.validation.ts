@@ -43,7 +43,6 @@ const triggerSchema = z
     cycle: z.enum(TimerLifeCycle),
     skipOnResume: z.boolean().optional(),
   })
-  // skipOnResume only means something on start, it is left out elsewhere
   .transform(({ cycle, skipOnResume }): AutomationTrigger =>
     cycle === TimerLifeCycle.onStart ? { cycle, skipOnResume: skipOnResume === true } : { cycle },
   );

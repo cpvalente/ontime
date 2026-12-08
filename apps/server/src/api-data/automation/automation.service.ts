@@ -33,7 +33,6 @@ export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<Runti
   }
   const store = toAutomationState({ ...eventStore.poll(), ...carried });
 
-  // automations triggered on this lifecycle, then the ones the event triggers itself
   const candidates = [...(getTriggerIndex().get(cycle) ?? [])];
   for (const trigger of store.eventNow?.triggers ?? []) {
     if (trigger.cycle === cycle) {

@@ -49,7 +49,6 @@
   color: $label-gray;
 }
 
-// title, connection and trigger columns, shared by every row so the tags line up
 .panel {
   display: grid;
   grid-template-columns: 1fr auto auto;
