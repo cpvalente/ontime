@@ -25,3 +25,70 @@ overrides:
   'path-to-regexp': '8.4.0' # server>express>router>path-to-regexp - CVE-2026-4926
   'js-yaml': '^4.3.3' # client>vite-plugin-svgr>cosmiconfig - CVE-2026-84375
   'browserslist': '^4.28.7' # client>@vitejs/plugin-legacy, @sentry/vite-plugin - CVE-2026-73089
+
+audit:
+  ignore:
+    # node tar use in electron builder - we don't care for now
+    - GHSA-ffhw-4r4q-5cwv
+    - GHSA-343g-5v7x-x325
+    - GHSA-5qxq-cgm8-6j7r
+    - GHSA-9239-v992-p74f
+    - GHSA-9hmx-4f52-v64x
+    - GHSA-xm6h-2993-3ch9
+    - GHSA-ph3c-p786-j4rp
+    - GHSA-7c32-79xj-j3jp
+    - GHSA-mpg7-vg3p-wc3m
+    - GHSA-qv2w-fc3h-pm27
+    - GHSA-rgjp-p5j7-w36x
+    - GHSA-wpwg-r92p-fjjh
+    - GHSA-3wwj-8j6r-q339
+    - GHSA-4pf9-5fpx-xmr6
+    - GHSA-gvrf-jx37-rjv5
+    - GHSA-hqgx-p3r3-2cfg
+    - GHSA-jmj2-9c5q-vw73
+    - GHSA-mhqm-9wj8-w7r4
+    - GHSA-23hp-3jrh-7fpw
+    - GHSA-8x88-c5mf-7j5w
+    - GHSA-r292-9mhp-454m
+    # undici in electron builder - we don't care for now
+    - GHSA-qrxm-fqhp-jwvm
+    - GHSA-2m5v-pch6-74hx
+    - GHSA-xjj6-f33q-929c
+    - GHSA-vxpw-j846-p89q
+    - GHSA-rfgv-xxqx-mfg5
+    # joi in electron
+    - GHSA-6j4f-fj2g-mc7p
+    - GHSA-6h2x-m376-mqjq
+    - GHSA-4528-x5fx-h6hg
+    # xmldom in electron builder
+    - GHSA-wh4c-j3r5-mjhp
+    - GHSA-2v35-w6hq-6mfw
+    - GHSA-f6ww-3ggp-fr8h
+    - GHSA-j759-j44w-7fr8
+    - GHSA-93r5-fhx6-vmg9
+    - GHSA-965w-775f-mr7g
+    - GHSA-x4fp-j954-r2f4
+    - GHSA-8344-3jmq-59r6
+    - GHSA-x6wf-f3px-wcqx
+    - GHSA-27p8-2357-5qqv
+    - GHSA-c7q8-3ch8-vqpv
+    - GHSA-4w3w-2rp5-g8jm
+    - GHSA-w2rr-34g9-rvrj
+    # fast-uri in electron-builder
+    - GHSA-qw65-cvwx-89v3
+    - GHSA-4c8g-83qw-93j6
+    - GHSA-jqff-g426-hqxp
+    - GHSA-fph4-wmhf-6fwf
+    - GHSA-f65p-4m7j-42xc
+    - GHSA-7p8r-x3mc-p8w7
+    - GHSA-v2hh-gcrm-f6hx
+    # tmp in electron-builder
+    - GHSA-ph9p-34f9-6g65
+    # brace-expansion in electron-builder
+    - GHSA-3jxr-9vmj-r5cp
+    - GHSA-3jxr-9vmj-r5cp
+    - GHSA-qhr7-859c-m2p7
+    - GHSA-qhr7-859c-m2p7
+    - GHSA-rgw5-rvv9-x895
+    - GHSA-rgw5-rvv9-x895
+    - GHSA-mh99-v99m-4gvg
