@@ -70,6 +70,12 @@ const WRITE_IDEM = { readOnlyHint: false, destructiveHint: false, idempotentHint
 const WRITE_DESTRUCTIVE = {
   readOnlyHint: false,
   destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const;
+const WRITE_DESTRUCTIVE_IDEM = {
+  readOnlyHint: false,
+  destructiveHint: true,
   idempotentHint: true,
   openWorldHint: false,
 } as const;
@@ -157,12 +163,12 @@ export const TOOL_DEFINITIONS = [
         ...EVENT_WRITABLE_FIELDS,
       },
     },
-    annotations: WRITE_DESTRUCTIVE,
+    annotations: WRITE_DESTRUCTIVE_IDEM,
   },
   {
     name: 'ontime_delete_entries',
     description:
-      'Delete one or more entries (events, milestones, delays, or groups). Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it.',
+      'Delete one or more entries (events, milestones, delays, or groups). Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it. If playback is running and rundownId is omitted or matches the loaded rundown, confirm the user intends to change the live rundown before calling.',
     inputSchema: {
       type: 'object',
       required: ['ids'],
@@ -171,12 +177,12 @@ export const TOOL_DEFINITIONS = [
         ids: { type: 'array', items: { type: 'string' }, description: 'Array of entry IDs to delete' },
       },
     },
-    annotations: WRITE_DESTRUCTIVE,
+    annotations: WRITE_DESTRUCTIVE_IDEM,
   },
   {
     name: 'ontime_reorder_entry',
     description:
-      'Move an entry to a new position relative to another entry. Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it. Use before/after for sibling reordering; use insert for targeted moves into a group. For grouping several existing top-level entries, prefer ontime_group_entries.',
+      'Move an entry to a new position relative to another entry. Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it. If playback is running and rundownId is omitted or matches the loaded rundown, confirm the user intends to change the live rundown before calling. Use before/after for sibling reordering; use insert for targeted moves into a group. For grouping several existing top-level entries, prefer ontime_group_entries.',
     inputSchema: {
       type: 'object',
       required: ['entryId', 'destinationId', 'order'],
@@ -232,7 +238,7 @@ export const TOOL_DEFINITIONS = [
         id: { type: 'string', description: 'Group entry ID to dissolve' },
       },
     },
-    annotations: WRITE_DESTRUCTIVE,
+    annotations: WRITE_DESTRUCTIVE_IDEM,
   },
   {
     name: 'ontime_batch_create_entries',
@@ -303,7 +309,7 @@ export const TOOL_DEFINITIONS = [
         },
       },
     },
-    annotations: WRITE_DESTRUCTIVE,
+    annotations: WRITE_DESTRUCTIVE_IDEM,
   },
   // --- Rundown management ---
   {
@@ -327,7 +333,7 @@ export const TOOL_DEFINITIONS = [
   {
     name: 'ontime_load_rundown',
     description:
-      'Make a rundown the active rundown. This resets the runtime and clears playback state. If playback is running, confirm the user accepts interrupting the live rundown before calling. To edit a background rundown without interrupting playback, advise using the cuesheet view.',
+      'Make a rundown the active rundown. This resets the runtime and clears playback state. If playback is running, confirm the user accepts interrupting the live rundown before calling. To edit a background rundown without interrupting playback, pass its rundownId to the entry tools instead.',
     inputSchema: {
       type: 'object',
       required: ['id'],
@@ -356,7 +362,7 @@ export const TOOL_DEFINITIONS = [
       required: ['id'],
       properties: { id: { type: 'string', description: 'Rundown ID to delete' } },
     },
-    annotations: WRITE_DESTRUCTIVE,
+    annotations: WRITE_DESTRUCTIVE_IDEM,
   },
   {
     name: 'ontime_duplicate_rundown',
@@ -395,7 +401,7 @@ export const TOOL_DEFINITIONS = [
         info: { type: 'string', description: 'Info text shown on viewer pages' },
       },
     },
-    annotations: WRITE_DESTRUCTIVE,
+    annotations: WRITE_DESTRUCTIVE_IDEM,
   },
   {
     name: 'ontime_set_css_override',
@@ -413,7 +419,7 @@ export const TOOL_DEFINITIONS = [
         force: { type: 'boolean', description: 'Apply even while a show is running. Only after the user agrees.' },
       },
     },
-    annotations: WRITE_DESTRUCTIVE,
+    annotations: WRITE_DESTRUCTIVE_IDEM,
   },
   {
     name: 'ontime_get_custom_fields',
@@ -493,7 +499,7 @@ export const TOOL_DEFINITIONS = [
         key: { type: 'string', description: 'Field key to delete (from ontime_get_custom_fields)' },
       },
     },
-    annotations: WRITE_DESTRUCTIVE,
+    annotations: WRITE_DESTRUCTIVE_IDEM,
   },
   {
     name: 'ontime_reorder_custom_fields',
@@ -579,7 +585,7 @@ export const TOOL_DEFINITIONS = [
       required: ['filename'],
       properties: { filename: { type: 'string', description: 'Project filename to delete (with .json extension)' } },
     },
-    annotations: WRITE_DESTRUCTIVE,
+    annotations: WRITE_DESTRUCTIVE_IDEM,
   },
 ] as const;
 
