@@ -40,7 +40,6 @@ const patchProjectSchema = z
       enabledAutomations: z.boolean(),
       enabledOscIn: z.boolean(),
       oscPortIn: z.number(),
-      triggers: z.array(z.unknown()),
       automations: section,
     }),
     teleprompter: section,

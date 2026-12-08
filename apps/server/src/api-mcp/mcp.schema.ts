@@ -132,7 +132,7 @@ There are four entry types discriminated by \`type\`:
   timeWarning: number | null // ms before end to trigger 'warning' state, null inherits the project threshold
   timeDanger: number | null  // ms before end to trigger 'danger' state, null inherits the project threshold
   custom: { [key: string]: string }   // custom field values
-  triggers: Trigger[]        // automation trigger references
+  triggers: EventTrigger[]   // { id, cycle, automationId }, the automation to send on that lifecycle
   parent: EntryId | null     // parent group, when nested
   revision: number           // entry revision
 }

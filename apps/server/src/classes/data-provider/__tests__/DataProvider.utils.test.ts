@@ -186,20 +186,12 @@ describe('safeMerge', () => {
         enabledAutomations: true,
         enabledOscIn: true,
         oscPortIn: 9000,
-        triggers: [
-          {
-            id: 'trigger-1',
-            title: 'Trigger 1',
-            trigger: TimerLifeCycle.onStart,
-            automationId: 'automation-1',
-          },
-        ],
         automations: {
           'automation-1': {
             id: 'automation-1',
             title: 'Automation 1',
-            filterRule: 'all',
-            filters: [],
+            triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
+            filter: { rule: 'all', conditions: [] },
             outputs: [],
           },
         } satisfies AutomationSettings['automations'],
@@ -210,20 +202,12 @@ describe('safeMerge', () => {
       enabledAutomations: false,
       enabledOscIn: false,
       oscPortIn: 7777,
-      triggers: [
-        {
-          id: 'trigger-2',
-          title: 'Trigger 2',
-          trigger: TimerLifeCycle.onStop,
-          automationId: 'automation-2',
-        },
-      ],
       automations: {
         'automation-2': {
           id: 'automation-2',
           title: 'Automation 2',
-          filterRule: 'any',
-          filters: [],
+          triggers: [{ cycle: TimerLifeCycle.onStop }],
+          filter: { rule: 'any', conditions: [] },
           outputs: [],
         },
       },

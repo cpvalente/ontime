@@ -1,10 +1,8 @@
 import {
-  AutomationSettings,
   CustomField,
   DatabaseModel,
   EndAction,
   EntryCustomFields,
-  NormalisedAutomation,
   OntimeEntry,
   OntimeGroup,
   ProjectData,
@@ -13,7 +11,6 @@ import {
   Settings,
   SupportedEntry,
   TimerLifeCycle,
-  Trigger,
   URLPreset,
   ViewSettings,
   Day,
@@ -28,6 +25,7 @@ import {
 
 import { getPartialProject } from '../../../models/dataModel.js';
 import { is } from '../../../utils/is.js';
+import type { LegacyAutomationSettings } from './db.migration.v5.automation.js';
 
 // the methodology of the migrations is to just change the necessary keys to match with v4
 // and then let the normal project parser handle ensuring the the file is correct
@@ -53,7 +51,8 @@ export function migrateAllData(jsonData: object): Partial<DatabaseModel> {
   // v3 files come out in the v4 shape, the v5 steps take them from there
   const customFields = migratedCustom?.customFields as unknown as DatabaseModel['customFields'] | undefined;
   const rundowns = migrateRundown(jsonData, migratedCustom?.translationTable);
-  const automation = migrateAutomations(jsonData);
+  // automations come out with separate triggers, the v5 automation step splits them
+  const automation = migrateAutomations(jsonData) as unknown as DatabaseModel['automation'] | undefined;
 
   return { settings, viewSettings, urlPresets, project, customFields, rundowns, automation };
 }
@@ -257,17 +256,24 @@ export type old_HttpSettings = {
  * - in case of a newer v3 project we can just return Automation settings
  * - recover older osc and http subscriptions
  */
-export function migrateAutomations(jsonData: object): AutomationSettings | undefined {
+export function migrateAutomations(jsonData: object): LegacyAutomationSettings | undefined {
   if (is.objectWithKeys(jsonData, ['automation']) && is.object(jsonData.automation)) {
     // For now the automation type used i v3 and in v4 are the same but we will need to update this if it changes at some point
-    const oldAutomationSettings = structuredClone(jsonData.automation) as AutomationSettings;
+    const oldAutomationSettings = structuredClone(jsonData.automation) as LegacyAutomationSettings;
     return oldAutomationSettings;
   }
 
   let foundOldSetting = false;
-  const migratedOldStuff: AutomationSettings = getPartialProject('automation');
-  const migratedAutomations: NormalisedAutomation = {};
-  const migratedTriggers: Trigger[] = [];
+  const { enabledAutomations, enabledOscIn, oscPortIn } = getPartialProject('automation');
+  const migratedOldStuff: LegacyAutomationSettings = {
+    enabledAutomations,
+    enabledOscIn,
+    oscPortIn,
+    triggers: [],
+    automations: {},
+  };
+  const migratedAutomations: LegacyAutomationSettings['automations'] = {};
+  const migratedTriggers: LegacyAutomationSettings['triggers'] = [];
 
   if (is.objectWithKeys(jsonData, ['osc']) && is.object(jsonData.osc)) {
     foundOldSetting = true;

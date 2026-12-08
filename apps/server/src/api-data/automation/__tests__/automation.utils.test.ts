@@ -1,13 +1,24 @@
-import { ProjectRundowns, TimerLifeCycle, runtimeStorePlaceholder } from 'ontime-types';
+import { Automation, ProjectRundowns, TimerLifeCycle, runtimeStorePlaceholder } from 'ontime-types';
 
 import { makeOntimeEvent } from '../../rundown/__mocks__/rundown.mocks.js';
 import {
+  buildTriggerIndex,
   isAutomationUsed,
   isHostname,
   parseTemplateNested,
   stringToOSCArgs,
   toAutomationState,
 } from '../automation.utils.js';
+
+function makeAutomation(automation: Partial<Automation> & Pick<Automation, 'id'>): Automation {
+  return {
+    title: automation.id,
+    triggers: [],
+    filter: { rule: 'all', conditions: [] },
+    outputs: [],
+    ...automation,
+  };
+}
 
 describe('isHostname()', () => {
   it.each(['localhost', 'qlab', 'osc.example.com', 'osc-target.example'])('accepts %s', (hostname) => {
@@ -279,8 +290,7 @@ describe('isAutomationUsed()', () => {
             triggers: [
               {
                 id: 'trigger-1',
-                title: 'Trigger 1',
-                trigger: TimerLifeCycle.onClock,
+                cycle: TimerLifeCycle.onClock,
                 automationId: 'test-automation',
               },
             ],
@@ -308,8 +318,7 @@ describe('isAutomationUsed()', () => {
             triggers: [
               {
                 id: 'trigger-1',
-                title: 'Trigger 1',
-                trigger: TimerLifeCycle.onClock,
+                cycle: TimerLifeCycle.onClock,
                 automationId: 'test-automation',
               },
             ],
@@ -328,8 +337,7 @@ describe('isAutomationUsed()', () => {
             triggers: [
               {
                 id: 'trigger-1',
-                title: 'Trigger 1',
-                trigger: TimerLifeCycle.onClock,
+                cycle: TimerLifeCycle.onClock,
                 automationId: 'in-the-second-rundown',
               },
             ],
@@ -357,8 +365,7 @@ describe('isAutomationUsed()', () => {
             triggers: [
               {
                 id: 'trigger-1',
-                title: 'Trigger 1',
-                trigger: TimerLifeCycle.onClock,
+                cycle: TimerLifeCycle.onClock,
                 automationId: 'test-automation',
               },
             ],
@@ -388,5 +395,25 @@ describe('toAutomationState()', () => {
     expect(parseTemplateNested('{{offset.absolute}} {{offset.relative}}', state)).toBe(
       '{{offset.absolute}} {{offset.relative}}',
     );
+  });
+});
+
+describe('buildTriggerIndex()', () => {
+  it('lists the automations of each lifecycle', () => {
+    const index = buildTriggerIndex({
+      a: makeAutomation({ id: 'a', triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: true }] }),
+      b: makeAutomation({
+        id: 'b',
+        triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }, { cycle: TimerLifeCycle.onLoad }],
+      }),
+      c: makeAutomation({ id: 'c' }),
+    });
+
+    expect(index.get(TimerLifeCycle.onStart)).toStrictEqual([
+      { automationId: 'a', skipOnResume: true },
+      { automationId: 'b', skipOnResume: false },
+    ]);
+    expect(index.get(TimerLifeCycle.onLoad)).toStrictEqual([{ automationId: 'b', skipOnResume: false }]);
+    expect(index.get(TimerLifeCycle.onStop)).toBeUndefined();
   });
 });

@@ -1,23 +1,22 @@
-import { Trigger } from 'ontime-types';
+import { EventTrigger, TimerLifeCycle } from 'ontime-types';
 import { generateId } from 'ontime-utils';
 import { IoAdd, IoTrash } from 'react-icons/io5';
 
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
+import Checkbox from '../../../../common/components/checkbox/Checkbox';
 import Info from '../../../../common/components/info/Info';
 import Select from '../../../../common/components/select/Select';
-import Tag from '../../../../common/components/tag/Tag';
 import { getLifecycleLabel } from '../../../../common/constants/timerLifecycle';
 import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
 import useAutomationSettings from '../../../../common/hooks-query/useAutomationSettings';
-import { summariseOutputs } from '../../../../common/utils/automationOutputs';
 import { eventTriggerOptions } from './eventTrigger.constants';
 
 import style from './EventEditorTriggers.module.scss';
 
 interface EventEditorTriggersProps {
   eventId: string;
-  triggers: Trigger[];
+  triggers: EventTrigger[];
 }
 
 export default function EventEditorTriggers({ triggers, eventId }: EventEditorTriggersProps) {
@@ -35,7 +34,7 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
   const duplicateIds = new Set<string>();
   const seen = new Map<string, string>();
   for (const trigger of triggers) {
-    const key = `${trigger.trigger}:${trigger.automationId}`;
+    const key = `${trigger.cycle}:${trigger.automationId}`;
     if (seen.has(key)) {
       duplicateIds.add(trigger.id);
     } else {
@@ -47,10 +46,7 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
     if (!hasAutomationOptions) return;
     updateEntry({
       id: eventId,
-      triggers: [
-        ...triggers,
-        { id: generateId(), title: '', trigger: eventTriggerOptions[0], automationId: allAutomationOptions[0].value },
-      ],
+      triggers: [...triggers, makeEventTrigger(generateId(), eventTriggerOptions[0], allAutomationOptions[0].value)],
     });
   };
 
@@ -58,9 +54,8 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
     updateEntry({ id: eventId, triggers: triggers.filter((t) => t.id !== triggerId) });
   };
 
-  const handleChange = (triggerId: string, field: 'trigger' | 'automationId', value: string) => {
-    const newTriggers = triggers.map((t) => (t.id !== triggerId ? t : { ...t, [field]: value }));
-    updateEntry({ id: eventId, triggers: newTriggers });
+  const updateTrigger = (triggerId: string, update: (trigger: EventTrigger) => EventTrigger) => {
+    updateEntry({ id: eventId, triggers: triggers.map((t) => (t.id === triggerId ? update(t) : t)) });
   };
 
   return (
@@ -79,47 +74,48 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
           <div className={style.triggerHeader}>
             <span>Lifecycle</span>
             <span>Automation</span>
-            <span>Sends</span>
           </div>
           {triggers.map((trigger) => {
-            const automation = automationSettings.automations[trigger.automationId];
+            const isMissing = !Object.hasOwn(automationSettings.automations, trigger.automationId);
             const isDuplicate = duplicateIds.has(trigger.id);
             const lifecycleOptions = isDuplicate
-              ? triggerOptions.map((opt) => (opt.value === trigger.trigger ? { ...opt, label: `${opt.label} *` } : opt))
+              ? triggerOptions.map((opt) => (opt.value === trigger.cycle ? { ...opt, label: `${opt.label} *` } : opt))
               : triggerOptions;
-            const automationOptions = isDuplicate
+            let automationOptions = isDuplicate
               ? allAutomationOptions.map((opt) =>
                   opt.value === trigger.automationId ? { ...opt, label: `${opt.label} *` } : opt,
                 )
               : allAutomationOptions;
+            if (isMissing)
+              automationOptions = [...automationOptions, { value: trigger.automationId, label: 'Missing automation' }];
             return (
               <div key={trigger.id} className={style.trigger} data-duplicate={isDuplicate || undefined}>
                 <Select
-                  value={trigger.trigger}
+                  value={trigger.cycle}
                   onValueChange={(value) => {
-                    if (value !== null) handleChange(trigger.id, 'trigger', value);
+                    if (value !== null) updateTrigger(trigger.id, (t) => makeEventTrigger(t.id, value, t.automationId));
                   }}
                   options={lifecycleOptions}
                 />
                 <Select
                   value={trigger.automationId}
                   onValueChange={(value) => {
-                    if (value !== null) handleChange(trigger.id, 'automationId', value);
+                    if (value !== null) updateTrigger(trigger.id, (t) => ({ ...t, automationId: value }));
                   }}
                   options={automationOptions}
                 />
-                <div className={style.outputTags}>
-                  {automation ? (
-                    summariseOutputs(automation.outputs).map(({ type, label, count }) => (
-                      <Tag key={type}>{count > 1 ? `${label} ×${count}` : label}</Tag>
-                    ))
-                  ) : (
-                    <Tag variant='warning'>Missing automation</Tag>
-                  )}
-                </div>
                 <IconButton variant='ghosted-destructive' onClick={() => handleDelete(trigger.id)}>
                   <IoTrash />
                 </IconButton>
+                {trigger.cycle === TimerLifeCycle.onStart && (
+                  <label className={style.skipOnResume}>
+                    <Checkbox
+                      checked={trigger.skipOnResume}
+                      onCheckedChange={(checked) => updateTrigger(trigger.id, (t) => ({ ...t, skipOnResume: checked }))}
+                    />
+                    Skip when resuming from pause
+                  </label>
+                )}
               </div>
             );
           })}
@@ -137,4 +133,10 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
       )}
     </div>
   );
+}
+
+function makeEventTrigger(id: string, cycle: TimerLifeCycle, automationId: string): EventTrigger {
+  return cycle === TimerLifeCycle.onStart
+    ? { id, cycle, automationId, skipOnResume: false }
+    : { id, cycle, automationId };
 }

@@ -164,11 +164,6 @@ export const staticOptions = [
           'on update',
         ],
       },
-      {
-        id: 'integrations__mcp',
-        label: 'MCP server',
-        keywords: ['ai', 'agent', 'model', 'llm'],
-      },
     ],
   },
   {
@@ -188,6 +183,11 @@ export const staticOptions = [
           'device',
           ...(capabilities.canChangePort ? ['server port', 'network', 'address'] : []),
         ],
+      },
+      {
+        id: 'server__mcp',
+        label: 'MCP server',
+        keywords: ['ai', 'agent', 'model', 'llm'],
       },
       {
         id: 'server__log',

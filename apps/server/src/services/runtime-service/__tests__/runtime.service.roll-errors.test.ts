@@ -1,6 +1,13 @@
 import { join } from 'node:path';
 
-import { OntimeEntry, PlayableEvent, Playback, TimerLifeCycle, runtimeStorePlaceholder } from 'ontime-types';
+import {
+  AutomationTrigger,
+  OntimeEntry,
+  PlayableEvent,
+  Playback,
+  TimerLifeCycle,
+  runtimeStorePlaceholder,
+} from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent } from 'ontime-utils';
 
 import * as httpClient from '../../../api-data/automation/clients/http.client.js';
@@ -74,21 +81,21 @@ function lifecycleOutputs() {
 
 beforeEach(async () => {
   const project = makeNewProject();
-  for (const cycle of [
-    TimerLifeCycle.onLoad,
-    TimerLifeCycle.onStart,
-    TimerLifeCycle.onPlay,
-    TimerLifeCycle.onFinish,
-    TimerLifeCycle.onStop,
-  ]) {
-    project.automation.automations[cycle] = {
-      id: cycle,
-      title: cycle,
-      filters: [],
-      filterRule: 'all',
-      outputs: [{ type: 'http', url: cycle }],
+  const triggers: AutomationTrigger[] = [
+    { cycle: TimerLifeCycle.onLoad },
+    { cycle: TimerLifeCycle.onStart, skipOnResume: false },
+    { cycle: TimerLifeCycle.onPlay },
+    { cycle: TimerLifeCycle.onFinish },
+    { cycle: TimerLifeCycle.onStop },
+  ];
+  for (const trigger of triggers) {
+    project.automation.automations[trigger.cycle] = {
+      id: trigger.cycle,
+      title: trigger.cycle,
+      triggers: [trigger],
+      filter: { rule: 'all', conditions: [] },
+      outputs: [{ type: 'http', url: trigger.cycle }],
     };
-    project.automation.triggers.push({ id: cycle, title: cycle, trigger: cycle, automationId: cycle });
   }
   await initPersistence(join(process.env.ONTIME_DATA!, 'roll.json'), project);
   vi.useFakeTimers();

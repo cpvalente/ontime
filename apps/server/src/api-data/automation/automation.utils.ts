@@ -1,20 +1,19 @@
 import {
-  AutomationFilter,
+  Automation,
+  AutomationUsage,
   EntryId,
-  FilterRule,
   MaybeNumber,
   Offset,
   OntimeAction,
   ProjectRundowns,
   RundownEntries,
   RuntimeStore,
+  TimerLifeCycle,
   isOntimeEvent,
   ontimeActionKeyValues,
 } from 'ontime-types';
 import { getPropertyFromPath, millisToString, removeLeadingZero, splitWhitespace } from 'ontime-utils';
 import type { OscArgInput, OscArgOrArrayInput } from 'osc-min';
-
-type FilterOperator = AutomationFilter['operator'];
 
 /** The runtime store with the one offset users see, the offset from the plan stays in the runtime */
 export type AutomationState = Omit<RuntimeStore, 'offset'> & {
@@ -30,14 +29,6 @@ const hostnameRegex = /^(?=.{1,253}$)[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\
 
 export function isHostname(value: string): boolean {
   return hostnameRegex.test(value);
-}
-
-export function isFilterOperator(value: string): value is FilterOperator {
-  return ['equals', 'not_equals', 'greater_than', 'less_than', 'contains', 'not_contains'].includes(value);
-}
-
-export function isFilterRule(value: string): value is FilterRule {
-  return value === 'all' || value === 'any';
 }
 
 export function isOntimeActionAction(value: string): value is OntimeAction['action'] {
@@ -167,95 +158,6 @@ const quickAliases: AliasesDefinition = {
   startedAt: { key: 'timer.startedAt', cb: (value: string) => formatDisplayFromString(value) },
 };
 
-export function isEquivalent(a: unknown, b: string): boolean {
-  // handle the case where we are comparing boolean strings
-  if (typeof a === 'boolean') {
-    return isBooleanEquals(a, b);
-  }
-  // make string comparisons case insensitive
-  if (typeof a === 'string') {
-    return a.toLowerCase() === b;
-  }
-  // overload the edge case where we use empty string to check if a value does not exist
-  // this also avoids the case where 0 == ''
-  if (b === '') {
-    return a === null || a === undefined;
-  }
-  return a == b;
-}
-
-export function isContained(a: unknown, b: string): boolean {
-  // handle the case where we are comparing boolean strings
-  if (typeof a === 'boolean') {
-    return false;
-  }
-  // make string comparisons case insensitive
-  if (typeof a === 'string') {
-    return a.toLowerCase().includes(b);
-  }
-  if (typeof a === 'number') {
-    return a.toString().toLowerCase().includes(b);
-  }
-  return false;
-}
-
-/**
- * Utility encapsulates logic for comparing two strings which may encode numbers
- * @example isGreaterThan('10', '5') // true
- * @example isGreaterThan('5', '10') // false
- * @example isGreaterThan('Ontime', 'Cool') // false
- */
-export function isGreaterThan(a: unknown, b: string): boolean {
-  // If either value is not a number, there is no logical comparison to be made
-  if (typeof a !== 'number') {
-    return false;
-  }
-
-  const bValue = Number(b);
-  if (isNaN(bValue)) {
-    return false;
-  }
-
-  return a > bValue;
-}
-
-/**
- * Utility encapsulates logic for comparing two strings which may encode numbers
- * @example isLessThan('10', '5') // false
- * @example isLessThan('5', '10') // true
- * @example isLessThan('Ontime', 'Cool') // false
- */
-export function isLessThan(a: unknown, b: string): boolean {
-  // If either value is not a number, there is no logical comparison to be made
-  if (typeof a !== 'number') {
-    return false;
-  }
-
-  const bValue = Number(b);
-  if (isNaN(bValue)) {
-    return false;
-  }
-
-  return a < bValue;
-}
-
-/**
- * Utility encapsulates logic for comparing two strings which may encode booleans
- * @example isBooleanEquals(true, 'true') // true
- * @example isBooleanEquals(true, 'false') // false
- * @example isBooleanEquals(true, 'something') // false
- */
-export function isBooleanEquals(a: boolean, b: string): boolean {
-  if (b === 'true') {
-    return a === true;
-  }
-
-  if (b === 'false') {
-    return a === false;
-  }
-  return false;
-}
-
 /**
  * Checks is an automation is used in a rundown
  */
@@ -294,4 +196,38 @@ export function isAutomationUsed(
       return [rundown.title, usedInEvent];
     }
   }
+}
+
+/**
+ * Counts the events of each rundown which trigger the automation
+ */
+export function countAutomationUsage(projectRundowns: ProjectRundowns, automationId: string): AutomationUsage {
+  const usage: AutomationUsage = [];
+  for (const rundownId in projectRundowns) {
+    const { title, entries } = projectRundowns[rundownId];
+    let eventCount = 0;
+    for (const entry of Object.values(entries)) {
+      if (isOntimeEvent(entry) && entry.triggers?.some((trigger) => trigger.automationId === automationId)) {
+        eventCount++;
+      }
+    }
+    if (eventCount > 0) usage.push({ rundownId, title, eventCount });
+  }
+  return usage;
+}
+
+/** Automations to check on a lifecycle, derived from the automations and never saved */
+export type TriggerIndex = Map<TimerLifeCycle, Array<{ automationId: string; skipOnResume: boolean }>>;
+
+export function buildTriggerIndex(automations: Record<string, Automation>): TriggerIndex {
+  const index: TriggerIndex = new Map();
+  for (const automation of Object.values(automations)) {
+    for (const trigger of automation.triggers) {
+      const entries = index.get(trigger.cycle) ?? [];
+      const skipOnResume = trigger.cycle === TimerLifeCycle.onStart && trigger.skipOnResume === true;
+      entries.push({ automationId: automation.id, skipOnResume });
+      index.set(trigger.cycle, entries);
+    }
+  }
+  return index;
 }

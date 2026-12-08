@@ -88,7 +88,6 @@ export const demoDb: Omit<DatabaseModel, 'projectId'> = {
     enabledAutomations: false,
     enabledOscIn: false,
     oscPortIn: 8888,
-    triggers: [],
     automations: {},
   },
   // the presenters read the Script field, the note holds production notes

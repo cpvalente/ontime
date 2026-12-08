@@ -1,17 +1,14 @@
-import { Automation, AutomationDTO, ProjectRundowns, TimerLifeCycle, TriggerDTO } from 'ontime-types';
+import { AutomationDTO, ProjectRundowns, TimerLifeCycle } from 'ontime-types';
 
 import { makeOntimeEvent } from '../../rundown/__mocks__/rundown.mocks.js';
 import {
   addAutomation,
-  addTrigger,
   deleteAll,
-  deleteAllTriggers,
   deleteAutomation,
-  deleteTrigger,
   editAutomation,
-  editTrigger,
-  getAutomationTriggers,
+  editAutomationSettings,
   getAutomations,
+  getTriggerIndex,
 } from '../automation.dao.js';
 import { makeHTTPAction, makeOSCAction } from './testUtils.js';
 
@@ -21,7 +18,6 @@ vi.mock('../../../classes/data-provider/DataProvider.js', () => {
     enabledAutomations: true,
     enabledOscIn: true,
     oscPortIn: 8888,
-    triggers: [],
     automations: {},
   };
   return {
@@ -38,247 +34,106 @@ afterAll(() => {
   vi.clearAllMocks();
 });
 
-describe('addTrigger()', () => {
-  beforeEach(async () => {
-    await deleteAllTriggers();
-  });
+function makeAutomation(automation: Partial<AutomationDTO> = {}): AutomationDTO {
+  return {
+    title: 'test',
+    triggers: [],
+    filter: { rule: 'all', conditions: [] },
+    outputs: [],
+    ...automation,
+  };
+}
 
-  it('should accept a valid trigger', async () => {
-    const testData: TriggerDTO = {
-      title: 'test',
-      trigger: TimerLifeCycle.onLoad,
-      automationId: 'test-automation-id',
-    };
+function makeRundownsUsing(automationId: string): ProjectRundowns {
+  return {
+    'rundown-1': {
+      id: 'rundown-1',
+      title: 'Rundown 1',
+      order: ['1'],
+      flatOrder: ['1'],
+      entries: {
+        '1': makeOntimeEvent({
+          id: '1',
+          triggers: [{ id: 'trigger-1', cycle: TimerLifeCycle.onClock, automationId }],
+        }),
+      },
+      revision: 1,
+    },
+  };
+}
 
-    const trigger = await addTrigger(testData);
-    expect(trigger).toMatchObject(testData);
-  });
-});
-
-describe('editTrigger()', () => {
-  beforeEach(async () => {
-    await deleteAllTriggers();
-    await addTrigger({
-      title: 'test-osc',
-      trigger: TimerLifeCycle.onLoad,
-      automationId: 'test-osc-automation',
-    });
-    await addTrigger({
-      title: 'test-http',
-      trigger: TimerLifeCycle.onFinish,
-      automationId: 'test-http-automation',
-    });
-  });
-
-  it('should edit the contents of a trigger', async () => {
-    const triggers = getAutomationTriggers();
-    const fistTrigger = triggers[0];
-    expect(fistTrigger).toMatchObject({ id: expect.any(String), title: 'test-osc' });
-
-    const editedOSC = await editTrigger(fistTrigger.id, {
-      title: 'edited-title',
-      trigger: TimerLifeCycle.onDanger,
-      automationId: 'test-osc-automation',
-    });
-
-    expect(editedOSC).toMatchObject({
-      id: expect.any(String),
-      title: 'edited-title',
-      trigger: TimerLifeCycle.onDanger,
-      automationId: 'test-osc-automation',
-    });
-  });
-});
-
-describe('deleteTrigger()', () => {
-  beforeEach(async () => {
-    await deleteAllTriggers();
-    await addTrigger({
-      title: 'test-osc',
-      trigger: TimerLifeCycle.onLoad,
-      automationId: 'test-osc-automation',
-    });
-    addTrigger({
-      title: 'test-http',
-      trigger: TimerLifeCycle.onFinish,
-      automationId: 'test-http-automation',
-    });
-  });
-
-  it('should remove an automation from the list', async () => {
-    const triggers = getAutomationTriggers();
-    expect(triggers.length).toEqual(2);
-    const fistTrigger = triggers[0];
-    expect(fistTrigger).toMatchObject({ id: expect.any(String), title: 'test-osc' });
-
-    await deleteTrigger(fistTrigger.id);
-    const removed = getAutomationTriggers();
-    expect(removed.length).toEqual(1);
-    expect(removed[0].title).not.toEqual('test-osc');
-  });
+beforeEach(async () => {
+  await deleteAll();
 });
 
 describe('addAutomation()', () => {
-  beforeEach(async () => {
-    await deleteAll();
-  });
-
-  it('should accept a valid automation', async () => {
-    const testData: AutomationDTO = {
-      title: 'test',
-      filterRule: 'all',
-      filters: [],
+  it('stores an automation with its triggers', async () => {
+    const testData = makeAutomation({
+      triggers: [{ cycle: TimerLifeCycle.onLoad }],
       outputs: [makeOSCAction(), makeHTTPAction()],
-    };
+    });
 
     const automation = await addAutomation(testData);
-    const automations = getAutomations();
-    expect(automations[automation.id]).toMatchObject(testData);
+
+    expect(getAutomations()[automation.id]).toStrictEqual({ ...testData, id: automation.id });
   });
 });
 
 describe('editAutomation()', () => {
-  // saving the ID of the added automation
-  let firstAutomation: Automation;
-  beforeEach(async () => {
-    await deleteAll();
-    firstAutomation = await addAutomation({
-      title: 'test-osc',
-      filterRule: 'all',
-      filters: [],
-      outputs: [makeOSCAction(), makeHTTPAction()],
-    });
-    await addAutomation({
-      title: 'test-http',
-      filterRule: 'all',
-      filters: [],
-      outputs: [],
-    });
+  it('replaces the automation, triggers included', async () => {
+    const { id } = await addAutomation(
+      makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }] }),
+    );
+
+    const edited = await editAutomation(
+      id,
+      makeAutomation({ title: 'edited', triggers: [{ cycle: TimerLifeCycle.onFinish }] }),
+    );
+
+    expect(edited).toMatchObject({ id, title: 'edited', triggers: [{ cycle: TimerLifeCycle.onFinish }] });
+    expect(getAutomations()[id]).toStrictEqual(edited);
   });
 
-  it('should edit the contents of an automation', async () => {
-    const automations = getAutomations();
-    expect(Object.keys(automations).length).toEqual(2);
-    expect(automations[firstAutomation.id]).toMatchObject({
-      id: firstAutomation.id,
-      title: 'test-osc',
-      filterRule: 'all',
-      filters: expect.any(Array),
-      outputs: [makeOSCAction(), makeHTTPAction()],
-    });
-
-    const editedOSC = await editAutomation(firstAutomation.id, {
-      title: 'edited-title',
-      filterRule: 'any',
-      filters: [],
-      outputs: [],
-    });
-
-    expect(editedOSC).toMatchObject({
-      id: firstAutomation.id,
-      title: 'edited-title',
-      filterRule: 'any',
-      filters: expect.any(Array),
-      outputs: [],
-    });
-  });
-
-  it('replaces all outputs when an automation definition is edited', async () => {
-    const editedWithOneOutput = await editAutomation(firstAutomation.id, {
-      title: 'edited-title',
-      filterRule: 'any',
-      filters: [],
-      outputs: [makeHTTPAction()],
-    });
-    expect(editedWithOneOutput.outputs).toEqual([makeHTTPAction()]);
-  });
-
-  it('preserves global triggers when a definition is edited', async () => {
-    await addTrigger({ title: 'On Start', trigger: TimerLifeCycle.onStart, automationId: firstAutomation.id });
-
-    await editAutomation(firstAutomation.id, {
-      title: 'edited-title',
-      filterRule: 'all',
-      filters: [],
-      outputs: [],
-    });
-
-    expect(getAutomationTriggers()).toEqual([
-      expect.objectContaining({ automationId: firstAutomation.id, trigger: TimerLifeCycle.onStart }),
-    ]);
+  it('refuses an automation which does not exist', async () => {
+    await expect(editAutomation('missing', makeAutomation())).rejects.toThrow('Automation with id missing not found');
   });
 });
 
 describe('deleteAutomation()', () => {
-  beforeEach(async () => {
-    await deleteAll();
-    await addAutomation({
-      title: 'test-osc',
-      filterRule: 'all',
-      filters: [],
-      outputs: [],
+  it('removes the automation with its triggers', async () => {
+    const { id } = await addAutomation(
+      makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }] }),
+    );
+
+    await deleteAutomation(makeRundownsUsing('another-automation'), id);
+
+    expect(getAutomations()).toStrictEqual({});
+    expect(getTriggerIndex().get(TimerLifeCycle.onStart)).toBeUndefined();
+  });
+
+  it('refuses an automation an event uses', async () => {
+    const { id } = await addAutomation(makeAutomation());
+
+    await expect(deleteAutomation(makeRundownsUsing(id), id)).rejects.toThrow(/used in rundown/);
+    expect(getAutomations()[id]).toBeDefined();
+  });
+});
+
+describe('getTriggerIndex()', () => {
+  it('follows each kind of write', async () => {
+    const { id } = await addAutomation(makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onLoad }] }));
+    expect(getTriggerIndex().get(TimerLifeCycle.onLoad)).toStrictEqual([{ automationId: id, skipOnResume: false }]);
+
+    await editAutomation(id, makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: true }] }));
+    expect(getTriggerIndex().get(TimerLifeCycle.onLoad)).toBeUndefined();
+    expect(getTriggerIndex().get(TimerLifeCycle.onStart)).toStrictEqual([{ automationId: id, skipOnResume: true }]);
+
+    await editAutomationSettings({
+      automations: { [id]: { ...makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onFinish }] }), id } },
     });
-  });
+    expect(getTriggerIndex().get(TimerLifeCycle.onFinish)).toStrictEqual([{ automationId: id, skipOnResume: false }]);
 
-  it('should remove an automation from the list', async () => {
-    const automations = getAutomations();
-    expect(Object.keys(automations).length).toEqual(1);
-
-    const projectRundowns: ProjectRundowns = {
-      'rundown-1': {
-        id: 'rundown-1',
-        title: 'Rundown 1',
-        order: ['1'],
-        flatOrder: ['1'],
-        entries: {
-          '1': makeOntimeEvent({
-            id: '1',
-            triggers: [
-              {
-                id: 'trigger-1',
-                title: 'Trigger 1',
-                trigger: TimerLifeCycle.onClock,
-                automationId: 'test-automation',
-              },
-            ],
-          }),
-        },
-        revision: 1,
-      },
-    };
-    await deleteAutomation(projectRundowns, Object.keys(automations)[0]);
-    const removed = getAutomations();
-    expect(Object.keys(removed).length).toEqual(0);
-  });
-
-  it('refuses an automation attached to a global trigger', async () => {
-    const automationId = Object.keys(getAutomations())[0];
-    await addTrigger({ title: 'On Start', trigger: TimerLifeCycle.onStart, automationId });
-
-    await expect(deleteAutomation({}, automationId)).rejects.toThrow(/used in trigger/);
-    expect(getAutomationTriggers()).toHaveLength(1);
-    expect(getAutomations()[automationId]).toBeDefined();
-  });
-
-  it('refuses an automation attached to an event', async () => {
-    const automationId = Object.keys(getAutomations())[0];
-    const projectRundowns: ProjectRundowns = {
-      'rundown-1': {
-        id: 'rundown-1',
-        title: 'Rundown 1',
-        order: ['1'],
-        flatOrder: ['1'],
-        entries: {
-          '1': makeOntimeEvent({
-            id: '1',
-            triggers: [{ id: 'trigger-1', title: 'Trigger 1', trigger: TimerLifeCycle.onClock, automationId }],
-          }),
-        },
-        revision: 1,
-      },
-    };
-
-    await expect(deleteAutomation(projectRundowns, automationId)).rejects.toThrow(/used in rundown/);
-    expect(getAutomations()[automationId]).toBeDefined();
+    await deleteAll();
+    expect(getTriggerIndex().size).toBe(0);
   });
 });

@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { AutomationSettings } from 'ontime-types';
+import type { DatabaseModel } from 'ontime-types';
 
 import { stringifyProjectFile } from '../../../../classes/data-provider/DataProvider.utils.js';
 import { ONTIME_VERSION } from '../../../../ONTIME_VERSION.js';
 import { parseDatabaseModel } from '../../db.parser.js';
+import type { LegacyAutomationSettings } from '../db.migration.v5.automation.js';
 import * as v5 from '../db.migration.v5.js';
 
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -117,7 +118,7 @@ describe('migrateToV5()', () => {
     expect(migrated.rundowns!.default.entries.a).toMatchObject({ timeWarning: null, timeDanger: null });
   });
   test('automations read offset.current instead of the absolute and relative offset', () => {
-    const automation: AutomationSettings = {
+    const automation: LegacyAutomationSettings = {
       enabledAutomations: true,
       enabledOscIn: false,
       oscPortIn: 8888,
@@ -138,7 +139,8 @@ describe('migrateToV5()', () => {
       },
     };
 
-    const { automations } = v5.migrateToV5({ automation }).automation!;
+    const migrated = v5.migrateToV5({ automation } as unknown as Partial<DatabaseModel>);
+    const { automations } = migrated.automation as unknown as LegacyAutomationSettings;
 
     expect(automations.one.filters).toStrictEqual([{ field: 'offset.current', operator: 'greater_than', value: '0' }]);
     expect(automations.one.outputs).toStrictEqual([
