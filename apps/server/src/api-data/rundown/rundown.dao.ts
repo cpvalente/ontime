@@ -874,11 +874,11 @@ export function processRundown(
       if (groupStartTime === null) {
         groupStartTime = processedNestedEntry.timeStart;
         isFirstLinked = Boolean(processedNestedEntry.linkStart);
-      }
-      groupEndTime = processedNestedEntry.timeEnd;
-      if (j > 0) {
+      } else {
+        // the first playable event's gap is to an event before the group, so it is not part of the group
         processedEntry.duration += processedNestedEntry.gap;
       }
+      groupEndTime = processedNestedEntry.timeEnd;
       processedEntry.duration += processedNestedEntry.duration;
     }
 
