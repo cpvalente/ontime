@@ -35,14 +35,12 @@ export function AuxTimer({ index }: AuxTimerProps) {
         {label}
       </Tooltip>
       <div className={style.controls}>
-        <div className={style.input}>
-          <AuxTimerInput index={index} isActive={isActive} />
-          <TapButton onClick={toggleDirection} aspect='tight' disabled={isActive}>
+        <AuxTimerInput index={index} isActive={isActive} />
+        <div className={style.buttons}>
+          <TapButton onClick={toggleDirection} disabled={isActive}>
             {direction === SimpleDirection.CountDown && <IoArrowDown data-testid={`aux-timer-direction-${index}`} />}
             {direction === SimpleDirection.CountUp && <IoArrowUp data-testid={`aux-timer-direction-${index}`} />}
           </TapButton>
-        </div>
-        <div className={style.twoSides}>
           <AuxTogglePlay index={index} action={playbackAction} />
           <TapButton onClick={() => stop(index)} theme={Playback.Stop} disabled={!isActive}>
             <IoStop data-testid={`aux-timer-stop-${index}`} />
