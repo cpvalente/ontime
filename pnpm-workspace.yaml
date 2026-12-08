@@ -24,3 +24,4 @@ overrides:
   'zod': '^4.6.6' #  @modelcontextprotocol - CVE-2023-54404
   'path-to-regexp': '8.4.0' # server>express>router>path-to-regexp - CVE-2026-4926
   'js-yaml': '^4.3.3' # client>vite-plugin-svgr>cosmiconfig - CVE-2026-84375
+  'browserslist': '^4.28.7' # client>@vitejs/plugin-legacy, @sentry/vite-plugin - CVE-2026-73089
