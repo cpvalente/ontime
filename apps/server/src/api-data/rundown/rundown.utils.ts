@@ -383,7 +383,9 @@ export function mergeRundownPreservingFields(
 
     // merge the sheet's data onto the existing entry through the canonical patch function, which
     // keeps every unmapped field and infers an event's time strategy from the provided times
-    const merged = applyPatchToEntry(existingEntry, buildImportPatch(incomingEntry, providedFields));
+    // patch a copy: with nothing to patch, applyPatchToEntry returns its input and would bump the
+    // revision of the live entry before the merged rundown is committed
+    const merged = applyPatchToEntry(cloneEntryData(existingEntry), buildImportPatch(incomingEntry, providedFields));
     // grouping comes from the sheet structure, not a data column: a group owns its children, every
     // other entry knows its parent
     const structure = isOntimeGroup(incomingEntry)
