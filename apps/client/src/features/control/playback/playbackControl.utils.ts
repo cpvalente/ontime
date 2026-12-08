@@ -19,20 +19,19 @@ export interface PlaybackControlState {
   isStopped: boolean;
 
   // Position states
-  isFirst: boolean;
   isLast: boolean;
   noEvents: boolean;
 
   // Disable flags
   disableGo: boolean;
   disableNext: boolean;
-  disablePrev: boolean;
-  disableStart: boolean;
-  disablePause: boolean;
+  disablePlayPause: boolean;
   disableRoll: boolean;
   disableStop: boolean;
-  disableReload: boolean;
   disableAddTime: boolean;
+
+  // Play / Pause toggle: pauses a running timer, otherwise starts or resumes
+  playPauseAction: () => void;
 
   // Go button configuration
   goAction: () => void;
@@ -49,32 +48,29 @@ export function getPlaybackControlState({
   selectedEventIndex,
   timerPhase,
 }: PlaybackControlInput): PlaybackControlState {
-  const isFirst = selectedEventIndex === 0;
   const isLast = selectedEventIndex === numEvents - 1;
   const noEvents = numEvents === 0;
   const isRolling = playback === Playback.Roll;
+  const isPlaying = playback === Playback.Play;
 
   const playbackCan = validatePlayback(playback, timerPhase);
   const { action: goAction, label: goLabel } = getGoAction(playback, selectedEventIndex, isLast);
 
   return {
-    isPlaying: playback === Playback.Play,
+    isPlaying,
     isPaused: playback === Playback.Pause,
     isRolling,
     isArmed: playback === Playback.Armed,
     isStopped: playback === Playback.Stop,
-    isFirst,
     isLast,
     noEvents,
     disableGo: isRolling || noEvents,
     disableNext: isRolling || noEvents || isLast,
-    disablePrev: isRolling || noEvents || isFirst,
-    disableStart: !playbackCan.start,
-    disablePause: !playbackCan.pause,
+    disablePlayPause: isPlaying ? !playbackCan.pause : !playbackCan.start,
     disableRoll: !playbackCan.roll || noEvents,
     disableStop: !playbackCan.stop,
-    disableReload: !playbackCan.reload,
     disableAddTime: playback !== Playback.Play && playback !== Playback.Pause,
+    playPauseAction: isPlaying ? setPlayback.pause : setPlayback.start,
     goAction,
     goLabel,
   };

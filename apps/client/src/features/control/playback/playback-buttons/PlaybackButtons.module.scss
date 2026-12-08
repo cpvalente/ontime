@@ -2,11 +2,10 @@
   padding-top: $element-spacing;
   display: grid;
   grid-template-areas:
-    'go playback'
-    'go transport'
-    'extra extra';
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: repeat(3, 2rem);
+    'go playPause stop'
+    'go roll roll';
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 2rem);
   gap: $element-spacing;
 }
 
@@ -15,27 +14,14 @@
   font-size: 5rem;
 }
 
-@mixin spaced-flex {
-  display: flex;
-  justify-content: space-evenly;
-  gap: $element-spacing;
+.playPause {
+  grid-area: playPause;
 }
 
-.playbackContainer {
-  grid-area: playback;
-  @include spaced-flex;
+.stop {
+  grid-area: stop;
 }
 
-.transportContainer {
-  grid-area: transport;
-  @include spaced-flex;
-}
-
-.extra {
-  grid-area: extra;
-  @include spaced-flex;
-}
-
-.invertX {
-  transform: rotateY(180deg);
+.roll {
+  grid-area: roll;
 }
