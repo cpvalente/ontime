@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-
-import { throttle } from '../utils/throttle';
+import { useThrottledCallback } from '@tanstack/react-pacer';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 
 export interface UseLongPressOptions {
   /** Time in milliseconds to trigger the long press, default is 400ms */
@@ -35,6 +34,23 @@ export function useLongPress(
 
   useEffect(() => () => window.clearTimeout(timeout.current), []);
 
+  const cancel = useCallback(
+    (event: React.MouseEvent | React.TouchEvent) => {
+      if (!isMouseEvent(event) && !isTouchEvent(event)) return;
+      if (isLongPressActive.current) {
+        onFinish?.(event);
+      } else if (isPressed.current) {
+        onCancel?.(event);
+      }
+
+      isLongPressActive.current = false;
+      isPressed.current = false;
+      if (timeout.current) window.clearTimeout(timeout.current);
+    },
+    [onCancel, onFinish],
+  );
+  const throttledCancel = useThrottledCallback(cancel, { wait: 150, leading: false });
+
   return useMemo(() => {
     if (typeof onLongPress !== 'function') {
       return {} as UseLongPressReturnValue;
@@ -56,34 +72,15 @@ export function useLongPress(
       }, threshold);
     };
 
-    const cancel = (event: React.MouseEvent | React.TouchEvent) => {
-      if (!isMouseEvent(event) && !isTouchEvent(event)) {
-        return;
-      }
-
-      if (isLongPressActive.current) {
-        onFinish?.(event);
-      } else if (isPressed.current) {
-        onCancel?.(event);
-      }
-
-      isLongPressActive.current = false;
-      isPressed.current = false;
-
-      if (timeout.current) {
-        window.clearTimeout(timeout.current);
-      }
-    };
-
     return {
       onMouseDown: start,
       onMouseUp: cancel,
       onMouseLeave: cancel,
       onTouchStart: start,
       onTouchEnd: cancel,
-      onTouchMove: throttle(cancel, 150),
+      onTouchMove: throttledCancel,
     };
-  }, [onLongPress, threshold, onCancel, onFinish, onStart]);
+  }, [onLongPress, threshold, onStart, cancel, throttledCancel]);
 }
 
 function isTouchEvent(event: React.MouseEvent | React.TouchEvent): event is React.TouchEvent {

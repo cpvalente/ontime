@@ -1,3 +1,4 @@
+import { useThrottledCallback } from '@tanstack/react-pacer';
 import { MaybeNumber, OntimeEvent } from 'ontime-types';
 import { dayInMs } from 'ontime-utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -12,7 +13,6 @@ import { useExpectedScheduleData, usePlayback, useSelectedEventId } from '../../
 import { getOffsetState } from '../../common/utils/offset';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
-import { throttle } from '../../common/utils/throttle';
 import { useTranslation } from '../../translation/TranslationProvider';
 import ClockTime from '../common/clock-time/ClockTime';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
@@ -100,7 +100,7 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
     const hasScrolledOutOfThreshold = distanceFromTop < -8 || distanceFromTop > 50;
     setLockAutoScroll(hasScrolledOutOfThreshold);
   };
-  const throttledHandleScroll = throttle(handleUserScroll, 1000);
+  const throttledHandleScroll = useThrottledCallback(handleUserScroll, { wait: 1000 });
 
   // when the user scrolls we check if we need to show the button
   const handleScroll = () => {

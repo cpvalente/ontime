@@ -1,3 +1,4 @@
+import { useThrottledCallback } from '@tanstack/react-pacer';
 import { OntimeView, isOntimeEvent, isOntimeGroup } from 'ontime-types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -9,7 +10,6 @@ import useFollowComponent from '../../common/hooks/useFollowComponent';
 import { useSelectedEventId } from '../../common/hooks/useSocket';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { cx } from '../../common/utils/styleUtils';
-import { throttle } from '../../common/utils/throttle';
 import { getDefaultFormat } from '../../common/utils/time';
 import { isTouchDevice } from '../../externals';
 import { useTranslation } from '../../translation/TranslationProvider';
@@ -106,7 +106,7 @@ function Operator({ rundown, rundownMetadata, customFields, settings }: Operator
     const hasScrolledOutOfThreshold = distanceFromTop < -8 || distanceFromTop > followTolerance;
     setLockAutoScroll(hasScrolledOutOfThreshold);
   };
-  const throttledHandleScroll = throttle(handleUserScroll, 1000);
+  const throttledHandleScroll = useThrottledCallback(handleUserScroll, { wait: 1000 });
 
   const handleScroll = () => {
     if (timeoutId.current) {
