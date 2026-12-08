@@ -168,3 +168,14 @@ export {
   mixColours,
   CssColours,
 } from './src/colour/colour.utils.js';
+
+// automation utils
+export {
+  evaluateCondition,
+  isBooleanEquals,
+  isContained,
+  isEquivalent,
+  isGreaterThan,
+  isLessThan,
+  testConditions,
+} from './src/automation-utils/filterConditions.js';

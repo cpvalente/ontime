@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CustomFieldKey, CustomFields } from 'ontime-types';
-import { getCustomFieldsByKey, sortCustomFields } from 'ontime-utils';
+import { getCustomFieldsByKey, MILLIS_PER_MINUTE, sortCustomFields } from 'ontime-utils';
 import { useMemo } from 'react';
 
 import { queryRefetchIntervalSlow } from '../../ontimeConfig';
@@ -18,6 +18,7 @@ export default function useCustomFields() {
     queryKey: CUSTOM_FIELDS,
     queryFn: ({ signal }) => getCustomFields({ signal }),
     placeholderData: (previousData, _previousQuery) => previousData,
+    staleTime: MILLIS_PER_MINUTE * 5,
     refetchInterval: queryRefetchIntervalSlow,
   });
 

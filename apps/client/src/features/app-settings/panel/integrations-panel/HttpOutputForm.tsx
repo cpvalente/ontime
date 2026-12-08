@@ -1,9 +1,9 @@
-import type { AutomationDTO, HTTPOutput } from 'ontime-types';
+import type { HTTPOutput } from 'ontime-types';
 import type { UseFormRegister } from 'react-hook-form';
 
 import { startsWithHttp } from '../../../../common/utils/regex';
 import * as Panel from '../../panel-utils/PanelUtils';
-import type { OutputErrors } from './automationUtils';
+import type { AutomationFormValues, OutputErrors } from './automationUtils';
 import TemplateInput from './template-input/TemplateInput';
 
 import style from './AutomationForm.module.scss';
@@ -11,7 +11,7 @@ import style from './AutomationForm.module.scss';
 interface HttpOutputFormProps {
   index: number;
   output: HTTPOutput;
-  register: UseFormRegister<AutomationDTO>;
+  register: UseFormRegister<AutomationFormValues>;
   rowErrors?: OutputErrors;
 }
 

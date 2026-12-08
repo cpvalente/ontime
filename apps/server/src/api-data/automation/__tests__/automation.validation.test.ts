@@ -1,10 +1,68 @@
-import { parseAutomation, parseOutput } from '../automation.validation.js';
+import { TimerLifeCycle } from 'ontime-types';
 
-describe('parseAutomation', () => {
-  it('rejects trigger bindings from definition payloads', () => {
-    expect(() =>
-      parseAutomation({ title: 'Definition', filterRule: 'all', filters: [], outputs: [], triggers: [] }),
-    ).toThrow('Automation definitions cannot include triggers');
+import { automationSchema, automationSettingsSchema, parseOutput } from '../automation.validation.js';
+
+describe('automationSchema', () => {
+  const automation = {
+    title: 'QLab: GO',
+    triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
+    filter: { rule: 'all', conditions: [] },
+    outputs: [],
+  };
+
+  it('cleans up the outputs it keeps', () => {
+    const output = { type: 'osc', targetIP: ' 127.0.0.1 ', targetPort: 53000, address: '/test', args: '' };
+
+    const withOutput = (outputs: object[]) => ({ ...automation, outputs });
+
+    expect(automationSchema.parse(withOutput([output])).outputs).toStrictEqual([{ ...output, targetIP: '127.0.0.1' }]);
+    expect(automationSchema.safeParse(withOutput([{ ...output, targetPort: 0 }])).success).toBe(false);
+  });
+
+  it('accepts every filter operator, not_contains included', () => {
+    const condition = { field: 'eventNow.title', operator: 'not_contains', value: 'break' };
+    const filter = { rule: 'any', conditions: [condition] };
+
+    expect(automationSchema.parse({ ...automation, filter }).filter).toStrictEqual(filter);
+  });
+
+  it('refuses two triggers on one lifecycle', () => {
+    const triggers = [{ cycle: TimerLifeCycle.onLoad }, { cycle: TimerLifeCycle.onLoad }];
+
+    expect(automationSchema.safeParse({ ...automation, triggers }).success).toBe(false);
+  });
+
+  it('keeps skipOnResume on start triggers only', () => {
+    const triggers = [
+      { cycle: TimerLifeCycle.onStart, skipOnResume: true },
+      { cycle: TimerLifeCycle.onFinish, skipOnResume: true },
+    ];
+
+    expect(automationSchema.parse({ ...automation, triggers }).triggers).toStrictEqual([
+      { cycle: TimerLifeCycle.onStart, skipOnResume: true },
+      { cycle: TimerLifeCycle.onFinish },
+    ]);
+  });
+});
+
+describe('automationSettingsSchema', () => {
+  it('gives each automation the id it is stored under', () => {
+    const settings = automationSettingsSchema.parse({
+      enabledAutomations: true,
+      enabledOscIn: false,
+      oscPortIn: 8888,
+      automations: {
+        'automation-1': {
+          id: 'another-id',
+          title: 'Lights',
+          triggers: [],
+          filter: { rule: 'all', conditions: [] },
+          outputs: [],
+        },
+      },
+    });
+
+    expect(settings.automations?.['automation-1']?.id).toBe('automation-1');
   });
 });
 

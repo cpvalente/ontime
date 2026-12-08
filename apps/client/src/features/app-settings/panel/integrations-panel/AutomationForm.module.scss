@@ -1,81 +1,156 @@
-.outerColumn {
+.form {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  gap: 1rem;
   font-size: calc(1rem - 1px);
   color: $ui-white;
-
   padding-block: 0.5rem;
-  padding-right: 0.5rem;
-
-  h3 {
-    font-size: 1rem;
-  }
 }
 
-.innerColumn {
+.titleField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: calc(1rem - 3px);
+  color: $label-gray;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid $white-7;
+  border-radius: $component-border-radius-md;
+  background-color: $black-10;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+}
+
+.sectionLabel,
+.eventsLabel {
+  text-decoration: underline dotted $white-40;
+  text-underline-offset: 0.25em;
+  cursor: help;
+}
+
+.sectionLabel {
+  font-size: $aux-text-size;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: $blue-400;
+}
+
+.templateNote,
+.matchRule {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: calc(1rem - 3px);
+  color: $label-gray;
+}
+
+.triggerList {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
 
-.ruleSection {
+.triggerRow,
+.eventsRow {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid $white-10;
+  border-radius: $component-border-radius-md;
 }
 
-.titleSection,
-.filterSection {
+.eventsRow {
+  border-style: dashed;
+  border-color: rgba($blue-500, 0.25);
+  background-color: rgba($blue-500, 0.05);
+}
+
+.eventsLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: $blue-200;
+}
+
+.eventsSummary {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-size: calc(1rem - 3px);
+  color: $label-gray;
+}
+
+.sectionFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rowEnd {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fullRow {
+  flex-basis: 100%;
+}
+
+.inlineCheckbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: calc(1rem - 3px);
+}
+
+.conditionRow {
   display: grid;
-  grid-gap: 0.5rem;
-
-  button {
-    align-self: flex-end;
-  }
-}
-
-.titleSection,
-.ruleSection,
-.filterSection {
-  label,
-  div {
-    // we use the div as non-interactive placeholder for button cells
-    // it needs to match the size of the label element
-    font-size: calc(1rem - 3px);
-  }
-  label {
-    color: $label-gray;
-  }
-}
-
-.titleSection {
-  grid-template-columns: 1fr;
-  grid-auto-columns: 12rem;
-  grid-auto-flow: column;
-  align-items: start;
-}
-
-.filterSection {
   grid-template-columns: minmax(11rem, 1.25fr) minmax(10rem, 1fr) minmax(13rem, 1.75fr) auto;
-  align-items: end;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid $white-10;
+  border-radius: $component-border-radius-md;
 }
 
 @media (max-width: $min-tablet) {
-  .filterSection {
+  .conditionRow {
     grid-template-columns: 1fr 1fr auto;
 
-    label:last-of-type {
+    input {
       grid-column: 1 / -1;
     }
   }
 }
 
+.emptyFilter {
+  padding: 0.75rem;
+  border: 1px dashed $white-13;
+  border-radius: $component-border-radius-md;
+  font-size: calc(1rem - 3px);
+  color: $label-gray;
+}
+
 .card {
   border: 1px solid $white-10;
-  border-left: 0.25rem solid $gray-1200;
   border-radius: $component-border-radius-md;
-  background-color: $black-10;
 
   label {
     display: block;
@@ -89,7 +164,11 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid $white-10;
+}
+
+.cardPosition {
+  font-weight: 600;
+  color: $label-gray;
 }
 
 .cardSummary {
@@ -106,23 +185,11 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: 0.5rem 0.75rem;
-  padding: 0.75rem;
+  padding: 0 0.75rem 0.75rem;
 }
 
 .spanFull {
   grid-column: 1 / -1;
-}
-
-.testOk {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  color: $green-400;
-  font-size: $aux-text-size;
-}
-
-.testError {
-  padding: 0 0.75rem 0.5rem;
 }
 
 .tagOsc {
@@ -136,6 +203,106 @@
 }
 
 .tagOntime {
-  background-color: $gray-1000;
-  color: $gray-200;
+  background-color: rgba($ontime-color, 0.2);
+  color: $ontime-color;
+}
+
+.sideContainer {
+  container-type: inline-size;
+}
+
+.sideLayout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+.sideMain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.side {
+  display: none;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid $white-7;
+  border-radius: $component-border-radius-md;
+  font-size: calc(1rem - 3px);
+}
+
+.sideOpen .side {
+  display: flex;
+}
+
+.sideTitle {
+  font-size: $aux-text-size;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: $label-gray;
+}
+
+.checkVerdict {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.sideRow {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.checkField {
+  color: $label-gray;
+}
+
+.checkValue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pass {
+  color: $green-500;
+}
+
+.fail {
+  color: $error-red;
+}
+
+@container (min-width: 60rem) {
+  .sideLayout {
+    grid-template-columns: minmax(0, 1fr) 16rem;
+  }
+
+  .side {
+    display: flex;
+  }
+
+  .sideToggle {
+    display: none;
+  }
+}
+
+.testRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+}
+
+.testResult {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
 }
