@@ -51,7 +51,7 @@ export function migrateAllData(jsonData: object): Partial<DatabaseModel> {
   // v3 files come out in the v4 shape, the v5 steps take them from there
   const customFields = migratedCustom?.customFields as unknown as DatabaseModel['customFields'] | undefined;
   const rundowns = migrateRundown(jsonData, migratedCustom?.translationTable);
-  // automations come out with separate triggers, the v5 automation step splits them
+  // automations come out with separate triggers, the v5 automation step moves them onto their automations
   const automation = migrateAutomations(jsonData) as unknown as DatabaseModel['automation'] | undefined;
 
   return { settings, viewSettings, urlPresets, project, customFields, rundowns, automation };
