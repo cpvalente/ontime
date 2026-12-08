@@ -372,7 +372,7 @@ export const TOOL_DEFINITIONS = [
   {
     name: 'ontime_get_timer_state',
     description:
-      'Get the current timer/playback state. Returns: clock (time of day), timer ({ playback, current, elapsed, phase, expectedFinish, addedTime, startedAt, timeWarning, timeDanger: the resolved warning and danger thresholds of the loaded event }), eventNow (full event object or null), eventNext (full event object or null), offset.',
+      'Get the current timer/playback state. Returns: clock, timer ({ playback, current, elapsed, phase, expectedFinish, addedTime, startedAt, timeWarning, timeDanger: the resolved warning and danger thresholds of the loaded event }), eventNow (full event object or null), eventNext (full event object or null), offset. clock, timer.startedAt, timer.expectedFinish and offset.expected* are times of day in ms from midnight, like timeStart; past 86400000 is a later day. Other numbers are durations in ms. offset.absolute: how far playback is behind (positive) or ahead of the delayed schedule; roll, hard outs and count-to-end deadlines follow it. offset.relative: the same since the last offset reset, equal to absolute without one. offset.expectedGroupEnd / expectedFlagStart / expectedRundownEnd: when the current group ends, the next flagged event starts and the rundown ends, after gaps absorb the offset; null when there is none or nothing is running.',
     inputSchema: { type: 'object', properties: {} },
     annotations: READ,
   },

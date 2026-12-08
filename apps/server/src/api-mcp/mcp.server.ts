@@ -11,7 +11,7 @@ export function createMcpServer(): Server {
     {
       capabilities: { tools: {}, prompts: {}, resources: {} },
       instructions:
-        'Ontime guidance lives in MCP resources. When the user wants to change how screens or views look (colours, fonts, branding, hiding elements) or build a custom view, read ontime://views/customise first; for a custom view, also ontime://views/custom-view-template. For choosing or configuring views, read ontime://views. For rundown structure and colours, read ontime://style-guide.',
+        'Ontime guidance lives in MCP resources. Read ontime://schema for the data model and time units (ms from midnight). Edits to the loaded rundown and project changes reach screens at once: if ontime_get_timer_state shows playback is not stop, confirm with the user before changing them. When the user wants to change how screens or views look (colours, fonts, branding, hiding elements) or build a custom view, read ontime://views/customise first; for a custom view, also ontime://views/custom-view-template. For choosing or configuring views, read ontime://views. For rundown structure and colours, read ontime://style-guide.',
     },
   );
 
