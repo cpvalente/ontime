@@ -547,6 +547,26 @@ describe('mergeRundownPreservingFields()', () => {
     expect((current.entries.keynote as OntimeEvent).triggers).toEqual([automation]);
   });
 
+  it('leaves the current entry untouched when the sheet provides no fields to merge', () => {
+    const current = makeRundown({
+      id: 'show-rundown',
+      order: ['keynote'],
+      entries: { keynote: makeOntimeEvent({ id: 'keynote', title: 'Keynote', revision: 2 }) },
+    });
+    const incoming = makeRundown({
+      id: 'spreadsheet-rundown',
+      order: ['keynote'],
+      entries: { keynote: makeOntimeEvent({ id: 'keynote', title: 'Ignored' }) },
+    });
+    const before = structuredClone(current.entries.keynote);
+
+    const merged = mergeRundownPreservingFields(incoming, current, { event: [], custom: [] });
+
+    // the live entry must not change until the merged rundown is committed
+    expect(current.entries.keynote).toStrictEqual(before);
+    expect(merged.entries.keynote).toMatchObject({ title: 'Keynote', revision: 3 });
+  });
+
   it('keeps the not-provided fields through a parseRundown round-trip', () => {
     const current = makeRundown({
       id: 'show-rundown',
