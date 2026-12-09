@@ -22,7 +22,7 @@ overrides:
   'jws': '^4.0.1' # googleapis - CVE-2025-65945
   'cross-spawn': '^7.1.1' # electron-builder - CVE-2026-137197
   'zod': '^4.6.6' #  @modelcontextprotocol - CVE-2023-54404
-  'path-to-regexp': '8.4.0' # server>express>router>path-to-regexp - CVE-2026-4926
+  'path-to-regexp': '^8.4.2' # server>express>router>path-to-regexp - CVE-2026-4926
   'js-yaml': '^4.3.3' # client>vite-plugin-svgr>cosmiconfig - CVE-2026-84375
   'browserslist': '^4.28.7' # client>@vitejs/plugin-legacy, @sentry/vite-plugin - CVE-2026-73089
 
