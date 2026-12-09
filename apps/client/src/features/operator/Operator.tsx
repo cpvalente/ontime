@@ -106,7 +106,7 @@ function Operator({ rundown, rundownMetadata, customFields, settings }: Operator
     const hasScrolledOutOfThreshold = distanceFromTop < -8 || distanceFromTop > followTolerance;
     setLockAutoScroll(hasScrolledOutOfThreshold);
   };
-  const throttledHandleScroll = useThrottledCallback(handleUserScroll, { wait: 1000 });
+  const throttledHandleScroll = useThrottledCallback(handleUserScroll, { wait: 1000, leading: false });
 
   const handleScroll = () => {
     if (timeoutId.current) {

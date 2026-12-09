@@ -100,7 +100,7 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
     const hasScrolledOutOfThreshold = distanceFromTop < -8 || distanceFromTop > 50;
     setLockAutoScroll(hasScrolledOutOfThreshold);
   };
-  const throttledHandleScroll = useThrottledCallback(handleUserScroll, { wait: 1000 });
+  const throttledHandleScroll = useThrottledCallback(handleUserScroll, { wait: 1000, leading: false });
 
   // when the user scrolls we check if we need to show the button
   const handleScroll = () => {
