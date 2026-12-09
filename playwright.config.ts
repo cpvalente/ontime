@@ -12,7 +12,7 @@ const server: PlaywrightTestConfig['webServer'] = {
   reuseExistingServer: !process.env.CI,
   timeout: 60 * 1000,
   wait: {
-    stdout: /Local: http:\/\/localhost:4001\/editor\n/,
+    stdout: new RegExp(`Local: http://localhost:4001/editor\n`),
   },
   env: {
     PORT: '4001',
@@ -47,7 +47,7 @@ const passwordServer: PlaywrightTestConfig['webServer'] = {
   reuseExistingServer: false,
   timeout: 60 * 1000,
   wait: {
-    stdout: /Local: http:\/\/localhost:4002\/editor\n/,
+    stdout: new RegExp(`Local: http://localhost:4002/editor\n`),
   },
   env: {
     PORT: '4002',
