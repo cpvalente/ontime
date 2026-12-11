@@ -35,19 +35,18 @@
     "e2e": "turbo run build --filter=ontime-ui && pnpm clear-temp && cross-env DEBUG=pw:webserver pnpm playwright test -c playwright.config.ts",
     "e2e:ui": "cross-env NODE_ENV=development cross-env DEBUG=pw:webserver pnpm playwright test --ui -c playwright.config.ts",
     "e2e:i": "pnpm playwright codegen",
-    "clear-temp": "rimraf e2e/tests/fixtures/tmp",
+    "clear-temp": "node -e \"fs.rmSync('e2e/tests/fixtures/tmp',{recursive:true,force:true})\"",
     "test": "turbo run test:pipeline",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },
   "devDependencies": {
-    "@playwright/test": "1.64.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "catalog:",
     "cross-env": "^7.0.3",
     "oxfmt": "^0.75.0",
     "oxlint": "^1.78.0",
     "oxlint-tsgolint": "^7.0.2005",
-    "rimraf": "catalog:",
     "turbo": "2.10.10",
     "typescript": "catalog:"
   },
