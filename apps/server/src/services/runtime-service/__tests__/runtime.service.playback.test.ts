@@ -223,6 +223,7 @@ describe('runtime service playback', () => {
       startDayOffset: 0 as Day,
       offsetBaseline: null,
       groupStartedAt: null,
+      rollStartsAt: null,
     });
 
     vi.advanceTimersByTime(4 * interval);

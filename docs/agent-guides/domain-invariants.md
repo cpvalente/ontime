@@ -51,6 +51,8 @@ The runtime's timer base (when playback, the event and the group started, when i
 
 A runtime command or tick has one instant, and every transition it makes uses it. A public `RuntimeService` command takes it as its last parameter, which defaults to `timeCore.now()`; the tick passes its own. The passed instant is named `at`, since it may be in the past (eg: play-next starts at the previous end); `now` is kept for reading the clock. `runtimeState` transitions and the runtime utils take the instant and never read the clock; the server lint enforces it.
 
+Pausing gives the running event time, the same as added time: a paused countdown holds and its end moves later. A count-to-end event aims at its planned end plus the time given to it.
+
 Active work: [runtimeState time-core migration](../migrations/runtime-state-time-core.md).
 
 ### Delays
@@ -60,7 +62,7 @@ A delay entry is an announced change to the plan, not an annotation. An event ha
 - A delay moves every later event by its value, on top of any lateness already there, until a gap or a count-to-end event absorbs it.
 - The runtime offset is measured from the delayed times, so a delay is never counted twice once playback passes it. Applying a delay changes no expected time and no offset: it only makes the delayed times the planned ones.
 - A delay never moves a count-to-end deadline; only time given to the event (added time, pause) does.
-- Roll follows the delayed times.
+- Target, not yet enforced: roll follows the delayed times.
 
 Use `getDelayedStart()` and `getDelayedEnd()` from `ontime-utils` for delayed times. Not yet enforced: roll starts events on their planned times, so while rolling the offset ignores delays.
 
@@ -85,9 +87,12 @@ When relevant, cover interactions among:
 
 Pass time/state explicitly to keep rules deterministic and unit-testable.
 
-Runtime state owns roll transitions: it decides what loads and starts, the runtime service only reports what happened.
+### Roll
 
-Pausing gives the running event time, the same as added time: a paused countdown holds and its end moves later. A count-to-end event aims at its planned end plus the time given to it.
+Roll is Play plus an automatic advance when an event ends; see the [roll spec](../../apps/spec/roll.md).
+
+- One pure function, `nextRollStep()` in `roll.utils.ts`, decides every roll transition from the schedule; runtime state applies it through Play's own load and start, and the runtime service only reports what happened.
+- Switching between Play and Roll never changes the offset; roll from a pause resumes the event as Play would.
 
 ## Lifecycle events
 

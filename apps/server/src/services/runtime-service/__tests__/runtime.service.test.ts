@@ -50,7 +50,11 @@ vi.mock('../../../stores/runtimeState.js', async (importOriginal) => ({
   resume: vi.fn(),
   roll: vi.fn(() => ({ eventId: null, didStart: false })),
   start: vi.fn((_state?: RuntimeState, _at?: Instant) => true),
-  update: vi.fn((): UpdateResult => ({ hasTimerFinished: false, finishedAt: null, hasSecondaryTimerFinished: false })),
+  update: vi.fn((): UpdateResult => ({
+    hasTimerFinished: false,
+    hasSecondaryTimerFinished: false,
+    hasClockJumped: false,
+  })),
   getTimeToNextBoundary: vi.fn(() => null),
   setPhaseThresholds: vi.fn(),
 }));
@@ -326,6 +330,7 @@ describe('resume()', () => {
     startDayOffset: null,
     offsetBaseline: null,
     groupStartedAt: null,
+    rollStartsAt: null,
   };
 
   beforeEach(() => {
@@ -406,7 +411,12 @@ describe('end actions', () => {
     vi.mocked(getEntryWithId).mockReturnValue(next);
     stateRef.current = makeRuntimeStateData({ eventNow: now, timer: { playback: Playback.Play } });
 
-    tick({ hasTimerFinished: true, finishedAt: 1010 as Instant, hasSecondaryTimerFinished: false });
+    tick({
+      hasTimerFinished: true,
+      finishedAt: 1010 as Instant,
+      hasClockJumped: false,
+      hasSecondaryTimerFinished: false,
+    });
 
     vi.advanceTimersByTime(0);
 
@@ -422,7 +432,12 @@ describe('end actions', () => {
     playingWithNext();
 
     // the end was detected 10ms ahead of the instant the timer reaches it
-    tick({ hasTimerFinished: true, finishedAt: 1010 as Instant, hasSecondaryTimerFinished: false });
+    tick({
+      hasTimerFinished: true,
+      finishedAt: 1010 as Instant,
+      hasClockJumped: false,
+      hasSecondaryTimerFinished: false,
+    });
 
     vi.advanceTimersByTime(9);
     expect(runtimeState.start).not.toHaveBeenCalled();
@@ -436,7 +451,12 @@ describe('end actions', () => {
     playingWithNext();
     vi.setSystemTime(1000 + MILLIS_PER_HOUR);
 
-    tick({ hasTimerFinished: true, finishedAt: 1000 as Instant, hasSecondaryTimerFinished: false });
+    tick({
+      hasTimerFinished: true,
+      finishedAt: 1000 as Instant,
+      hasClockJumped: false,
+      hasSecondaryTimerFinished: false,
+    });
     vi.advanceTimersByTime(0);
 
     expect(runtimeState.start).toHaveBeenCalledWith(1000 + MILLIS_PER_HOUR);
@@ -451,7 +471,12 @@ describe('end actions', () => {
     const now = makeOntimeEvent({ id: 'playnext-now', endAction: EndAction.PlayNext });
     stateRef.current = makeRuntimeStateData({ eventNow: now, timer: { playback: Playback.Play } });
 
-    tick({ hasTimerFinished: true, finishedAt: 1010 as Instant, hasSecondaryTimerFinished: false });
+    tick({
+      hasTimerFinished: true,
+      finishedAt: 1010 as Instant,
+      hasClockJumped: false,
+      hasSecondaryTimerFinished: false,
+    });
     stateRef.current = makeRuntimeStateData({ eventNow: null, timer: { playback: Playback.Stop } });
 
     vi.advanceTimersByTime(10);
