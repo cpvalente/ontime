@@ -40,6 +40,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.TEAMID }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         run: pnpm dist-mac --env-mode=loose
         timeout-minutes: 60
 
@@ -80,6 +81,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Electron - Build app
+        env:
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         run: pnpm dist-win
 
       - name: Upload Windows build artifacts
@@ -117,6 +120,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Electron - Build app
+        env:
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         run: pnpm dist-linux
 
       - name: Upload Linux build artifacts
