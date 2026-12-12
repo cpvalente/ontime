@@ -512,7 +512,7 @@ class RuntimeService {
     logger.info(LogOrigin.Playback, 'Playback changed', { state: newState.timer.playback });
 
     if (didStart) {
-      emitLifecycle({ cycle: TimerLifeCycle.onStart, state: newState });
+      emitLifecycle({ cycle: startCycle(previousState), state: newState });
     }
     return didStart;
   }
@@ -653,7 +653,7 @@ class RuntimeService {
         emitLifecycle({ cycle: TimerLifeCycle.onLoad, state: newState, unloaded: stateBefore });
       }
       if (didStart) {
-        emitLifecycle({ cycle: TimerLifeCycle.onStart, state: newState });
+        emitLifecycle({ cycle: didLoad ? TimerLifeCycle.onStart : startCycle(stateBefore), state: newState });
       }
       return true;
     } catch (error) {
@@ -747,6 +747,14 @@ function emitLifecycle({ cycle, state, unloaded }: LifecycleEvent) {
       logger.error(LogOrigin.Playback, 'Lifecycle delivery failed', { cycle, error: getErrorMessage(error) });
     }
   });
+}
+
+/**
+ * Start cues (eg: roll a video) must run once per event,
+ * so an event which was already live, eg: played again after a pause, resumes instead
+ */
+function startCycle(stateBefore: Readonly<RuntimeState>): TimerLifeCycle.onStart | TimerLifeCycle.onResume {
+  return stateBefore._timer.startedAt === null ? TimerLifeCycle.onStart : TimerLifeCycle.onResume;
 }
 
 /** the store keys the runtime owns, taken from a state snapshot (getState copies) */

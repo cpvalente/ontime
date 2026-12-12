@@ -130,6 +130,24 @@ describe('runtime service playback', () => {
     });
   });
 
+  it('sends start once per event, playing after a pause sends resume', async () => {
+    await loadRundown(makeEvent('resumed'));
+    vi.mocked(triggerAutomations).mockClear();
+
+    runtimeService.startById('resumed');
+    vi.advanceTimersByTime(interval);
+    runtimeService.pause();
+    vi.advanceTimersByTime(interval);
+    runtimeService.start();
+    await new Promise<void>((resolve) => process.nextTick(resolve));
+
+    const cycles = vi.mocked(triggerAutomations).mock.calls.map(([cycle]) => cycle);
+    expect(cycles.filter((cycle) => cycle === TimerLifeCycle.onStart || cycle === TimerLifeCycle.onResume)).toEqual([
+      TimerLifeCycle.onStart,
+      TimerLifeCycle.onResume,
+    ]);
+  });
+
   it('runs a command at the instant it is given, not at the clock', async () => {
     await loadRundown(makeEvent('given'));
     const startedAt = (Date.now() - 2000) as Instant;
