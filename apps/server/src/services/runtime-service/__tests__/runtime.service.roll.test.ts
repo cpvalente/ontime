@@ -69,7 +69,7 @@ function lifecycleOutputs() {
 
 beforeEach(async () => {
   const project = makeNewProject();
-  for (const cycle of [TimerLifeCycle.onLoad, TimerLifeCycle.onStart, TimerLifeCycle.onFinish]) {
+  for (const cycle of [TimerLifeCycle.onLoad, TimerLifeCycle.onStart, TimerLifeCycle.onPlay, TimerLifeCycle.onFinish]) {
     project.automation.automations[cycle] = {
       id: cycle,
       title: cycle,
@@ -147,6 +147,19 @@ describe('roll lifecycle', () => {
       },
       offset: { absolute: 7 * minute },
     });
+  });
+
+  test('rolling from a pause on the event on air sends neither start nor play', async () => {
+    prepare([event('now', hour, 2 * hour)], hour + 5 * minute);
+    runtimeService.startById('now');
+    runtimeService.pause();
+    await flushLifecycle();
+    vi.mocked(httpClient.emitHTTP).mockClear();
+
+    runtimeService.roll();
+    await flushLifecycle();
+
+    expect(lifecycleOutputs()).toEqual([]);
   });
 
   test('roll ignores end actions and waits through a gap before starting the next event', async () => {
