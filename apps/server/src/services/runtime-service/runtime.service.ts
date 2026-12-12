@@ -512,7 +512,11 @@ class RuntimeService {
     logger.info(LogOrigin.Playback, 'Playback changed', { state: newState.timer.playback });
 
     if (didStart) {
-      emitLifecycle({ cycle: TimerLifeCycle.onStart, state: newState });
+      // onStart is once per event, onPlay is every time playback goes to play
+      if (previousState._timer.startedAt === null) {
+        emitLifecycle({ cycle: TimerLifeCycle.onStart, state: newState });
+      }
+      emitLifecycle({ cycle: TimerLifeCycle.onPlay, state: newState });
     }
     return didStart;
   }
@@ -652,7 +656,9 @@ class RuntimeService {
         logger.info(LogOrigin.Playback, 'Event loaded', eventFields(newState.eventNow));
         emitLifecycle({ cycle: TimerLifeCycle.onLoad, state: newState, unloaded: stateBefore });
       }
-      if (didStart) {
+      // onStart is once per event, roll from a pause carries on the event which already started
+      const isCarriedOn = !didLoad && stateBefore.timer.playback === Playback.Pause;
+      if (didStart && !isCarriedOn) {
         emitLifecycle({ cycle: TimerLifeCycle.onStart, state: newState });
       }
       return true;
