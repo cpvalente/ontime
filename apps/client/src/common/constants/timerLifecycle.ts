@@ -3,6 +3,7 @@ import { TimerLifeCycle } from 'ontime-types';
 export const lifecycleLabels: Record<TimerLifeCycle, string> = {
   [TimerLifeCycle.onLoad]: 'On Load',
   [TimerLifeCycle.onStart]: 'On Start',
+  [TimerLifeCycle.onPlay]: 'On Play',
   [TimerLifeCycle.onPause]: 'On Pause',
   [TimerLifeCycle.onStop]: 'On Stop',
   [TimerLifeCycle.onClock]: 'Every second',
