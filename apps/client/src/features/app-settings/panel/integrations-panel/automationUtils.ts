@@ -11,6 +11,7 @@ export const cycles: CycleLabel[] = [
   { label: lifecycleLabels.onLoad, value: TimerLifeCycle.onLoad },
   { label: lifecycleLabels.onStart, value: TimerLifeCycle.onStart },
   { label: lifecycleLabels.onPause, value: TimerLifeCycle.onPause },
+  { label: lifecycleLabels.onResume, value: TimerLifeCycle.onResume },
   { label: lifecycleLabels.onStop, value: TimerLifeCycle.onStop },
   { label: lifecycleLabels.onClock, value: TimerLifeCycle.onClock },
   { label: lifecycleLabels.onUpdate, value: TimerLifeCycle.onUpdate },
