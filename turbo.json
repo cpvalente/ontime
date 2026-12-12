@@ -8,7 +8,8 @@
     "TEAMID",
     "CSC_KEY_PASSWORD",
     "CSC_LINK",
-    "SENTRY_AUTH_TOKEN"
+    "SENTRY_AUTH_TOKEN",
+    "VITE_SENTRY_DSN"
   ],
   "tasks": {
     "dev": {

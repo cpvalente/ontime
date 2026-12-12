@@ -29,7 +29,7 @@ export const sentryRecommendedIgnore = [
   // See http://toolbar.conduit.com/Developer/HtmlAndGadget/Methods/JSInjection.aspx
   'conduitPage',
 ];
-export const sentryDsn = 'https://5e4d2c4b57ab409cb98d4c08b2014755@o4504288369836032.ingest.sentry.io/4504288371343360';
+const sentryDsn = import.meta.env.VITE_SENTRY_DSN;
 
 export const initializeSentry = () => {
   Sentry.init({
@@ -45,7 +45,7 @@ export const initializeSentry = () => {
     ],
     tracesSampleRate: 0.1,
     release: ONTIME_VERSION,
-    enabled: import.meta.env.PROD,
+    enabled: import.meta.env.PROD && Boolean(sentryDsn),
     ignoreErrors: sentryRecommendedIgnore,
     denyUrls: [/extensions\//i, /^chrome:\/\//i, /^chrome-extension:\/\//i, /external\//i],
     beforeSend(event) {
