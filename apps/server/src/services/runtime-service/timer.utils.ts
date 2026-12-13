@@ -1,7 +1,6 @@
 import { Day, Duration, Maybe, MaybeNumber, Offset, OntimeEvent, Playback, TimeOfDay, TimerPhase } from 'ontime-types';
 import {
   MILLIS_PER_HOUR,
-  checkIsNow,
   dayInMs,
   getDelayedStart,
   getExpectedEnd,
@@ -9,23 +8,6 @@ import {
   getScheduleShift,
   isPlaybackActive,
 } from 'ontime-utils';
-
-import type { RuntimeState } from '../../stores/runtimeState.js';
-
-/**
- * handle events that span over midnight
- */
-export const normaliseEndTime = (start: number, end: number) => (end < start ? end + dayInMs : end);
-
-/**
- * Checks whether the local wall clock wrapped into a new day
- * Uses a threshold to distinguish midnight wrap (~23h backward jump)
- * from DST fall back (~1h backward jump)
- */
-export function hasCrossedMidnight(previous: TimeOfDay, current: TimeOfDay): boolean {
-  const backwardJump = previous - current;
-  return backwardJump > 12 * MILLIS_PER_HOUR;
-}
 
 export type TimeToBoundaryInput = {
   playback: Playback;
@@ -156,33 +138,6 @@ export function getElapsed(input: ElapsedInput): Maybe<Duration> {
   const activeElapsed = sinceStart - pausedDuration;
 
   return Math.max(0, activeElapsed) as Duration;
-}
-
-/**
- * Checks whether we have skipped out of the event
- * @param {RuntimeState} state runtime state
- * @param {number} previousTime previous clock
- * @param {number} skipLimit how much time can we skip
- * @returns {boolean}
- */
-export function skippedOutOfEvent(state: RuntimeState, previousTime: number, skipLimit: number): boolean {
-  // we cant have skipped if we havent started
-  if (state.timer.expectedFinish === null || state.timer.startedAt === null) {
-    return false;
-  }
-
-  const { startedAt, expectedFinish } = state.timer;
-  const { clock } = state;
-
-  const isInsideEvent = checkIsNow(startedAt, expectedFinish, clock);
-  if (isInsideEvent) return false;
-
-  // we are outside the event, but we need to check if we skipped or just finished normally
-  const timeFromPrevious = Math.abs(previousTime - clock);
-  // account for midnight when checking skips
-  const hasSkipped = Math.min(timeFromPrevious, dayInMs - timeFromPrevious) > skipLimit;
-
-  return hasSkipped;
 }
 
 export type RuntimeOffsetInput = {
