@@ -1,7 +1,7 @@
 import { mkdtemp } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { type DatabaseModel, MessageTag } from 'ontime-types';
+import { type DatabaseModel, MessageTag, type Rundown } from 'ontime-types';
 
 import { type FixtureProjectName, fixtureProjects } from './fixtures/projects/index.js';
 
@@ -53,6 +53,11 @@ export async function startTestServer({ dataDir }: TestServerOptions = {}) {
 }
 
 export type TestServer = Awaited<ReturnType<typeof startTestServer>>;
+
+/** the rundown the server has loaded */
+export async function currentRundown(server: TestServer): Promise<Rundown> {
+  return (await server.get('/data/rundowns/current')).json();
+}
 
 /** creates an empty data folder for another server, next to the test file's and removed with it */
 export function createDataDir(): Promise<string> {
