@@ -289,3 +289,35 @@ describe('rundown changes update the runtime', () => {
     expect(broadcast.sent).toEqual([]);
   });
 });
+
+describe('cloning from another rundown', () => {
+  it('places a pasted group beside the group of a nested anchor, with its nested entries', async () => {
+    stored.rundowns.source = makeRundown({
+      id: 'source',
+      entries: {
+        copied: makeOntimeGroup({ id: 'copied', entries: ['inside'] }),
+        inside: makeOntimeEvent({ id: 'inside', cue: 'inside', parent: 'copied' }),
+      },
+      order: ['copied'],
+    });
+    await playRundown(
+      makeRundown({
+        id: 'loaded',
+        entries: {
+          group: makeOntimeGroup({ id: 'group', entries: ['a'] }),
+          a: makeOntimeEvent({ ...eventA, parent: 'group' }),
+        },
+        order: ['group'],
+      }),
+    );
+
+    const rundown = await cloneEntry('loaded', 'copied', { after: 'a' }, 'source');
+
+    expect(rundown.order).toHaveLength(2);
+    expect(rundown.order[0]).toBe('group');
+    const pasted = rundown.entries[rundown.order[1]];
+    expect(pasted).toMatchObject({ type: 'group' });
+    expect(rundown.entries[(pasted as { entries: string[] }).entries[0]]).toMatchObject({ cue: 'inside' });
+    expect(stored.rundowns.source.order).toStrictEqual(['copied']);
+  });
+});

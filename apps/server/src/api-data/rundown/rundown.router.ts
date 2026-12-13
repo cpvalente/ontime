@@ -199,12 +199,18 @@ router.patch('/:rundownId/swap', entrySwapValidator, async (req: Request, res: R
 
 /**
  * Clones the contents of an entry into a new one
+ * the entry may come from another rundown, given as fromRundownId
  */
 router.post('/:rundownId/clone/:id', paramsWithId, clonePostValidator, async (req: Request, res: Response<Rundown>) => {
-  const rundown = await cloneEntry(req.params.rundownId, req.params.id, {
-    before: req.body?.before,
-    after: req.body?.after,
-  });
+  const rundown = await cloneEntry(
+    req.params.rundownId,
+    req.params.id,
+    {
+      before: req.body?.before,
+      after: req.body?.after,
+    },
+    req.body?.fromRundownId,
+  );
   res.status(200).send(rundown);
 });
 

@@ -74,6 +74,7 @@ export const clonePostValidator = [
     .optional()
     .custom((value) => value === true || typeof value === 'string')
     .withMessage('Allowed values for before are an ID or true.'),
+  body('fromRundownId').optional().isString().trim().notEmpty(),
 
   requestValidationFunction,
 ];

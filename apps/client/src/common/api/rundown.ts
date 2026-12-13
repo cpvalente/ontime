@@ -166,12 +166,12 @@ export async function requestApplyDelay(rundownId: RundownId, delayId: EntryId):
 }
 
 /**
- * HTTP request for cloning an entry
+ * HTTP request for cloning an entry, which may come from another rundown
  */
 export async function postCloneEntry(
   rundownId: RundownId,
   entryId: EntryId,
-  options?: { before?: EntryId; after?: EntryId },
+  options?: { before?: EntryId; after?: EntryId; fromRundownId?: RundownId },
 ): Promise<AxiosResponse<Rundown>> {
   return axios.post(`${rundownPath}/${rundownId}/clone/${entryId}`, options);
 }

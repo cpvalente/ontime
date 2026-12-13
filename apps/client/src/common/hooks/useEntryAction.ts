@@ -219,7 +219,7 @@ export function useEntryActions(scopedRundownId: string) {
    * Clone an entry
    */
   const clone = useCallback(
-    async (entryId: EntryId, options?: ClientInsertOptions) => {
+    async (entryId: EntryId, options?: ClientInsertOptions & { fromRundownId?: string }) => {
       try {
         const rundownId = getCurrentRundownData()?.id;
         if (!rundownId) {

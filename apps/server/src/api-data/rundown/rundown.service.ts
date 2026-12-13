@@ -400,22 +400,58 @@ export async function swapEvents(rundownId: string, fromId: EntryId, toId: Entry
  * Handles cloning children if the entry is a group
  * @throws if the entry to clone does not exist
  */
-export async function cloneEntry(rundownId: string, entryId: EntryId, options: InsertOptions): Promise<Rundown> {
+export async function cloneEntry(
+  rundownId: string,
+  entryId: EntryId,
+  options: InsertOptions,
+  sourceRundownId: string = rundownId,
+): Promise<Rundown> {
   assertSingleInsertAnchor(options);
 
   const { rundown, commit } = createTransaction({ rundownId, mutableRundown: true });
   assertInsertAnchorExists(rundown, options);
-  const originalEntry = rundown.entries[entryId];
+  // an entry copied from another rundown is read there and cloned here
+  // the transaction reads the loaded rundown from the cache, and throws for a rundown which does not exist
+  const source =
+    sourceRundownId === rundown.id
+      ? rundown
+      : (createTransaction({ rundownId: sourceRundownId }).rundown as Readonly<Rundown>);
+  const originalEntry = source.entries[entryId];
 
   if (!originalEntry) {
     throw new EntryNotFoundError('Could not find entry to clone');
   }
 
-  rundownMutation.clone(rundown, originalEntry, options);
+  const insertOptions = resolveCloneAnchor(rundown, originalEntry, options, source !== rundown);
+
+  rundownMutation.clone(rundown, originalEntry, insertOptions, source);
   const { rundown: rundownResult, revision } = await commit();
   notifyChange(RefetchKey.Rundown, revision, rundown.id);
 
   return rundownResult;
+}
+
+/**
+ * Where a clone lands
+ * - without an anchor, a clone from another rundown goes on top, its original is not here to follow
+ * - groups do not nest, a group anchored on a nested entry lands beside that entry's group
+ */
+function resolveCloneAnchor(
+  rundown: Rundown,
+  entry: OntimeEntry,
+  options: InsertOptions,
+  isFromOtherRundown: boolean,
+): InsertOptions {
+  if (options.after === undefined && options.before === undefined) {
+    return isFromOtherRundown ? { before: true } : options;
+  }
+  if (!isOntimeGroup(entry)) return options;
+
+  const anchorKey = typeof options.after === 'string' ? 'after' : typeof options.before === 'string' ? 'before' : null;
+  if (!anchorKey) return options;
+  const anchor = rundown.entries[options[anchorKey] as EntryId];
+  const anchorParent = anchor && !isOntimeGroup(anchor) ? anchor.parent : null;
+  return anchorParent ? { [anchorKey]: anchorParent } : options;
 }
 
 /**

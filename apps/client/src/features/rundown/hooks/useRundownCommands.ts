@@ -57,14 +57,30 @@ export function useRundownCommands({
     (atId: EntryId | null, above = false) => {
       // lazily get the value from the store
       const { entryCopyId, entryCopyRundownId, entryCopyMode, setEntryCopyId } = useEntryCopy.getState();
-      // nothing to paste, or it was copied from another rundown: the server clones within a rundown
-      if (entryCopyId === null || entryCopyRundownId !== rundownId || !entries[entryCopyId]) {
+      if (entryCopyId === null || entryCopyRundownId === null) {
+        return;
+      }
+
+      // an entry from another rundown is read and placed by the server, eg: from the other side of a split
+      // a cut moves within its rundown, it does not cross to another one
+      if (entryCopyRundownId !== rundownId) {
+        if (entryCopyMode === 'copy') {
+          clone(entryCopyId, {
+            after: above ? undefined : (atId ?? undefined),
+            before: above ? (atId ?? undefined) : undefined,
+            fromRundownId: entryCopyRundownId,
+          });
+        }
+        return;
+      }
+
+      const elementToCopy = entries[entryCopyId];
+      if (!elementToCopy) {
         return;
       }
 
       let normalisedAtId = atId;
 
-      const elementToCopy = entries[entryCopyId];
       const refElement = atId ? entries[atId] : undefined;
 
       if (refElement && 'parent' in refElement && refElement.parent && elementToCopy.type === SupportedEntry.Group) {
