@@ -25,7 +25,7 @@ Completed foundation:
 Remaining ambiguity:
 
 - `TimerState`, `RundownState`, and `Offset` expose temporal fields as `number`/`MaybeNumber`;
-- `timerUtils` timer calculations take typed inputs, and `runtimeState` brands their fields when building them; `skippedOutOfEvent`, `findDayOffset` and `normaliseEndTime` still take raw numbers or `RuntimeState`;
+- `timerUtils` timer calculations take typed inputs, and `runtimeState` brands their fields when building them; `findDayOffset` still takes raw numbers;
 - `runtimeState` retains raw duration fields, manual arithmetic, and `as TimeOfDay`/`as Duration` casts.
 - `getExpectedFinish` returns `MaybeNumber`: the count-to-end finish is not wrapped to a time of day.
 
@@ -69,10 +69,10 @@ Done:
 - `runtimeState` keeps `_now` beside `clock`, and the base as instants: `_timer.startedAt`, `_timer.pausedAt`, `_startEpoch`, `_groupStartedAt`. The store's `timer.startedAt`, `rundown.actualStart` and `rundown.actualGroupStart` are their times of day, set only through the paired setters.
 - Timer calculations take durations measured between instants on the local wall clock (`sinceStart`, `pausedTime`, `timeCore.wallTimeSince`) instead of guessing midnight crossings from times of day. A pause longer than a day keeps all its time, and a DST change keeps the planned times.
 - The restore point saves the base: instants, `startDayOffset`, the offset reset baseline and `groupStartedAt`; `firstStart` and `currentDay` follow from `startEpoch`. Resume rebuilds nothing; a point without the base is rejected as invalid.
+- Roll places events on the calendar from day zero (`timeCore.instantOnDay`): the run roll is in comes from the start anchors, as Play's does, or while roll waits for a run to start from `_timer.rollStartsAt`, when roll starts the event it waits for, which the restore point saves.
 
 Still derived from times of day:
 
-- roll starts an event on its planned time of day, read as the latest instant at or before the clock (`timeCore.lastInstantAt`);
 - `getRuntimeOffset` and `getExpectedFinish` take the event's start as a time of day, with the start day.
 
 ## Required coverage
@@ -81,7 +81,7 @@ Still derived from times of day:
 - overnight and multi-day rundowns;
 - local-day calculation across timezone/DST offset changes;
 - pause/resume, added time, elapsed/remaining duration;
-- roll secondary targets and expected finish;
+- roll waits and expected finish;
 - offset resets and day offsets.
 
 ## Complete when
