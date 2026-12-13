@@ -1,915 +1,537 @@
-import { PlayableEvent } from 'ontime-types';
-import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from 'ontime-utils';
+import { Instant, Maybe, OntimeEvent, PlayableEvent } from 'ontime-types';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent, dayInMs } from 'ontime-utils';
 
 import { makeOntimeEvent, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
-import { processRundown, rundownCache } from '../../../api-data/rundown/rundown.dao.js';
-import { initRundown } from '../../../api-data/rundown/rundown.service.js';
-import { findNextRollEvent, loadRoll } from '../roll.utils.js';
+import { processRundown } from '../../../api-data/rundown/rundown.dao.js';
+import { type RollInput, type RollStep, findNextRollEvent, nextRollStep } from '../roll.utils.js';
 
-// the teleprompter follows rundown changes, which these tests do not look at
-vi.mock('../../teleprompter-service/teleprompter.service.js');
-vi.mock('../../../classes/data-provider/DataProvider.js', () => {
-  return {
-    getDataProvider: vi.fn().mockImplementation(() => {
-      return {
-        setCustomFields: vi.fn().mockImplementation((newData) => newData),
-        setRundown: vi.fn().mockImplementation((newData) => newData),
-      };
-    }),
+const hour = MILLIS_PER_HOUR;
+const minute = MILLIS_PER_MINUTE;
+/** day zero of the rundowns here, local midnight */
+const jan1 = new Date(2026, 0, 1).getTime() as Instant;
+const on = (day: number, clock: number) => new Date(2026, 0, 1 + day, 0, 0, 0, clock).getTime() as Instant;
+
+/** events as [id, start, end], the rundown derives their days */
+type Events = [string, number, number, Partial<OntimeEvent>?][];
+function prepare(events: Events) {
+  const input = makeRundown({
+    entries: Object.fromEntries(
+      events.map(([id, timeStart, timeEnd, patch]) => [
+        id,
+        createEvent({ id, timeStart, timeEnd, ...patch }) as PlayableEvent,
+      ]),
+    ),
+    order: events.map(([id]) => id),
+  });
+  const metadata = processRundown(input, []);
+  return { rundown: { ...input, entries: metadata.entries }, metadata };
+}
+
+const twoEvents: Events = [
+  ['A', 9 * hour, 10 * hour],
+  ['B', 10 * hour, 11 * hour],
+];
+const threeEvents: Events = [...twoEvents, ['C', 11 * hour, 12 * hour]];
+// C was edited to no duration while roll was on it
+const editedToZero: Events = [...twoEvents, ['C', 11 * hour, 11 * hour], ['D', 12 * hour, 13 * hour]];
+// B starts earlier than A, so it is on the second day
+const twoDays: Events = [
+  ['A', 9 * hour, 10 * hour],
+  ['B', 8 * hour, 12 * hour],
+];
+// the same schedule each day, so each day is a rundown day of its own
+const conference: Events = [0, 1, 2].flatMap((day): Events => [
+  [`day ${day} am`, 9 * hour, 12 * hour],
+  [`day ${day} pm`, 13 * hour, 17 * hour],
+]);
+// a show past midnight on each day, the breakfast after it is on the next day
+const nightShows: Events = [
+  ['show 1', 20 * hour, 2 * hour],
+  ['breakfast', 9 * hour, 10 * hour],
+  ['show 2', 20 * hour, 2 * hour],
+];
+// a day show, then an evening show which starts at midnight
+const dailyShow: Events = [
+  ['day 1', 14 * hour, 15 * hour],
+  ['day 2', 15 * hour, 17 * hour],
+  ['evening 1', 0, 2 * hour],
+  ['evening 2', 2 * hour, 4 * hour],
+];
+
+type Row = {
+  case: string;
+  events: Events;
+  from: {
+    eventId?: string;
+    playback?: RollInput['playback'];
+    dayZero?: Maybe<Instant>;
+    lateness?: number;
+    endedAt?: Instant;
+    wasPlaying?: boolean;
   };
-});
+  at: Instant;
+  step: RollStep;
+};
 
-const mockEvent = {
-  type: 'event',
-  id: 'mock',
-  cue: 'mock',
-  timeStart: 0,
-  timeEnd: 1000,
-  duration: 1000,
-  skip: false,
-  parent: null,
-} as PlayableEvent;
+function decide({ events, from, at }: Row) {
+  const { eventId = null, playback = 'stopped', dayZero = null, lateness = 0, endedAt = at, wasPlaying = true } = from;
+  const { rundown, metadata } = prepare(events);
+  return nextRollStep(rollInput(), rundown, metadata, at);
 
-describe('loadRoll()', () => {
-  beforeEach(async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        entries: {
-          '1': {
-            ...mockEvent,
-            id: '1',
-            timeStart: 5,
-            timeEnd: 10,
-            duration: 5,
-          },
-          '2': {
-            ...mockEvent,
-            id: '2',
-            timeStart: 10,
-            timeEnd: 20,
-            duration: 10,
-          },
-          '3': {
-            ...mockEvent,
-            id: '3',
-            timeStart: 20,
-            timeEnd: 30,
-            duration: 10,
-          },
-          '4': {
-            ...mockEvent,
-            id: '4',
-            timeStart: 30,
-            timeEnd: 40,
-            duration: 10,
-          },
-          '5': {
-            ...mockEvent,
-            id: '5',
-            timeStart: 40,
-            timeEnd: 50,
-            duration: 10,
-          },
-          '6': {
-            ...mockEvent,
-            id: '6',
-            timeStart: 50,
-            timeEnd: 60,
-            duration: 10,
-          },
-          '7': {
-            ...mockEvent,
-            id: '7',
-            timeStart: 60,
-            timeEnd: 70,
-            duration: 10,
-          },
-          '8': {
-            ...mockEvent,
-            id: '8',
-            timeStart: 70,
-            timeEnd: 80,
-            duration: 10,
-          },
-        },
-        order: ['1', '2', '3', '4', '5', '6', '7', '8'],
+  function rollInput(): RollInput {
+    if (playback === 'stopped') return { eventId, playback };
+    const base = { eventId, dayZero: dayZero as Instant };
+    if (playback === 'finished') return { ...base, playback, endedAt };
+    if (playback === 'waiting') return { ...base, playback, lateness };
+    return { ...base, playback, wasPlaying, lateness };
+  }
+}
+
+/** a step which loads its event, a row overrides what differs */
+function step(type: 'start' | 'wait', eventId: string, plannedStart: Instant, patch: object = {}): RollStep {
+  const placed = { eventId, plannedStart, loads: true, resumed: null, missed: [] };
+  if (type === 'start') return { type, ...placed, ...patch };
+  return { type, lateness: 0, ...placed, ...patch };
+}
+
+describe('nextRollStep()', () => {
+  test.each<Row>([
+    {
+      case: 'waits for the first event',
+      events: dailyShow,
+      from: {},
+      at: on(0, 13 * hour),
+      step: step('wait', 'day 1', on(0, 14 * hour)),
+    },
+    {
+      case: 'after the first day, waits for the second day',
+      events: dailyShow,
+      from: {},
+      at: on(0, 18 * hour),
+      step: step('wait', 'evening 1', on(1, 0)),
+    },
+    {
+      case: 'joins the event on now, missing none before it',
+      events: dailyShow,
+      from: {},
+      at: on(0, 15 * hour + 30 * minute),
+      step: step('start', 'day 2', on(0, 15 * hour)),
+    },
+    {
+      case: "joins yesterday's run after midnight",
+      events: dailyShow,
+      from: {},
+      at: on(1, hour),
+      step: step('start', 'evening 1', on(1, 0)),
+    },
+    {
+      case: "waits for an overnight event's next start when joining at its end",
+      events: [['overnight', 23 * hour, hour]],
+      from: {},
+      at: on(1, hour),
+      step: step('wait', 'overnight', on(1, 23 * hour)),
+    },
+    {
+      case: 'never waits for a skipped event',
+      events: [
+        ['skipped', 0, hour, { skip: true }],
+        ['next', hour, 2 * hour],
+      ],
+      from: {},
+      at: on(0, 3 * hour),
+      step: step('wait', 'next', on(1, hour)),
+    },
+    {
+      case: 'passes over events without a duration',
+      events: [['P', 9 * hour, 9 * hour], ...twoEvents],
+      from: {},
+      at: on(0, 9 * hour + 30 * minute),
+      step: step('start', 'A', on(0, 9 * hour)),
+    },
+    {
+      case: 'after the last event of the day, waits for the next day, not the day before',
+      events: [
+        ['evening', 20 * hour, 21 * hour],
+        ['morning', 10 * hour, 11 * hour],
+      ],
+      from: {},
+      at: on(0, 21 * hour),
+      step: step('wait', 'morning', on(1, 10 * hour)),
+    },
+    {
+      case: 'waits for the event still to come today',
+      events: [
+        ['late show', 21 * hour, 22 * hour],
+        ['morning', 9 * hour, 10 * hour],
+        ['evening', 20 * hour, 20 * hour + 30 * minute],
+      ],
+      from: { eventId: 'evening' },
+      at: on(0, 15 * hour),
+      step: step('wait', 'evening', on(0, 20 * hour), { loads: false }),
+    },
+    {
+      case: "waits for tomorrow's run, once the rest of today's run is over",
+      events: twoEvents,
+      from: { eventId: 'A' },
+      at: on(0, 12 * hour),
+      step: step('wait', 'A', on(1, 9 * hour), { loads: false }),
+    },
+    {
+      case: 'from a loaded event, joins the event on now rather than waiting for the loaded one',
+      events: threeEvents,
+      from: { eventId: 'C' },
+      at: on(0, 9 * hour + 30 * minute),
+      step: step('start', 'A', on(0, 9 * hour)),
+    },
+    {
+      case: "in a rundown over several days, joins the event on now in the loaded event's day",
+      events: [...twoEvents, ['C', 8 * hour, 12 * hour]],
+      from: { eventId: 'B' },
+      at: on(0, 9 * hour + 30 * minute),
+      step: step('start', 'A', on(0, 9 * hour)),
+    },
+    {
+      case: 'joins an event of exactly a day, which ends at its start the next day',
+      events: [['all day', 9 * hour, 9 * hour, { duration: dayInMs }]],
+      from: {},
+      at: on(1, 8 * hour),
+      step: step('start', 'all day', on(0, 9 * hour)),
+    },
+    {
+      case: "in a rundown over several days, waits for the loaded event's day tomorrow, once it passed today",
+      events: conference,
+      from: { eventId: 'day 1 am' },
+      at: on(0, 18 * hour),
+      step: step('wait', 'day 1 am', on(1, 9 * hour), { loads: false }),
+    },
+    {
+      case: 'in a rundown over several days, with nothing loaded, starts its first day, tomorrow once it passed today',
+      events: conference,
+      from: {},
+      at: on(0, 18 * hour),
+      step: step('wait', 'day 0 am', on(1, 9 * hour)),
+    },
+    {
+      case: "in a rundown over several days, makes today the loaded event's day, also a later one",
+      events: conference,
+      from: { eventId: 'day 2 pm' },
+      at: on(0, 14 * hour),
+      step: step('start', 'day 2 pm', on(0, 13 * hour), { loads: false }),
+    },
+    {
+      case: "in a rundown over several days, joins its day's event past midnight, rather than the next day's",
+      events: nightShows,
+      from: {},
+      at: on(1, hour),
+      step: step('start', 'show 1', on(0, 20 * hour)),
+    },
+    {
+      case: 'waits for the next event when the one before ended in the hour the clock skips, as playback ends it',
+      // Europe/Copenhagen springs forward from 02:00 to 03:00 on 2026-03-29, day 87 of the year
+      events: [
+        ['A', hour + 30 * minute, 2 * hour + 30 * minute],
+        ['B', 3 * hour + 15 * minute, 4 * hour],
+      ],
+      from: {},
+      at: on(87, 3 * hour + 10 * minute),
+      step: step('wait', 'B', on(87, 3 * hour + 15 * minute)),
+    },
+    {
+      case: 'starts nothing without an event with a duration',
+      events: [['P', 9 * hour, 9 * hour]],
+      from: {},
+      at: on(0, 9 * hour),
+      step: { type: 'over', reason: 'no-events' },
+    },
+  ])('starting roll $case', (row) => {
+    expect(decide(row)).toEqual(row.step);
+  });
+
+  const finished = (eventId: string, patch: Row['from'] = {}): Row['from'] => ({
+    eventId,
+    playback: 'finished',
+    dayZero: jan1,
+    ...patch,
+  });
+
+  test.each<Row>([
+    {
+      case: 'carries lateness into the wait for the next event of the day',
+      events: [
+        ['A', 9 * hour, 10 * hour],
+        ['B', 10 * hour + 30 * minute, 11 * hour],
+      ],
+      from: finished('A'),
+      at: on(0, 10 * hour + 5 * minute),
+      step: step('wait', 'B', on(0, 10 * hour + 30 * minute), { lateness: 5 * minute }),
+    },
+    {
+      case: 'with lateness, starts a next event which has not ended on the late clock, rather than missing it',
+      events: [
+        ['A', 9 * hour, 10 * hour],
+        ['B', 10 * hour, 10 * hour + 5 * minute],
+        ['C', 10 * hour + 5 * minute, 11 * hour],
+      ],
+      from: finished('A'),
+      at: on(0, 10 * hour + 10 * minute),
+      step: step('start', 'B', on(0, 10 * hour)),
+    },
+    {
+      case: 'running ahead never starts the next event early',
+      events: twoEvents,
+      from: finished('A'),
+      at: on(0, 9 * hour + 30 * minute),
+      step: step('wait', 'B', on(0, 10 * hour)),
+    },
+    {
+      case: "at the end of a rundown day, waits for the next day's first event, dropping lateness",
+      events: conference,
+      from: finished('day 0 pm'),
+      at: on(0, 17 * hour + 20 * minute),
+      step: step('wait', 'day 1 am', on(1, 9 * hour)),
+    },
+    {
+      case: 'with lateness, judges the next rundown day on the clock, missing its event which ended',
+      events: [
+        ['A', 23 * hour, 5 * minute],
+        ['B', 10 * minute, 15 * minute],
+        ['C', 15 * minute, 45 * minute],
+      ],
+      from: finished('A'),
+      at: on(1, 20 * minute),
+      step: step('start', 'C', on(1, 15 * minute), { missed: ['B'] }),
+    },
+    {
+      case: "after an event past midnight, drops lateness for the next rundown day's event",
+      events: nightShows,
+      from: finished('show 1'),
+      at: on(1, 2 * hour + 10 * minute),
+      step: step('wait', 'breakfast', on(1, 9 * hour)),
+    },
+    {
+      case: 'with lateness, a short event the lateness used up finishes at once, and the next one carries it',
+      events: [
+        ['a', 9 * hour, 10 * hour],
+        ['b', 10 * hour, 10 * hour + 5 * minute],
+        ['c', 10 * hour + 5 * minute, 10 * hour + 8 * minute],
+        ['d', 10 * hour + 8 * minute, 11 * hour],
+      ],
+      from: finished('b'),
+      at: on(0, 10 * hour + 10 * minute),
+      step: step('start', 'c', on(0, 10 * hour + 5 * minute)),
+    },
+    {
+      case: 'measures lateness on the calendar, so an event across a DST change ends on its planned time',
+      // Europe/Copenhagen springs forward at 02:00 on 2026-03-29, day 87 of the year
+      events: [
+        ['dst', hour + 30 * minute, 4 * hour],
+        ['next', 4 * hour, 5 * hour],
+      ],
+      from: finished('dst', { dayZero: on(87, 0) }),
+      at: on(87, 4 * hour),
+      step: step('start', 'next', on(87, 4 * hour)),
+    },
+    {
+      case: 'after the clock jumped between updates: goes by the clock, missing the events it slept through',
+      events: threeEvents,
+      from: finished('A', { endedAt: on(0, 10 * hour) }),
+      at: on(0, 11 * hour + 20 * minute),
+      step: step('start', 'C', on(0, 11 * hour), { missed: ['B'] }),
+    },
+    {
+      case: 'after an event loop stall over its end, carries the lateness it had when it ran out',
+      events: [
+        ['A', 9 * hour, 10 * hour],
+        ['B', 10 * hour + 30 * minute, 11 * hour],
+      ],
+      from: finished('A', { endedAt: on(0, 10 * hour + 5 * minute) }),
+      at: on(0, 10 * hour + 5 * minute + 1500),
+      step: step('wait', 'B', on(0, 10 * hour + 30 * minute), { lateness: 5 * minute }),
+    },
+    {
+      case: 'after more than a day of lateness, eg: a pause of days, goes by the clock',
+      events: threeEvents,
+      from: finished('A'),
+      at: on(1, 11 * hour + 30 * minute),
+      step: step('start', 'C', on(1, 11 * hour), { missed: ['B', 'A'] }),
+    },
+    {
+      case: 'after the last event of a rundown which fits in a day, waits for a new run the next day',
+      events: twoEvents,
+      from: finished('B'),
+      at: on(0, 11 * hour + 5 * minute),
+      step: step('wait', 'A', on(1, 9 * hour)),
+    },
+    {
+      case: 'after the last event of a daily rundown, the clock moved on by days: joins the run on now',
+      events: twoEvents,
+      from: finished('B', { endedAt: on(0, 11 * hour) }),
+      at: on(3, 10 * hour),
+      step: step('start', 'B', on(3, 10 * hour), { missed: ['A'] }),
+    },
+    {
+      case: 'after the clock moved on by days, misses the rest of its run and the events of the run it lands in which ended before it',
+      events: threeEvents,
+      from: finished('A', { endedAt: on(0, 10 * hour) }),
+      at: on(3, 11 * hour + 30 * minute),
+      step: step('start', 'C', on(3, 11 * hour), { missed: ['B', 'A'] }),
+    },
+    {
+      case: 'after the last event of a rundown over several days, waits for its first event in the next run',
+      events: twoDays,
+      from: finished('B'),
+      at: on(1, 12 * hour),
+      step: step('wait', 'A', on(2, 9 * hour)),
+    },
+    {
+      case: 'after the last event of a rundown longer than a day, loops on the first day its first event comes after the end',
+      events: [
+        ['opening', 20 * hour, 22 * hour],
+        ['day 2', 10 * hour, 21 * hour],
+      ],
+      from: finished('day 2'),
+      at: on(1, 21 * hour),
+      step: step('wait', 'opening', on(2, 20 * hour)),
+    },
+    {
+      case: 'after the clock moved on by runs of a rundown over several days, joins the run on now',
+      events: conference,
+      from: finished('day 0 am', { endedAt: on(0, 12 * hour) }),
+      at: on(10, 10 * hour),
+      step: step('start', 'day 1 am', on(10, 9 * hour), {
+        missed: ['day 0 pm', 'day 1 pm', 'day 2 am', 'day 2 pm', 'day 0 am'],
       }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
+    },
+    {
+      case: 'loads the event which finished again in a rundown with one event',
+      events: [['only', 9 * hour, 10 * hour]],
+      from: finished('only'),
+      at: on(0, 10 * hour),
+      step: step('wait', 'only', on(1, 9 * hour)),
+    },
+    {
+      case: 'an event at the same time as the one before is on the next day, as the editor shows it',
+      events: [
+        ['doors', 20 * hour, 20 * hour + 5 * minute],
+        ['show', 20 * hour, 22 * hour],
+      ],
+      from: finished('show'),
+      at: on(1, 22 * hour),
+      step: step('wait', 'doors', on(2, 20 * hour)),
+    },
+    {
+      case: 'a cue listed after the show which starts before it is on the next day, and the rundown loops daily',
+      events: [
+        ['show', 20 * hour, 22 * hour],
+        ['pre-show', 19 * hour + 30 * minute, 20 * hour],
+      ],
+      from: finished('pre-show'),
+      at: on(1, 20 * hour),
+      step: step('start', 'show', on(1, 20 * hour)),
+    },
+    {
+      case: 'after an edit left it without a duration, moves on to the event after it, late from its edited end',
+      events: editedToZero,
+      from: finished('C'),
+      at: on(0, 11 * hour + 10 * minute),
+      step: step('wait', 'D', on(0, 12 * hour), { lateness: 10 * minute }),
+    },
+  ])('when an event finishes, $case', (row) => {
+    expect(decide(row)).toEqual(row.step);
   });
 
-  it('should roll to the day after if timer is at 100', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 100;
-    const expected = {
-      event: rundown.entries['1'],
-      index: 0,
-      isPending: true,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
+  test.each<Row>([
+    {
+      case: 'starts the event it waits for when due, keeping its lateness',
+      events: twoEvents,
+      from: { eventId: 'B', playback: 'waiting', dayZero: jan1, lateness: 5 * minute },
+      at: on(0, 10 * hour + 5 * minute),
+      step: step('start', 'B', on(0, 10 * hour), { loads: false }),
+    },
+    {
+      case: 'misses the event it waited for when it ended meanwhile',
+      events: threeEvents,
+      from: { eventId: 'A', playback: 'waiting', dayZero: jan1 },
+      at: on(0, 11 * hour + 30 * minute),
+      step: step('start', 'C', on(0, 11 * hour), { missed: ['A', 'B'] }),
+    },
+    {
+      case: 'once the clock passed the rest of a rundown over several days, waits for its next run',
+      events: twoDays,
+      from: { eventId: 'B', playback: 'waiting', dayZero: jan1 },
+      at: on(1, 13 * hour),
+      step: step('wait', 'A', on(2, 9 * hour), { missed: ['B'] }),
+    },
+    {
+      case: 'after an edit left the event it waits for without a duration, moves on to the event after it',
+      events: editedToZero,
+      from: { eventId: 'C', playback: 'waiting', dayZero: jan1 },
+      at: on(0, 12 * hour),
+      step: step('start', 'D', on(0, 12 * hour)),
+    },
+  ])('while rolling, $case', (row) => {
+    expect(decide(row)).toEqual(row.step);
   });
 
-  it('should be waiting to start if timer is at 0', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 0;
-    const expected = {
-      event: rundown.entries['1'],
-      index: 0,
-      isPending: true,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('should start the first event if timer is at 5', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 5;
-    const expected = {
-      event: rundown.entries['1'],
-      index: 0,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('should start the second event if timer is at 15', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 15;
-    const expected = {
-      event: rundown.entries['2'],
-      index: 1,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('should start the third event if timer is at 10', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 20;
-    const expected = {
-      event: rundown.entries['3'],
-      index: 2,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('should start the fifth event if timer is at 49', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 49;
-    const expected = {
-      event: rundown.entries['5'],
-      index: 4,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('should start the seventh event if timer is at 63', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 63;
-    const expected = {
-      event: rundown.entries['7'],
-      index: 6,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('should start the eight event if timer is at 75', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 75;
-    const expected = {
-      event: rundown.entries['8'],
-      index: 7,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('should ignore events with 0 duration', () => {
-    const rundown = makeRundown({
-      entries: {
-        '1': makeOntimeEvent({ id: '1', timeStart: 70, timeEnd: 70, duration: 0 }),
-        '2': makeOntimeEvent({ id: '2', timeStart: 70, timeEnd: 170, duration: 100 }),
-      },
-      order: ['1', '2'],
-    });
-    const metadata = processRundown(rundown, []);
-    const now = 70;
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual({
-      event: rundown.entries['2'],
-      index: 1,
-    });
-  });
-});
-
-describe('loadRoll() handle edge cases with midnight', () => {
-  it('should find an event that crosses midnight', async () => {
-    const now = 23 * MILLIS_PER_HOUR;
-    vi.useFakeTimers();
-    rundownCache.init(
-      makeRundown({
-        order: ['0', '1', '2', '3', '4'],
-        entries: {
-          '0': {
-            ...mockEvent,
-            id: '0',
-            timeStart: 9 * MILLIS_PER_HOUR,
-            timeEnd: 10 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-          '1': {
-            ...mockEvent,
-            id: '1',
-            timeStart: 20 * MILLIS_PER_HOUR,
-            timeEnd: 22 * MILLIS_PER_HOUR,
-            duration: 2 * MILLIS_PER_HOUR,
-          },
-          '2': {
-            ...mockEvent,
-            id: '2',
-            timeStart: 22 * MILLIS_PER_HOUR,
-            timeEnd: 1 * MILLIS_PER_HOUR,
-            duration: 3 * MILLIS_PER_HOUR,
-          },
-          '3': {
-            ...mockEvent,
-            id: '3',
-            timeStart: 1 * MILLIS_PER_HOUR,
-            timeEnd: 1 * MILLIS_PER_HOUR + 10 * MILLIS_PER_MINUTE,
-            duration: 10 * MILLIS_PER_MINUTE,
-          },
-          '4': {
-            ...mockEvent,
-            id: '4',
-            timeStart: 1 * MILLIS_PER_HOUR,
-            timeEnd: 2 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const expected = {
-      event: rundown.entries['2'],
-      index: 2,
-    };
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('should not skip to the second day', async () => {
-    /**
-     * NOTE: this is a potentially contentious decision
-     *
-     * The idea here is that it makes no sense for us to jump to the second / third day on activating roll
-     * if the user wants to skip a portion of the rundown, they can manually jump to the event and activate roll
-     *
-     * On our side, this simplifies logic and makes behaviour more predictable
-     */
-
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['0', '1', '2'],
-        entries: {
-          '0': {
-            ...mockEvent,
-            id: '0',
-            timeStart: 21 * MILLIS_PER_HOUR,
-            timeEnd: 22 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-          '1': {
-            ...mockEvent,
-            id: '1',
-            timeStart: 22 * MILLIS_PER_HOUR,
-            timeEnd: 3 * MILLIS_PER_HOUR,
-            duration: 5 * MILLIS_PER_HOUR,
-          },
-          '2': {
-            ...mockEvent,
-            id: '2',
-            timeStart: 3 * MILLIS_PER_HOUR,
-            timeEnd: 10 * MILLIS_PER_HOUR,
-            duration: 7 * MILLIS_PER_HOUR,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const now = 8 * MILLIS_PER_HOUR;
-
-    const expected = {
-      event: rundown.entries['0'],
-      index: 0,
-      isPending: true,
-    };
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-});
-
-describe('loadRoll() only considers the first day', () => {
-  it('does not join an event of the second day which is on now', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['first day', 'second day'],
-        entries: {
-          'first day': {
-            ...mockEvent,
-            id: 'first day',
-            timeStart: 9 * MILLIS_PER_HOUR,
-            timeEnd: 10 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-          'second day': {
-            ...mockEvent,
-            id: 'second day',
-            timeStart: 8 * MILLIS_PER_HOUR,
-            timeEnd: 12 * MILLIS_PER_HOUR,
-            duration: 4 * MILLIS_PER_HOUR,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const state = loadRoll(rundown, metadata, 11 * MILLIS_PER_HOUR);
-    expect(state).toStrictEqual({ event: rundown.entries['first day'], index: 0, isPending: true });
-  });
-
-  it('counts the event after one which crosses midnight as the next day', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['overnight', 'after'],
-        entries: {
-          overnight: {
-            ...mockEvent,
-            id: 'overnight',
-            timeStart: 22 * MILLIS_PER_HOUR,
-            timeEnd: 30 * MILLIS_PER_MINUTE,
-            duration: 150 * MILLIS_PER_MINUTE,
-          },
-          after: {
-            ...mockEvent,
-            id: 'after',
-            timeStart: 23 * MILLIS_PER_HOUR,
-            timeEnd: 3 * MILLIS_PER_HOUR,
-            duration: 4 * MILLIS_PER_HOUR,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    // at 01:00 the overnight event is over, the event after it is on, but on the next day
-    const { rundown, metadata } = rundownCache.get();
-    const state = loadRoll(rundown, metadata, 1 * MILLIS_PER_HOUR);
-    expect(state).toStrictEqual({ event: rundown.entries.overnight, index: 0, isPending: true });
-  });
-});
-
-describe('loadRoll() with a clock on another day', () => {
-  // the clock roll passes carries the offset, eg: 00:30 with a 2:30 delay reads as 22:00 the day before
-  it.each([
-    { case: 'an event which ends at midnight', timeStart: 23 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE, timeEnd: 0 },
-    { case: 'an overnight event', timeStart: 23 * MILLIS_PER_HOUR, timeEnd: 2 * MILLIS_PER_HOUR },
-  ])('waits for $case which has not started', async ({ timeStart, timeEnd }) => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['1'],
-        entries: {
-          '1': { ...mockEvent, id: '1', timeStart, timeEnd, duration: (timeEnd - timeStart + dayInMs) % dayInMs },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const state = loadRoll(rundown, metadata, -2 * MILLIS_PER_HOUR);
-    expect(state).toStrictEqual({ event: rundown.entries['1'], index: 0, isPending: true });
-  });
-});
-
-describe('loadRoll() handle rundowns with several days', () => {
-  it('should find the correct event, when we have many days', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['0', '2', '3', '4'],
-        entries: {
-          '0': {
-            ...mockEvent,
-            id: '0',
-            timeStart: 10 * MILLIS_PER_HOUR,
-            timeEnd: 11 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-          '2': {
-            ...mockEvent,
-            id: '2',
-            timeStart: 11 * MILLIS_PER_HOUR,
-            timeEnd: 12 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-          '3': {
-            ...mockEvent,
-            id: '3',
-            timeStart: 12 * MILLIS_PER_HOUR,
-            timeEnd: 13 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-          '4': {
-            ...mockEvent,
-            id: '4',
-            timeStart: 11 * MILLIS_PER_HOUR,
-            timeEnd: 12 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const now = 11 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE;
-
-    const state = loadRoll(rundown, metadata, now);
-    const expected = {
-      event: rundown.entries['2'],
-      index: 1,
-    };
-    expect(state).toMatchObject(expected);
-  });
-
-  it('should find the correct event, when we have events of zero duration', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['0', '1 no duration', '2', '3 no duration', '4'],
-        entries: {
-          '0': {
-            ...mockEvent,
-            id: '0',
-            timeStart: 18 * MILLIS_PER_HOUR,
-            timeEnd: 19 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-          '1 no duration': {
-            ...mockEvent,
-            id: '1 no duration',
-            timeStart: 0,
-            timeEnd: 0,
-            duration: 0,
-          },
-          '2': {
-            ...mockEvent,
-            id: '2',
-            timeStart: 19 * MILLIS_PER_HOUR,
-            timeEnd: 20 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-          ['3 no duration']: {
-            ...mockEvent,
-            id: '3 no duration',
-            timeStart: 0,
-            timeEnd: 0,
-            duration: 0,
-          },
-          '4': {
-            ...mockEvent,
-            id: '4',
-            timeStart: 20 * MILLIS_PER_HOUR,
-            timeEnd: 21 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const now = 20 * MILLIS_PER_HOUR + 37 * MILLIS_PER_MINUTE;
-
-    const state = loadRoll(rundown, metadata, now);
-    const expected = {
-      event: rundown.entries['4'],
-      index: 4,
-    };
-    expect(state).toMatchObject(expected);
-  });
-});
-
-describe('loadRoll() handle edge cases with before and after start', () => {
-  it('should prepare first event, if we are not yet in the rundown start', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['1'],
-        entries: {
-          '1': {
-            ...mockEvent,
-            id: '1',
-            timeStart: 10 * MILLIS_PER_HOUR,
-            timeEnd: 11 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const now = 7 * MILLIS_PER_HOUR;
-
-    const expected = {
-      event: rundown.entries['1'],
-      index: 0,
-      isPending: true,
-    };
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('should prepare first event, if we are over the rundown end', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['1'],
-        entries: {
-          '1': {
-            ...mockEvent,
-            id: '1',
-            timeStart: 10 * MILLIS_PER_HOUR,
-            timeEnd: 11 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const now = 18 * MILLIS_PER_HOUR;
-
-    const expected = {
-      event: rundown.entries['1'],
-      index: 0,
-      isPending: true,
-    };
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('should account for a rundown that goes through midnight', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['1'],
-        entries: {
-          '1': {
-            ...mockEvent,
-            id: '1',
-            timeStart: 10 * MILLIS_PER_HOUR,
-            timeEnd: 2 * MILLIS_PER_HOUR,
-            duration: 16 * MILLIS_PER_HOUR,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const now = 1 * MILLIS_PER_HOUR;
-
-    const expected = {
-      event: rundown.entries['1'],
-      index: 0,
-    };
-    const state = loadRoll(rundown, metadata, now);
-    expect(state.isPending).toBeUndefined(); // we are playing the event
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('loads upcoming event while waiting to roll', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['1'],
-        entries: {
-          ['1']: {
-            ...mockEvent,
-            id: '1',
-            timeStart: 72000000, // 20:00
-            timeEnd: 72010000, // 20:10
-            duration: 10 * MILLIS_PER_MINUTE,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const now = 6000; // 00:01
-
-    const expected = {
-      event: rundown.entries['1'],
-      index: 0,
-      isPending: true,
-    };
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-});
-
-describe('loadRoll() test that roll behaviour with overlapping times', () => {
-  beforeEach(async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['1', '2', '3'],
-        entries: {
-          ['1']: {
-            ...mockEvent,
-            id: '1',
-            timeStart: 9,
-            timeEnd: 10,
-            duration: 1,
-          },
-          ['2']: {
-            ...mockEvent,
-            id: '2',
-            timeStart: 10,
-            timeEnd: 20,
-            duration: 10,
-          },
-          ['3']: {
-            ...mockEvent,
-            id: '3',
-            timeStart: 10,
-            timeEnd: 30,
-            duration: 10,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-  });
-
-  it('if timer is at 0', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 0;
-    const expected = {
-      event: rundown.entries['1'],
-      index: 0,
-      isPending: true,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('if timer is at 10, it ignores events with 0 duration', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 10;
-    const expected = {
-      event: rundown.entries['2'],
-      index: 1,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('if timer is at 15', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 15;
-    const expected = {
-      event: rundown.entries['2'],
-      index: 1,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('if timer is at 20', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 20;
-    const expected = {
-      event: rundown.entries['3'],
-      index: 2,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('if timer is at 25', () => {
-    const { rundown, metadata } = rundownCache.get();
-    const now = 25;
-    const expected = {
-      event: rundown.entries['3'],
-      index: 2,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-});
-
-// issue #58
-describe('loadRoll() test that roll behaviour multi day event edge cases', () => {
-  it('should recognise a playing event where its schedule spans over midnight', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['1'],
-        entries: {
-          '1': {
-            ...mockEvent,
-            id: '1',
-            timeStart: 66000000, // 19:20
-            timeEnd: 54600000, // 16:10
-            duration: 1, // value not important
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const now = 66600000; // 19:30
-    const expected = {
-      event: rundown.entries['1'],
-      index: 0,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('should recognise a playing event where its schedule spans over midnight, even with previous events', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['1', '2'],
-        entries: {
-          '1': {
-            ...mockEvent,
-            id: '1',
-            timeStart: 10 * MILLIS_PER_HOUR,
-            timeEnd: 11 * MILLIS_PER_HOUR,
-            duration: 1 * MILLIS_PER_HOUR,
-          },
-          '2': {
-            ...mockEvent,
-            id: '2',
-            timeStart: 11 * MILLIS_PER_HOUR,
-            timeEnd: 2 * MILLIS_PER_HOUR,
-            duration: 14 * MILLIS_PER_HOUR,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const now = 1 * MILLIS_PER_HOUR;
-    const expected = {
-      event: rundown.entries['2'],
-      index: 1,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
-  });
-
-  it('if the start time is the day after end time, and both are later than now', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['1'],
-        entries: {
-          '1': {
-            ...mockEvent,
-            id: '1',
-            timeStart: 67200000, // 19:40
-            timeEnd: 66900000, // 19:35
-            duration: dayInMs - 5 * MILLIS_PER_MINUTE,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const now = 66840000; // 19:34
-
-    const expected = {
-      event: rundown.entries['1'],
-      index: 0,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state.isPending).toBeUndefined(); // we are playing the event
-    expect(state).toStrictEqual(expected);
-  });
-});
-
-describe('loadRoll() should not roll skipped events', () => {
-  test('load roll', async () => {
-    vi.useFakeTimers();
-    await initRundown(
-      makeRundown({
-        order: ['1', '2'],
-        entries: {
-          '1': {
-            ...mockEvent,
-            id: '1',
-            timeStart: 10,
-            timeEnd: 20,
-            duration: 10,
-            skip: true,
-          },
-          '2': {
-            ...mockEvent,
-            id: '2',
-            timeStart: 20,
-            timeEnd: 30,
-            duration: 10,
-          },
-        },
-      }),
-      [],
-    );
-    vi.runAllTimers();
-    vi.useRealTimers();
-
-    const { rundown, metadata } = rundownCache.get();
-    const now = 2;
-    const expected = {
-      event: rundown.entries['2'],
-      index: 1,
-      isPending: true,
-    };
-
-    const state = loadRoll(rundown, metadata, now);
-    expect(state).toStrictEqual(expected);
+  test.each<Row>([
+    {
+      case: 'after the clock moved back before the rolling event, waits for it again, measured from the plan',
+      events: twoEvents,
+      from: { eventId: 'A', playback: 'resync', dayZero: jan1 },
+      at: on(0, 8 * hour),
+      step: step('wait', 'A', on(0, 9 * hour), { resumed: 'loaded' }),
+    },
+    {
+      case: 'picks up the event it was on, which is on now, without playing it again',
+      events: twoEvents,
+      from: { eventId: 'A', playback: 'resync', dayZero: jan1 },
+      at: on(0, 9 * hour + 30 * minute),
+      step: step('start', 'A', on(0, 9 * hour), { resumed: 'started' }),
+    },
+    {
+      case: 'picks up the event it waited for, which is due now, sending only its start',
+      events: twoEvents,
+      from: { eventId: 'B', playback: 'resync', dayZero: jan1, wasPlaying: false },
+      at: on(0, 10 * hour + 30 * minute),
+      step: step('start', 'B', on(0, 10 * hour), { resumed: 'loaded' }),
+    },
+    {
+      case: 'plays the event on now again in the next run of a daily rundown',
+      events: twoEvents,
+      from: { eventId: 'A', playback: 'resync', dayZero: jan1 },
+      at: on(1, 9 * hour + 30 * minute),
+      step: step('start', 'A', on(1, 9 * hour), { missed: ['B'] }),
+    },
+    {
+      case: 'does not miss the event it was on, it was played',
+      events: threeEvents,
+      from: { eventId: 'A', playback: 'resync', dayZero: jan1 },
+      at: on(0, 11 * hour + 30 * minute),
+      step: step('start', 'C', on(0, 11 * hour), { missed: ['B'] }),
+    },
+    {
+      case: 'misses none when the event it was on is gone, as what was played is unknown',
+      events: threeEvents,
+      from: { eventId: 'deleted', playback: 'resync', dayZero: jan1 },
+      at: on(0, 11 * hour + 30 * minute),
+      step: step('start', 'C', on(0, 11 * hour)),
+    },
+    {
+      case: 'misses the event it waited for, it never played',
+      events: threeEvents,
+      from: { eventId: 'A', playback: 'resync', dayZero: jan1, wasPlaying: false },
+      at: on(0, 11 * hour + 30 * minute),
+      step: step('start', 'C', on(0, 11 * hour), { missed: ['A', 'B'] }),
+    },
+    {
+      case: 'after a restart overnight, keeps the run it was in, waiting for its next rundown day',
+      events: conference,
+      from: { eventId: 'day 2 am', playback: 'resync', dayZero: jan1, wasPlaying: false },
+      at: on(1, 23 * hour),
+      step: step('wait', 'day 2 am', on(2, 9 * hour), { resumed: 'loaded' }),
+    },
+  ])('finding its place again, $case', (row) => {
+    expect(decide(row)).toEqual(row.step);
   });
 });
 
