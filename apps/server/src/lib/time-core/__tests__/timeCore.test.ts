@@ -1,4 +1,4 @@
-import { Duration, Instant, TimeOfDay } from 'ontime-types';
+import { Day, Duration, Instant, TimeOfDay } from 'ontime-types';
 import { dayInMs, MILLIS_PER_HOUR, MILLIS_PER_MINUTE, millisToString } from 'ontime-utils';
 
 import * as timeCore from '../timeCore.js';
@@ -74,6 +74,37 @@ describe('toTimeofDay() converts an instant to local milliseconds since midnight
       const result = timeCore.toTimeOfDay(timeCore.now());
       expect(millisToString(result)).toBe('02:00:00');
     });
+  });
+});
+
+describe('instantOnDay() places a time of day on the local calendar', () => {
+  it('finds the local midnight of an instant', () => {
+    const instant = new Date(2026, 0, 1, 23, 50).getTime() as Instant;
+    expect(timeCore.instantOnDay(instant, 0 as Day, 0 as TimeOfDay)).toBe(new Date(2026, 0, 1).getTime());
+  });
+
+  it('counts calendar days from the given instant, back and forward', () => {
+    const dayOf = new Date(2026, 0, 1, 10, 0).getTime() as Instant;
+    const clock = (9 * MILLIS_PER_HOUR) as TimeOfDay;
+    expect(timeCore.instantOnDay(dayOf, -1 as Day, clock)).toBe(new Date(2025, 11, 31, 9, 0).getTime());
+    expect(timeCore.instantOnDay(dayOf, 2 as Day, clock)).toBe(new Date(2026, 0, 3, 9, 0).getTime());
+  });
+
+  // Europe/Copenhagen springs forward at 02:00 on 2026-03-29
+  it('keeps the time of day when a DST change falls between the days', () => {
+    const dayOf = new Date(2026, 2, 28).getTime() as Instant;
+    const clock = (9 * MILLIS_PER_HOUR) as TimeOfDay;
+    expect(timeCore.instantOnDay(dayOf, 1 as Day, clock)).toBe(new Date(2026, 2, 29, 9, 0).getTime());
+  });
+
+  // Europe/Copenhagen falls back at 03:00 on 2026-10-25, that day lasts 25 hours
+  it('keeps the time of day across a fall back, a day apart is then 25 hours', () => {
+    const dayOf = new Date(2026, 9, 24, 12, 0).getTime() as Instant;
+    const clock = (9 * MILLIS_PER_HOUR) as TimeOfDay;
+    const before = timeCore.instantOnDay(dayOf, 0 as Day, clock);
+    const after = timeCore.instantOnDay(dayOf, 1 as Day, clock);
+    expect(after).toBe(new Date(2026, 9, 25, 9, 0).getTime());
+    expect(after - before).toBe(25 * MILLIS_PER_HOUR);
   });
 });
 
