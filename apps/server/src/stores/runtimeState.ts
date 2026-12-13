@@ -265,6 +265,7 @@ export function snapshotPlayback(state: Readonly<RuntimeState>, rundownId: strin
     startDayOffset: state._startDayOffset,
     offsetBaseline: state._offsetBaseline,
     groupStartedAt: state._groupStartedAt,
+    rollStartsAt: state._timer.rollStartsAt,
   };
 }
 
@@ -281,12 +282,8 @@ function restorePlayback(state: RuntimeState, snapshot: RuntimeRestore) {
     setGroupStartedAt(state, snapshot.groupStartedAt);
   }
 
-  const { startEpoch, startDayOffset } = snapshot;
-  if (startEpoch !== null && startDayOffset !== null) {
-    setStartEpoch(state, startEpoch);
-    state._startDayOffset = startDayOffset;
+  if (restoreStartAnchor(state, snapshot)) {
     state._offsetBaseline = snapshot.offsetBaseline;
-    state.rundown.currentDay = (startDayOffset + timeCore.daysSinceStart(startEpoch, state._now)) as Day;
   }
 
   if (state._timer.startedAt !== null) {
@@ -300,6 +297,16 @@ function restorePlayback(state: RuntimeState, snapshot: RuntimeRestore) {
   state.offset.absolute = absolute;
   state.offset.relative = relative;
   updateExpectedTimes(state);
+}
+
+/** Puts back where playback started, and the rundown day it is on by the clock, if the snapshot has it */
+function restoreStartAnchor(state: RuntimeState, snapshot: RuntimeRestore): boolean {
+  const { startEpoch, startDayOffset } = snapshot;
+  if (startEpoch === null || startDayOffset === null) return false;
+  setStartEpoch(state, startEpoch);
+  state._startDayOffset = startDayOffset;
+  state.rundown.currentDay = (startDayOffset + timeCore.daysSinceStart(startEpoch, state._now)) as Day;
+  return true;
 }
 
 export function setPhaseThresholds(thresholds: PhaseThresholds) {
@@ -780,6 +787,43 @@ export function rollNext(rundown: Rundown, metadata: RundownMetadata, at: Instan
   const input: RollInput =
     dayZero === null ? { eventId, playback: 'stopped' } : { eventId, dayZero, playback: 'finished', endedAt };
   return decideAndApply(input, rundown, metadata, at);
+}
+
+/**
+ * Rolls again after a restart as after a time skip: roll finds its place by the clock in the run the restore point saved
+ * The run keeps where it started, so the rundown day goes on, roll spec "When roll loses its place, it finds it again by the clock, in the run it was in"
+ */
+export function resumeRoll(
+  snapshot: RuntimeRestore,
+  rundown: Rundown,
+  metadata: RundownMetadata,
+  at: Instant,
+): RollStep {
+  setClock(runtimeState, at);
+  const { selectedEventId: eventId, rollStartsAt } = snapshot;
+  const event =
+    eventId !== null && metadata.playableEventOrder.includes(eventId)
+      ? (rundown.entries[eventId] as PlayableEvent)
+      : null;
+  const dayZero = dayZeroFrom(event, snapshot.startEpoch, snapshot.startDayOffset, rollStartsAt);
+  // without a run to go back to, eg: the event roll waited for to start a run was deleted, roll starts again
+  if (dayZero === null) return decideAndApply({ eventId: null, playback: 'stopped' }, rundown, metadata, at);
+  const lateness = waitLateness(event, dayZero, rollStartsAt);
+  const step = nextRollStep(
+    { eventId, dayZero, playback: 'resync', wasPlaying: rollStartsAt === null, lateness },
+    rundown,
+    metadata,
+    at,
+  );
+  // roll which starts nothing leaves no run behind
+  if (step.type !== 'over') restoreStartAnchor(runtimeState, snapshot);
+  applyRollStep(step, dayZero, rundown, metadata, at);
+  // back in the run and the group it was in, the group keeps its start, as Play's restore does
+  const { groupNow } = runtimeState;
+  const savedGroupId = event?.parent ?? null;
+  const isSameGroup = groupNow !== null && groupNow.id === savedGroupId && runDayZero(runtimeState) === dayZero;
+  if (isSameGroup && snapshot.groupStartedAt !== null) setGroupStartedAt(runtimeState, snapshot.groupStartedAt);
+  return step;
 }
 
 function rollInput(): RollInput {

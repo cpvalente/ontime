@@ -330,6 +330,7 @@ describe('resume()', () => {
     startDayOffset: null,
     offsetBaseline: null,
     groupStartedAt: null,
+    rollStartsAt: null,
   };
 
   beforeEach(() => {
