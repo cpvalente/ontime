@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 
 import {
+  Day,
   Duration,
   EndAction,
   Instant,
@@ -25,6 +26,7 @@ import { timerConfig } from '../../../setup/config.js';
 import { eventStore } from '../../../stores/EventStore.js';
 import { clearState, getState, update } from '../../../stores/runtimeState.js';
 import { restoreService } from '../../restore-service/restore.service.js';
+import type { RuntimeRestore } from '../../restore-service/restore.types.js';
 import { runtimeService } from '../runtime.service.js';
 
 const hour = MILLIS_PER_HOUR;
@@ -306,6 +308,134 @@ describe('roll after the clock jumps', () => {
   });
 });
 
+/** a restore point of roll on B, a patch saves what roll did */
+const restorePoint = (patch: Partial<RuntimeRestore>): RuntimeRestore => ({
+  rundownId: getCurrentRundownId(),
+  playback: Playback.Roll,
+  selectedEventId: 'B',
+  startedAt: null,
+  pausedAt: null,
+  pausedDuration: 0 as Duration,
+  addedTime: 0 as Duration,
+  startEpoch: null,
+  startDayOffset: null,
+  offsetBaseline: null,
+  groupStartedAt: null,
+  rollStartsAt: null,
+  ...patch,
+});
+
+describe('roll after a restart', () => {
+  test('roll waiting for a run it started keeps waiting, from the restore point it saved', () => {
+    // second starts with first, so it is on the second day, which roll waits for tomorrow
+    prepare([event('first', 9 * hour, 10 * hour), event('second', 9 * hour, 10 * hour)], 10 * hour + 30 * minute);
+    runtimeService.loadById('second');
+    runtimeService.roll();
+    const wait = 22 * hour + 30 * minute;
+    expect(getState().timer.secondaryTimer).toBe(wait);
+    const saved = vi.mocked(restoreService.save).mock.lastCall![0];
+
+    clearState(timeCore.now());
+    runtimeService.resume(saved);
+
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'second' },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: wait },
+    });
+  });
+
+  test('roll waiting with lateness keeps waiting as long, from the restore point it saved', async () => {
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour + 30 * minute, 11 * hour)], 9 * hour + 30 * minute);
+    runtimeService.roll();
+    runtimeService.addTime(5 * minute);
+    await tickAt(10 * hour + 5 * minute);
+    expect(getState()).toMatchObject({ timer: { secondaryTimer: 30 * minute }, offset: { absolute: 5 * minute } });
+    const saved = vi.mocked(restoreService.save).mock.lastCall![0];
+
+    vi.setSystemTime(midnight + 10 * hour + 20 * minute);
+    clearState(timeCore.now());
+    runtimeService.resume(saved);
+
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'B' },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 15 * minute },
+      offset: { absolute: 5 * minute },
+    });
+  });
+
+  test('roll keeps the start of the group it was in', () => {
+    const group = makeOntimeGroup({ id: 'group', entries: ['A', 'B'] });
+    prepare(
+      [
+        group,
+        event('A', 9 * hour, 10 * hour, { parent: group.id }),
+        event('B', 10 * hour, 11 * hour, { parent: group.id }),
+      ],
+      10 * hour + 30 * minute,
+      [group.id],
+    );
+    const startedAt = (midnight + 9 * hour) as Instant;
+
+    runtimeService.resume(
+      restorePoint({
+        selectedEventId: 'A',
+        startedAt,
+        startEpoch: startedAt,
+        startDayOffset: 0 as Day,
+        groupStartedAt: startedAt,
+      }),
+    );
+
+    expect(getState()).toMatchObject({ eventNow: { id: 'B' }, rundown: { actualGroupStart: 9 * hour } });
+  });
+
+  test('roll picks up the event on now without running its load or start automations again', async () => {
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)], 9 * hour + 30 * minute);
+    const startedAt = (midnight + 9 * hour) as Instant;
+
+    runtimeService.resume(
+      restorePoint({ selectedEventId: 'A', startedAt, startEpoch: startedAt, startDayOffset: 0 as Day }),
+    );
+    await tickAt(9 * hour + 30 * minute + timerConfig.updateRate);
+
+    expect(lifecycleOutputs()).toEqual([]);
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'A' },
+      timer: { playback: Playback.Roll, current: 30 * minute - timerConfig.updateRate },
+    });
+  });
+
+  test('roll waiting for an event which is due after the restart starts it, without loading it again', async () => {
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)], 10 * hour + 30 * minute);
+
+    runtimeService.resume(restorePoint({ rollStartsAt: (midnight + 10 * hour) as Instant }));
+    await flushLifecycle();
+
+    expect(lifecycleOutputs()).toEqual([{ cycle: TimerLifeCycle.onStart, eventId: 'B' }]);
+    expect(getState()).toMatchObject({ eventNow: { id: 'B' }, timer: { playback: Playback.Roll } });
+  });
+
+  test('roll restarted after the last day of a rundown over several days loops to its first event', async () => {
+    // B starts earlier than A, so it is on the second day
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 8 * hour, 12 * hour)], dayInMs + 13 * hour);
+
+    runtimeService.resume(
+      restorePoint({
+        startedAt: (midnight + dayInMs + 8 * hour) as Instant,
+        startEpoch: (midnight + 9 * hour) as Instant,
+        startDayOffset: 0 as Day,
+      }),
+    );
+    await flushLifecycle();
+
+    expect(lifecycleOutputs()).toEqual([{ cycle: TimerLifeCycle.onLoad, eventId: 'A' }]);
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'A' },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 20 * hour },
+    });
+  });
+});
+
 const rollLogs = () =>
   logger
     .getRecentEntries()
@@ -334,6 +464,21 @@ describe('roll logs', () => {
     expect(getState()).toMatchObject({ eventNow: { id: 'A' }, timer: { phase: TimerPhase.Pending } });
   });
 
+  test('logs the events it missed while the server was down', () => {
+    prepare(
+      [event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour), event('C', 11 * hour, 12 * hour)],
+      11 * hour + 30 * minute,
+    );
+    const before = rollLogs().length;
+
+    const startedAt = (midnight + 9 * hour) as Instant;
+    runtimeService.resume(
+      restorePoint({ selectedEventId: 'A', startedAt, startEpoch: startedAt, startDayOffset: 0 as Day }),
+    );
+
+    expect(rollLogs().slice(before)).toEqual(['Event missed id=B']);
+    expect(getState()).toMatchObject({ eventNow: { id: 'C' }, timer: { playback: Playback.Roll } });
+  });
 });
 
 describe('roll and rundown edits', () => {

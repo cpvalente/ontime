@@ -54,6 +54,7 @@ const runtime: RuntimeRestore = {
   startDayOffset: 0 as Day,
   offsetBaseline: null,
   groupStartedAt: null,
+  rollStartsAt: null,
 };
 
 const savedRuntime = { ...runtime, projectId: 'project' };

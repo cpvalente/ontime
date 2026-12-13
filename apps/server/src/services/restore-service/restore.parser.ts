@@ -28,7 +28,9 @@ export function parseRestorePoint(value: unknown): RestorePoint | null {
 
 const isMaybeNumber = (value: unknown): value is number | null => value === null || is.number(value);
 
-function isSavedRuntime(point: unknown): point is RestorePoint['runtime'] {
+type SavedRuntime = NonNullable<RestorePoint['runtime']>;
+
+function isSavedRuntime(point: unknown): point is SavedRuntime {
   if (
     !is.object(point) ||
     !is.objectWithKeys(point, [
@@ -44,6 +46,7 @@ function isSavedRuntime(point: unknown): point is RestorePoint['runtime'] {
       'startDayOffset',
       'offsetBaseline',
       'groupStartedAt',
+      'rollStartsAt',
     ])
   ) {
     return false;
@@ -65,7 +68,11 @@ function isSavedRuntime(point: unknown): point is RestorePoint['runtime'] {
     return false;
   }
 
-  if (![point.startedAt, point.pausedAt, point.groupStartedAt, point.offsetBaseline].every(isMaybeNumber)) {
+  if (
+    ![point.startedAt, point.pausedAt, point.groupStartedAt, point.offsetBaseline, point.rollStartsAt].every(
+      isMaybeNumber,
+    )
+  ) {
     return false;
   }
 
