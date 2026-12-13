@@ -15,7 +15,7 @@ function TableMenu() {
   const { isOpen, entryId, entryIndex, parentId, flag, position, closeMenu } = useCuesheetTableMenu();
   const { addEntry, clone, deleteEntry, move, updateEntry } = useEntryActionsContext();
   const showModal = useEditModal((state) => state.setEditableEntry);
-  const { rundownId } = useRundownScope();
+  const { rundownId, scopeId } = useRundownScope();
   const permissions = useCuesheetPermissions();
 
   if (!isOpen) {
@@ -30,7 +30,7 @@ function TableMenu() {
         {
           type: 'item',
           label: 'Edit...',
-          onClick: () => showModal(entryId, rundownId),
+          onClick: () => showModal(entryId, rundownId, scopeId),
           icon: IoOptions,
           disabled: !permissions.canEditEntries,
         },

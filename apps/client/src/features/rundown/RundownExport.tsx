@@ -5,7 +5,11 @@ import * as Editor from '../../common/components/editor-utils/EditorUtils';
 import ErrorBoundary from '../../common/components/error-boundary/ErrorBoundary';
 import ViewNavigationMenu from '../../common/components/navigation-menu/ViewNavigationMenu';
 import ProtectRoute from '../../common/components/protect-route/ProtectRoute';
-import { useActivateRundownScope } from '../../common/context/RundownScopeContext';
+import {
+  useActivateRundownScope,
+  useIsActiveRundownScope,
+  useRundownScope,
+} from '../../common/context/RundownScopeContext';
 import { useIsSmallDevice } from '../../common/hooks/useIsSmallDevice';
 import { handleLinks } from '../../common/utils/linkUtils';
 import { cx } from '../../common/utils/styleUtils';
@@ -22,24 +26,33 @@ import RundownHeaderMobile from './rundown-header/RundownHeaderMobile';
 import RundownTable from './rundown-table/RundownTable';
 import { RundownViewMode } from './rundown.options';
 import RundownList from './RundownList';
+import { EditInModalContext } from './split/EditInModalContext';
 import { useEditorFollowMode } from './useEditorFollowMode';
 
 import style from './RundownExport.module.scss';
 
 export default memo(RundownExport);
 
-function RundownExport() {
+interface RundownExportProps {
+  /** shown beside another rundown */
+  isSplit?: boolean;
+}
+
+function RundownExport({ isSplit }: RundownExportProps) {
   const isExtracted = window.location.pathname.includes('/rundown');
   const { editorMode } = useEditorFollowMode();
   const { layoutMode } = useEditorLayout();
+  const { followsLoaded } = useRundownScope();
+  // a rundown chosen beside the loaded one keeps its own view mode
   const [viewMode, setViewMode] = useSessionStorage<RundownViewMode>({
-    key: 'rundown-view-mode',
+    key: followsLoaded ? 'rundown-view-mode' : 'rundown-view-mode-split',
     defaultValue: RundownViewMode.List,
   });
   const isSmallDevice = useIsSmallDevice();
   // the rundown the user clicks or tabs into takes the keyboard
   const activateScope = useActivateRundownScope();
   const activateProps = { onPointerDownCapture: activateScope, onFocusCapture: activateScope };
+  const isActiveScope = useIsActiveRundownScope();
 
   if (isSmallDevice && isExtracted) {
     return (
@@ -63,7 +76,9 @@ function RundownExport() {
     );
   }
 
+  // a split has no room for the side editor, rows edit in the entry edit modal instead
   const hideSideBar =
+    isSplit ||
     layoutMode === EditorLayoutMode.TRACKING ||
     (isExtracted && editorMode === AppMode.Run) ||
     viewMode === RundownViewMode.Table;
@@ -73,6 +88,7 @@ function RundownExport() {
       <div
         className={cx([style.rundownExport, isExtracted && style.extracted])}
         data-testid='panel-rundown'
+        data-keyboard={isSplit && isActiveScope ? 'active' : undefined}
         {...activateProps}
       >
         <FinderPlacement />
@@ -80,8 +96,18 @@ function RundownExport() {
         <div className={style.rundown}>
           <Editor.Panel className={style.list}>
             <ErrorBoundary>
-              {!isExtracted && <Editor.CornerExtract onClick={(event) => handleLinks('rundown', event)} />}
-              <RundownRoot isExtracted={isExtracted} viewMode={viewMode} setViewMode={setViewMode} />
+              {/* the extracted rundown follows the loaded one */}
+              {!isExtracted && followsLoaded && (
+                <Editor.CornerExtract onClick={(event) => handleLinks('rundown', event)} />
+              )}
+              <EditInModalContext.Provider value={Boolean(isSplit)}>
+                <RundownRoot
+                  isExtracted={isExtracted}
+                  isSplit={isSplit}
+                  viewMode={viewMode}
+                  setViewMode={setViewMode}
+                />
+              </EditInModalContext.Provider>
               <RundownContextMenu />
             </ErrorBoundary>
           </Editor.Panel>
@@ -101,20 +127,21 @@ function RundownExport() {
 interface RundownRootProps {
   isSmallDevice?: boolean;
   isExtracted?: boolean;
+  isSplit?: boolean;
   viewMode: RundownViewMode;
   setViewMode: (mode: RundownViewMode) => void;
 }
 
-function RundownRoot({ isSmallDevice, isExtracted, viewMode, setViewMode }: RundownRootProps) {
+function RundownRoot({ isSmallDevice, isExtracted, isSplit, viewMode, setViewMode }: RundownRootProps) {
   return (
     <div className={style.rundownRoot}>
       {isSmallDevice ? (
         <RundownHeaderMobile viewMode={viewMode} setViewMode={setViewMode} />
       ) : (
-        <RundownHeader isExtracted={isExtracted} viewMode={viewMode} setViewMode={setViewMode} />
+        <RundownHeader isExtracted={isExtracted} isSplit={isSplit} viewMode={viewMode} setViewMode={setViewMode} />
       )}
       {viewMode === RundownViewMode.List ? <RundownList /> : <RundownTable />}
-      {viewMode === RundownViewMode.Table && <EntryEditModal />}
+      {(viewMode === RundownViewMode.Table || isSplit) && <EntryEditModal />}
       <RenumberCuesDialog />
     </div>
   );

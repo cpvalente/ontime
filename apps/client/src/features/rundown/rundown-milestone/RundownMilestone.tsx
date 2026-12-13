@@ -11,6 +11,7 @@ import { useContextMenu } from '../../../common/hooks/useContextMenu';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { deviceAlt } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
+import { editInModalOptions, useEditInModal } from '../split/EditInModalContext';
 import { useEventSelection } from '../useEventSelection';
 
 import style from './RundownMilestone.module.scss';
@@ -30,8 +31,10 @@ export default function RundownMilestone({ colour, cue, entryId, hasCursor, titl
 
   const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
   const isCopyTarget = useIsEntryCopyTarget(entryId);
+  const editInModal = useEditInModal();
 
   const [onContextMenu] = useContextMenu<HTMLDivElement>(() => [
+    ...editInModalOptions(editInModal, entryId),
     {
       type: 'item',
       label: 'Delete',

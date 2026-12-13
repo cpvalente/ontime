@@ -22,6 +22,7 @@ import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
+import { editInModalOptions, useEditInModal } from '../split/EditInModalContext';
 import { useEventIdSwapping } from '../useEventIdSwapping';
 import { getSelectionMode, useEventSelection } from '../useEventSelection';
 import { GroupDurationFit } from './rundownEvent.utils';
@@ -122,6 +123,7 @@ export default function RundownEvent({
   const selectEntry = useEventSelection((state) => state.setSelectedEvents);
 
   const isCopyTarget = useIsEntryCopyTarget(eventId);
+  const editInModal = useEditInModal();
 
   const handleRef = useRef<null | HTMLDivElement>(null);
 
@@ -176,6 +178,7 @@ export default function RundownEvent({
           },
         ]
       : [
+          ...editInModalOptions(editInModal, eventId),
           {
             type: 'item',
             label: flag ? 'Remove flag' : 'Add flag',

@@ -24,6 +24,7 @@ import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { formatDuration, formatTime } from '../../../common/utils/time';
 import TitleEditor from '../common/TitleEditor';
+import { editInModalOptions, useEditInModal } from '../split/EditInModalContext';
 import { useEventSelection } from '../useEventSelection';
 
 import style from './RundownGroup.module.scss';
@@ -63,7 +64,9 @@ export default function RundownGroup({ data, hasCursor, collapsed, onCollapse }:
     updateEntry({ id: data.id, targetDuration: data.duration });
   }, [data.duration, data.id, updateEntry]);
 
+  const editInModal = useEditInModal();
   const [onContextMenu] = useContextMenu<HTMLDivElement>(() => [
+    ...editInModalOptions(editInModal, data.id),
     {
       type: 'item',
       label: 'Clone Group',

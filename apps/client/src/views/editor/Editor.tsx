@@ -1,6 +1,6 @@
 import { lazy } from 'react';
 
-import { RundownScopeProvider } from '../../common/context/RundownScopeContext';
+import { RundownScopeProvider, useActivateRundownScope } from '../../common/context/RundownScopeContext';
 import { cx } from '../../common/utils/styleUtils';
 import TrackingPlaybackBar from '../../features/control/playback/tracking-playback-bar/TrackingPlaybackBar';
 import { AppMode } from '../../ontimeConfig';
@@ -31,7 +31,9 @@ export default function Editor({ isSettingsOpen }: EditorProps) {
  * The panels are hidden in place rather than removed from the layout, see .hidden
  */
 function EditorLayout({ isSettingsOpen }: EditorProps) {
-  const { layoutMode } = useEditorLayout();
+  const { layoutMode, splitRundownId } = useEditorLayout();
+  // the titles act on the loaded rundown, using them gives it the keyboard
+  const activateScope = useActivateRundownScope();
   const hiddenClass = isSettingsOpen && styles.hidden;
 
   if (layoutMode === EditorLayoutMode.CONTROL) {
@@ -62,6 +64,25 @@ function EditorLayout({ isSettingsOpen }: EditorProps) {
           </div>
         </div>
         <TrackingPlaybackBar />
+      </div>
+    );
+  }
+
+  if (splitRundownId) {
+    // the loaded rundown keeps its titles on the left, the chosen one shows on the right, which may be the same rundown
+    return (
+      <div id='panels' className={cx([styles.panelContainer, hiddenClass])} inert={isSettingsOpen}>
+        <div className={styles.titlesPanel} onPointerDownCapture={activateScope} onFocusCapture={activateScope}>
+          <TitleList mode={AppMode.Edit} />
+        </div>
+        <div className={styles.splitPanel}>
+          <Rundown isSplit />
+        </div>
+        <div className={styles.splitPanel}>
+          <RundownScopeProvider rundownId={splitRundownId}>
+            <Rundown isSplit />
+          </RundownScopeProvider>
+        </div>
       </div>
     );
   }

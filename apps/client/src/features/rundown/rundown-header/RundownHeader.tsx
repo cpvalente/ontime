@@ -4,9 +4,11 @@ import { Toolbar } from '@base-ui/react/toolbar';
 import { memo } from 'react';
 
 import Tooltip from '../../../common/components/tooltip/Tooltip';
+import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { AppMode } from '../../../ontimeConfig';
 import { EditorLayoutMode, useEditorLayout } from '../../../views/editor/useEditorLayout';
 import { RundownViewMode } from '../rundown.options';
+import SplitRundownPicker, { SplitCloseButton } from '../split/SplitRundownPicker';
 import { useEditorFollowMode } from '../useEditorFollowMode';
 import RundownMenu from './RundownMenu';
 
@@ -14,6 +16,7 @@ import style from './RundownHeader.module.scss';
 
 interface RundownHeaderProps {
   isExtracted?: boolean;
+  isSplit?: boolean;
   viewMode: RundownViewMode;
   setViewMode: (mode: RundownViewMode) => void;
 }
@@ -39,7 +42,10 @@ export const HEADER_CONTROLS_CONFIG: Record<EditorLayoutMode, HeaderControlsConf
 } as const;
 
 export default memo(RundownHeader);
-function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProps) {
+function RundownHeader({ isExtracted, isSplit, viewMode, setViewMode }: RundownHeaderProps) {
+  // the rundown chosen beside the loaded one picks its rundown and closes the split
+  const { followsLoaded } = useRundownScope();
+  const isChosenSplit = Boolean(isSplit) && !followsLoaded;
   const { editorMode, setEditorMode } = useEditorFollowMode();
   const { layoutMode } = useEditorLayout();
 
@@ -60,6 +66,7 @@ function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProp
 
   return (
     <Toolbar.Root className={style.header}>
+      {isChosenSplit && <SplitRundownPicker />}
       {showRunEditToggle && (
         <ToggleGroup value={[editorMode]} onValueChange={toggleAppMode} className={style.group}>
           <Tooltip
@@ -92,7 +99,11 @@ function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProp
         </Tooltip>
       </ToggleGroup>
 
-      {showOverflowMenu && <RundownMenu allowNavigation={!isExtracted} />}
+      {isChosenSplit ? (
+        <SplitCloseButton className={style.apart} />
+      ) : (
+        showOverflowMenu && <RundownMenu allowNavigation={!isExtracted} />
+      )}
     </Toolbar.Root>
   );
 }

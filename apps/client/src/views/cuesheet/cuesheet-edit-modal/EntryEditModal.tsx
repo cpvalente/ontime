@@ -8,18 +8,19 @@ import { useEditModal } from './useEditModal';
 
 export default memo(EntryEditModal);
 function EntryEditModal() {
-  const { rundownId } = useRundownScope();
+  const { rundownId, scopeId } = useRundownScope();
   const { data: rundown } = useRundown();
   const entryId = useEditModal((state) => state.selectedEntryId);
   const selectedRundownId = useEditModal((state) => state.selectedRundownId);
+  const selectedScopeId = useEditModal((state) => state.selectedScopeId);
   const closeModal = useEditModal((state) => state.clearSelection);
 
-  const isOpen = entryId !== null && selectedRundownId === rundownId;
+  const isOpen = entryId !== null && selectedRundownId === rundownId && selectedScopeId === scopeId;
 
   // the scope moved to another rundown while the modal was open
   useEffect(() => {
-    if (entryId !== null && !isOpen) closeModal();
-  }, [entryId, isOpen, closeModal]);
+    if (entryId !== null && selectedScopeId === scopeId && !isOpen) closeModal();
+  }, [entryId, selectedScopeId, scopeId, isOpen, closeModal]);
 
   if (!isOpen) {
     return null;
