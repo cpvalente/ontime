@@ -13,10 +13,14 @@ export function parseRestorePoint(value: unknown): RestorePoint | null {
     return null;
   }
 
-  const runtime = 'runtime' in value ? value.runtime : undefined;
-  if (runtime !== undefined && !isSavedRuntime(runtime)) {
+  const savedRuntime = 'runtime' in value ? value.runtime : undefined;
+  if (savedRuntime !== undefined && !isSavedRuntime(savedRuntime)) {
     return null;
   }
+  // a point saved before roll kept its wait, or with a roll start no clock reaches, restores without it:
+  // playback and aux timers are kept, and roll finds its place again by the clock
+  const runtime =
+    savedRuntime === undefined ? undefined : { ...savedRuntime, rollStartsAt: asInstant(savedRuntime.rollStartsAt) };
 
   const auxTimers = 'auxTimers' in value ? value.auxTimers : undefined;
   if (auxTimers !== undefined && !isAuxTimers(auxTimers)) {
@@ -28,7 +32,17 @@ export function parseRestorePoint(value: unknown): RestorePoint | null {
 
 const isMaybeNumber = (value: unknown): value is number | null => value === null || is.number(value);
 
-function isSavedRuntime(point: unknown): point is RestorePoint['runtime'] {
+/** The latest instant a Date can hold */
+const maxInstant = 8.64e15;
+
+/** An instant a clock can reach, or null */
+function asInstant(value: unknown): Instant | null {
+  return is.number(value) && Number.isFinite(value) && Math.abs(value) <= maxInstant ? (value as Instant) : null;
+}
+
+type SavedRuntime = NonNullable<RestorePoint['runtime']>;
+
+function isSavedRuntime(point: unknown): point is SavedRuntime {
   if (
     !is.object(point) ||
     !is.objectWithKeys(point, [
@@ -65,7 +79,10 @@ function isSavedRuntime(point: unknown): point is RestorePoint['runtime'] {
     return false;
   }
 
-  if (![point.startedAt, point.pausedAt, point.groupStartedAt, point.offsetBaseline].every(isMaybeNumber)) {
+  if (
+    ![point.startedAt, point.pausedAt, point.groupStartedAt, point.offsetBaseline].every(isMaybeNumber) ||
+    ('rollStartsAt' in point && !isMaybeNumber(point.rollStartsAt))
+  ) {
     return false;
   }
 

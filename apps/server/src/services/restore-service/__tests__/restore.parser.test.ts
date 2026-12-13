@@ -16,6 +16,7 @@ const runtime: RuntimeRestore = {
   startDayOffset: 0 as Day,
   offsetBaseline: 1000 as Duration,
   groupStartedAt: null,
+  rollStartsAt: null,
 };
 
 const running = {
@@ -57,6 +58,20 @@ describe('parseRestorePoint()', () => {
     expect(parseRestorePoint({ ...restorePoint, runtime: stoppedRuntime })).not.toBeNull();
   });
 
+  it('restores a point saved without a roll start, or with one no clock reaches, without it', () => {
+    const rolling = { ...savedRuntime, playback: Playback.Roll };
+    const { rollStartsAt: _unused, ...withoutRollStart } = rolling;
+    expect(parseRestorePoint({ ...restorePoint, runtime: withoutRollStart })).toStrictEqual({
+      ...restorePoint,
+      runtime: { ...rolling, rollStartsAt: null },
+    });
+    for (const rollStartsAt of [Number.NaN, Number.POSITIVE_INFINITY, 1e20]) {
+      expect(parseRestorePoint({ ...restorePoint, runtime: { ...rolling, rollStartsAt } })?.runtime).toMatchObject({
+        rollStartsAt: null,
+      });
+    }
+  });
+
   it('accepts a paused aux timer', () => {
     const paused = { ...running, playback: SimplePlayback.Pause, startedAt: null };
     expect(parseRestorePoint({ ...restorePoint, auxTimers: [paused, stopped, stopped] })).not.toBeNull();
@@ -72,6 +87,7 @@ describe('parseRestorePoint()', () => {
     ['a malformed offset baseline', { runtime: { ...savedRuntime, offsetBaseline: '1' } }],
     ['a malformed start day', { runtime: { ...savedRuntime, startDayOffset: '1' } }],
     ['a malformed group start', { runtime: { ...savedRuntime, groupStartedAt: '1' } }],
+    ['a malformed roll start', { runtime: { ...savedRuntime, rollStartsAt: '1' } }],
     ['a point without the timer base', { runtime: { ...savedRuntime, startDayOffset: undefined } }],
     ['a partial start anchor', { runtime: { ...savedRuntime, startDayOffset: null } }],
     ['two aux timers', { auxTimers: [running, stopped] }],
