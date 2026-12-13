@@ -680,16 +680,6 @@ export function getPlayableIndexFromTimedIndex(metadata: RundownMetadata, index:
 }
 
 /**
- * converts an index from the playableEventOrder to an index in the timedEventOrder
- * all indexes in playableEventOrder must also exist in timedEventOrder, otherwise the app is broken
- */
-export function getTimedIndexFromPlayableIndex(metadata: RundownMetadata, index: number): number {
-  const playableId = metadata.playableEventOrder[index];
-  const timedIndex = metadata.timedEventOrder.findIndex((id) => id === playableId);
-  return timedIndex;
-}
-
-/**
  * converts a project rundowns map into an array of rundowns
  */
 export function normalisedToRundownArray(rundowns: ProjectRundowns): ProjectRundown[] {
