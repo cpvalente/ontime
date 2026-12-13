@@ -44,7 +44,7 @@ const baseState: RuntimeState = {
     startedAt: null,
     pausedAt: null,
     pausedDuration: 0 as Duration,
-    secondaryTarget: null,
+    rollStartsAt: null,
     hasFinished: false,
   },
   _rundown: {
