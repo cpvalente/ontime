@@ -1,16 +1,12 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
-import type { OntimeEvent, Rundown, SessionStats } from 'ontime-types';
+import type { OntimeEvent, SessionStats } from 'ontime-types';
 
-import { type TestServer, createDataDir, loadFixtureProject, startTestServer } from './testServer.js';
+import { type TestServer, createDataDir, currentRundown, loadFixtureProject, startTestServer } from './testServer.js';
 
 async function nodeId(server: TestServer): Promise<string> {
   const stats: SessionStats = await (await server.get('/data/session')).json();
   return stats.nodeId;
-}
-
-async function currentRundown(server: TestServer): Promise<Rundown> {
-  return (await server.get('/data/rundowns/current')).json();
 }
 
 /** handles keeping the process alive, counted by type */
