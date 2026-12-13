@@ -682,8 +682,13 @@ class RuntimeService {
     }
 
     const { selectedEventId, playback } = restorePoint;
+    const rundown = getCurrentRundown();
+    const metadata = getRundownMetadata();
+
     if (playback === Playback.Roll) {
-      this.handleRoll(at);
+      this.handleRollTransition(runtimeState.getState(), () =>
+        runtimeState.resumeRoll(restorePoint, rundown, metadata, at),
+      );
       return;
     }
 
@@ -699,8 +704,6 @@ class RuntimeService {
       return;
     }
 
-    const rundown = getCurrentRundown();
-    const metadata = getRundownMetadata();
     runtimeState.resume(restorePoint, event, rundown, metadata, at);
 
     logger.info(LogOrigin.Playback, 'Playback resumed', { state: playback, ...eventFields(event) });
