@@ -22,7 +22,7 @@ import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
-import { useEventIdSwapping } from '../useEventIdSwapping';
+import { selectSwapEventId, useEventIdSwapping } from '../useEventIdSwapping';
 import { getSelectionMode, useEventSelection } from '../useEventSelection';
 import { GroupDurationFit } from './rundownEvent.utils';
 import RundownEventInner from './RundownEventInner';
@@ -106,7 +106,8 @@ export default function RundownEvent({
 }: RundownEventProps) {
   'use memo';
 
-  const selectedEventId = useEventIdSwapping((state) => state.selectedEventId);
+  const { selectionStore, scopeId, rundownId } = useRundownScope();
+  const selectedEventId = useEventIdSwapping((state) => selectSwapEventId(state, rundownId));
   const setSelectedEventId = useEventIdSwapping((state) => state.setSelectedEventId);
   const clearSelectedEventId = useEventIdSwapping((state) => state.clearSelectedEventId);
   const openRenumberDialog = useRenumberCuesDialogStore((state) => state.onOpen);
@@ -119,7 +120,6 @@ export default function RundownEvent({
   const clearSelectedEvents = useEventSelection((state) => state.clearSelectedEvents);
   const selectEntry = useEventSelection((state) => state.setSelectedEvents);
 
-  const { selectionStore } = useRundownScope();
   const isCopyTarget = useIsEntryCopyTarget(eventId);
 
   const handleRef = useRef<null | HTMLDivElement>(null);
@@ -161,7 +161,7 @@ export default function RundownEvent({
             type: 'item',
             label: 'Renumber cues',
             icon: TbListNumbers,
-            onClick: openRenumberDialog,
+            onClick: () => openRenumberDialog(scopeId),
           },
           { type: 'divider' },
           {
@@ -199,7 +199,7 @@ export default function RundownEvent({
             type: 'item',
             label: 'Add to swap',
             icon: IoAdd,
-            onClick: () => setSelectedEventId(eventId),
+            onClick: () => setSelectedEventId(eventId, rundownId),
           },
           {
             type: 'item',
