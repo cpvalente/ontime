@@ -6,6 +6,7 @@ import { IoCheckmarkDone, IoClose, IoReorderTwo } from 'react-icons/io5';
 
 import Button from '../../../common/components/buttons/Button';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
+import { useReadIsActiveRundownScope } from '../../../common/context/RundownScopeContext';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx } from '../../../common/utils/styleUtils';
 import DelayInput from './DelayInput';
@@ -23,6 +24,7 @@ export default function RundownDelay({ data, hasCursor }: RundownDelayProps) {
   const { applyDelay, deleteEntry } = useEntryActionsContext();
   const handleRef = useRef<null | HTMLSpanElement>(null);
   const isCopyTarget = useIsEntryCopyTarget(data.id);
+  const readIsActiveScope = useReadIsActiveRundownScope();
 
   const {
     attributes: dragAttributes,
@@ -46,11 +48,12 @@ export default function RundownDelay({ data, hasCursor }: RundownDelayProps) {
     transition,
   };
 
+  // the row also mounts when scrolled into view: only the rundown the user works in may take the focus
   useEffect(() => {
-    if (hasCursor) {
+    if (hasCursor && readIsActiveScope()) {
       handleRef?.current?.focus();
     }
-  }, [hasCursor]);
+  }, [hasCursor, readIsActiveScope]);
 
   const applyDelayHandler = () => {
     applyDelay(data.id);
