@@ -5,6 +5,7 @@ import * as Editor from '../../common/components/editor-utils/EditorUtils';
 import ErrorBoundary from '../../common/components/error-boundary/ErrorBoundary';
 import ViewNavigationMenu from '../../common/components/navigation-menu/ViewNavigationMenu';
 import ProtectRoute from '../../common/components/protect-route/ProtectRoute';
+import { useActivateRundownScopeProps } from '../../common/context/RundownScopeContext';
 import { useIsSmallDevice } from '../../common/hooks/useIsSmallDevice';
 import { handleLinks } from '../../common/utils/linkUtils';
 import { cx } from '../../common/utils/styleUtils';
@@ -36,6 +37,7 @@ function RundownExport() {
     defaultValue: RundownViewMode.List,
   });
   const isSmallDevice = useIsSmallDevice();
+  const activateProps = useActivateRundownScopeProps();
 
   if (isSmallDevice && isExtracted) {
     return (
@@ -44,6 +46,7 @@ function RundownExport() {
           className={cx([style.rundownExport, style.extracted])}
           data-target='small-device'
           data-testid='panel-rundown'
+          {...activateProps}
         >
           <FinderPlacement />
           <ViewNavigationMenu suppressSettings />
@@ -65,7 +68,11 @@ function RundownExport() {
 
   return (
     <ProtectRoute permission='editor'>
-      <div className={cx([style.rundownExport, isExtracted && style.extracted])} data-testid='panel-rundown'>
+      <div
+        className={cx([style.rundownExport, isExtracted && style.extracted])}
+        data-testid='panel-rundown'
+        {...activateProps}
+      >
         <FinderPlacement />
         {isExtracted && <ViewNavigationMenu suppressSettings isNavigationLocked={getIsNavigationLocked()} />}
         <div className={style.rundown}>
