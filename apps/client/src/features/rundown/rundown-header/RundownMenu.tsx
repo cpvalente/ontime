@@ -23,7 +23,7 @@ function RundownMenu({ allowNavigation }: RundownMenuProps) {
 
   const clearSelectedEvents = useEventSelection((state) => state.clearSelectedEvents);
   const { deleteAllEntries } = useEntryActionsContext();
-  const { setLocation } = useAppSettingsNavigation();
+  const { setLocation, isOpen: isSettingsOpen } = useAppSettingsNavigation();
 
   const deleteAll = useCallback(() => {
     deleteAllEntries();
@@ -58,7 +58,8 @@ function RundownMenu({ allowNavigation }: RundownMenuProps) {
       </div>
 
       <Dialog
-        isOpen={isOpen}
+        // the dialog renders outside the editor, which the settings only hide
+        isOpen={isOpen && !isSettingsOpen}
         onClose={handlers.close}
         title='Clear rundown'
         showBackdrop
