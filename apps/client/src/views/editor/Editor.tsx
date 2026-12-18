@@ -1,6 +1,5 @@
 import { lazy } from 'react';
 
-import { RundownScopeProvider } from '../../common/context/RundownScopeContext';
 import TrackingPlaybackBar from '../../features/control/playback/tracking-playback-bar/TrackingPlaybackBar';
 import { AppMode } from '../../ontimeConfig';
 import TitleList from './title-list/TitleList';
@@ -12,16 +11,8 @@ const Rundown = lazy(() => import('../../features/rundown/RundownExport'));
 const TimerControl = lazy(() => import('../../features/control/playback/TimerControlExport'));
 const MessageControl = lazy(() => import('../../features/control/message/MessageControlExport'));
 
+/** expects a RundownScopeProvider above it, see ProtectedEditor */
 export default function Editor() {
-  return (
-    // the titles and the rundown share a scope, so they follow one cursor, which survives a layout change
-    <RundownScopeProvider rundownId={null}>
-      <EditorLayout />
-    </RundownScopeProvider>
-  );
-}
-
-function EditorLayout() {
   const { layoutMode } = useEditorLayout();
 
   if (layoutMode === EditorLayoutMode.CONTROL) {

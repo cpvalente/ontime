@@ -4,6 +4,7 @@ import { PropsWithChildren, createContext, useContext, useEffect, useMemo, useRe
 
 import { getRundownCacheKey } from '../api/constants';
 import { useProjectRundowns } from '../hooks-query/useProjectRundowns';
+import { useRundownById } from '../hooks-query/useRundownById';
 import { useEntryActions } from '../hooks/useEntryAction';
 import { createEventSelectionStore, type EventSelectionStoreApi } from '../stores/eventSelectionStore';
 import { EntryActionsProvider } from './EntryActionsContext';
@@ -51,6 +52,24 @@ export function RundownScopeProvider({ children, rundownId }: RundownScopeProvid
     targetIdRef.current = targetId;
     selectionStore.getState().clearSelectedEvents();
   }, [selectionStore, targetId]);
+
+  // the rundown can be replaced under the same id, eg: loading a project from the settings
+  const { data: rundown } = useRundownById(targetId);
+  useEffect(() => {
+    // the placeholder has no entries yet, it is not a replacement
+    if (rundown.revision === -1) return;
+    const { cursor, selectedEvents, unselect, clearSelectedEvents } = selectionStore.getState();
+    const isMissing = (id: string) => !(id in rundown.entries);
+    const selection = cursor ? [...selectedEvents, cursor] : [...selectedEvents];
+    const missing = selection.filter(isMissing);
+    if (missing.length === 0) return;
+    // a selection of the previous rundown is dropped, entries deleted from this one are unselected
+    if (missing.length === selection.length) {
+      clearSelectedEvents();
+    } else {
+      missing.forEach(unselect);
+    }
+  }, [rundown, selectionStore]);
 
   const value = useMemo(
     (): RundownScopeValue => ({
