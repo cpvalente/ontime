@@ -21,15 +21,24 @@ const { scrollToIndex, scrollIntoView, move } = vi.hoisted(() => ({
 vi.mock('react-virtuoso', () => ({
   Virtuoso: ({
     data,
+    initialTopMostItemIndex,
     ref,
     scrollerRef,
   }: {
     data: string[];
+    initialTopMostItemIndex: unknown;
     ref: Ref<Pick<VirtuosoHandle, 'scrollToIndex' | 'scrollIntoView'>>;
     scrollerRef: (element: HTMLDivElement | null) => void;
   }) => {
     useImperativeHandle(ref, () => ({ scrollToIndex, scrollIntoView }), []);
-    return <div ref={scrollerRef} data-testid='scroller' data-entries={data.join(',')}></div>;
+    return (
+      <div
+        ref={scrollerRef}
+        data-testid='scroller'
+        data-entries={data.join(',')}
+        data-initial={JSON.stringify(initialTopMostItemIndex)}
+      ></div>
+    );
   },
 }));
 vi.mock('../../../common/context/RundownScopeContext', () => ({ useRundownScope: () => scope }));
@@ -487,5 +496,23 @@ describe('Edit mode keyboard moves', () => {
     await render();
     await settleAll();
     expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
+describe('mounting', () => {
+  it('opens at the cursor in Edit, eg: after closing the settings', async () => {
+    mode = AppMode.Edit;
+    scope.selectionStore.getState().setSingleEntrySelection({ id: 'second' });
+    await render();
+
+    expect(JSON.parse(scroller().getAttribute('data-initial')!)).toEqual({ index: 1, align: 'start', offset: -100 });
+  });
+
+  it('opens at the live event in Run, which it then follows', async () => {
+    props = { ...props, featureData: { ...props.featureData, selectedEventId: 'second' } };
+    scope.selectionStore.getState().setSingleEntrySelection({ id: 'first' });
+    await render();
+
+    expect(JSON.parse(scroller().getAttribute('data-initial')!)).toEqual({ index: 1, align: 'start', offset: -100 });
   });
 });
