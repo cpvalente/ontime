@@ -1,6 +1,6 @@
 import { lazy } from 'react';
 
-import { RundownScopeProvider } from '../../common/context/RundownScopeContext';
+import { RundownScopeProvider, useActivateRundownScopeProps } from '../../common/context/RundownScopeContext';
 import TrackingPlaybackBar from '../../features/control/playback/tracking-playback-bar/TrackingPlaybackBar';
 import { AppMode } from '../../ontimeConfig';
 import TitleList from './title-list/TitleList';
@@ -23,6 +23,8 @@ export default function Editor() {
 
 function EditorLayout() {
   const { layoutMode } = useEditorLayout();
+  // the titles belong to the scope, so clicking them gives it the keyboard as the rundown does
+  const activateProps = useActivateRundownScopeProps();
 
   if (layoutMode === EditorLayoutMode.CONTROL) {
     return (
@@ -40,7 +42,7 @@ function EditorLayout() {
     return (
       <div id='panels' className={`${styles.panelContainer} ${styles.panelContainerTracking}`}>
         <div className={styles.rundownLayout}>
-          <div className={styles.titlesPanel}>
+          <div className={styles.titlesPanel} {...activateProps}>
             <TitleList mode={AppMode.Run} />
           </div>
           <div className={styles.rundownPanel}>
@@ -55,7 +57,7 @@ function EditorLayout() {
   return (
     <div id='panels' className={styles.panelContainer}>
       <div className={styles.rundownLayout}>
-        <div className={styles.titlesPanel}>
+        <div className={styles.titlesPanel} {...activateProps}>
           <TitleList mode={AppMode.Edit} />
         </div>
         <div className={styles.rundownPanel}>
