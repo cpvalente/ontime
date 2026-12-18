@@ -21,6 +21,8 @@ export type RuntimeRestore = {
   /** the absolute offset when the offset was last reset, null measures from the plan */
   offsetBaseline: Maybe<Duration>;
   groupStartedAt: Maybe<Instant>;
+  /** while roll waits, when the loaded event is planned to start, a run it starts has no start anchor yet */
+  rollStartsAt: Maybe<Instant>;
 };
 
 /** each part is missing until it is saved */

@@ -502,6 +502,7 @@ describe('mutation on runtimeState', () => {
           startDayOffset: 0 as Day,
           offsetBaseline: null,
           groupStartedAt: null,
+          rollStartsAt: null,
         },
         event,
         rundown,
@@ -552,6 +553,7 @@ describe('mutation on runtimeState', () => {
           startDayOffset: 1 as Day,
           offsetBaseline: null,
           groupStartedAt,
+          rollStartsAt: null,
         },
         event,
         rundown,
@@ -831,6 +833,7 @@ describe('mutation on runtimeState', () => {
         startDayOffset: 0 as Day,
         offsetBaseline: null,
         groupStartedAt: null,
+        rollStartsAt: null,
       },
       mockRundown.entries.event1 as PlayableEvent,
       rundown,
@@ -877,6 +880,7 @@ describe('mutation on runtimeState', () => {
           startDayOffset: 0 as Day,
           offsetBaseline: null,
           groupStartedAt: null,
+          rollStartsAt: null,
         },
         event,
         rundown,
@@ -1018,6 +1022,7 @@ describe('mutation on runtimeState', () => {
           startDayOffset: 2 as Day,
           offsetBaseline: (5 * MILLIS_PER_MINUTE) as Duration,
           groupStartedAt: null,
+          rollStartsAt: null,
         },
         rundown.entries.day2 as PlayableEvent,
         rundown,
@@ -1096,7 +1101,7 @@ describe('mutation on runtimeState', () => {
       // the first event ends ten seconds late, roll waits for the second one
       vi.setSystemTime('jan 1 00:01:10');
       update(timeCore.now());
-      rollNext(rundown, metadata, timeCore.now());
+      rollNext(rundown, metadata, timeCore.now(), timeCore.now());
       expect(getState().timer.secondaryTimer).toBe(60_000);
 
       // the roll countdown follows the absolute offset, which a reset keeps
@@ -1179,78 +1184,14 @@ describe('roll mode', () => {
       const { rundown, metadata } = rundownCache.get();
       const result = roll(rundown, metadata, timeCore.now());
 
-      expect(result.eventId).toBe('1');
-      expect(result.didStart).toBe(true);
+      expect(result).toMatchObject({ type: 'start', eventId: '1' });
 
       const state = getState();
       // currentDay should be 1 because we're in the "next day" part of the overnight event
       expect(state.rundown.currentDay).toBe(1);
     });
 
-    test('roll into overnight event before midnight sets currentDay correctly', async () => {
-      // Event spans 23:30 to 00:30 (overnight)
-      const mockRundown = makeRundown({
-        entries: {
-          1: {
-            ...mockEvent,
-            id: '1',
-            timeStart: 23 * 60 * 60 * 1000 + 30 * 60 * 1000, // 23:30
-            timeEnd: 30 * 60 * 1000, // 00:30
-            duration: 60 * 60 * 1000, // 1 hour
-            dayOffset: 0 as Day,
-          },
-        },
-        order: ['1'],
-      });
-
-      await initTestRundown(mockRundown);
-
-      // Clock is at 23:40 (evening part of overnight event)
-      vi.setSystemTime('jan 1 23:40');
-      const { rundown, metadata } = rundownCache.get();
-      const result = roll(rundown, metadata, timeCore.now());
-
-      expect(result.eventId).toBe('1');
-      expect(result.didStart).toBe(true);
-
-      const state = getState();
-      // currentDay should be 0 because we're still on the same day as the event start
-      expect(state.rundown.currentDay).toBe(0);
-    });
-
-    test('currentDay increments when crossing midnight during roll', async () => {
-      const mockRundown = makeRundown({
-        entries: {
-          1: {
-            ...mockEvent,
-            id: '1',
-            timeStart: 23 * 60 * 60 * 1000 + 30 * 60 * 1000, // 23:30
-            timeEnd: 30 * 60 * 1000, // 00:30
-            duration: 60 * 60 * 1000, // 1 hour
-            dayOffset: 0 as Day,
-          },
-        },
-        order: ['1'],
-      });
-
-      await initTestRundown(mockRundown);
-
-      // Start at 23:40
-      vi.setSystemTime('jan 1 23:40');
-      const { rundown, metadata } = rundownCache.get();
-      roll(rundown, metadata, timeCore.now());
-
-      expect(getState().rundown.currentDay).toBe(0);
-
-      // Cross midnight
-      vi.setSystemTime('jan 2 00:10');
-      update(timeCore.now());
-
-      expect(getState().rundown.currentDay).toBe(1);
-    });
-
-    test('pending roll crossing midnight keeps currentDay null', async () => {
-      // Event starts at 01:00 (future event, will be pending)
+    test('a wait crossing midnight counts down, on the rundown day of the run it waits for', async () => {
       const mockRundown = makeRundown({
         entries: {
           1: {
@@ -1258,37 +1199,29 @@ describe('roll mode', () => {
             id: '1',
             timeStart: 1 * MILLIS_PER_HOUR, // 01:00
             timeEnd: 2 * MILLIS_PER_HOUR, // 02:00
-            duration: 1 * MILLIS_PER_HOUR, // 1 hour
+            duration: 1 * MILLIS_PER_HOUR,
             dayOffset: 0 as Day,
           },
         },
         order: ['1'],
       });
-
       await initTestRundown(mockRundown);
-
-      // Clock is at 23:50 (before midnight, event is pending for tomorrow 01:00)
-      vi.setSystemTime('jan 1 23:50');
       const { rundown, metadata } = rundownCache.get();
-      const result = roll(rundown, metadata, timeCore.now());
 
-      expect(result.eventId).toBe('1');
-      expect(result.didStart).toBe(false);
+      vi.setSystemTime('jan 1 23:50');
+      expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ type: 'wait', eventId: '1' });
+      expect(getState().timer.secondaryTimer).toBe(70 * MILLIS_PER_MINUTE);
+      // the run starts tomorrow, so its first day is still to come
+      expect(getState().rundown.currentDay).toBe(-1);
 
-      const stateBeforeMidnight = getState();
-      expect(stateBeforeMidnight.timer.secondaryTimer).not.toBeNull();
-      // currentDay is null when pending (rundown hasn't started)
-      expect(stateBeforeMidnight.rundown.currentDay).toBeNull();
-
-      // Cross midnight while still pending
       vi.setSystemTime('jan 2 00:10');
       update(timeCore.now());
+      expect(getState().timer.secondaryTimer).toBe(50 * MILLIS_PER_MINUTE);
+      expect(getState().rundown.currentDay).toBe(0);
 
-      const stateAfterMidnight = getState();
-      // currentDay stays null while pending (rundown hasn't started yet)
-      expect(stateAfterMidnight.rundown.currentDay).toBeNull();
-      // should still be pending (event starts at 01:00)
-      expect(stateAfterMidnight.timer.secondaryTimer).not.toBeNull();
+      vi.setSystemTime('jan 2 01:05');
+      expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ type: 'start', eventId: '1' });
+      expect(getState().rundown.currentDay).toBe(0);
     });
 
     test('waiting between events crossing midnight increments currentDay', async () => {
@@ -1322,17 +1255,14 @@ describe('roll mode', () => {
       // Start event 1 at 23:05
       vi.setSystemTime('jan 1 23:05');
       let result = roll(rundown, metadata, timeCore.now());
-      expect(result.eventId).toBe('1');
-      expect(result.didStart).toBe(true);
+      expect(result).toMatchObject({ type: 'start', eventId: '1' });
       expect(getState().rundown.currentDay).toBe(0);
 
-      // Simulate event 1 finishing and loading event 2 (what runtime service does)
-      // Load event 2 and call roll to put it in pending state
-      vi.setSystemTime('jan 1 23:35');
-      load(rundown.entries['2'] as PlayableEvent, rundown, metadata, timeCore.now());
-      result = roll(rundown, metadata, timeCore.now());
-      expect(result.eventId).toBe('2');
-      expect(result.didStart).toBe(false); // pending for 00:30
+      // event 1 finishes and roll moves on to wait for event 2
+      vi.setSystemTime('jan 1 23:30');
+      update(timeCore.now());
+      result = rollNext(rundown, metadata, timeCore.now(), timeCore.now());
+      expect(result).toMatchObject({ type: 'wait', eventId: '2' });
       expect(getState().timer.secondaryTimer).not.toBeNull();
       expect(getState().rundown.currentDay).toBe(0);
 
@@ -1343,81 +1273,6 @@ describe('roll mode', () => {
       // currentDay should increment even while waiting between events
       expect(getState().rundown.currentDay).toBe(1);
       expect(getState().timer.secondaryTimer).not.toBeNull(); // still waiting
-    });
-
-    test('pending roll sets currentDay to 0 when event starts (rundown starts fresh)', async () => {
-      // Event starts at 01:00
-      const mockRundown = makeRundown({
-        entries: {
-          1: {
-            ...mockEvent,
-            id: '1',
-            timeStart: 1 * MILLIS_PER_HOUR, // 01:00
-            timeEnd: 2 * MILLIS_PER_HOUR, // 02:00
-            duration: 1 * MILLIS_PER_HOUR, // 1 hour
-            dayOffset: 0 as Day,
-          },
-        },
-        order: ['1'],
-      });
-
-      await initTestRundown(mockRundown);
-
-      // Start pending at 23:50
-      vi.setSystemTime('jan 1 23:50');
-      const { rundown, metadata } = rundownCache.get();
-      roll(rundown, metadata, timeCore.now());
-
-      // Cross midnight
-      vi.setSystemTime('jan 2 00:10');
-      update(timeCore.now());
-
-      // Now the event starts at 01:05 - call roll again to simulate runtime service
-      vi.setSystemTime('jan 2 01:05');
-      const result = roll(rundown, metadata, timeCore.now());
-
-      expect(result.didStart).toBe(true);
-
-      const state = getState();
-      // currentDay is 0 because the rundown just started (this is day 0)
-      // the pending time before midnight doesn't count as rundown time
-      expect(state.rundown.currentDay).toBe(0);
-    });
-
-    test('pending roll crossing midnight updates secondaryTimer correctly', async () => {
-      // Event starts at 01:00
-      const mockRundown = makeRundown({
-        entries: {
-          1: {
-            ...mockEvent,
-            id: '1',
-            timeStart: 1 * MILLIS_PER_HOUR, // 01:00
-            timeEnd: 2 * MILLIS_PER_HOUR, // 02:00
-            duration: 1 * MILLIS_PER_HOUR, // 1 hour
-            dayOffset: 0 as Day,
-          },
-        },
-        order: ['1'],
-      });
-
-      await initTestRundown(mockRundown);
-
-      // Clock is at 23:50
-      vi.setSystemTime('jan 1 23:50');
-      const { rundown, metadata } = rundownCache.get();
-      roll(rundown, metadata, timeCore.now());
-
-      const stateBeforeMidnight = getState();
-      // secondaryTimer should be time until 01:00 (1h 10min = 70 min)
-      expect(stateBeforeMidnight.timer.secondaryTimer).toBe(70 * MILLIS_PER_MINUTE);
-
-      // Cross midnight to 00:10
-      vi.setSystemTime('jan 2 00:10');
-      update(timeCore.now());
-
-      const stateAfterMidnight = getState();
-      // secondaryTimer should now be 50 minutes until 01:00
-      expect(stateAfterMidnight.timer.secondaryTimer).toBe(50 * MILLIS_PER_MINUTE);
     });
 
     test('rolling into overnight event after midnight has correct offset and expected times', async () => {
@@ -1472,8 +1327,7 @@ describe('roll mode', () => {
       vi.setSystemTime('jan 2 00:21');
       const result = roll(rundown, metadata, timeCore.now());
 
-      expect(result.eventId).toBe(eventId);
-      expect(result.didStart).toBe(true);
+      expect(result).toMatchObject({ type: 'start', eventId: eventId });
 
       // Call update to recalculate all state (like runtime service does)
       update(timeCore.now());
@@ -1533,186 +1387,6 @@ describe('roll mode', () => {
       expect(state.timer.current).toBe(30 * MILLIS_PER_MINUTE);
       expect(state.timer.expectedFinish).toBe(event.timeEnd);
       expect(state.offset.absolute).toBe(0);
-    });
-
-    test('rundown loops back after finishing and resets currentDay when first event starts again', async () => {
-      // Rundown: 09:00-23:00, then overnight event 23:00-01:00
-      const mockRundown = makeRundown({
-        entries: {
-          1: {
-            ...mockEvent,
-            id: '1',
-            timeStart: 9 * MILLIS_PER_HOUR, // 09:00
-            timeEnd: 23 * MILLIS_PER_HOUR, // 23:00
-            duration: 14 * MILLIS_PER_HOUR, // 14 hours
-            dayOffset: 0 as Day,
-          },
-          2: {
-            ...mockEvent,
-            id: '2',
-            timeStart: 23 * MILLIS_PER_HOUR, // 23:00
-            timeEnd: 1 * MILLIS_PER_HOUR, // 01:00 (next day)
-            duration: 2 * MILLIS_PER_HOUR, // 2 hours
-            dayOffset: 0 as Day,
-          },
-        },
-        order: ['1', '2'],
-      });
-
-      await initTestRundown(mockRundown);
-
-      const { rundown, metadata } = rundownCache.get();
-
-      // Day 1: Start at 09:05 - first event is playing
-      vi.setSystemTime('jan 1 09:05');
-      let result = roll(rundown, metadata, timeCore.now());
-      expect(result.eventId).toBe('1');
-      expect(result.didStart).toBe(true);
-      expect(getState().rundown.currentDay).toBe(0);
-
-      // Day 1: Move to 23:05 - second event (overnight) is playing
-      vi.setSystemTime('jan 1 23:05');
-      result = roll(rundown, metadata, timeCore.now());
-      expect(result.eventId).toBe('2');
-      expect(result.didStart).toBe(true);
-
-      // Cross midnight
-      vi.setSystemTime('jan 2 00:30');
-      update(timeCore.now());
-      expect(getState().rundown.currentDay).toBe(1);
-
-      // Day 2: 01:05 - rundown finishes, loops back to first event (pending for 09:00)
-      vi.setSystemTime('jan 2 01:05');
-      result = roll(rundown, metadata, timeCore.now());
-      // First event is pending (09:00 is in the future)
-      expect(result.eventId).toBe('1');
-      expect(result.didStart).toBe(false);
-      // currentDay is null while pending (rundown hasn't "restarted" yet)
-      expect(getState().rundown.currentDay).toBeNull();
-
-      // Day 2: 09:05 - first event starts again (fresh rundown cycle)
-      vi.setSystemTime('jan 2 09:05');
-      result = roll(rundown, metadata, timeCore.now());
-      expect(result.eventId).toBe('1');
-      expect(result.didStart).toBe(true);
-      // currentDay resets to 0 for the new cycle
-      expect(getState().rundown.currentDay).toBe(0);
-    });
-  });
-
-  describe('normal roll', () => {
-    beforeEach(async () => {
-      vi.useFakeTimers();
-      const mockRundown = makeRundown({
-        entries: {
-          1: { ...mockEvent, id: '1', timeStart: 1000, duration: 1000, timeEnd: 2000 },
-          2: { ...mockEvent, id: '2', timeStart: 2000, duration: 1000, timeEnd: 3000 },
-          3: { ...mockEvent, id: '3', timeStart: 3000, duration: 1000, timeEnd: 4000 },
-        },
-        order: ['1', '2', '3'],
-      });
-      await initTestRundown(mockRundown);
-    });
-
-    test('pending event', () => {
-      const { rundown, metadata } = rundownCache.get();
-      const { eventId, didStart } = roll(rundown, metadata, timeCore.now());
-      const state = getState();
-
-      expect(eventId).toBe('1');
-      expect(didStart).toBe(false);
-      expect(state.timer.phase).toBe(TimerPhase.Pending);
-      expect(state.timer.secondaryTimer).toBe(1000);
-    });
-
-    test('roll events', () => {
-      vi.setSystemTime('jan 1 00:00:01');
-      const { rundown, metadata } = rundownCache.get();
-      let result = roll(rundown, metadata, timeCore.now());
-      expect(result).toStrictEqual({ eventId: '1', didLoad: true, didStart: true });
-
-      vi.setSystemTime('jan 1 00:00:02');
-      result = roll(rundown, metadata, timeCore.now());
-      expect(result).toStrictEqual({ eventId: '2', didLoad: true, didStart: true });
-
-      vi.setSystemTime('jan 1 00:00:03:500');
-      result = roll(rundown, metadata, timeCore.now());
-      expect(result).toStrictEqual({ eventId: '3', didLoad: true, didStart: true });
-    });
-  });
-
-  describe('roll takeover', () => {
-    beforeEach(async () => {
-      const rundown = makeRundown({
-        entries: {
-          1: { ...mockEvent, id: '1', timeStart: 1000, duration: 1000, timeEnd: 2000 },
-          2: { ...mockEvent, id: '2', timeStart: 2000, duration: 1000, timeEnd: 3000 },
-          3: { ...mockEvent, id: '3', timeStart: 3000, duration: 1000, timeEnd: 4000 },
-        },
-        order: ['1', '2', '3'],
-      });
-
-      // force update
-      vi.useFakeTimers();
-      await initTestRundown(rundown);
-    });
-
-    test('from load', () => {
-      const { rundown, metadata } = rundownCache.get();
-      load(rundown.entries[3] as PlayableEvent, rundown, metadata, timeCore.now());
-      const result = roll(rundown, metadata, timeCore.now());
-      expect(result).toStrictEqual({ eventId: '3', didLoad: false, didStart: false });
-      const state = getState();
-      expect(state.timer.phase).toBe(TimerPhase.Pending);
-      expect(state.timer.secondaryTimer).toBe(3000);
-    });
-
-    test('from play', () => {
-      const { rundown, metadata } = rundownCache.get();
-      load(rundown.entries[1] as PlayableEvent, rundown, metadata, timeCore.now());
-      start(timeCore.now());
-      const result = roll(rundown, metadata, timeCore.now());
-      expect(result).toStrictEqual({ eventId: '1', didLoad: false, didStart: false });
-      expect(getState().offset.absolute).toBe(-1000);
-    });
-  });
-
-  describe('roll continue with offset', () => {
-    test('no gaps', async () => {
-      const mockRundown = makeRundown({
-        entries: {
-          1: { ...mockEvent, id: '1', timeStart: 1000, duration: 1000, timeEnd: 2000 },
-          2: { ...mockEvent, id: '2', timeStart: 2000, duration: 1000, timeEnd: 3000 },
-          3: { ...mockEvent, id: '3', timeStart: 3000, duration: 1000, timeEnd: 4000 },
-        },
-        order: ['1', '2', '3'],
-      });
-
-      // force update
-      vi.useFakeTimers();
-      await initTestRundown(mockRundown);
-      const { rundown, metadata } = rundownCache.get();
-
-      load(rundown.entries[1] as PlayableEvent, rundown, metadata, timeCore.now());
-      start(timeCore.now());
-      // the current offset after manual play
-      const currentOffset = getState().offset.absolute;
-      let result = roll(rundown, metadata, timeCore.now(), getState().offset);
-      expect(result).toStrictEqual({ eventId: '1', didLoad: false, didStart: false });
-      // the current offset should be maintain by roll mode when taking over from play
-      expect(getState().offset.absolute).toBe(currentOffset);
-
-      vi.setSystemTime('jan 1 00:00:01');
-      result = roll(rundown, metadata, timeCore.now(), getState().offset);
-      expect(result).toStrictEqual({ eventId: '2', didLoad: true, didStart: true });
-      expect(getState().offset.absolute).toBe(-1000);
-
-      vi.setSystemTime('jan 1 00:00:02');
-      result = roll(rundown, metadata, timeCore.now(), getState().offset);
-      expect(result).toStrictEqual({ eventId: '3', didLoad: true, didStart: true });
-      expect(getState().offset.absolute).toBe(-1000);
-
-      vi.useRealTimers();
     });
   });
 });

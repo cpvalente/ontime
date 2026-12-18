@@ -16,6 +16,7 @@ const runtime: RuntimeRestore = {
   startDayOffset: 0 as Day,
   offsetBaseline: 1000 as Duration,
   groupStartedAt: null,
+  rollStartsAt: null,
 };
 
 const running = {
@@ -28,6 +29,7 @@ const running = {
 const stopped = { ...running, playback: SimplePlayback.Stop, startedAt: null };
 
 const savedRuntime = { ...runtime, projectId: 'project' };
+const { rollStartsAt: _rollStartsAt, ...withoutRollStart } = savedRuntime;
 
 const restorePoint: RestorePoint = {
   runtime: savedRuntime,
@@ -72,7 +74,9 @@ describe('parseRestorePoint()', () => {
     ['a malformed offset baseline', { runtime: { ...savedRuntime, offsetBaseline: '1' } }],
     ['a malformed start day', { runtime: { ...savedRuntime, startDayOffset: '1' } }],
     ['a malformed group start', { runtime: { ...savedRuntime, groupStartedAt: '1' } }],
+    ['a malformed roll start', { runtime: { ...savedRuntime, rollStartsAt: '1' } }],
     ['a point without the timer base', { runtime: { ...savedRuntime, startDayOffset: undefined } }],
+    ['a point saved without a roll start, eg: by v4', { runtime: withoutRollStart }],
     ['a partial start anchor', { runtime: { ...savedRuntime, startDayOffset: null } }],
     ['two aux timers', { auxTimers: [running, stopped] }],
     ['a running aux timer without a start', { auxTimers: [running, stopped, { ...running, startedAt: null }] }],

@@ -1,4 +1,4 @@
-import { Duration, Instant, TimeOfDay } from 'ontime-types';
+import { Day, Duration, Instant, TimeOfDay } from 'ontime-types';
 import { dayInMs, MILLIS_PER_HOUR, MILLIS_PER_MINUTE, millisToString } from 'ontime-utils';
 
 import * as timeCore from '../timeCore.js';
@@ -77,38 +77,34 @@ describe('toTimeofDay() converts an instant to local milliseconds since midnight
   });
 });
 
-describe('lastInstantAt() recovers when a past time of day happened', () => {
-  it('is the reference itself at the same time of day', () => {
-    const reference = new Date(2026, 0, 2, 10, 0).getTime() as Instant;
-    expect(timeCore.lastInstantAt(timeCore.toTimeOfDay(reference), reference)).toBe(reference);
+describe('instantOnDay() places a time of day on the local calendar', () => {
+  it('finds the local midnight of an instant', () => {
+    const instant = new Date(2026, 0, 1, 23, 50).getTime() as Instant;
+    expect(timeCore.instantOnDay(instant, 0 as Day, 0 as TimeOfDay)).toBe(new Date(2026, 0, 1).getTime());
   });
 
-  it('is earlier on the same day', () => {
-    const reference = new Date(2026, 0, 2, 10, 0).getTime() as Instant;
+  it('counts calendar days from the given instant, back and forward', () => {
+    const dayOf = new Date(2026, 0, 1, 10, 0).getTime() as Instant;
     const clock = (9 * MILLIS_PER_HOUR) as TimeOfDay;
-    expect(timeCore.lastInstantAt(clock, reference)).toBe(new Date(2026, 0, 2, 9, 0).getTime());
+    expect(timeCore.instantOnDay(dayOf, -1 as Day, clock)).toBe(new Date(2025, 11, 31, 9, 0).getTime());
+    expect(timeCore.instantOnDay(dayOf, 2 as Day, clock)).toBe(new Date(2026, 0, 3, 9, 0).getTime());
   });
 
-  it('is on the day before once past midnight, where toInstant lands in the future', () => {
-    const reference = new Date(2026, 0, 2, 0, 10).getTime() as Instant;
-    const clock = (23 * MILLIS_PER_HOUR + 50 * MILLIS_PER_MINUTE) as TimeOfDay;
-    expect(timeCore.lastInstantAt(clock, reference)).toBe(new Date(2026, 0, 1, 23, 50).getTime());
-    expect(timeCore.toInstant(clock, reference)).toBeGreaterThan(reference);
+  // Europe/Copenhagen springs forward at 02:00 on 2026-03-29
+  it('keeps the time of day when a DST change falls between the days', () => {
+    const dayOf = new Date(2026, 2, 28).getTime() as Instant;
+    const clock = (9 * MILLIS_PER_HOUR) as TimeOfDay;
+    expect(timeCore.instantOnDay(dayOf, 1 as Day, clock)).toBe(new Date(2026, 2, 29, 9, 0).getTime());
   });
 
-  // Europe/Copenhagen springs forward at 02:00 on 2026-03-29 and falls back at 03:00 on 2026-10-25
-  it('keeps the time of day across spring forward', () => {
-    const reference = new Date(2026, 2, 29, 3, 30).getTime() as Instant;
-    const instant = timeCore.lastInstantAt((MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE) as TimeOfDay, reference);
-    expect(instant).toBe(new Date(2026, 2, 29, 1, 30).getTime());
-    expect(timeCore.toTimeOfDay(instant)).toBe(MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE);
-  });
-
-  it('keeps the time of day across fall back', () => {
-    const reference = new Date(2026, 9, 25, 3, 30).getTime() as Instant;
-    const instant = timeCore.lastInstantAt((MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE) as TimeOfDay, reference);
-    expect(instant).toBe(new Date(2026, 9, 25, 1, 30).getTime());
-    expect(timeCore.toTimeOfDay(instant)).toBe(MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE);
+  // Europe/Copenhagen falls back at 03:00 on 2026-10-25, that day lasts 25 hours
+  it('keeps the time of day across a fall back, a day apart is then 25 hours', () => {
+    const dayOf = new Date(2026, 9, 24, 12, 0).getTime() as Instant;
+    const clock = (9 * MILLIS_PER_HOUR) as TimeOfDay;
+    const before = timeCore.instantOnDay(dayOf, 0 as Day, clock);
+    const after = timeCore.instantOnDay(dayOf, 1 as Day, clock);
+    expect(after).toBe(new Date(2026, 9, 25, 9, 0).getTime());
+    expect(after - before).toBe(25 * MILLIS_PER_HOUR);
   });
 });
 
@@ -131,59 +127,6 @@ describe('wallTimeSince() measures on the local wall clock', () => {
     const now = new Date(2026, 9, 25, 3, 30).getTime() as Instant;
     expect(now - since).toBe(3 * MILLIS_PER_HOUR);
     expect(timeCore.wallTimeSince(now, since)).toBe(2 * MILLIS_PER_HOUR);
-  });
-});
-
-describe('toInstant() converts a time of day back to an instant anchored to a reference day', () => {
-  const testTimes = [
-    { time: '2025-01-15T08:30:00Z', label: 'winter morning' },
-    { time: '2025-06-15T14:00:00Z', label: 'summer afternoon' },
-    { time: '2025-01-01T00:00:00Z', label: 'midnight UTC on new years' },
-    { time: '2025-07-01T23:59:59Z', label: 'just before midnight UTC in summer' },
-    { time: '2025-03-15T12:00:00Z', label: 'noon UTC in winter' },
-    { time: '2025-09-15T12:00:00Z', label: 'noon UTC in summer' },
-  ];
-
-  test.each(testTimes)('roundtrips through toTimeofDay for $label ($time)', ({ time }) => {
-    vi.setSystemTime(time);
-
-    const instant = timeCore.now();
-    const clock = timeCore.toTimeOfDay(instant);
-    expect(timeCore.toInstant(clock, instant)).toBe(instant);
-  });
-
-  describe('roundtrips through DST transitions in Europe/Copenhagen', () => {
-    it('roundtrips just before spring forward', () => {
-      vi.setSystemTime('2025-03-30T00:58:18Z');
-
-      const instant = timeCore.now();
-      const clock = timeCore.toTimeOfDay(instant);
-      expect(timeCore.toInstant(clock, instant)).toBe(instant);
-    });
-
-    it('roundtrips just after spring forward', () => {
-      vi.setSystemTime('2025-03-30T01:00:00Z');
-
-      const instant = timeCore.now();
-      const clock = timeCore.toTimeOfDay(instant);
-      expect(timeCore.toInstant(clock, instant)).toBe(instant);
-    });
-
-    it('roundtrips just before fall back', () => {
-      vi.setSystemTime('2025-10-26T00:59:59Z');
-
-      const instant = timeCore.now();
-      const clock = timeCore.toTimeOfDay(instant);
-      expect(timeCore.toInstant(clock, instant)).toBe(instant);
-    });
-
-    it('roundtrips just after fall back', () => {
-      vi.setSystemTime('2025-10-26T01:00:00Z');
-
-      const instant = timeCore.now();
-      const clock = timeCore.toTimeOfDay(instant);
-      expect(timeCore.toInstant(clock, instant)).toBe(instant);
-    });
   });
 });
 

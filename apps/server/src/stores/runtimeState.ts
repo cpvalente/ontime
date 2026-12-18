@@ -4,7 +4,6 @@ import {
   Instant,
   Maybe,
   MaybeNumber,
-  MaybeString,
   Offset,
   OntimeEvent,
   OntimeGroup,
@@ -21,8 +20,6 @@ import {
 import {
   type LinkToLoaded,
   calculateDuration,
-  checkIsNow,
-  dayInMs,
   defaultPhaseThresholds,
   getDelayedStart,
   getLastEventNormal,
@@ -35,7 +32,14 @@ import { RundownMetadata } from '../api-data/rundown/rundown.types.js';
 import { getPlayableIndexFromTimedIndex } from '../api-data/rundown/rundown.utils.js';
 import * as timeCore from '../lib/time-core/timeCore.js';
 import type { RuntimeRestore } from '../services/restore-service/restore.types.js';
-import { findNextRollEvent, loadRoll, normaliseRollStart } from '../services/runtime-service/roll.utils.js';
+import {
+  type RollInput,
+  type RollStep,
+  dayZeroOf,
+  eventStart,
+  nextRollStep,
+  rollStart,
+} from '../services/runtime-service/roll.utils.js';
 import {
   type CurrentInput,
   type ElapsedInput,
@@ -51,7 +55,6 @@ import {
   getRuntimeOffset,
   getTimeToBoundary,
   getTimerPhase,
-  hasCrossedMidnight,
 } from '../services/runtime-service/timer.utils.js';
 import { timerConfig } from '../setup/config.js';
 
@@ -74,7 +77,11 @@ export type RuntimeState = {
     pausedAt: Maybe<Instant>;
     /** time spent in pauses which have been resumed */
     pausedDuration: Duration;
-    secondaryTarget: Maybe<TimeOfDay>;
+    /**
+     * while roll waits, when it starts the loaded event: its planned start plus the lateness roll carries,
+     * so a restart, which keeps no offset, waits as long
+     */
+    rollStartsAt: Maybe<Instant>;
     hasFinished: boolean;
   };
   _rundown: {
@@ -113,7 +120,7 @@ const runtimeState: RuntimeState = {
     startedAt: null,
     pausedAt: null,
     pausedDuration: 0 as Duration,
-    secondaryTarget: null,
+    rollStartsAt: null,
     hasFinished: false,
   },
   _rundown: {
@@ -169,7 +176,7 @@ export function clearEventData(at: Instant) {
   runtimeState._timer.startedAt = null;
   runtimeState._timer.pausedAt = null;
   runtimeState._timer.pausedDuration = 0 as Duration;
-  runtimeState._timer.secondaryTarget = null;
+  runtimeState._timer.rollStartsAt = null;
   runtimeState._timer.hasFinished = false;
 }
 
@@ -203,7 +210,7 @@ export function clearState(at: Instant) {
   runtimeState._timer.startedAt = null;
   runtimeState._timer.pausedAt = null;
   runtimeState._timer.pausedDuration = 0 as Duration;
-  runtimeState._timer.secondaryTarget = null;
+  runtimeState._timer.rollStartsAt = null;
   runtimeState._timer.hasFinished = false;
 
   clearStartAnchor();
@@ -258,6 +265,7 @@ export function snapshotPlayback(state: Readonly<RuntimeState>, rundownId: strin
     startDayOffset: state._startDayOffset,
     offsetBaseline: state._offsetBaseline,
     groupStartedAt: state._groupStartedAt,
+    rollStartsAt: state._timer.rollStartsAt,
   };
 }
 
@@ -274,12 +282,8 @@ function restorePlayback(state: RuntimeState, snapshot: RuntimeRestore) {
     setGroupStartedAt(state, snapshot.groupStartedAt);
   }
 
-  const { startEpoch, startDayOffset } = snapshot;
-  if (startEpoch !== null && startDayOffset !== null) {
-    setStartEpoch(state, startEpoch);
-    state._startDayOffset = startDayOffset;
+  if (restoreStartAnchor(state, snapshot)) {
     state._offsetBaseline = snapshot.offsetBaseline;
-    state.rundown.currentDay = (startDayOffset + timeCore.daysSinceStart(startEpoch, state._now)) as Day;
   }
 
   if (state._timer.startedAt !== null) {
@@ -293,6 +297,16 @@ function restorePlayback(state: RuntimeState, snapshot: RuntimeRestore) {
   state.offset.absolute = absolute;
   state.offset.relative = relative;
   updateExpectedTimes(state);
+}
+
+/** Puts back where playback started, and the rundown day it is on by the clock, if the snapshot has it */
+function restoreStartAnchor(state: RuntimeState, snapshot: RuntimeRestore): boolean {
+  const { startEpoch, startDayOffset } = snapshot;
+  if (startEpoch === null || startDayOffset === null) return false;
+  setStartEpoch(state, startEpoch);
+  state._startDayOffset = startDayOffset;
+  state.rundown.currentDay = (startDayOffset + timeCore.daysSinceStart(startEpoch, state._now)) as Day;
+  return true;
 }
 
 export function setPhaseThresholds(thresholds: PhaseThresholds) {
@@ -447,24 +461,6 @@ export function updateLoaded(event?: PlayableEvent): string | undefined {
     runtimeState.timer.current = getCurrent(currentInput(runtimeState));
     runtimeState.timer.expectedFinish = getExpectedFinish(expectedFinishInput(runtimeState));
 
-    // handle edge cases with roll
-    if (runtimeState.timer.playback === Playback.Roll) {
-      // roll spec "Running ahead never starts an event early", known gap: uses the raw offset, so running ahead reads as a negative wait until the next tick
-      const offsetClock = runtimeState.clock - runtimeState.offset.absolute;
-      // if waiting to roll, we update the targets and potentially start the timer
-      if (runtimeState._timer.secondaryTarget !== null) {
-        if (runtimeState.eventNow.timeStart < offsetClock && offsetClock < runtimeState.eventNow.timeEnd) {
-          // if the event is now, we queue a start
-          runtimeState._timer.secondaryTarget = runtimeState.eventNow.timeStart as TimeOfDay;
-          runtimeState.timer.secondaryTimer = runtimeState._timer.secondaryTarget - offsetClock;
-        } else {
-          runtimeState._timer.secondaryTarget = normaliseRollStart(
-            runtimeState.eventNow.timeStart,
-            offsetClock,
-          ) as TimeOfDay;
-        }
-      }
-    }
     return runtimeState.eventNow.id;
   }
 
@@ -494,16 +490,37 @@ export function updateAll(rundown: Rundown, metadata: RundownMetadata) {
   // a missing event is passed as null: the default index would load whichever event took its place
   const foundIndex = metadata.timedEventOrder.findIndex((id) => id === runtimeState.eventNow?.id);
   const eventNowIndex = foundIndex >= 0 ? foundIndex : null;
+  // the run and the rundown day roll waits in, from the event before its edit
+  const dayZero = runDayZero(runtimeState);
+  const waitedDay = runtimeState.eventNow?.dayOffset;
 
   loadNow(rundown, metadata, eventNowIndex);
   loadNext(rundown, metadata, eventNowIndex);
   updateLoaded(runtimeState.eventNow ?? undefined);
+  if (runtimeState._timer.rollStartsAt !== null && runtimeState.eventNow !== null && dayZero !== null) {
+    // roll spec "Lateness carries through a rundown day"
+    if (runtimeState.eventNow.dayOffset !== waitedDay) {
+      runtimeState.offset.absolute = 0;
+      followOffsetBaseline(runtimeState);
+    }
+    // the wait follows the event's new time and rundown day in the run roll is in
+    // a wait which has now passed ends on the next update, where roll decides what starts and reports it
+    runtimeState._timer.rollStartsAt = rollStart(
+      eventStart(runtimeState.eventNow, dayZero),
+      runtimeState.offset.absolute,
+    );
+    updateRollWait(runtimeState, runtimeState._timer.rollStartsAt);
+  }
   loadGroupFlagAndEnd(rundown, metadata);
   resolveTimerPhases(runtimeState);
   if (isPlaybackActive(runtimeState.timer.playback)) updateExpectedTimes();
 }
 
-export function start(at: Instant, state: RuntimeState = runtimeState): boolean {
+/**
+ * Starts the loaded event, or resumes it from a pause
+ * @param rollStartedAt - roll starts the event in Roll, backdated to its planned start
+ */
+export function start(at: Instant, state: RuntimeState = runtimeState, rollStartedAt?: Instant): boolean {
   if (state.eventNow === null) {
     return false;
   }
@@ -513,6 +530,7 @@ export function start(at: Instant, state: RuntimeState = runtimeState): boolean 
 
   setClock(state, at);
   state.timer.secondaryTimer = null;
+  state._timer.rollStartsAt = null;
 
   // add paused time if it exists
   if (state._timer.pausedAt !== null) {
@@ -522,24 +540,28 @@ export function start(at: Instant, state: RuntimeState = runtimeState): boolean 
     state._timer.pausedAt = null;
   }
 
+  const startedAt = rollStartedAt ?? at;
   if (state._timer.startedAt === null) {
-    setStartedAt(state, at);
+    setStartedAt(state, startedAt);
   }
 
-  state.timer.playback = Playback.Play;
-  state.timer.expectedFinish = getExpectedFinish(expectedFinishInput(state));
-  state.timer.elapsed = getElapsed(elapsedInput(state));
-
   if (state._startEpoch === null) {
-    state._startDayOffset = (findDayOffset(getDelayedStart(state.eventNow) as TimeOfDay, state.clock) +
-      state.eventNow.dayOffset) as Day;
-    state.rundown.currentDay = state._startDayOffset;
-    setStartEpoch(state, at);
+    state._startDayOffset = (findDayOffset(
+      getDelayedStart(state.eventNow) as TimeOfDay,
+      timeCore.toTimeOfDay(startedAt),
+    ) + state.eventNow.dayOffset) as Day;
+    setStartEpoch(state, startedAt);
+    state.rundown.currentDay = (state._startDayOffset + timeCore.daysSinceStart(startedAt, at)) as Day;
   }
 
   if (state.groupNow !== null && state._groupStartedAt === null) {
-    setGroupStartedAt(state, at);
+    setGroupStartedAt(state, startedAt);
   }
+
+  state.timer.playback = rollStartedAt === undefined ? Playback.Play : Playback.Roll;
+  state.timer.current = getCurrent(currentInput(state));
+  state.timer.expectedFinish = getExpectedFinish(expectedFinishInput(state));
+  state.timer.elapsed = getElapsed(elapsedInput(state));
 
   // update timer phase
   runtimeState.timer.phase = getTimerPhase(timerPhaseInput(runtimeState));
@@ -639,18 +661,25 @@ export function getTimeToNextBoundary(): MaybeNumber {
   });
 }
 
-export type UpdateResult = {
-  hasTimerFinished: boolean;
-  /** when the timer reached its end, set when it finished in this update */
-  finishedAt: Maybe<Instant>;
-  hasSecondaryTimerFinished: boolean;
-};
+/**
+ * hasClockJumped: the clock jumped out of the playing event, eg: the system slept or the clock was set
+ * A jump is a long gap since the update or command before, so a short event lateness used up, finishing at once, is
+ * no jump. A jump forward past the event's end finishes it, one back before its start leaves it unfinished
+ */
+export type UpdateResult =
+  | { hasTimerFinished: false; hasSecondaryTimerFinished: boolean; hasClockJumped: boolean }
+  | {
+      hasTimerFinished: true;
+      /** when the timer reached its end */
+      finishedAt: Instant;
+      hasClockJumped: boolean;
+      hasSecondaryTimerFinished: false;
+    };
 
 export function update(at: Instant): UpdateResult {
+  const hasClockJumped = Math.abs(timeCore.timeSince(at, runtimeState._now)) > timerConfig.skipLimit;
   // 0. there are some things we always do
-  const previousClock = runtimeState.clock;
   setClock(runtimeState, at); // we update the clock on every update call
-  const clock = runtimeState.clock;
 
   // 1. is playback idle?
   if (!isPlaybackActive(runtimeState.timer.playback)) {
@@ -664,9 +693,10 @@ export function update(at: Instant): UpdateResult {
   }
 
   // 2. are we waiting to roll?
-  if (runtimeState.timer.playback === Playback.Roll && runtimeState.timer.secondaryTimer !== null) {
-    const clockHasCrossedMidnight = hasCrossedMidnight(previousClock, clock);
-    return updateIfWaitingToRoll(clockHasCrossedMidnight);
+  const { rollStartsAt } = runtimeState._timer;
+  if (runtimeState.timer.playback === Playback.Roll && rollStartsAt !== null) {
+    const wait = updateRollWait(runtimeState, rollStartsAt);
+    return { hasTimerFinished: false, hasSecondaryTimerFinished: wait <= 0, hasClockJumped: false };
   }
 
   // 3. at this point we know that we are playing an event
@@ -695,253 +725,199 @@ export function update(at: Instant): UpdateResult {
     Boolean(runtimeState._timer.forceFinish) ||
     (runtimeState.timer.current <= timerConfig.triggerAhead && !runtimeState._timer.hasFinished);
 
-  // the end is detected ahead of time or on a later tick, the remaining time places it exactly
-  let finishedAt: Maybe<Instant> = null;
-  if (finishedNow) {
-    runtimeState._timer.hasFinished = true;
-    finishedAt = runtimeState._timer.forceFinish ?? timeCore.addDuration(at, runtimeState.timer.current as Duration);
-    runtimeState._timer.forceFinish = null;
-  }
-
   updateExpectedTimes();
-
-  return { hasTimerFinished: finishedNow, finishedAt, hasSecondaryTimerFinished: false };
-
-  function updateIfIdle() {
-    // if nothing is running, nothing to do
-    return { hasTimerFinished: false, finishedAt: null, hasSecondaryTimerFinished: false };
-  }
-
-  function updateIfWaitingToRoll(hasCrossedMidnight: boolean) {
-    // eslint-disable-next-line no-unused-labels -- dev code path
-    DEV: {
-      if (runtimeState.eventNow === null || runtimeState._timer.secondaryTarget === null) {
-        throw new Error('runtimeState.updateIfWaitingToRoll: invalid state received');
-      }
-    }
-
-    // roll spec "A delay moves the wait", "Running ahead never starts an event early"
-    const offsetClock = runtimeState.clock - Math.max(runtimeState.offset.absolute, 0);
-    runtimeState.timer.phase = TimerPhase.Pending;
-
-    if (hasCrossedMidnight) {
-      // roll spec "A waiting event starts on time, also across midnight":
-      // the clock started a new day, move the target with it, a cue which fell due as the day turned stays due
-      runtimeState._timer.secondaryTarget = (runtimeState._timer.secondaryTarget! - dayInMs) as TimeOfDay;
-    }
-
-    runtimeState.timer.secondaryTimer = runtimeState._timer.secondaryTarget! - offsetClock;
+  if (!finishedNow) {
+    // a jump forward which stays in the event, or one past its end once it finished, leaves playback where it is
+    const { startedAt } = runtimeState._timer;
+    const isBeforeStart = startedAt !== null && timeCore.timeUntil(at, startedAt) > 0;
     return {
       hasTimerFinished: false,
-      finishedAt: null,
-      hasSecondaryTimerFinished: runtimeState.timer.secondaryTimer <= 0,
+      hasSecondaryTimerFinished: false,
+      hasClockJumped: hasClockJumped && isBeforeStart,
     };
+  }
+
+  // the end is detected ahead of time or on a later tick, the remaining time places it exactly
+  runtimeState._timer.hasFinished = true;
+  const finishedAt =
+    runtimeState._timer.forceFinish ?? timeCore.addDuration(at, runtimeState.timer.current as Duration);
+  runtimeState._timer.forceFinish = null;
+  return { hasTimerFinished: true, finishedAt, hasClockJumped, hasSecondaryTimerFinished: false };
+
+  function updateIfIdle(): UpdateResult {
+    // if nothing is running, nothing to do
+    return { hasTimerFinished: false, hasSecondaryTimerFinished: false, hasClockJumped: false };
   }
 }
 
-export type RollResult = {
-  eventId: MaybeString;
-  /** whether roll loaded an event, it may be the one which just finished */
-  didLoad: boolean;
-  didStart: boolean;
-};
+/** Counts down to the event roll waits for, see rollStart() */
+function updateRollWait(state: RuntimeState, rollStartsAt: Instant): Duration {
+  // a run which starts while roll waits has no start anchor yet, its rundown day counts from the day zero it waits in,
+  // as Play counts it from the anchor, before that day zero it is negative so expected starts stay on the calendar
+  const dayZero = runDayZero(state);
+  if (state._startEpoch === null && dayZero !== null) {
+    state.rundown.currentDay = timeCore.daysSinceStart(dayZero, state._now);
+  }
+  const wait = timeCore.timeUntil(state._now, rollStartsAt);
+  state.timer.phase = TimerPhase.Pending;
+  state.timer.secondaryTimer = wait;
+  return wait;
+}
 
-export function roll(rundown: Rundown, metadata: RundownMetadata, at: Instant, offset?: Offset): RollResult {
-  // 1. if an event is running, we simply take over the playback
-  if (runtimeState.timer.playback === Playback.Play && runtimeState.rundown.selectedEventIndex !== null) {
+/** Starts roll, or starts the event it waits for once due, see nextRollStep() */
+export function roll(rundown: Rundown, metadata: RundownMetadata, at: Instant): RollStep {
+  const { playback } = runtimeState.timer;
+  if (playback === Playback.Play || playback === Playback.Pause) {
+    // roll from a pause resumes the event as Play would, keeping its progress, time given and offset
+    if (playback === Playback.Pause) start(at);
+    // roll takes over the playing event as it is
     runtimeState.timer.playback = Playback.Roll;
-    return { eventId: runtimeState.eventNow?.id ?? null, didLoad: false, didStart: false };
+    return { type: 'takeover' };
   }
-
-  // we will need to do some calculations, update the time first
-  setClock(runtimeState, at);
-
-  // 2. if there is an event armed, we use it
-  if (runtimeState.timer.playback === Playback.Armed || runtimeState.timer.phase === TimerPhase.Pending) {
-    // eslint-disable-next-line no-unused-labels -- dev code path
-    DEV: {
-      if (runtimeState.eventNow === null) {
-        throw new Error('runtimeState.roll: invalid state received');
-      }
-    }
-
-    if (offset) {
-      runtimeState.offset = { ...offset };
-      followOffsetBaseline(runtimeState);
-    }
-    runtimeState.timer.playback = Playback.Roll;
-
-    // account for event that finishes the day after
-    const normalisedEndTime =
-      runtimeState.eventNow.timeEnd < runtimeState.eventNow.timeStart
-        ? runtimeState.eventNow.timeEnd + dayInMs
-        : runtimeState.eventNow.timeEnd;
-    runtimeState.timer.expectedFinish = normalisedEndTime;
-
-    // roll spec "Running ahead never starts an event early", known gap: uses the raw offset, so running ahead by more than the gap starts the event early
-    const offsetClock = runtimeState.clock - runtimeState.offset.absolute;
-
-    // state catch up
-    runtimeState.timer.duration = calculateDuration(runtimeState.eventNow.timeStart, normalisedEndTime);
-    runtimeState.timer.current = runtimeState.timer.duration;
-    runtimeState.timer.elapsed = 0;
-
-    // check if the event is ready to start or if needs to be pending
-    const isNow = checkIsNow(runtimeState.eventNow.timeStart, runtimeState.eventNow.timeEnd, offsetClock);
-    if (isNow) {
-      /**
-       * If we are starting an event in roll mode
-       * we backtrace all the start times to the supposed start time of the event
-       * roll spec target "A late event plays its full duration": today a late start shortens every event here
-       */
-      const plannedStart = timeCore.lastInstantAt(runtimeState.eventNow.timeStart as TimeOfDay, at);
-      setStartedAt(runtimeState, plannedStart);
-      // reset the secondary timer to cancel any countdowns
-      runtimeState.timer.secondaryTimer = null;
-
-      if (runtimeState.groupNow !== null && runtimeState._groupStartedAt === null) {
-        setGroupStartedAt(runtimeState, plannedStart);
-      }
-
-      // the event starts on plan, so a reset has nothing left to measure from
-      runtimeState._offsetBaseline = null;
-      followOffsetBaseline(runtimeState);
-
-      if (runtimeState._startEpoch === null) {
-        backdateShowStart(plannedStart);
-      }
-    } else {
-      runtimeState._timer.secondaryTarget = normaliseRollStart(
-        runtimeState.eventNow.timeStart,
-        offsetClock,
-      ) as TimeOfDay;
-      runtimeState.timer.secondaryTimer = runtimeState._timer.secondaryTarget - offsetClock;
-      runtimeState.timer.phase = TimerPhase.Pending;
-    }
-
-    return { eventId: runtimeState.eventNow.id, didLoad: false, didStart: isNow };
-  }
-
-  // 3. if there is no event running, we need to find the next event
-  if (metadata.playableEventOrder.length === 0) {
-    throw new Error('No playable events found');
-  }
-
-  const previousEventId = runtimeState.eventNow?.id;
-  // we need to persist the current group state across loads
-  clearEventData(at);
-
-  // account for offset but we only keep it if passed to us
-  if (offset) {
-    runtimeState.offset = { ...offset };
-    followOffsetBaseline(runtimeState);
-  }
-  const offsetClock = runtimeState.clock - runtimeState.offset.absolute;
-
-  const { index, isPending } = loadRoll(rundown, metadata, offsetClock);
-
-  // load events in memory along with their data
-  loadNow(rundown, metadata, index);
-  loadNext(rundown, metadata, index);
-  loadGroupFlagAndEnd(rundown, metadata);
-  resolveTimerPhases(runtimeState);
-
-  // update roll state
-  runtimeState.timer.playback = Playback.Roll;
-  runtimeState.rundown.numEvents = metadata.timedEventOrder.length;
-
-  // in roll mode spec, there should always be something to load
-  // as long as playableEvents is not empty
-  // eslint-disable-next-line no-unused-labels -- dev code path
-  DEV: {
-    if (runtimeState.eventNow === null) {
-      throw new Error('runtimeState.roll: invalid state received');
-    }
-  }
-
-  if (isPending) {
-    // there is nothing now, but something coming up
-    runtimeState.timer.phase = TimerPhase.Pending;
-    // we need to normalise start time in case it is the day after
-    runtimeState._timer.secondaryTarget = normaliseRollStart(runtimeState.eventNow.timeStart, offsetClock) as TimeOfDay;
-    runtimeState.timer.secondaryTimer = runtimeState._timer.secondaryTarget - offsetClock;
-
-    // preload timer properties
-    runtimeState.timer.duration = calculateDuration(runtimeState.eventNow.timeStart, runtimeState.eventNow.timeEnd);
-    runtimeState.timer.current = runtimeState.timer.duration;
-
-    // reset rundown state - the rundown will start fresh when the event begins
-    clearStartAnchor();
-
-    return {
-      eventId: runtimeState.eventNow.id,
-      didLoad: runtimeState.eventNow.id !== previousEventId,
-      didStart: false,
-    };
-  }
-
-  /**
-   * At this point we know that there is something to run and the event is loaded
-   * - ensure the event will finish ontime
-   * - account for events that finish the day after
-   *
-   * when we start in roll mode
-   * we need to backtrace all times to the supposed start time of the event
-   */
-  const plannedStart = timeCore.lastInstantAt(runtimeState.eventNow.timeStart as TimeOfDay, at);
-  const endTime =
-    runtimeState.eventNow.timeEnd < runtimeState.eventNow.timeStart
-      ? runtimeState.eventNow.timeEnd + dayInMs
-      : runtimeState.eventNow.timeEnd;
-  setStartedAt(runtimeState, plannedStart);
-  runtimeState.timer.expectedFinish = endTime;
-
-  // state catch up
-  runtimeState.timer.duration = calculateDuration(runtimeState.eventNow.timeStart, endTime);
-  runtimeState.timer.current = getCurrent(currentInput(runtimeState));
-  runtimeState.timer.elapsed = 0;
-
-  // update runtime
-  if (runtimeState.groupNow !== null && runtimeState._groupStartedAt === null) {
-    setGroupStartedAt(runtimeState, plannedStart);
-  }
-  backdateShowStart(plannedStart);
-
-  return { eventId: runtimeState.eventNow.id, didLoad: runtimeState.eventNow.id !== previousEventId, didStart: true };
+  return decideAndApply(rollInput(), rundown, metadata, at);
 }
 
 /**
  * Moves roll on from the event which finished
- * Loads the next event roll can play and rolls into it, keeping the offset the finished event had
- * Without a next event, roll finds its place by the clock
+ * @param endedAt - when the event ended for roll, see RollInput
  */
-export function rollNext(rundown: Rundown, metadata: RundownMetadata, at: Instant): RollResult {
-  const offset = { ...runtimeState.offset };
-  const next = findNextRollEvent(rundown, metadata, runtimeState.eventNow?.id);
-  // looping back to an earlier event starts a new run, measured from its own start
-  if (next === null || next.dayOffset < (runtimeState.eventNow?.dayOffset ?? 0)) {
-    clearStartAnchor();
-  }
-  if (next && load(next, rundown, metadata, at)) {
-    return { ...roll(rundown, metadata, at, offset), didLoad: true };
-  }
-  return roll(rundown, metadata, at, offset);
+export function rollNext(rundown: Rundown, metadata: RundownMetadata, at: Instant, endedAt: Instant): RollStep {
+  const eventId = runtimeState.eventNow?.id ?? null;
+  const dayZero = runDayZero(runtimeState);
+  const input: RollInput =
+    dayZero === null ? { eventId, playback: 'stopped' } : { eventId, dayZero, playback: 'finished', endedAt };
+  return decideAndApply(input, rundown, metadata, at);
 }
 
 /**
- * Backdates the show start to the planned start of the event roll started in, to prevent adding unintended offset
- * Uses the planned start rather than the clock, since the actual start is backdated to it
+ * Rolls again after a restart as after a time skip: roll finds its place by the clock in the run the restore point saved
+ * The run keeps where it started, so the rundown day goes on, roll spec "When roll loses its place, it finds it again by the clock, in the run it was in"
  */
-function backdateShowStart(plannedStart: Instant) {
-  const event = runtimeState.eventNow!;
-  // a new show start is measured from the plan
+export function resumeRoll(
+  snapshot: RuntimeRestore,
+  rundown: Rundown,
+  metadata: RundownMetadata,
+  at: Instant,
+): RollStep {
+  setClock(runtimeState, at);
+  const { selectedEventId: eventId, rollStartsAt } = snapshot;
+  const event =
+    eventId !== null && metadata.playableEventOrder.includes(eventId)
+      ? (rundown.entries[eventId] as PlayableEvent)
+      : null;
+  const dayZero = dayZeroFrom(event, snapshot.startEpoch, snapshot.startDayOffset, rollStartsAt);
+  // without a run to go back to, eg: the event roll waited for to start a run was deleted, roll starts again
+  if (dayZero === null) return decideAndApply({ eventId: null, playback: 'stopped' }, rundown, metadata, at);
+  const lateness = waitLateness(event, dayZero, rollStartsAt);
+  const step = nextRollStep(
+    { eventId, dayZero, playback: 'resync', wasPlaying: rollStartsAt === null, lateness },
+    rundown,
+    metadata,
+    at,
+  );
+  // roll which starts nothing leaves no run behind
+  if (step.type !== 'over') restoreStartAnchor(runtimeState, snapshot);
+  applyRollStep(step, dayZero, rundown, metadata, at);
+  // back in the run and the group it was in, the group keeps its start, as Play's restore does
+  const { groupNow } = runtimeState;
+  const savedGroupId = event?.parent ?? null;
+  const isSameGroup = groupNow !== null && groupNow.id === savedGroupId && runDayZero(runtimeState) === dayZero;
+  if (isSameGroup && snapshot.groupStartedAt !== null) setGroupStartedAt(runtimeState, snapshot.groupStartedAt);
+  return step;
+}
+
+function rollInput(): RollInput {
+  const { timer, _timer, eventNow } = runtimeState;
+  const eventId = eventNow?.id ?? null;
+  const dayZero = runDayZero(runtimeState);
+  // a roll from Stop or a loaded event goes by the clock, a run left by earlier playback is not its own
+  if (timer.playback !== Playback.Roll || dayZero === null) return { eventId, playback: 'stopped' };
+  if (_timer.rollStartsAt !== null) {
+    return { eventId, dayZero, playback: 'waiting', lateness: waitLateness(eventNow, dayZero, _timer.rollStartsAt) };
+  }
+  // the clock jumped back before the rolling event, see update(), which roll finds again on plan
+  return { eventId, dayZero, playback: 'resync', wasPlaying: true, lateness: 0 };
+}
+
+function decideAndApply(input: RollInput, rundown: Rundown, metadata: RundownMetadata, at: Instant): RollStep {
+  const step = nextRollStep(input, rundown, metadata, at);
+  applyRollStep(step, input.playback === 'stopped' ? null : input.dayZero, rundown, metadata, at);
+  return step;
+}
+
+/**
+ * Applies a step as Play loads and starts an event
+ * @param runDayZero - day zero of the run roll was in, an event placed in another run starts its own
+ */
+function applyRollStep(
+  step: RollStep,
+  runDayZero: Maybe<Instant>,
+  rundown: Rundown,
+  metadata: RundownMetadata,
+  at: Instant,
+) {
+  if (step.type === 'takeover') return;
+  if (step.type === 'over') {
+    // roll with nothing left to roll to, eg: every event left without a duration, stops rather than sit in Roll on a
+    // finished event, or in a wait which would end again on every update
+    if (runtimeState.timer.playback === Playback.Roll) clearState(at);
+    return;
+  }
+
+  const event = rundown.entries[step.eventId] as PlayableEvent;
+  if (step.loads && !load(event, rundown, metadata, at)) {
+    throw new Error(`Roll could not load event ${step.eventId}`);
+  }
+  if (dayZeroOf(event, step.plannedStart) !== runDayZero) {
+    clearStartAnchor();
+    // a daily loop starts its group again in each run
+    setGroupStartedAt(runtimeState, null);
+  }
+
+  if (step.type === 'wait') {
+    runtimeState.timer.playback = Playback.Roll;
+    runtimeState._timer.rollStartsAt = rollStart(step.plannedStart, step.lateness);
+    runtimeState.offset.absolute = step.lateness;
+    followOffsetBaseline(runtimeState);
+    updateRollWait(runtimeState, runtimeState._timer.rollStartsAt);
+    return;
+  }
+
+  // the event starts on plan, so a reset has nothing left to measure from
   runtimeState._offsetBaseline = null;
-  followOffsetBaseline(runtimeState);
-  setStartEpoch(runtimeState, plannedStart);
-  runtimeState._startDayOffset = (findDayOffset(event.timeStart, timeCore.toTimeOfDay(plannedStart)) +
-    event.dayOffset) as Day;
-  runtimeState.rundown.currentDay = (runtimeState._startDayOffset +
-    timeCore.daysSinceStart(plannedStart, runtimeState._now)) as Day;
+  start(at, runtimeState, step.plannedStart);
+}
+
+/** Day zero of the run playback is in, see eventStart() */
+function runDayZero(state: RuntimeState): Maybe<Instant> {
+  return dayZeroFrom(state.eventNow, state._startEpoch, state._startDayOffset, state._timer.rollStartsAt);
+}
+
+/**
+ * Day zero of a run from its start anchors or, as a run roll waits to start has none until the event starts,
+ * from when roll starts the event it waits for, on plan as lateness never carries into another run
+ */
+function dayZeroFrom(
+  event: Maybe<PlayableEvent>,
+  startEpoch: Maybe<Instant>,
+  startDayOffset: Maybe<Day>,
+  rollStartsAt: Maybe<Instant>,
+): Maybe<Instant> {
+  const anchored = anchoredDayZero(startEpoch, startDayOffset);
+  if (anchored !== null || rollStartsAt === null || event === null) return anchored;
+  return dayZeroOf(event, rollStartsAt);
+}
+
+/** The lateness a wait carries: how far behind the event's plan roll starts it, see rollStart() */
+function waitLateness(event: Maybe<PlayableEvent>, dayZero: Instant, rollStartsAt: Maybe<Instant>): number {
+  if (rollStartsAt === null || event === null) return 0;
+  return Math.max(0, timeCore.timeSince(rollStartsAt, eventStart(event, dayZero)));
+}
+
+/** Day zero from where playback started: the local midnight which started the rundown's first day */
+function anchoredDayZero(startEpoch: Maybe<Instant>, startDayOffset: Maybe<Day>): Maybe<Instant> {
+  if (startEpoch === null || startDayOffset === null) return null;
+  return timeCore.instantOnDay(startEpoch, -startDayOffset as Day, 0 as TimeOfDay);
 }
 
 /**
