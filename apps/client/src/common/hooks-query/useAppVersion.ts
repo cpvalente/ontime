@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { dayInMs } from 'ontime-utils';
 
 import { version } from '../../../../../package.json';
 import { isLocalhost } from '../../externals';
@@ -8,7 +7,11 @@ import { HasUpdate, getLatestVersion } from '../api/external';
 
 const placeholder: HasUpdate & { hasUpdates: boolean } = { url: '', version: '', hasUpdates: false };
 
-export default function useAppVersion() {
+/**
+ * The latest release, checked against GitHub once per page load
+ * Pass checkNow where the user asks about the version (eg: the About panel), which checks again
+ */
+export default function useAppVersion({ checkNow = false }: { checkNow?: boolean } = {}) {
   const {
     data: fetchData,
     status,
@@ -22,7 +25,12 @@ export default function useAppVersion() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
-    staleTime: dayInMs,
+    // one check per page load is enough, and GitHub rate limits anonymous requests
+    staleTime: Infinity,
+    gcTime: Infinity,
+    // a failed check, eg: offline, is not repeated each time the settings open
+    retryOnMount: checkNow,
+    refetchOnMount: checkNow ? 'always' : false,
     enabled: isLocalhost,
   });
 
