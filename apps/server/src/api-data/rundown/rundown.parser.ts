@@ -239,6 +239,7 @@ export type ProcessedRundownMetadata = RundownMetadata & {
   entries: RundownEntries;
   order: EntryId[];
   previousEvent: PlayableEvent | null; // The playableEvent from the previous iteration
+  previousTimedEvent: PlayableEvent | null; // The last playableEvent with a duration, days are counted from it
   latestEvent: PlayableEvent | null; // The playableEvent most forwards in time processed so far
   previousEntry: OntimeEntry | null; // The entry processed in the previous iteration
   assignedCustomFields: Record<CustomFieldKey, string[]>; // Custom fields assigned to events
@@ -271,6 +272,7 @@ export function makeRundownMetadata(customFields: Readonly<CustomFields>, option
     entries: {},
     order: [],
     previousEvent: null,
+    previousTimedEvent: null,
     latestEvent: null,
     previousEntry: null,
   };
@@ -337,7 +339,8 @@ function processEntry<T extends OntimeEntry>(
 
     // update rundown metadata, it only concerns playable events
     if (isPlayableEvent(entry)) {
-      rundownMetadata.totalDays += calculateDayOffset(entry, rundownMetadata.previousEvent);
+      // events without a duration never move the day, so days are counted from the last event with one
+      rundownMetadata.totalDays += calculateDayOffset(entry, rundownMetadata.previousTimedEvent);
       entry.dayOffset = rundownMetadata.totalDays as Day;
       rundownMetadata.playableEventOrder.push(entry.id);
 
@@ -393,6 +396,9 @@ function processEntry<T extends OntimeEntry>(
 
       // assign data for next iteration
       rundownMetadata.previousEvent = entry;
+      if (entry.duration !== 0) {
+        rundownMetadata.previousTimedEvent = entry;
+      }
 
       // lastEntry is the event with the latest end time
       if (isNewLatest(entry, rundownMetadata.latestEvent)) {
