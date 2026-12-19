@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery } from '@tanstack/react-query';
 import { CustomFieldKey, CustomFields } from 'ontime-types';
 import { getCustomFieldsByKey, sortCustomFields } from 'ontime-utils';
 import { useMemo } from 'react';
@@ -10,15 +10,19 @@ import { ontimeQueryClient } from '../queryClient';
 
 const placeholder: CustomFields = [];
 
+export const customFieldsQuery = queryOptions({
+  queryKey: CUSTOM_FIELDS,
+  queryFn: ({ signal }) => getCustomFields({ signal }),
+  refetchInterval: queryRefetchIntervalSlow,
+});
+
 /**
  * Exposes the custom fields in the project order, and by key for lookups
  */
 export default function useCustomFields() {
   const { data, status, isFetching, isError, refetch } = useQuery({
-    queryKey: CUSTOM_FIELDS,
-    queryFn: ({ signal }) => getCustomFields({ signal }),
+    ...customFieldsQuery,
     placeholderData: (previousData, _previousQuery) => previousData,
-    refetchInterval: queryRefetchIntervalSlow,
   });
 
   const fields = data ?? placeholder;
