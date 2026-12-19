@@ -1,7 +1,7 @@
 import { EntryId, MaybeNumber, Playback } from 'ontime-types';
 import { useEffect, useRef, useState } from 'react';
 
-import { getProgress, getProgressStepMs } from '../utils/getProgress';
+import { getProgress } from '../utils/getProgress';
 import { useIsOnline, usePlayback } from './useSocket';
 
 /**
@@ -30,29 +30,17 @@ export function useAnimatedProgress(current: MaybeNumber, duration: MaybeNumber,
   // There is only something to animate while a connected timer is counting down towards 0.
   const shouldAnimate = isOnline && isRunning && current !== null && current > 0 && duration !== null;
 
-  // while counting down, re-render on the frame after each visible step so the derived progress stays smooth
-  // rendering on every frame would keep the main thread busy for changes which do not show
-  const stepMs = getProgressStepMs(duration);
+  // while counting down, re-render every animation frame so the derived progress stays smooth
   useEffect(() => {
     if (!shouldAnimate) {
       return;
     }
-    let timeout: ReturnType<typeof setTimeout>;
-    let frame: number;
-    function scheduleTick() {
-      timeout = setTimeout(() => {
-        frame = requestAnimationFrame(() => {
-          setTick((value) => value + 1);
-          scheduleTick();
-        });
-      }, stepMs);
-    }
-    scheduleTick();
-    return () => {
-      clearTimeout(timeout);
-      cancelAnimationFrame(frame);
-    };
-  }, [shouldAnimate, stepMs]);
+    let frame = requestAnimationFrame(function tick() {
+      setTick((value) => value + 1);
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shouldAnimate]);
 
   // Derive from the anchor plus elapsed time at render; freeze while disconnected or not running.
   const anchored = baseline.current.current;
