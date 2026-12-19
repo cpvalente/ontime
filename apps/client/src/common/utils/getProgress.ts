@@ -21,3 +21,17 @@ export function getProgress(current: MaybeNumber, duration: MaybeNumber) {
 
   return clamp(((duration - current) / duration) * 100, 0, 100);
 }
+
+/** A bar this many pixels wide, eg: across a 4K display, shows each step as its own pixel */
+const visibleProgressSteps = 4000;
+
+/**
+ * Time a countdown of the given duration takes to move its progress by one visible step
+ * Redrawing more often changes nothing on screen
+ */
+export function getProgressStepMs(duration: MaybeNumber): number {
+  if (duration === null || duration <= 0) {
+    return 0;
+  }
+  return duration / visibleProgressSteps;
+}
