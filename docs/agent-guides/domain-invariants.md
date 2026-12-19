@@ -56,7 +56,7 @@ Pass time/state explicitly to keep rules deterministic and unit-testable.
 
 Runtime state owns roll transitions: it decides what loads and starts, the runtime service only reports what happened.
 
-Roll behaviour is specified in [the roll spec](../../apps/spec/roll.md): read it before changing roll, and update it, and the tests it names, with any change to roll behaviour.
+The roll spec is kept outside this repo. Read it from your Home Repo's `specs/roll.md` before changing roll, and update it, and the tests it names, with any change to roll behaviour.
 
 ## Lifecycle events
 
