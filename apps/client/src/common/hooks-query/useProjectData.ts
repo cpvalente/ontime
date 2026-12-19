@@ -1,16 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { queryRefetchIntervalSlow } from '../../ontimeConfig';
 import { PROJECT_DATA } from '../api/constants';
 import { getProjectData, postProjectData } from '../api/project';
 import { projectDataPlaceholder } from '../models/ProjectData';
 
+export const projectDataQuery = queryOptions({
+  queryKey: PROJECT_DATA,
+  queryFn: ({ signal }) => getProjectData({ signal }),
+  refetchInterval: queryRefetchIntervalSlow,
+});
+
 export default function useProjectData() {
   const { data, status, isFetching, isError, refetch } = useQuery({
-    queryKey: PROJECT_DATA,
-    queryFn: ({ signal }) => getProjectData({ signal }),
+    ...projectDataQuery,
     placeholderData: (previousData, _previousQuery) => previousData,
-    refetchInterval: queryRefetchIntervalSlow,
   });
 
   return { data: data ?? projectDataPlaceholder, status, isFetching, isError, refetch };
