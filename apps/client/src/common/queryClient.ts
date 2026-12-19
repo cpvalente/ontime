@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import axios from 'axios';
-import { MILLIS_PER_MINUTE } from 'ontime-utils';
+import { MILLIS_PER_MINUTE, MILLIS_PER_SECOND } from 'ontime-utils';
 
 import { isOntimeCloud } from '../externals';
 
@@ -8,7 +8,10 @@ export const ontimeQueryClient = new QueryClient({
   defaultOptions: {
     queries: {
       gcTime: 10 * MILLIS_PER_MINUTE,
-      // staleTime: MILLIS_PER_HOUR, //TODO: when all routes have implemented refetch signal from server, we can the assume that the data is not stale until we get the signal
+      // refetch signals from the server invalidate data whatever its age
+      // a short staleTime lets anything mounting during a page load reuse what was just fetched, eg: the startup prefetch
+      // TODO: once every query has a refetch signal, data can be fresh until the server signals a change
+      staleTime: 30 * MILLIS_PER_SECOND,
       networkMode: isOntimeCloud ? 'online' : 'always',
       refetchOnWindowFocus: false,
       retry: (failureCount, error) => {
