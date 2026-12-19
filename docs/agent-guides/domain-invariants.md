@@ -2,7 +2,7 @@
 
 Load only for touched domains. Add only stable, recurring invariants; not one-off bugs.
 
-Behaviour specs (rundown lists, teleprompter, reports, projects, roll) are kept outside this repo. Read the relevant one from your Home Repo's `specs/` before changing that behaviour.
+Behaviour specs (rundown lists, teleprompter, reports, projects, roll, custom fields, delays, offset reset, timers) are kept outside this repo. Read the relevant one from your Home Repo's `specs/` before changing that behaviour.
 
 ## Rundowns and entries
 
@@ -16,12 +16,6 @@ Behaviour specs (rundown lists, teleprompter, reports, projects, roll) are kept 
   when its fields are edited (patch, swap, renumber, apply delay); structural moves (reorder, group,
   ungroup) only advance the rundown revision. Delays carry no revision. Optimistic client edits apply
   the same bump the server does, so an unchanged entry keeps its identity.
-
-## Custom fields
-
-- An option field's value is the option label. New writes take a listed label or empty; loading, importing and resending an entry's current value keep any string, and screens show values off the list rather than hide them.
-- Editing options renames values only through explicit old → new pairs and clears values of options which leave the list, in the loaded and background rundowns, like a field key rename.
-- An empty custom value is no value: clearing it deletes the entry's key, as removing an option and loading a project do.
 
 ## Persistence, realtime, cache
 
@@ -47,25 +41,7 @@ A runtime command or tick has one instant, and every transition it makes uses it
 
 Active work: [runtimeState time-core migration](../migrations/runtime-state-time-core.md).
 
-### Delays
-
-A delay entry is an announced change to the plan, not an annotation. An event has three times: planned (published), delayed (planned plus the delay entries before it, what the crew was told) and expected (delayed plus the runtime offset, what will happen).
-
-- A delay moves every later event by its value, on top of any lateness already there, until a gap or a count-to-end event absorbs it.
-- The runtime offset is measured from the delayed times, so a delay is never counted twice once playback passes it. Applying a delay changes no expected time and no offset: it only makes the delayed times the planned ones.
-- A delay never moves a count-to-end deadline; only time given to the event (added time, pause) does.
-- Roll follows the delayed times.
-
-Use `getDelayedStart()` and `getDelayedEnd()` from `ontime-utils` for delayed times. Not yet enforced: roll starts events on their planned times, so while rolling the offset ignores delays.
-
-### Offset reset
-
-The absolute offset always measures from the plan. Roll, hard outs and count-to-end deadlines follow it, and a reset never moves them.
-
-- A reset keeps the absolute offset at that moment as a baseline: the relative offset counts from it, and the schedule after the running event moves by it. With no reset, the relative offset equals the absolute offset.
-- A reset changes only the relative offset. Gaps absorb only the offset since the reset: the baseline moves the schedule as a whole.
-- Back to plan drops the baseline. A stop, loading an event on another rundown day, or roll finding its place again drops it too.
-- The baseline is part of the timer base, so the restore point saves it.
+Use `getDelayedStart()` and `getDelayedEnd()` from `ontime-utils` for delayed times.
 
 When relevant, cover interactions among:
 
@@ -82,7 +58,6 @@ Pass time/state explicitly to keep rules deterministic and unit-testable.
 Runtime state owns roll transitions: it decides what loads and starts, the runtime service only reports what happened.
 
 The roll spec is kept outside this repo. Read it from your Home Repo's `specs/roll.md` before changing roll, and update it, and the tests it names, with any change to roll behaviour.
-Pausing gives the running event time, the same as added time: a paused countdown holds and its end moves later. A count-to-end event aims at its planned end plus the time given to it.
 
 ## Lifecycle events
 
