@@ -112,13 +112,13 @@ class RuntimeService {
     if (newState.timer.playback === Playback.Roll) {
       if (result.hasSecondaryTimerFinished) {
         // the loaded event we were waiting for is due
-        this.handleRollTransition(newState, () => runtimeState.roll(getCurrentRundown(), getRundownMetadata(), at));
+        this.handleRollTransition(newState, at, () => runtimeState.roll(getCurrentRundown(), getRundownMetadata(), at));
       } else if (result.hasTimerFinished) {
         // time the clock jumped is no lateness, so after a jump, or an event loop stall over a real end, the event
         // ended for roll when it ran out, keeping the lateness it had
         const endedAt = result.hasClockJumped ? result.finishedAt : at;
         emitLifecycle({ cycle: TimerLifeCycle.onFinish, state: newState });
-        this.handleRollTransition(newState, () =>
+        this.handleRollTransition(newState, at, () =>
           runtimeState.rollNext(getCurrentRundown(), getRundownMetadata(), at, endedAt),
         );
       } else if (result.hasClockJumped) {
@@ -621,7 +621,7 @@ class RuntimeService {
       }
     }
 
-    const didRoll = this.handleRollTransition(previousState, () =>
+    const didRoll = this.handleRollTransition(previousState, at, () =>
       runtimeState.roll(getCurrentRundown(), getRundownMetadata(), at),
     );
     if (!didRoll) {
@@ -636,10 +636,12 @@ class RuntimeService {
 
   /**
    * Runs a roll transition and reports what it did, the runtime decides the transition
+   * A transition which fails stops playback, as roll could not go on: it would sit on a finished event, or retry a wait
+   * on every update, and roll runs unattended, so the stop is what an operator and integrations see
    * @param stateBefore - the runtime before the transition, reported as unloaded if the transition loads an event
    * @returns whether the transition ran
    */
-  private handleRollTransition(stateBefore: Readonly<RuntimeState>, transition: () => RollStep): boolean {
+  private handleRollTransition(stateBefore: Readonly<RuntimeState>, at: Instant, transition: () => RollStep): boolean {
     try {
       const step = transition();
       const newState = runtimeState.getState();
@@ -666,6 +668,10 @@ class RuntimeService {
       return true;
     } catch (error) {
       logger.error(LogOrigin.Playback, 'Roll failed', { error: getErrorMessage(error) });
+      // the transition may have changed the state before it failed, eg: loaded the event it would start
+      if (runtimeState.stop(at) && stateBefore.timer.playback !== Playback.Stop) {
+        emitLifecycle({ cycle: TimerLifeCycle.onStop, state: runtimeState.getState(), unloaded: stateBefore });
+      }
       return false;
     }
   }
@@ -686,7 +692,7 @@ class RuntimeService {
     const metadata = getRundownMetadata();
 
     if (playback === Playback.Roll) {
-      const didResume = this.handleRollTransition(runtimeState.getState(), () =>
+      const didResume = this.handleRollTransition(runtimeState.getState(), at, () =>
         runtimeState.resumeRoll(restorePoint, rundown, metadata, at),
       );
       const { timer, eventNow } = runtimeState.getState();
