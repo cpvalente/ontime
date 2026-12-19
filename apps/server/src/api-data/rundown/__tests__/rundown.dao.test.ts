@@ -550,6 +550,67 @@ describe('processRundown()', () => {
     expect((initResult.entries['2'] as OntimeEvent).gap).toBe(0);
   });
 
+  it('an event without a duration never moves the events after it to the next day', () => {
+    const rundown = makeRundown({
+      order: ['a', 'cue', 'b'],
+      entries: {
+        a: makeOntimeEvent({
+          id: 'a',
+          timeStart: 10 * MILLIS_PER_HOUR,
+          timeEnd: 11 * MILLIS_PER_HOUR,
+          duration: MILLIS_PER_HOUR,
+        }),
+        // an untimed placeholder at 00:00
+        cue: makeOntimeEvent({ id: 'cue', timeStart: 0, timeEnd: 0, duration: 0 }),
+        b: makeOntimeEvent({
+          id: 'b',
+          timeStart: 11 * MILLIS_PER_HOUR,
+          timeEnd: 12 * MILLIS_PER_HOUR,
+          duration: MILLIS_PER_HOUR,
+        }),
+      },
+    });
+
+    const initResult = processRundown(rundown, []);
+
+    expect((initResult.entries.cue as OntimeEvent).dayOffset).toBe(0);
+    expect((initResult.entries.b as OntimeEvent).dayOffset).toBe(0);
+    expect(initResult.totalDays).toBe(0);
+  });
+
+  it('an event without a duration does not hide a day break from the events after it', () => {
+    const rundown = makeRundown({
+      order: ['a', 'cue', 'b'],
+      entries: {
+        a: makeOntimeEvent({
+          id: 'a',
+          timeStart: 10 * MILLIS_PER_HOUR,
+          timeEnd: 11 * MILLIS_PER_HOUR,
+          duration: MILLIS_PER_HOUR,
+        }),
+        cue: makeOntimeEvent({
+          id: 'cue',
+          timeStart: 12 * MILLIS_PER_HOUR,
+          timeEnd: 12 * MILLIS_PER_HOUR,
+          duration: 0,
+        }),
+        // starts before a, so on the next day
+        b: makeOntimeEvent({
+          id: 'b',
+          timeStart: 9 * MILLIS_PER_HOUR,
+          timeEnd: 9 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE,
+          duration: 30 * MILLIS_PER_MINUTE,
+        }),
+      },
+    });
+
+    const initResult = processRundown(rundown, []);
+
+    expect((initResult.entries.cue as OntimeEvent).dayOffset).toBe(0);
+    expect((initResult.entries.b as OntimeEvent).dayOffset).toBe(1);
+    expect(initResult.totalDays).toBe(1);
+  });
+
   it('calculates total duration across days with gap', () => {
     const rundown = makeRundown({
       order: ['1', '2', '3'],
