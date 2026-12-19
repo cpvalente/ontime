@@ -619,16 +619,22 @@ export function toStoredRundown(rundown: Readonly<Rundown>) {
 
 /**
  * Utility for calculating if the current events should have a day offset
+ * Events without a duration never move the rundown to the next day, nor keep it from moving
  * @param current the current event under test
- * @param previous the previous event
+ * @param previous the last event before it which has a duration
  * @returns 0 or 1 for easy accumulation with the total days
  */
 export function calculateDayOffset(
-  current: Pick<OntimeEvent, 'timeStart'>,
+  current: Pick<OntimeEvent, 'timeStart' | 'duration'>,
   previous: Pick<OntimeEvent, 'timeStart' | 'duration'> | null,
 ) {
   // if there is no previous there can't be a day offset
   if (!previous) {
+    return 0;
+  }
+
+  // an event with no duration stays on the day of the events around it
+  if (current.duration === 0) {
     return 0;
   }
 
