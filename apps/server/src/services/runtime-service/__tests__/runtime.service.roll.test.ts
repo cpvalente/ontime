@@ -434,6 +434,98 @@ describe('roll after a restart', () => {
       timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 20 * hour },
     });
   });
+
+  test('roll restarted after a wait ended in a start goes on with the event, without starting it again', async () => {
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour + 30 * minute, 11 * hour)], 10 * hour + 10 * minute);
+    runtimeService.roll();
+    await tickAt(10 * hour + 30 * minute);
+    await tickAt(10 * hour + 31 * minute);
+    // the restart reads the point saved last, which has the start
+    const saved = vi.mocked(restoreService.save).mock.lastCall![0];
+    expect(saved).toMatchObject({
+      selectedEventId: 'B',
+      rollStartsAt: null,
+      startedAt: midnight + 10 * hour + 30 * minute,
+    });
+    vi.mocked(httpClient.emitHTTP).mockClear();
+
+    vi.setSystemTime(midnight + 10 * hour + 40 * minute);
+    clearState(timeCore.now());
+    runtimeService.resume(saved);
+    await flushLifecycle();
+
+    expect(lifecycleOutputs()).toEqual([]);
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'B' },
+      timer: { playback: Playback.Roll, current: 20 * minute },
+    });
+  });
+
+  test('roll restarted keeps the time added to the event it plays', async () => {
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)], 9 * hour + 10 * minute);
+    runtimeService.roll();
+    runtimeService.addTime(5 * minute);
+    await flushLifecycle();
+    const saved = vi.mocked(restoreService.save).mock.lastCall![0];
+    vi.mocked(httpClient.emitHTTP).mockClear();
+
+    vi.setSystemTime(midnight + 9 * hour + 30 * minute);
+    clearState(timeCore.now());
+    runtimeService.resume(saved);
+    await flushLifecycle();
+
+    expect(lifecycleOutputs()).toEqual([]);
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'A' },
+      timer: { playback: Playback.Roll, addedTime: 5 * minute, current: 35 * minute },
+      offset: { absolute: 5 * minute },
+    });
+  });
+
+  test('roll restarted on an event started ahead of plan goes on with it as it was', async () => {
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 11 * hour, 12 * hour)], 9 * hour + 10 * minute);
+    // Play, then Roll, starts roll from another event
+    runtimeService.loadById('B');
+    runtimeService.start();
+    runtimeService.roll();
+    await flushLifecycle();
+    const saved = vi.mocked(restoreService.save).mock.lastCall![0];
+    vi.mocked(httpClient.emitHTTP).mockClear();
+
+    vi.setSystemTime(midnight + 9 * hour + 30 * minute);
+    clearState(timeCore.now());
+    runtimeService.resume(saved);
+    await tickAt(9 * hour + 31 * minute);
+
+    // B started at 09:10, so it keeps its 21 minutes of progress rather than waiting for 11:00
+    expect(lifecycleOutputs()).toEqual([]);
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'B' },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Default, current: 39 * minute },
+    });
+  });
+
+  test('roll restarted after the event it played ran out goes on to the next one, without its end actions', async () => {
+    prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)], 9 * hour + 10 * minute);
+    runtimeService.roll();
+    await flushLifecycle();
+    const saved = vi.mocked(restoreService.save).mock.lastCall![0];
+    vi.mocked(httpClient.emitHTTP).mockClear();
+
+    vi.setSystemTime(midnight + 10 * hour + 30 * minute);
+    clearState(timeCore.now());
+    runtimeService.resume(saved);
+    await flushLifecycle();
+
+    expect(lifecycleOutputs()).toEqual([
+      { cycle: TimerLifeCycle.onLoad, eventId: 'B' },
+      { cycle: TimerLifeCycle.onStart, eventId: 'B' },
+    ]);
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'B' },
+      timer: { playback: Playback.Roll, current: 30 * minute },
+    });
+  });
 });
 
 const rollLogs = () =>
