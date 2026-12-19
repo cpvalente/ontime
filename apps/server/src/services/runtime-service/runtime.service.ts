@@ -686,9 +686,13 @@ class RuntimeService {
     const metadata = getRundownMetadata();
 
     if (playback === Playback.Roll) {
-      this.handleRollTransition(runtimeState.getState(), () =>
+      const didResume = this.handleRollTransition(runtimeState.getState(), () =>
         runtimeState.resumeRoll(restorePoint, rundown, metadata, at),
       );
+      const { timer, eventNow } = runtimeState.getState();
+      if (didResume && timer.playback === Playback.Roll) {
+        logger.info(LogOrigin.Playback, 'Playback resumed', { state: timer.playback, ...eventFields(eventNow) });
+      }
       return;
     }
 
@@ -788,8 +792,19 @@ function eventFields(event: OntimeEvent | null) {
 
 type EntryUpdateKeys = keyof Pick<RuntimeState, 'eventNow' | 'eventNext' | 'eventFlag' | 'groupNow'>;
 
-function saveRestorePoint(state: Readonly<RuntimeState>) {
-  restoreService.save(runtimeState.snapshotPlayback(state, getCurrentRundownId())).catch((_e) => {
+/** The restore point saved last, a point is saved again only once it changes */
+let lastRestorePoint: RuntimeRestore | null = null;
+
+/**
+ * Saves the restore point when it changed, so a restart finds playback as it is, eg: once a roll wait ends in a start
+ * None of its fields tick, so this saves on transitions only
+ * @param force - saves even an unchanged point, eg: on big changes, see broadcastResult()
+ */
+function saveRestorePoint(state: Readonly<RuntimeState>, force: boolean) {
+  const point = runtimeState.snapshotPlayback(state, getCurrentRundownId());
+  if (!force && lastRestorePoint !== null && deepEqual(lastRestorePoint, point)) return;
+  lastRestorePoint = point;
+  restoreService.save(point).catch((_e) => {
     //we don't do anything with the error here
   });
 }
@@ -898,10 +913,8 @@ function broadcastResult(_target: any, _propertyKey: string, descriptor: Propert
       return true;
     }
 
-    // save the restore state
-    if (hasImmediateChanges) {
-      saveRestorePoint(state);
-    }
+    // save the restore state, on big changes and whenever what a restart restores changed
+    saveRestorePoint(state, hasImmediateChanges);
 
     batch.send();
 

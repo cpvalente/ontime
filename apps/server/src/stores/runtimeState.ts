@@ -805,6 +805,14 @@ export function resumeRoll(
     eventId !== null && metadata.playableEventOrder.includes(eventId)
       ? (rundown.entries[eventId] as PlayableEvent)
       : null;
+
+  // roll was playing an event which is still in the rundown: it comes back as Play's restore brings it back, with its
+  // progress, time added, pauses, an early or late start and its offset, and sends nothing again
+  if (event !== null && rollStartsAt === null) {
+    const step = resumeRollPlaying(snapshot, event, rundown, metadata, at);
+    if (step !== null) return step;
+  }
+
   const dayZero = dayZeroFrom(event, snapshot.startEpoch, snapshot.startDayOffset, rollStartsAt);
   // without a run to go back to, eg: the event roll waited for to start a run was deleted, roll starts again
   if (dayZero === null) return decideAndApply({ eventId: null, playback: 'stopped' }, rundown, metadata, at);
@@ -824,6 +832,35 @@ export function resumeRoll(
   const isSameGroup = groupNow !== null && groupNow.id === savedGroupId && runDayZero(runtimeState) === dayZero;
   if (isSameGroup && snapshot.groupStartedAt !== null) setGroupStartedAt(runtimeState, snapshot.groupStartedAt);
   return step;
+}
+
+/**
+ * Puts back the event roll was playing with its saved timer, see resumeRoll()
+ * @returns null if there is no timer to put back, roll then finds its place by the clock
+ */
+function resumeRollPlaying(
+  snapshot: RuntimeRestore,
+  event: PlayableEvent,
+  rundown: Rundown,
+  metadata: RundownMetadata,
+  at: Instant,
+): RollStep | null {
+  if (snapshot.startedAt === null || snapshot.startEpoch === null || snapshot.startDayOffset === null) return null;
+  if (!load(event, rundown, metadata, at)) return null;
+  restorePlayback(runtimeState, snapshot);
+  const { current } = runtimeState.timer;
+  if (current !== null && current > 0) {
+    // roll advances when the event ends, also an end only the next tick reaches
+    runtimeState._timer.hasFinished = false;
+    return { type: 'takeover' };
+  }
+
+  // the event ran out while the server was down: roll goes on from when it ended, as after a stall over its end,
+  // without the event's end actions, which would run late
+  const dayZero = runDayZero(runtimeState);
+  if (dayZero === null) return null;
+  const endedAt = timeCore.addDuration(at, (current ?? 0) as Duration);
+  return decideAndApply({ eventId: event.id, dayZero, playback: 'finished', endedAt }, rundown, metadata, at);
 }
 
 function rollInput(): RollInput {
