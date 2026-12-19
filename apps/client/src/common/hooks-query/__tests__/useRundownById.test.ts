@@ -7,6 +7,7 @@ import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getRundownQueryKey } from '../../api/constants';
+import { ontimeQueryClient } from '../../queryClient';
 import { flattenRundown, useRundownById } from '../useRundownById';
 
 const entry = (id: string) => ({ id, type: SupportedEntry.Event, revision: 0 }) as OntimeEntry;
@@ -44,7 +45,10 @@ describe('useRundownById', () => {
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // the app defaults decide when cached data is reused
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { ...ontimeQueryClient.getDefaultOptions().queries, retry: false } },
+    });
     root = createRoot(document.createElement('div'));
   });
 
@@ -57,20 +61,23 @@ describe('useRundownById', () => {
 
   it('seeds the id-keyed cache while bootstrapping, so the loaded rundown shows as soon as its id is known', async () => {
     const rundown = makeRundown('loaded');
-    // the refresh of the id-keyed cache never settles, what we read must come from the seed
-    vi.spyOn(axios, 'get').mockImplementation((url) =>
-      url.endsWith('/rundowns/current') ? Promise.resolve({ data: rundown }) : new Promise(() => {}),
-    );
+    const get = vi
+      .spyOn(axios, 'get')
+      .mockImplementation((url) =>
+        url.endsWith('/rundowns/current') ? Promise.resolve({ data: rundown }) : new Promise(() => {}),
+      );
 
     await render(null);
     await waitFor(() => queryClient.getQueryData(getRundownQueryKey(rundown.id)) === rundown);
 
     await render(rundown.id);
     expect(readRundown).toHaveBeenLastCalledWith(rundown);
+    // the seed is fresh, fetching it again would cost a round-trip on every page load
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it('refetches an explicitly selected rundown when its cached data is stale', async () => {
-    queryClient.setQueryData(getRundownQueryKey('background'), makeRundown('background', 1));
+    queryClient.setQueryData(getRundownQueryKey('background'), makeRundown('background', 1), { updatedAt: 0 });
     const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: makeRundown('background', 2) });
 
     await render('background');
