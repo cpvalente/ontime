@@ -3,8 +3,6 @@ import { OntimeDelay, SupportedEntry } from 'ontime-types';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import RundownDelay from '../RundownDelay';
-
 let isActiveScope = true;
 
 vi.mock('../../../../common/context/RundownScopeContext', () => ({
@@ -30,6 +28,13 @@ const delay = { id: 'delay-1', type: SupportedEntry.Delay, duration: 60_000 } as
 
 let root: Root;
 let container: HTMLDivElement;
+let RundownDelay: typeof import('../RundownDelay').default;
+
+beforeAll(async () => {
+  // test files share modules, a copy another file loaded would not see the mocks above
+  vi.resetModules();
+  ({ default: RundownDelay } = await import('../RundownDelay'));
+});
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
