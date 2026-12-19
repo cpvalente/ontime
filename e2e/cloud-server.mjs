@@ -22,7 +22,7 @@ rmSync(stage, { recursive: true, force: true });
 // mirror the docker image layout
 execFileSync('pnpm', ['--filter', 'ontime-server', 'build'], {
   cwd: root,
-  env: { ...process.env, NODE_ENV: 'docker' },
+  env: { ...process.env, IS_DOCKER: 'true' },
   stdio: 'inherit',
 });
 cpSync(join(serverDir, 'dist'), join(app, 'server'), { recursive: true });

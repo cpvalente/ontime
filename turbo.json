@@ -2,6 +2,7 @@
   "$schema": "https://turbo.build/schema.json",
   "globalEnv": [
     "NODE_ENV",
+    "IS_DOCKER",
     "GITHUB_TOKEN",
     "APPLEID",
     "APPLEIDPASS",
