@@ -2,8 +2,6 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { RundownContextMenu, useContextMenuStore } from '../RundownContextMenu';
-
 vi.mock('../../../../common/context/RundownScopeContext', () => ({ useRundownScope: () => ({ scopeId: 'left' }) }));
 vi.mock('../../../../common/components/dropdown-menu/DropdownMenu', () => ({
   PositionedDropdownMenu: () => <div data-testid='context-menu' />,
@@ -11,6 +9,14 @@ vi.mock('../../../../common/components/dropdown-menu/DropdownMenu', () => ({
 
 let root: Root;
 let container: HTMLDivElement;
+let RundownContextMenu: typeof import('../RundownContextMenu').RundownContextMenu;
+let useContextMenuStore: typeof import('../RundownContextMenu').useContextMenuStore;
+
+beforeAll(async () => {
+  // test files share modules, a copy another file loaded would not see the mocks above
+  vi.resetModules();
+  ({ RundownContextMenu, useContextMenuStore } = await import('../RundownContextMenu'));
+});
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
