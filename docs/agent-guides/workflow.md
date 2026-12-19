@@ -69,6 +69,7 @@ view pages; supplemental captures show a department Cuesheet, a delayed show, th
 - Oxfmt: two spaces, semicolons, single quotes, trailing commas, 120 columns.
 - Add dependencies only when platform/current stack cannot solve the need. Review `package.json` and `pnpm-lock.yaml` together.
 - Never hand-edit lockfile. No build output unless already tracked.
+- Release builds run with `NODE_ENV` unset or `production`: Vite and React only build for production then. Flag build variants with their own variable, as `build:docker` does with `IS_DOCKER`.
 
 ## Pull requests
 
