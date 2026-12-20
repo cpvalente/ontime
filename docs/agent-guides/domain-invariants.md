@@ -23,6 +23,7 @@ Behaviour specs (rundown lists, teleprompter, reports, projects, roll, custom fi
 - Preserve revision/transaction semantics for loaded and background rundowns.
 - Persist before websocket refetches, runtime updates, integration notifications, or cache assumptions.
 - Notify only invalidated consumers; never leave client cache stale.
+- Every commit and load gives the loaded rundown a new `entries` object, and readers may key caches on it (eg: the rundown router's response body). Never edit the loaded rundown's entries in place.
 - Avoid duplicate listeners, notifications, invalidations, lifecycle effects.
 - Reconnect/refetch must converge on authoritative state.
 - Align query keys and websocket refetch keys with the changed resource.
