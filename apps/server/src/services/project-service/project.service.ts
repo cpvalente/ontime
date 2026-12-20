@@ -7,7 +7,7 @@ import { getErrorMessage, getFirstRundown, isObjectEmpty, withoutUndefinedValues
 import { parseCustomFields } from '../../api-data/custom-fields/customFields.parser.js';
 import { parseDatabaseModel } from '../../api-data/db/db.parser.js';
 import * as logger from '../../api-data/logs/logs.service.js';
-import { getCurrentRundown } from '../../api-data/rundown/rundown.dao.js';
+import { getCurrentRundown, replaceStoredRundown } from '../../api-data/rundown/rundown.dao.js';
 import { parseRundowns } from '../../api-data/rundown/rundown.parser.js';
 import { initRundown, mergeCustomFields } from '../../api-data/rundown/rundown.service.js';
 import { parseUrlPresets } from '../../api-data/url-presets/urlPresets.parser.js';
@@ -440,14 +440,13 @@ export async function patchCurrentProject(data: Partial<DatabaseModel>) {
     const currentRundown = getCurrentRundown();
 
     // patched rundowns replace any existing rundown with the same id
+    // the loaded one is reinitialised, which also stores it
     for (const parsedRundown of Object.values(parsedRundowns)) {
-      await getDataProvider().setRundown(parsedRundown.id, parsedRundown);
-    }
-
-    // if the currently loaded rundown was replaced, we reinitialise it
-    const updatedCurrentRundown = parsedRundowns[currentRundown.id];
-    if (updatedCurrentRundown) {
-      await initRundown(updatedCurrentRundown, projectCustomFields, true);
+      if (parsedRundown.id === currentRundown.id) {
+        await initRundown(parsedRundown, projectCustomFields, true);
+      } else {
+        await replaceStoredRundown(parsedRundown);
+      }
     }
   }
 
