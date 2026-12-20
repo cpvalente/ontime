@@ -246,13 +246,12 @@ describe('notifyOfChangedEvents()', () => {
   it('updates the rundown data and leaves playback alone when no event is loaded', () => {
     stateRef.current = makeRuntimeStateData();
     rundownRef.metadata = makeRundownMetadata({ playableEventOrder: ['a'] });
-    const stop = vi.spyOn(runtimeService, 'stop');
 
     runtimeService.notifyOfChangedEvents();
 
     expect(runtimeState.updateRundownData).toHaveBeenCalledWith(rundownRef.metadata);
     expect(runtimeState.updateAll).not.toHaveBeenCalled();
-    expect(stop).not.toHaveBeenCalled();
+    expect(runtimeState.stop).not.toHaveBeenCalled();
   });
 
   it('stops playback and skips the update when the rundown has no playable events', () => {
@@ -278,23 +277,24 @@ describe('notifyOfChangedEvents()', () => {
     vi.mocked(getCurrentRundown).mockReturnValueOnce(
       makeRundown({ entries: { 'live-now': makeOntimeEvent({ id: 'live-now' }) } }),
     );
-    const stop = vi.spyOn(runtimeService, 'stop');
 
     runtimeService.notifyOfChangedEvents();
 
     expect(runtimeState.updateRundownData).toHaveBeenCalledWith(liveMetadata);
     expect(runtimeState.updateAll).toHaveBeenCalledWith(expect.anything(), liveMetadata);
-    expect(stop).not.toHaveBeenCalled();
+    expect(runtimeState.stop).not.toHaveBeenCalled();
   });
 
   it('stops playback instead of hot-reloading when the loaded event can no longer play', () => {
-    stateRef.current = makeRuntimeStateData({ eventNow: makeOntimeEvent({ id: 'deleted-now' }) });
+    stateRef.current = makeRuntimeStateData({
+      eventNow: makeOntimeEvent({ id: 'deleted-now' }),
+      timer: { playback: Playback.Play },
+    });
     rundownRef.metadata = makeRundownMetadata({ playableEventOrder: ['other'] });
-    const stop = vi.spyOn(runtimeService, 'stop');
 
     runtimeService.notifyOfChangedEvents();
 
-    expect(stop).toHaveBeenCalled();
+    expect(runtimeState.stop).toHaveBeenCalled();
     expect(runtimeState.updateAll).not.toHaveBeenCalled();
   });
 

@@ -93,7 +93,6 @@ class RuntimeService {
 
   /**
    * Checks result of an update and notifies integrations as needed
-   * This is the only exception of a private method that has broadcast result
    * */
   @broadcastResult
   private checkTimerUpdate(result: runtimeState.UpdateResult, at: Instant) {
@@ -140,28 +139,14 @@ class RuntimeService {
             action: 'load-next',
             ...eventFields(newState.eventNow),
           });
-          setTimeout(this.loadNext.bind(this), 0);
+          setTimeout(() => this.loadNextOnEnd(), 0);
         } else if (newState.eventNow.endAction === EndAction.PlayNext) {
           // the next event starts when this one ends, which may be a moment after it was detected
           const finishedId = newState.eventNow.id;
           const finishedFields = eventFields(newState.eventNow);
           const end = result.finishedAt;
           setTimeout(
-            () => {
-              // playback may have changed while waiting
-              const { eventNow, timer } = runtimeState.getState();
-              if (eventNow?.id !== finishedId || timer.playback !== Playback.Play) return;
-
-              // after a time skip (eg: the system slept) the end is long past, so the next event starts now
-              const firedAt = timeCore.now();
-              const isOnTime = timeCore.timeSince(firedAt, end) <= timerConfig.skipLimit;
-              logger.info(LogOrigin.Playback, 'End action triggered', {
-                action: 'play-next',
-                ...finishedFields,
-                late: !isOnTime || undefined,
-              });
-              this.startNext(isOnTime ? end : firedAt);
-            },
+            () => this.playNextOnEnd(finishedId, finishedFields, end),
             Math.max(0, timeCore.timeUntil(at, end)),
           );
         }
@@ -184,6 +169,32 @@ class RuntimeService {
       emitLifecycle({ cycle: TimerLifeCycle.onClock, state: tickState });
       this.lastIntegrationClockUpdate = newState.clock;
     }
+  }
+
+  /**
+   * End actions are the runtime's own transitions, they reach clients and integrations like the commands
+   * but go through the private handlers, so only an operator command is ever seen as a command
+   */
+  @broadcastResult
+  private loadNextOnEnd() {
+    this.handleLoadNext(timeCore.now());
+  }
+
+  @broadcastResult
+  private playNextOnEnd(finishedId: EntryId, finishedFields: ReturnType<typeof eventFields>, end: Instant) {
+    // playback may have changed while waiting
+    const { eventNow, timer } = runtimeState.getState();
+    if (eventNow?.id !== finishedId || timer.playback !== Playback.Play) return;
+
+    // after a time skip (eg: the system slept) the end is long past, so the next event starts now
+    const firedAt = timeCore.now();
+    const isOnTime = timeCore.timeSince(firedAt, end) <= timerConfig.skipLimit;
+    logger.info(LogOrigin.Playback, 'End action triggered', {
+      action: 'play-next',
+      ...finishedFields,
+      late: !isOnTime || undefined,
+    });
+    this.handleStartNext(isOnTime ? end : firedAt);
   }
 
   /** delay initialisation until we have a restore point */
@@ -250,15 +261,16 @@ class RuntimeService {
       return;
     }
 
+    // a stop caused by an edit is not an operator command, it reaches clients with this broadcast
     if (metadata.playableEventOrder.length === 0) {
-      this.stop();
+      this.handleStop(timeCore.now());
       logger.warning(LogOrigin.Playback, 'Playback stopped', { reason: 'no-playable-events' });
       return;
     }
 
     const loadedEventId = this.getLoadedEventId();
     if (loadedEventId !== null && !isLoadedPlayable(loadedEventId, rundown)) {
-      this.stop();
+      this.handleStop(timeCore.now());
       return;
     }
 
@@ -542,6 +554,10 @@ class RuntimeService {
    */
   @broadcastResult
   public startNext(at: Instant = timeCore.now()): boolean {
+    return this.handleStartNext(at);
+  }
+
+  private handleStartNext(at: Instant): boolean {
     const hasNext = this.handleLoadNext(at);
     if (!hasNext) {
       return false;
@@ -570,6 +586,10 @@ class RuntimeService {
    */
   @broadcastResult
   public stop(at: Instant = timeCore.now()): boolean {
+    return this.handleStop(at);
+  }
+
+  private handleStop(at: Instant): boolean {
     const previousState = runtimeState.getState();
     const canStop = validatePlayback(previousState.timer.playback, previousState.timer.phase).stop;
     if (!canStop) {
