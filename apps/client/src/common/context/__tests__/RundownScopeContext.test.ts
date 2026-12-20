@@ -54,6 +54,14 @@ describe('RundownScopeProvider', () => {
     });
   }
 
+  // the query cache notifies observers on a timeout
+  function replaceRundown(eventIds: string[]) {
+    return act(async () => {
+      queryClient.setQueryData(getRundownQueryKey('loaded'), makeRundown('loaded', eventIds));
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+  }
+
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     // the project rundown list is seeded and the settings stay as placeholders, a fetch must never settle and overwrite them
@@ -100,6 +108,45 @@ describe('RundownScopeProvider', () => {
 
     act(() => selectionStore.getState().setSelectedEvents({ id: 'b3', index: 2, selectMode: 'shift' }));
     expect(selectionStore.getState().selectedEvents).toEqual(new Set(['b1', 'b2']));
+  });
+
+  it('clears the selection when the rundown is replaced under the same id, eg: loading another project', async () => {
+    await render(null);
+    const selectionStore = scope!.selectionStore;
+    act(() => selectionStore.getState().setSingleEntrySelection({ id: 'l1' }));
+
+    // an edit keeps the selection
+    await replaceRundown(['l1', 'l3']);
+    expect(selectionStore.getState().cursor).toBe('l1');
+
+    await replaceRundown(['p1', 'p2']);
+    expect(selectionStore.getState().cursor).toBeNull();
+    expect(selectionStore.getState().selectedEvents).toEqual(new Set());
+  });
+
+  it('unselects only the entries deleted from the rundown', async () => {
+    await render(null);
+    const selectionStore = scope!.selectionStore;
+    act(() => {
+      selectionStore.getState().setSelectedEvents({ id: 'l1', index: 0, selectMode: 'click' });
+      selectionStore.getState().setSelectedEvents({ id: 'l2', index: 1, selectMode: 'ctrl' });
+    });
+
+    await replaceRundown(['l1']);
+    expect(selectionStore.getState().selectedEvents).toEqual(new Set(['l1']));
+    expect(selectionStore.getState().cursor).toBe('l1');
+  });
+
+  it('clears a selection without a cursor when its entries are gone', async () => {
+    await render(null);
+    const selectionStore = scope!.selectionStore;
+    // a shift range without an anchor selects without moving the cursor
+    act(() => selectionStore.getState().setSelectedEvents({ id: 'l2', index: 1, selectMode: 'shift' }));
+    expect(selectionStore.getState().cursor).toBeNull();
+    expect(selectionStore.getState().selectedEvents.size).toBeGreaterThan(0);
+
+    await replaceRundown(['p1', 'p2']);
+    expect(selectionStore.getState().selectedEvents).toEqual(new Set());
   });
 });
 
