@@ -14,7 +14,6 @@ interface TestServerOptions {
  * Starts a real Ontime server in-process, on a free port, against the test file's data folder
  * Every call loads a fresh module graph, so starting again after stop() behaves like an app restart
  * Servers with different data folders can run side by side, each with its own module graph
- * Routes loaded on first request (/data/excel, /data/sheets, /mcp) join the graph of the latest start
  */
 export async function startTestServer({ dataDir }: TestServerOptions = {}) {
   process.env.PORT = '0';
@@ -30,6 +29,8 @@ export async function startTestServer({ dataDir }: TestServerOptions = {}) {
     if (fileDataDir === undefined) delete process.env.ONTIME_DATA;
     else process.env.ONTIME_DATA = fileDataDir;
   }
+  // routes which load on first request would otherwise load in the module graph of the latest start
+  await server.loadLazyRoutes();
   await server.initAssets();
   const { serverPort } = await server.startServer();
   const baseUrl = `http://localhost:${serverPort}`;
