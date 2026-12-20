@@ -1,6 +1,6 @@
 import { lazy } from 'react';
 
-import { RundownScopeProvider, useActivateRundownScopeProps } from '../../common/context/RundownScopeContext';
+import { useActivateRundownScopeProps } from '../../common/context/RundownScopeContext';
 import TrackingPlaybackBar from '../../features/control/playback/tracking-playback-bar/TrackingPlaybackBar';
 import { AppMode } from '../../ontimeConfig';
 import TitleList from './title-list/TitleList';
@@ -13,15 +13,6 @@ const TimerControl = lazy(() => import('../../features/control/playback/TimerCon
 const MessageControl = lazy(() => import('../../features/control/message/MessageControlExport'));
 
 export default function Editor() {
-  return (
-    // the titles and the rundown share a scope, so they follow one cursor, which survives a layout change
-    <RundownScopeProvider rundownId={null}>
-      <EditorLayout />
-    </RundownScopeProvider>
-  );
-}
-
-function EditorLayout() {
   const { layoutMode } = useEditorLayout();
   // the titles belong to the scope, so clicking them gives it the keyboard as the rundown does
   const activateProps = useActivateRundownScopeProps();
