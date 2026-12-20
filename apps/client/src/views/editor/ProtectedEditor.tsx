@@ -5,6 +5,7 @@ import { IoApps, IoClose, IoSettingsOutline } from 'react-icons/io5';
 import IconButton from '../../common/components/buttons/IconButton';
 import NavigationMenu from '../../common/components/navigation-menu/NavigationMenu';
 import ProtectRoute from '../../common/components/protect-route/ProtectRoute';
+import { RundownScopeProvider } from '../../common/context/RundownScopeContext';
 import { useElectronListener } from '../../common/hooks/useElectronEvent';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import AppSettings from '../../features/app-settings/AppSettings';
@@ -48,7 +49,9 @@ export default function ProtectedEditor() {
       <div className={styles.mainContainer} data-testid='event-editor'>
         <WelcomePlacement />
         <NavigationMenu isOpen={isOpen} onClose={handler.close} />
-        {isSettingsOpen ? <AppSettings /> : <Editor />}
+        {/* the titles and the rundown share a scope, so they follow one cursor,
+            it sits above the settings so the selection survives opening them and changing layout */}
+        <RundownScopeProvider rundownId={null}>{isSettingsOpen ? <AppSettings /> : <Editor />}</RundownScopeProvider>
         <EditorOverview>
           <IconButton aria-label='Toggle navigation' variant='subtle-white' size='xlarge' onClick={handler.open}>
             <IoApps />
