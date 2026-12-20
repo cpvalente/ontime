@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
 import type { OntimeEvent, SessionStats } from 'ontime-types';
+import xlsx from 'xlsx';
 
 import { type TestServer, createDataDir, currentRundown, loadFixtureProject, startTestServer } from './testServer.js';
 
@@ -34,6 +35,8 @@ async function expectNoHandlesBeyond(before: Map<string, number>, timeout = 5000
 
 // each start loads the full server module graph, which takes a few seconds on slower machines
 test('two servers in one process keep their own identity and project', { timeout: 30_000 }, async () => {
+  // the MCP library, loaded with each server, opens stdin once for the life of the process
+  void process.stdin;
   const before = activeResources();
   const a = await startTestServer();
   onTestFinished(() => a.stop());
@@ -56,4 +59,35 @@ test('two servers in one process keep their own identity and project', { timeout
   expect((await currentRundown(b)).id).toBe('main');
   await b.stop();
   await expectNoHandlesBeyond(before);
+});
+
+/** the project title as the MCP tool reports it, a single stateless request */
+async function mcpProjectTitle(server: TestServer): Promise<string> {
+  const response = await server.request('/mcp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'ontime_get_project_info' },
+    }),
+  });
+  const { result } = await response.json();
+  return JSON.parse(result.content[0].text).title;
+}
+
+// the routes loaded on first request must use the modules of the server they were requested from
+test('routes loaded on first request answer from their own server', { timeout: 30_000 }, async () => {
+  const a = await startTestServer({ dataDir: await createDataDir() });
+  onTestFinished(() => a.stop());
+  await loadFixtureProject(a, 'threeEvents');
+  const b = await startTestServer({ dataDir: await createDataDir() });
+  onTestFinished(() => b.stop());
+
+  const exported = await a.get('/data/excel/export');
+  const workbook = xlsx.read(Buffer.from(await exported.arrayBuffer()), { type: 'buffer' });
+  expect(workbook.SheetNames).toEqual(['Main']);
+  expect(await mcpProjectTitle(a)).toBe('Three events');
+  expect(await mcpProjectTitle(b)).not.toBe('Three events');
 });
