@@ -40,6 +40,9 @@ import { useEventSelection } from './useEventSelection';
 
 import style from './Rundown.module.scss';
 
+/** room kept around a revealed row, in pixels */
+const revealOffset = 100;
+
 interface RundownProps {
   entries: RundownType['entries'];
   id: RundownType['id'];
@@ -129,6 +132,14 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
     return filterVisibleEntries(sortableData, entries, getIsCollapsed);
   }, [sortableData, entries, getIsCollapsed]);
 
+  // a remount, eg: closing the settings, opens the list where it would scroll to, instead of the top
+  // Run follows the live event, Edit reveals the cursor
+  const [initialTopMostItemIndex] = useState(() => {
+    const target = editorMode === AppMode.Run ? (featureData.selectedEventId ?? cursor) : cursor;
+    const index = target ? visibleData.indexOf(target) : -1;
+    return index === -1 ? 0 : { index, align: 'start' as const, offset: -revealOffset };
+  });
+
   // Reveal targets inside a collapsed group wait for it to expand.
   const prepareReveal = useCallback(
     (entryId: EntryId) => {
@@ -147,7 +158,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
     ids: visibleData,
     liveId: featureData.selectedEventId,
     isRunMode: editorMode === AppMode.Run,
-    offset: 100,
+    offset: revealOffset,
     behavior: 'smooth',
     blockedRef: dnd.isDraggingRef,
     prepare: prepareReveal,
@@ -350,6 +361,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
             ref={virtuosoRef}
             scrollerRef={scrollerRef}
             data={visibleData}
+            initialTopMostItemIndex={initialTopMostItemIndex}
             computeItemKey={(_index, entryId) => entryId}
             itemContent={itemContent}
             increaseViewportBy={{ top: 200, bottom: 400 }}
