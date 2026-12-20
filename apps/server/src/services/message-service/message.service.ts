@@ -2,46 +2,44 @@ import { MessageState, runtimeStorePlaceholder } from 'ontime-types';
 import { withoutUndefinedValues } from 'ontime-utils';
 import { DeepPartial } from 'ts-essentials';
 
-import type { PublishFn, StoreGetter } from '../../stores/EventStore.js';
+import type { PublishFn } from '../../stores/EventStore.js';
 import { throttle } from '../../utils/throttle.js';
 
 /**
- * Create a throttled version of the set function
+ * The service owns the message state, only publishing it is throttled
+ * so patches made within one throttle window build on each other
  */
+let state: MessageState = { ...runtimeStorePlaceholder.message };
 let throttledSet: PublishFn = () => undefined;
-let storeGet: StoreGetter = (_key: string) => undefined;
 
 /**
- * Allows providing store interfaces
+ * Provides the store publisher
  */
-export function init(storeSetter: PublishFn, storeGetter: StoreGetter) {
+export function init(storeSetter: PublishFn) {
   throttledSet = throttle(storeSetter, 100);
-  storeGet = storeGetter;
+  state = { ...runtimeStorePlaceholder.message };
 }
 
 /**
  * Exposes function to reset the internal state
  */
 export function clear() {
-  throttledSet('message', {
-    ...runtimeStorePlaceholder.message,
-  });
+  state = { ...runtimeStorePlaceholder.message };
+  throttledSet('message', state);
 }
 
 /**
  * Exposes the internal state of the message service
  */
 export function getState(): MessageState {
-  // we know this exists at runtime
-  return storeGet('message') as MessageState;
+  return state;
 }
 
 /**
  * Utility function allows patching internal object
  */
 export function patch(patch: DeepPartial<MessageState>): MessageState {
-  // make a copy of the state in store
-  const newState = { ...getState() };
+  const newState = { ...state };
 
   if (patch.timer !== undefined) {
     const sanitisedTimer = withoutUndefinedValues(patch.timer);
@@ -49,6 +47,7 @@ export function patch(patch: DeepPartial<MessageState>): MessageState {
   }
   if ('secondary' in patch && patch.secondary !== undefined) newState.secondary = patch.secondary;
 
+  state = newState;
   throttledSet('message', newState);
   return newState;
 }
