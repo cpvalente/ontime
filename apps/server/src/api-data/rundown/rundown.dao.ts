@@ -63,6 +63,8 @@ import {
  * layer stores this object by reference, so repurposing it for another rundown would rewrite
  * the previously loaded rundown's stored record. Mutating it in place while it represents the
  * same rundown (ie. from commit) is intended, and is what keeps the stored record current.
+ * Its entries, however, must be a new object on every commit or load: readers key on it to
+ * detect a change (eg: the rundown router's shared response).
  */
 let cachedRundown: Rundown = {
   id: '',

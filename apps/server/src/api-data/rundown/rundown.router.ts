@@ -13,7 +13,7 @@ import {
 import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { InvalidInputError } from '../../middleware/errors.js';
 import { paramsWithId } from '../../middleware/validation.js';
-import { getCurrentRundown, getProcessedRundown } from './rundown.dao.js';
+import { getCurrentRundown, getCurrentRundownId, getProcessedRundown } from './rundown.dao.js';
 import {
   addEntry,
   applyDelay,
@@ -66,18 +66,42 @@ router.get('/', (_req: Request, res: Response<ProjectRundownsList>) => {
 /**
  * Returns the current rundown
  */
-router.get('/current', (_req: Request, res: Response<Rundown>) => {
-  const rundown = getCurrentRundown();
-  res.json(rundown);
+router.get('/current', (req: Request, res: Response<Rundown>) => {
+  sendLoadedRundown(req, res);
 });
 
 /**
  * Returns a given rundown in its normalised client shape
  */
 router.get('/:id', paramsWithId, (req: Request, res: Response<Rundown>) => {
-  const rundown = getProcessedRundown(req.params.id);
-  res.json(rundown);
+  if (req.params.id === getCurrentRundownId()) {
+    sendLoadedRundown(req, res);
+    return;
+  }
+  res.json(getProcessedRundown(req.params.id));
 });
+
+/**
+ * Shared JSON body and etag of the loaded rundown, which every client fetches after each change
+ * Rebuilt when its entries object changes, on every commit and load
+ */
+let loadedRundownResponse: { entries: Rundown['entries']; body: Buffer; etag: string | undefined } | null = null;
+
+/**
+ * Sends the loaded rundown, reusing its shared body and etag
+ * Matches res.json because the app sets no json replacer or spaces
+ */
+function sendLoadedRundown(req: Request, res: Response) {
+  const rundown = getCurrentRundown();
+  if (loadedRundownResponse?.entries !== rundown.entries) {
+    const body = Buffer.from(JSON.stringify(rundown));
+    // express skips hashing the body when the etag is already set
+    const etag: string | undefined = req.app.get('etag fn')?.(body);
+    loadedRundownResponse = { entries: rundown.entries, body, etag };
+  }
+  if (loadedRundownResponse.etag) res.set('ETag', loadedRundownResponse.etag);
+  res.type('json').send(loadedRundownResponse.body);
+}
 
 /**
  * Loads a given rundown
