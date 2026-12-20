@@ -18,7 +18,7 @@ import { oscServer } from './adapters/OscAdapter.js';
 // Import adapters
 import { socket } from './adapters/WebsocketAdapter.js';
 // Import Routers
-import { appRouter } from './api-data/index.js';
+import { appRouter, loadLazyDataRoutes } from './api-data/index.js';
 import { createSessionLog } from './api-data/logs/logs.dao.js';
 // Services
 import * as logger from './api-data/logs/logs.service.js';
@@ -99,6 +99,15 @@ app.use(cookieParser());
 const { authenticate, authenticateAndRedirect } = makeAuthenticateMiddleware(prefix);
 const loginRouter = makeLoginRouter(prefix);
 
+// the MCP server loads on first request, kept for the same reason as the spreadsheet routes (see api-data/index.ts)
+let mcpRouter: Promise<typeof import('./api-mcp/mcp.router.js')> | undefined;
+const loadMcpRouter = () => (mcpRouter ??= import('./api-mcp/mcp.router.js'));
+
+/** loads every route which would load on first request, so a test server answers from its own modules */
+export function loadLazyRoutes(): Promise<unknown> {
+  return Promise.all([loadMcpRouter(), loadLazyDataRoutes()]);
+}
+
 // implement health check route
 app.get(`${prefix}/health`, (_req, res) => {
   res.status(200).send('OK');
@@ -118,7 +127,7 @@ app.use(`${prefix}/login`, loginRouter); // router for login flow
 app.use(`${prefix}/data`, authenticate, scopedAccess(Access.read), compressData, appRouter); // router for application data
 app.use(`${prefix}/api`, authenticate, scopedAccess(Access.write), integrationRouter); // router for integrations
 app.use(`${prefix}/mcp`, authenticate, scopedAccess(Access.write), async (req, res, next) => {
-  const { mcpRouter } = await import('./api-mcp/mcp.router.js');
+  const { mcpRouter } = await loadMcpRouter();
   mcpRouter(req, res, next);
 });
 
