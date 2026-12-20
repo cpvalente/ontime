@@ -291,7 +291,7 @@ export const startServer = async (): Promise<{ message: string; serverPort: numb
   auxTimerService.loadNames(getDataProvider().getSettings().auxTimerNames);
 
   // initialise message service
-  messageService.init(eventStore.set, eventStore.get);
+  messageService.init(eventStore.set);
 
   // apply the restore point if it exists
   runtimeService.init(restored?.runtime ?? null);
