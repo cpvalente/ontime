@@ -5,13 +5,16 @@ import * as messageService from '../message.service.js';
 describe('MessageService', () => {
   let store: Partial<RuntimeStore>;
   beforeEach(() => {
-    // at runtime, the store is instantiated before the message service
+    vi.useFakeTimers();
     store = {};
-    messageService.init(
-      (key, value) => (store[key] = value),
-      (key) => store[key],
-    );
+    messageService.init((key, value) => (store[key] = value));
     messageService.clear();
+    // let the publish of the reset end its throttle window
+    vi.runAllTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('should patch the message state', () => {
@@ -24,6 +27,20 @@ describe('MessageService', () => {
       timer: { text: 'new text', visible: true, blackout: false, blink: false, secondarySource: null, swap: false },
       secondary: 'secondary',
     });
+  });
+
+  it('publishes at most once per throttle window, keeping every patch made meanwhile', () => {
+    messageService.patch({ timer: { text: 'published' } });
+    expect(store.message?.timer.text).toBe('published');
+
+    messageService.patch({ timer: { blink: true } });
+    const newState = messageService.patch({ timer: { blackout: true } });
+    expect(newState.timer).toMatchObject({ text: 'published', blink: true, blackout: true });
+    expect(messageService.getState()).toStrictEqual(newState);
+    expect(store.message?.timer.blink).toBe(false);
+
+    vi.runAllTimers();
+    expect(store.message).toStrictEqual(newState);
   });
 
   it('should not affect other properties when patching', () => {
