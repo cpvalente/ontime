@@ -4,6 +4,19 @@ import { MILLIS_PER_MINUTE, MILLIS_PER_SECOND } from 'ontime-utils';
 
 import { isOntimeCloud } from '../externals';
 
+/**
+ * Whether asking again may get a different answer
+ * Server failures and unreachable servers may recover, as may timeouts and rate limits from a proxy in front of the server
+ * Any other answer from the server is final, and a cancelled request was not wanted
+ */
+function isTransientError(error: unknown): boolean {
+  if (axios.isCancel(error)) {
+    return false;
+  }
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  return status === undefined || status >= 500 || status === 408 || status === 429;
+}
+
 export const ontimeQueryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -14,12 +27,7 @@ export const ontimeQueryClient = new QueryClient({
       staleTime: 30 * MILLIS_PER_SECOND,
       networkMode: isOntimeCloud ? 'online' : 'always',
       refetchOnWindowFocus: false,
-      retry: (failureCount, error) => {
-        if (axios.isCancel(error)) {
-          return false;
-        }
-        return failureCount < 5;
-      },
+      retry: (failureCount, error) => failureCount < 5 && isTransientError(error),
       retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
     },
     mutations: {
