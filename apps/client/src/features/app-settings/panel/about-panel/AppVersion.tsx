@@ -6,7 +6,7 @@ import * as Panel from '../../panel-utils/PanelUtils';
 import style from './AppVersion.module.scss';
 
 export default function AppVersion() {
-  const { data, isError } = useAppVersion();
+  const { data, isError } = useAppVersion({ checkNow: true });
 
   if (isError) {
     return (
