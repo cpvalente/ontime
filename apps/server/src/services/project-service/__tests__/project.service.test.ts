@@ -2,7 +2,7 @@ import { OntimeView, type TeleprompterSettings } from 'ontime-types';
 import { Mock } from 'vitest';
 
 import { parseDatabaseModel } from '../../../api-data/db/db.parser.js';
-import { makeOntimeEvent, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
+import { makeOntimeDelay, makeOntimeEvent, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { rundownCache } from '../../../api-data/rundown/rundown.dao.js';
 import { initRundown } from '../../../api-data/rundown/rundown.service.js';
 import { getDataProvider, getFileToRead } from '../../../classes/data-provider/DataProvider.js';
@@ -208,26 +208,28 @@ describe('patchCurrentProject', () => {
     expect(applyTeleprompterSettings).toHaveBeenCalledExactlyOnceWith(teleprompter);
   });
 
-  it('stores patched rundowns without merging the rest of the project', async () => {
+  it('stores patched rundowns processed, without merging the rest of the project', async () => {
     const background = makeRundown({
       id: 'background',
-      entries: { a: makeOntimeEvent({ id: 'a' }) },
-      order: ['a'],
+      entries: { d: makeOntimeDelay({ id: 'd', duration: 60000 }), a: makeOntimeEvent({ id: 'a' }) },
+      order: ['d', 'a'],
     });
     await patchCurrentProject({ ...emptyPatch, rundowns: { background } });
 
     expect(dataProvider.mergeIntoData).not.toHaveBeenCalled();
     expect(dataProvider.setRundown).toHaveBeenCalledExactlyOnceWith(
       'background',
-      expect.objectContaining({ id: 'background' }),
+      // processing gives the event the delay before it
+      expect.objectContaining({ entries: expect.objectContaining({ a: expect.objectContaining({ delay: 60000 }) }) }),
     );
     expect(initRundown).not.toHaveBeenCalled();
   });
 
-  it('reinitialises the loaded rundown when the patch replaces it', async () => {
+  it('reinitialises the loaded rundown when the patch replaces it, without storing it a second time', async () => {
     const loaded = makeRundown({ id: 'loaded', title: 'patched' });
     await patchCurrentProject({ ...emptyPatch, rundowns: { loaded } });
 
+    expect(dataProvider.setRundown).not.toHaveBeenCalled();
     expect(initRundown).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: 'loaded', title: 'patched' }),
       [],
