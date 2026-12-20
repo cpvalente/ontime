@@ -1,5 +1,5 @@
 import { useHotkeys } from '@mantine/hooks';
-import { memo, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { hasCustomParams } from '../../stores/savedViewParams';
@@ -29,8 +29,12 @@ function isInteractiveKeyboardAction(target: EventTarget | null): boolean {
   );
 }
 
-export default memo(ViewNavigationMenu);
+// not memo: React 19 production builds update useEffectEvent, which useHotkeys relies on,
+// only in plain function components, so a memo component would keep its first hotkeys
+export default ViewNavigationMenu;
 function ViewNavigationMenu({ isNavigationLocked, suppressSettings, suppressSpaceHotkey }: ViewNavigationMenuProps) {
+  'use memo';
+
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { open: showEditFormDrawer } = useViewParamsEditorStore();
   const [searchParams] = useSearchParams();
