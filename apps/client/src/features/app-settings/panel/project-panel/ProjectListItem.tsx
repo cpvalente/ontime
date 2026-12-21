@@ -21,7 +21,7 @@ import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
 import Dialog from '../../../../common/components/dialog/Dialog';
 import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
-import Tag from '../../../../common/components/tag/Tag';
+import { ProjectModified, ProjectName, dateCell } from '../../../../common/components/project-list/ProjectListCells';
 import { useElectronEvent } from '../../../../common/hooks/useElectronEvent';
 import { cx } from '../../../../common/utils/styleUtils';
 import * as Panel from '../../panel-utils/PanelUtils';
@@ -160,11 +160,11 @@ export default function ProjectListItem({
         ) : (
           <>
             <td className={style.containCell}>
-              {name}
-              {/* the name is what the user manages, the title is what the project calls itself */}
-              {title && title !== name && <div className={style.projectTitle}>{title}</div>}
+              <ProjectName name={name} title={title} />
             </td>
-            <td>{current ? <Tag variant='active'>Loaded</Tag> : new Date(updatedAt).toLocaleString()}</td>
+            <td className={dateCell}>
+              <ProjectModified updatedAt={updatedAt} isLoaded={Boolean(current)} />
+            </td>
             <td>
               <ActionMenu
                 current={current}
