@@ -13,6 +13,17 @@
       max-width: none;
     }
   }
+
+  // two rundowns shrink with the window, or the close button of the right one ends up outside it
+  &.split .list {
+    min-width: 0;
+  }
+
+  // with two rundowns on screen, the one which takes the keyboard is outlined, an outline does not move the layout
+  &[data-keyboard='active'] .list {
+    outline: 1px solid $blue-400;
+    outline-offset: -1px;
+  }
 }
 
 .rundown {

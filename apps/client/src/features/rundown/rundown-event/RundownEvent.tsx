@@ -2,7 +2,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Day, EndAction, EntryId, Playback, TimeStrategy, TimerType } from 'ontime-types';
 import { isPlaybackActive } from 'ontime-utils';
-import { MouseEvent, useEffect, useRef } from 'react';
+import { MouseEvent, useContext, useEffect, useRef } from 'react';
 import {
   IoAdd,
   IoDuplicateOutline,
@@ -22,6 +22,7 @@ import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
+import { EditInModalContext, editInModalOptions } from '../split/EditInModalContext';
 import { selectSwapEventId, useEventIdSwapping } from '../useEventIdSwapping';
 import { getSelectionMode, useEventSelection } from '../useEventSelection';
 import { GroupDurationFit } from './rundownEvent.utils';
@@ -121,6 +122,7 @@ export default function RundownEvent({
   const selectEntry = useEventSelection((state) => state.setSelectedEvents);
 
   const isCopyTarget = useIsEntryCopyTarget(eventId);
+  const isEditInModal = useContext(EditInModalContext);
 
   const handleRef = useRef<null | HTMLDivElement>(null);
 
@@ -175,6 +177,7 @@ export default function RundownEvent({
           },
         ]
       : [
+          ...editInModalOptions(isEditInModal, eventId, { rundownId, scopeId }),
           {
             type: 'item',
             label: flag ? 'Remove flag' : 'Add flag',
