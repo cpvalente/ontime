@@ -12,6 +12,7 @@ import {
   NewCustomField,
   OntimeEntry,
   OntimeGroup,
+  PasteEntries,
   PatchWithId,
   ProjectRundowns,
   RefetchKey,
@@ -416,6 +417,54 @@ export async function cloneEntry(rundownId: string, entryId: EntryId, options: I
   notifyChange(RefetchKey.Rundown, revision, rundown.id);
 
   return rundownResult;
+}
+
+/**
+ * Copies entries from a rundown of the project into another
+ * They keep the given order, a group lands beside the group of a nested anchor
+ * @throws if any of the entries does not exist, and then nothing is pasted
+ */
+export async function pasteEntries(
+  rundownId: string,
+  { fromRundownId, ids, after, before }: PasteEntries,
+): Promise<Rundown> {
+  const { rundown, commit } = createTransaction({ rundownId, mutableRundown: true });
+  assertInsertAnchorExists(rundown, { after, before });
+  const source =
+    fromRundownId === rundown.id
+      ? rundown
+      : (createTransaction({ rundownId: fromRundownId }).rundown as Readonly<Rundown>);
+
+  let anchor: InsertOptions = { after, before };
+  if (after === undefined && before === undefined) {
+    // at the end, an entry on top could push the events after it, and a running show, to the next day
+    const lastId = rundown.order.at(-1);
+    anchor = lastId === undefined ? { before: true } : { after: lastId };
+  }
+
+  for (const id of ids) {
+    const entry = source.entries[id];
+    if (!entry) {
+      throw new EntryNotFoundError(`Could not find entry ${id} to paste`);
+    }
+    const pasted = rundownMutation.clone(rundown, entry, resolvePasteAnchor(rundown, entry, anchor), source);
+    anchor = { after: pasted.id };
+  }
+
+  const { rundown: rundownResult, revision } = await commit();
+  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+
+  return rundownResult;
+}
+
+/** Groups do not nest, a group anchored on a nested entry lands beside that entry's group */
+function resolvePasteAnchor(rundown: Rundown, entry: OntimeEntry, anchor: InsertOptions): InsertOptions {
+  if (!isOntimeGroup(entry)) return anchor;
+
+  const key = typeof anchor.after === 'string' ? 'after' : 'before';
+  const anchorEntry = rundown.entries[anchor[key] as EntryId];
+  if (!anchorEntry || isOntimeGroup(anchorEntry) || !anchorEntry.parent) return anchor;
+  return { [key]: anchorEntry.parent };
 }
 
 /**

@@ -29,6 +29,7 @@ import {
   editEntry,
   groupEntries,
   loadRundown,
+  pasteEntries,
   renameRundown,
   renumberEntries,
   reorderEntry,
@@ -49,6 +50,7 @@ import {
   rundownImportValidator,
   rundownPatchValidator,
   rundownPostValidator,
+  validatePasteEntries,
 } from './rundown.validation.js';
 
 export const router: Router = express.Router();
@@ -229,6 +231,14 @@ router.post('/:rundownId/clone/:id', paramsWithId, clonePostValidator, async (re
     before: req.body?.before,
     after: req.body?.after,
   });
+  res.status(200).send(rundown);
+});
+
+/**
+ * Copies entries from a rundown of the project into this one
+ */
+router.post('/:rundownId/paste', validatePasteEntries, async (req: Request, res: Response<Rundown>) => {
+  const rundown = await pasteEntries(req.params.rundownId, req.body);
   res.status(200).send(rundown);
 });
 

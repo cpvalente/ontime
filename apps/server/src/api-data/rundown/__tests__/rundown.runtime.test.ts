@@ -1,4 +1,4 @@
-import { CustomFields, Playback, RefetchKey, Rundown } from 'ontime-types';
+import { CustomFields, OntimeEvent, OntimeGroup, Playback, RefetchKey, Rundown } from 'ontime-types';
 import { MILLIS_PER_MINUTE } from 'ontime-utils';
 
 import { sendRefetch } from '../../../adapters/WebsocketAdapter.js';
@@ -11,6 +11,7 @@ import {
   makeOntimeGroup,
   makeRundown,
 } from '../__mocks__/rundown.mocks.js';
+import { getCurrentRundown } from '../rundown.dao.js';
 import {
   cloneEntry,
   deleteCustomField,
@@ -18,6 +19,7 @@ import {
   editCustomField,
   editEntry,
   initRundown,
+  pasteEntries,
   replaceRundown,
   ungroupEntries,
 } from '../rundown.service.js';
@@ -173,7 +175,7 @@ describe('rundown changes update the runtime', () => {
         id: 'loaded',
         entries: {
           group: makeOntimeGroup({ id: 'group', entries: ['a', 'b'] }),
-          a: makeOntimeEvent({ ...eventA, parent: 'group' }),
+          a: makeOntimeEvent({ ...eventA, cue: 'a', parent: 'group' }),
           b: makeOntimeEvent({ ...eventB, parent: 'group' }),
         },
         order: ['group'],
@@ -287,5 +289,68 @@ describe('rundown changes update the runtime', () => {
     expect(getState().timer.playback).toBe(Playback.Play);
     expect(getState().eventNow?.title).not.toBe('Other');
     expect(broadcast.sent).toEqual([]);
+  });
+});
+
+describe('pasting from another rundown', () => {
+  beforeEach(() => {
+    stored.rundowns.source = makeRundown({
+      id: 'source',
+      entries: {
+        late: makeOntimeEvent({
+          id: 'late',
+          cue: 'late',
+          timeStart: 80 * MILLIS_PER_MINUTE,
+          timeEnd: 81 * MILLIS_PER_MINUTE,
+          duration: MILLIS_PER_MINUTE,
+        }),
+        copied: makeOntimeGroup({ id: 'copied', title: 'copied', entries: ['inside'] }),
+        inside: makeOntimeEvent({ id: 'inside', cue: 'inside', parent: 'copied' }),
+      },
+      order: ['late', 'copied'],
+    });
+  });
+
+  it('keeps the given order, a group lands beside the group of a nested anchor', async () => {
+    await playRundown(
+      makeRundown({
+        id: 'loaded',
+        entries: {
+          group: makeOntimeGroup({ id: 'group', entries: ['a'] }),
+          a: makeOntimeEvent({ ...eventA, cue: 'a', parent: 'group' }),
+        },
+        order: ['group'],
+      }),
+    );
+
+    const rundown = await pasteEntries('loaded', { fromRundownId: 'source', ids: ['late', 'copied'], after: 'a' });
+
+    const [groupId, pastedGroupId] = rundown.order;
+    expect(rundown.order).toHaveLength(2);
+    const cuesIn = (id: string) =>
+      (rundown.entries[id] as OntimeGroup).entries.map((entryId) => (rundown.entries[entryId] as OntimeEvent).cue);
+    expect(groupId).toBe('group');
+    expect(cuesIn(groupId)).toStrictEqual(['a', 'late']);
+    expect(rundown.entries[pastedGroupId]).toMatchObject({ title: 'copied' });
+    expect(cuesIn(pastedGroupId)).toStrictEqual(['inside']);
+    expect(stored.rundowns.source.order).toStrictEqual(['late', 'copied']);
+  });
+
+  it('without an anchor goes to the end, so the running event stays on its day', async () => {
+    await playRundown(makeRundown({ id: 'loaded', entries: { a: makeOntimeEvent(eventA) }, order: ['a'] }));
+
+    const rundown = await pasteEntries('loaded', { fromRundownId: 'source', ids: ['late'] });
+
+    expect(rundown.order[0]).toBe('a');
+    expect(rundown.entries[rundown.order[1]]).toMatchObject({ cue: 'late' });
+    expect(getState().eventNow?.dayOffset).toBe(0);
+  });
+
+  it('pastes nothing when one of the entries is gone', async () => {
+    await playRundown(makeRundown({ id: 'loaded', entries: { a: makeOntimeEvent(eventA) }, order: ['a'] }));
+
+    await expect(pasteEntries('loaded', { fromRundownId: 'source', ids: ['late', 'gone'] })).rejects.toThrow('gone');
+
+    expect(getCurrentRundown().order).toStrictEqual(['a']);
   });
 });
