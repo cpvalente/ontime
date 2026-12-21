@@ -7,7 +7,6 @@ $skip-opacity: 0.2;
   background-color: $block-bg;
   margin-block: 0.25rem;
   overflow: initial;
-  position: relative;
 
   display: grid;
   grid-template-areas:
@@ -56,15 +55,7 @@ $skip-opacity: 0.2;
     outline-offset: -1px;
   }
 
-  &.hasCursor {
-    outline: 1px solid $block-cursor-color;
-    outline-offset: -1px;
-  }
-
-  &.copyTarget {
-    outline: 2px dashed $blue-500;
-    outline-offset: -2px;
-  }
+  @include block-outlines;
 
   &.past:not(.skip) {
     .timerNote,
@@ -104,8 +95,8 @@ $skip-opacity: 0.2;
 
   background-color: $gray-1050; // to override inline
   color: $section-white; // to override inline
-  font-size: 1rem;
-  border-radius: 3px 0 0 3px;
+  font-size: $text-body-size;
+  border-radius: $block-border-radius 0 0 $block-border-radius;
 
   .drag {
     @include drag-style;
@@ -163,9 +154,8 @@ $skip-opacity: 0.2;
   justify-content: space-between;
 
   .warningMeta {
-    font-size: 1rem;
-    color: $orange-500;
-    letter-spacing: 0.03px;
+    font-size: $text-body-size;
+    color: $warning-orange;
     font-weight: 600;
   }
 
@@ -211,8 +201,8 @@ $skip-opacity: 0.2;
 .eventNote {
   grid-area: notes;
   display: block;
-  font-size: calc(1rem - 3px);
-  line-height: 1em;
+  font-size: $text-caption-size;
+  line-height: 1.3;
   color: $block-text-color;
 
   max-width: 35rem;
@@ -244,7 +234,7 @@ $skip-opacity: 0.2;
   }
 
   .statusIcon.warning {
-    color: $orange-500;
+    color: $warning-orange;
   }
 
   .statusIcon.disabled {

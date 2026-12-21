@@ -1,15 +1,15 @@
 @use '../../../theme/ontimeColours' as *;
 @use '../../../theme/ontimeStyles' as *;
 
-$font-size-current: calc(1rem + 2px);
-$font-size-next: 1rem;
-$font-size-default: calc(1rem - 2px);
+$font-size-current: $text-heading-size;
+$font-size-next: $text-body-size;
+$font-size-default: $text-caption-size;
 
 .item {
   --color-bar-gap: 0.5rem;
   --color-bar-width: 4px;
   // color bar + gap x 2
-  --title-left: calc(4px + 0.5rem + 0.5rem);
+  --title-left: calc(var(--color-bar-width) + var(--color-bar-gap) * 2);
   --indicator-width: 2rem;
   --chip-width: 3.25rem;
   --chip-padding: 0.5rem;
@@ -129,7 +129,7 @@ $font-size-default: calc(1rem - 2px);
 
 .chipText {
   white-space: nowrap;
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
   color: $label-gray;
 
   &[data-chip-status='live'] {

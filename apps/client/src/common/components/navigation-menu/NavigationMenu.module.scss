@@ -68,12 +68,12 @@
 
 .title {
   font-weight: 600;
-  font-size: 1.25rem;
+  font-size: $text-heading-size;
   line-height: 1.2;
 }
 
 .clientName {
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
   color: $gray-600;
   @include ellipsis-text;
 }
@@ -147,7 +147,7 @@
 
 .cloudLinkTag {
   flex-shrink: 0;
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
   font-weight: 400;
   color: $blue-400;
 }

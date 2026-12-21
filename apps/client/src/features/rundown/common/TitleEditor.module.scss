@@ -1,6 +1,6 @@
 .titleEditor {
   display: block;
-  font-size: calc(1rem + 2px);
+  font-size: $text-heading-size;
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;

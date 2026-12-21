@@ -27,11 +27,11 @@
 }
 
 .header {
-  font-size: 1.5rem;
+  font-size: $text-title-size;
 }
 
 .title {
-  font-size: 1rem;
+  font-size: $text-body-size;
   color: $title-gray;
   display: flex;
   align-items: center;
@@ -40,7 +40,7 @@
 
 .label {
   display: block;
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
   color: $label-gray;
   margin-bottom: $element-inner-spacing;
   max-width: max-content; // prevent label from taking entire row

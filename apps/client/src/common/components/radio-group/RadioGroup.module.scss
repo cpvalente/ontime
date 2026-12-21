@@ -1,7 +1,6 @@
 .radioGroup {
   display: flex;
-  color: $gray-900;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
   color: $ui-white;
 
   &[data-disabled] {

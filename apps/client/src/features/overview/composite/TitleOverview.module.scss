@@ -15,7 +15,7 @@
 
 .project {
   color: $secondary-text-gray;
-  font-size: 0.75rem;
+  font-size: $text-caption-size;
   font-weight: 400;
   letter-spacing: 0.04em;
   line-height: 1.1;
@@ -24,7 +24,7 @@
 
 .rundown {
   color: $ui-white;
-  font-size: 1.5rem;
+  font-size: $text-title-size;
   font-weight: 600;
   line-height: 1.1;
 }
@@ -33,7 +33,7 @@
 .project:only-child,
 .rundown:only-child {
   color: $ui-white;
-  font-size: 1.5rem;
+  font-size: $text-title-size;
 }
 
 .project:only-child {

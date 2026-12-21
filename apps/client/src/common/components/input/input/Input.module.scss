@@ -1,7 +1,7 @@
 .input {
   box-sizing: border-box;
 
-  font-size: 1rem;
+  font-size: $text-body-size;
   font-weight: inherit;
   color: $gray-200;
   border-radius: $component-border-radius-md;
@@ -26,7 +26,7 @@
   }
 
   &:disabled {
-    opacity: 0.4;
+    opacity: $opacity-disabled;
     cursor: not-allowed;
   }
 

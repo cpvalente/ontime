@@ -1,6 +1,5 @@
 @use '@/theme/viewerDefs' as *;
-
-$item-height: 3.5rem;
+@use '../common/projectHeader' as *;
 
 .countdown {
   margin: 0;
@@ -19,50 +18,8 @@ $item-height: 3.5rem;
   font-size: $base-font-size;
 
   /* =================== HEADER + EXTRAS ===================*/
-  .project-header {
-    font-size: $header-font-size;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-  }
-
-  .project-header__brand {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    min-width: 0;
-  }
-
-  .project-header__brand--without-logo {
-    align-self: baseline;
-  }
-
-  .logo {
-    max-width: min(clamp(200px, calc(200 * var(--viewer-font-unit, 1px)), 400px), 20vw);
-  }
-
-  .title {
-    line-height: 1.1em;
-  }
-
-  .clock-container {
-    margin-left: auto;
-    font-weight: 600;
-
-    .label {
-      font-size: $timer-label-size;
-      color: var(--label-color-override, $viewer-label-color);
-      text-transform: uppercase;
-    }
-
-    .time {
-      font-size: $timer-value-size;
-      color: var(--secondary-color-override, $viewer-secondary-color);
-      letter-spacing: 0.05em;
-      line-height: 0.95em;
-    }
-  }
+  @include project-header;
+  @include header-clock;
 
   .fab-container {
     position: fixed;

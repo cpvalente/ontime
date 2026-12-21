@@ -3,7 +3,7 @@
 }
 
 .popup {
-  font-size: 1rem;
+  font-size: $text-body-size;
   box-sizing: border-box;
   padding: 2px;
   min-width: var(--anchor-width);

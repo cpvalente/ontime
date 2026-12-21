@@ -1,7 +1,7 @@
 @use './cuesheetRows' as rows;
 
-$table-font-size: 1rem;
-$table-header-font-size: calc(1rem - 2px);
+$table-font-size: $text-body-size;
+$table-header-font-size: $text-caption-size;
 
 @include rows.cuesheet-row-columns($table-header-font-size);
 

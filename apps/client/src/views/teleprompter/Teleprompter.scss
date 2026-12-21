@@ -144,7 +144,7 @@
 
 .teleprompter__controls {
   position: absolute;
-  bottom: min(2vh, 16px);
+  bottom: $view-block-padding;
   inset-inline: 0;
   margin-inline: auto;
   width: max-content;
@@ -161,7 +161,7 @@
   padding: min(1vh, 8px) clamp(8px, 1vw, 16px);
 
   /* An opaque surface avoids repainting the moving script beneath it. */
-  background: #1f1f1f;
+  background: $gray-1250;
   border-radius: $element-border-radius;
   opacity: 1;
   transition: opacity $viewer-transition-time;
@@ -224,7 +224,7 @@
     min-width: 40px;
   }
   .teleprompter__mode > button {
-    font-size: calc(1rem - 2px);
+    font-size: $text-caption-size;
   }
 }
 
@@ -257,8 +257,8 @@
 /** A controller's chips, side by side in the corner */
 .teleprompter__chips {
   position: absolute;
-  top: min(2vh, 16px);
-  right: clamp(16px, 2vw, 24px);
+  top: $view-block-padding;
+  right: $view-inline-padding;
   /* Cancel the view flip so the chips remain readable to the operator. */
   transform: scale(var(--tp-flip-x), var(--tp-flip-y));
   display: flex;
@@ -270,7 +270,7 @@
 .teleprompter__badge {
   padding: 0.25em 0.75em;
   border: 1px solid $accent-color;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
   background: rgba(black, 60%);
   color: $accent-color;
   font-weight: 600;
@@ -305,7 +305,7 @@
   /* the badge's padding and border, so the chips are the same height */
   padding: 0.25em 0.75em;
   border: 1px solid $gray-700;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
   background: $ui-black;
   color: $ui-white;
   font-weight: 600;
@@ -317,7 +317,7 @@
 .teleprompter__help {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.75);
+  background: $backdrop-color;
 }
 
 .teleprompter__help-card {
@@ -350,5 +350,5 @@
 
 .teleprompter__help-note {
   margin: 0.5rem 0 0;
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
 }
