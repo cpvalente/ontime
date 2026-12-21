@@ -17,11 +17,8 @@ describe('getStartupMessage()', () => {
     expect(getStartupMessage({ reason: 'resumed', project: 'gala' }, false)).toBeNull();
   });
 
-  it('says the demo project is loaded on a first run', () => {
-    expect(getStartupMessage({ reason: 'first-run', project: 'demo project' }, false)).toEqual({
-      type: 'info',
-      text: 'The demo project is loaded. Import a project or create a new one to get started.',
-    });
+  it('has nothing to explain on a first run', () => {
+    expect(getStartupMessage({ reason: 'first-run', project: 'demo project' }, false)).toBeNull();
   });
 
   it('warns which project could not be loaded, and that its file is left as it was', () => {

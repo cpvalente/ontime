@@ -6,15 +6,10 @@ type StartupMessage = { type: 'info' | 'warning'; text: string };
  * Explains which project the server loaded on startup
  * Without a startup reason, eg: the dialog opened from the menu, there is nothing to explain
  * @param isCloud the projects folder is not reachable in Ontime Cloud
- * A resumed session needs no message, the title and the loaded row say it
+ * A resumed session or a first run needs no message, the title and the loaded row say it
  */
 export function getStartupMessage(projectStartup: ProjectStartup | null, isCloud: boolean): StartupMessage | null {
   switch (projectStartup?.reason) {
-    case 'first-run':
-      return {
-        type: 'info',
-        text: 'The demo project is loaded. Import a project or create a new one to get started.',
-      };
     case 'recovered': {
       const { failedProject, project } = projectStartup;
       // the name is unknown when the last project is not in the folder at all
