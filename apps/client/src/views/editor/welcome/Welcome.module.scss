@@ -45,51 +45,54 @@
   }
 }
 
-.tableContainer {
+.projects {
+  // a sunken well, so the list reads as one block inside the dialog
+  --panel-card-padding: 0;
   height: 350px;
-  max-height: 350px;
   overflow-y: auto;
+  background-color: $gray-1300;
+  border: 1px solid $gray-1100;
+  border-radius: 3px;
 }
 
 .table {
-  width: 100%;
-  font-size: $text-caption-size;
+  margin-bottom: 0;
 
-  tbody {
-    background-color: $gray-1300;
-    tr {
-      &:hover:not(.current) {
-        background-color: $gray-1350;
-      }
-      .current {
-        &:hover {
-          background-color: $blue-900;
-        }
-      }
-    }
-  }
-
-  tr {
-    height: 2rem;
+  // nested to outrank the shared table's striped rows
+  .row:not(.current) {
     cursor: pointer;
-  }
 
-  th,
-  td {
-    padding-inline: 0.5rem;
-  }
-
-  th {
-    text-align: left;
-    font-size: $text-caption-size;
-    color: $label-gray;
+    &:hover,
+    &:focus-within {
+      background-color: $white-7;
+    }
   }
 }
 
+// a name with "current" takes the shared table's loaded row treatment
 .current {
-  background-color: $blue-700;
+  cursor: default;
+}
 
-  &:hover {
-    background-color: $blue-900;
+.nameButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: inherit;
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+    outline-offset: 2px;
   }
+}
+
+.projectTitle {
+  display: block;
+  color: $gray-400;
+  font-size: $text-caption-size;
 }

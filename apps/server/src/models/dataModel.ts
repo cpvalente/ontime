@@ -71,6 +71,13 @@ export function makeProjectId(): string {
   return randomUUID();
 }
 
+const projectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A project id is a lowercase UUID, it names the project's folder so nothing else is accepted */
+export function isProjectId(value: unknown): value is string {
+  return typeof value === 'string' && projectIdPattern.test(value);
+}
+
 /**
  * Creates a new rundown with given Id
  */

@@ -91,6 +91,7 @@ export type {
   ProjectFile,
   ErrorResponse,
   ProjectFileListResponse,
+  ProjectRef,
   MessageResponse,
   SessionStats,
   ProjectLogoResponse,

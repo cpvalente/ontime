@@ -2,13 +2,17 @@ import { randomUUID } from 'node:crypto';
 
 import { Low } from 'lowdb';
 import { JSONFile } from 'lowdb/node';
+import { LogOrigin } from 'ontime-types';
+import { getErrorMessage } from 'ontime-utils';
 
+import * as logger from '../../api-data/logs/logs.service.js';
+import { isProjectId } from '../../models/dataModel.js';
 import { publicFiles } from '../../setup/index.js';
 import { shouldCrashDev } from '../../utils/development.js';
-import { isPath } from '../../utils/fileManagement.js';
 
 interface AppState {
-  projectName?: string;
+  /** what the last start resumes, a state without a valid id resumes nothing */
+  projectId?: string;
   rundownId?: string;
   showWelcomeDialog?: boolean;
   serverPort?: number;
@@ -20,39 +24,47 @@ interface AppState {
 
 const adapter = new JSONFile<AppState>(publicFiles.appState);
 const config = new Low<AppState>(adapter, {});
+let reading: Promise<void> | undefined;
 
-export async function isLastLoadedProject(projectName: string): Promise<boolean> {
-  const lastLoaded = await getLastLoaded();
-  return lastLoaded?.projectName === projectName;
+/**
+ * The file is read once, memory is what this server knows from then on
+ * Reading it again would race a write, and put back what the write replaced
+ */
+function ready(): Promise<void> {
+  reading ??= config.read().catch((error) => {
+    // what it holds can all be made again, a server which does not start is worse
+    logger.warning(LogOrigin.Server, 'App state cannot be read', { error: getErrorMessage(error) });
+  });
+  return reading;
 }
 
-export async function getLastLoaded(): Promise<Pick<AppState, 'projectName' | 'rundownId'> | undefined> {
-  await config.read();
-  return { projectName: config.data.projectName, rundownId: config.data.rundownId };
-}
-
-export async function setLastLoaded(projectName: string, rundownId?: string): Promise<void> {
-  // eslint-disable-next-line no-unused-labels -- dev code path
-  DEV: shouldCrashDev(isPath(projectName), 'setLastLoaded should not be called with a path');
-
-  config.data.projectName = projectName;
-  config.data.rundownId = rundownId;
+async function patch(state: Partial<AppState>): Promise<void> {
+  await ready();
+  Object.assign(config.data, state);
   await config.write();
+}
+
+export async function getLastLoaded(): Promise<Pick<AppState, 'projectId' | 'rundownId'>> {
+  await ready();
+  const { projectId, rundownId } = config.data;
+  return { projectId: isProjectId(projectId) ? projectId : undefined, rundownId };
+}
+
+export async function setLastLoaded(projectId: string, rundownId?: string): Promise<void> {
+  await patch({ projectId, rundownId });
 }
 
 export async function setLastLoadedRundown(rundownKey: string): Promise<void> {
-  config.data.rundownId = rundownKey;
-  await config.write();
+  await patch({ rundownId: rundownKey });
 }
 
 export async function getShowWelcomeDialog(): Promise<boolean> {
-  await config.read();
+  await ready();
   return config.data.showWelcomeDialog ?? true; // default to  true
 }
 
 export async function setShowWelcomeDialog(show: boolean): Promise<boolean> {
-  config.data.showWelcomeDialog = show;
-  await config.write();
+  await patch({ showWelcomeDialog: show });
   return show;
 }
 
@@ -62,11 +74,9 @@ export async function setShowWelcomeDialog(show: boolean): Promise<boolean> {
  * A session which crashed or lost power never ends cleanly
  */
 export async function startSession(): Promise<boolean> {
-  await config.read();
+  await ready();
   const previousEndedCleanly = config.data.sessionEndedCleanly ?? true;
-  config.data.sessionEndedCleanly = false;
-  config.data.nodeId ??= randomUUID();
-  await config.write();
+  await patch({ sessionEndedCleanly: false, nodeId: config.data.nodeId ?? randomUUID() });
   return previousEndedCleanly;
 }
 
@@ -74,18 +84,16 @@ export async function startSession(): Promise<boolean> {
  * Records that this session ended cleanly, the next start reads it
  */
 export async function endSession(): Promise<void> {
-  config.data.sessionEndedCleanly = true;
-  await config.write();
+  await patch({ sessionEndedCleanly: true });
 }
 
 export async function getServerPort(): Promise<number | undefined> {
-  await config.read();
+  await ready();
   return config.data.serverPort;
 }
 
 export async function setServerPort(port: number): Promise<void> {
-  config.data.serverPort = port;
-  await config.write();
+  await patch({ serverPort: port });
 }
 
 /**

@@ -4,6 +4,14 @@ import { getPartialProject } from '../../models/dataModel.js';
 import { ErrorEmitter } from '../../utils/parserUtils.js';
 
 /**
+ * A logo is the name of a file in the project's assets folder, never a path
+ * The name is joined into paths to serve and to delete the file, so a separator or a leading dot is refused
+ */
+export function isLogoName(value: unknown): value is string {
+  return typeof value === 'string' && /^[^\\/\0.][^\\/\0]*$/.test(value);
+}
+
+/**
  * Parse event portion of an entry
  */
 export function parseProjectData(data: Partial<DatabaseModel>, emitError?: ErrorEmitter): ProjectData {
@@ -19,7 +27,7 @@ export function parseProjectData(data: Partial<DatabaseModel>, emitError?: Error
     description: data.project.description ?? defaultProject.description,
     url: data.project.url ?? defaultProject.url,
     info: data.project.info ?? defaultProject.info,
-    logo: data.project.logo ?? defaultProject.logo,
+    logo: isLogoName(data.project.logo) ? data.project.logo : defaultProject.logo,
     custom: parseCustomProjectData(data.project.custom, defaultProject.custom, emitError),
   };
 }

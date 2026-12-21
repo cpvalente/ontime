@@ -9,32 +9,32 @@ import * as Panel from '../../panel-utils/PanelUtils';
 import style from './ProjectPanel.module.scss';
 
 export type ProjectFormValues = {
-  filename: string;
+  name: string;
 };
 
 interface ProjectFormProps {
   action: 'duplicate' | 'rename' | 'merge';
-  filename: string;
+  name: string;
   onCancel: () => void;
   onSubmit: (values: ProjectFormValues) => Promise<void>;
 }
 
-export default function ProjectForm({ action, filename, onSubmit, onCancel }: ProjectFormProps) {
+export default function ProjectForm({ action, name, onSubmit, onCancel }: ProjectFormProps) {
   const {
     handleSubmit,
     register,
     formState: { isSubmitting, isDirty, isValid },
     setFocus,
   } = useForm<ProjectFormValues>({
-    defaultValues: { filename },
-    values: { filename },
+    defaultValues: { name },
+    values: { name },
     resetOptions: {
       keepDirtyValues: true,
     },
   });
 
   useEffect(() => {
-    setFocus('filename');
+    setFocus('name');
   }, [setFocus]);
 
   return (
@@ -45,9 +45,10 @@ export default function ProjectForm({ action, filename, onSubmit, onCancel }: Pr
     >
       <Input
         className={style.formInput}
-        id='filename'
+        id='name'
         placeholder='Enter new name'
-        {...register('filename', { required: true })}
+        maxLength={100}
+        {...register('name', { required: true, maxLength: 100 })}
       />
       <Panel.InlineElements relation='inner'>
         <Button onClick={onCancel} variant='ghosted' disabled={isSubmitting}>
