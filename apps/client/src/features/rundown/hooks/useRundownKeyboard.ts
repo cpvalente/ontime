@@ -20,7 +20,7 @@ interface UseRundownKeyboardOptions {
     insertCopyAtId: (atId: EntryId | null, above?: boolean) => void;
   };
   clearSelectedEvents: () => void;
-  setEntryCopyId: (id: EntryId | null, mode?: 'copy' | 'cut') => void;
+  setEntryCopyIds: (ids: EntryId[], mode?: 'copy' | 'cut') => void;
   jumpToCurrent: () => void;
   followMove: (cursor: EntryId | null, move: Promise<void>) => void;
 }
@@ -44,11 +44,12 @@ export function useRundownKeyboard({
   cursor,
   commands,
   clearSelectedEvents,
-  setEntryCopyId,
+  setEntryCopyIds,
   jumpToCurrent,
   followMove,
 }: UseRundownKeyboardOptions) {
   const scrollToEntry = useEventSelection((state) => state.scrollToEntry);
+  const getCopyIds = useEventSelection((state) => state.getCopyIds);
 
   const moveAndFollow = (direction: 'up' | 'down') => {
     followMove(cursor, commands.moveEntry(cursor, direction));
@@ -151,7 +152,7 @@ export function useRundownKeyboard({
         }
         event.preventDefault();
         clearSelectedEvents();
-        setEntryCopyId(null);
+        setEntryCopyIds([]);
       },
       { usePhysicalKeys: true },
     ],
@@ -214,11 +215,12 @@ export function useRundownKeyboard({
     [
       'mod + C',
       (event) => {
-        if (cursor === null || isEditableElement(event.target)) {
+        const copyIds = getCopyIds();
+        if (copyIds.length === 0 || isEditableElement(event.target)) {
           return;
         }
         event.preventDefault();
-        setEntryCopyId(cursor);
+        setEntryCopyIds(copyIds);
       },
       { usePhysicalKeys: true },
     ],
@@ -229,14 +231,14 @@ export function useRundownKeyboard({
           return;
         }
         event.preventDefault();
-        setEntryCopyId(cursor, 'cut');
+        setEntryCopyIds([cursor], 'cut');
       },
       { usePhysicalKeys: true },
     ],
     [
       'mod + V',
       (event) => {
-        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyId === null) {
+        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyIds.length === 0) {
           return;
         }
         event.preventDefault();
@@ -248,7 +250,7 @@ export function useRundownKeyboard({
     [
       'mod + shift + V',
       (event) => {
-        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyId === null) {
+        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyIds.length === 0) {
           return;
         }
         event.preventDefault();
