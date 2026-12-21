@@ -25,3 +25,30 @@ export function millisToDelayString(millis: MaybeNumber, format: 'compact' | 'ex
 
   return `${isNegative ? ahead : delayed}${formatFromMillis(absMillis, 'HH:mm:ss')}`;
 }
+
+/**
+ * When something was last changed, in the words a person scans for: today and yesterday with the time,
+ * the day and month with the time this year, the full date before that
+ * @param value an ISO date, or a date
+ * @param now the moment to count from
+ * @param locale for tests, the browser's otherwise
+ */
+export function formatLastModified(value: string | Date, now = new Date(), locale?: string): string {
+  const date = new Date(value);
+  const time = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const days = calendarDaysBetween(date, now);
+
+  if (days === 0) return `Today ${time}`;
+  if (days === 1) return `Yesterday ${time}`;
+  if (date.getFullYear() === now.getFullYear()) {
+    return `${date.toLocaleDateString(locale, { day: 'numeric', month: 'short' })} ${time}`;
+  }
+  return date.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** whole days on the calendar from one date to a later one, in local time */
+function calendarDaysBetween(from: Date, to: Date): number {
+  const startOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  // a day with a daylight saving change is not 24 hours long
+  return Math.round((startOf(to) - startOf(from)) / 86_400_000);
+}
