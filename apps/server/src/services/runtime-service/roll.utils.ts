@@ -254,7 +254,7 @@ function nextRun(events: PlayableEvent[], runDays: number, dayZero: Instant, at:
 /**
  * Finds the event a manual load next moves to during roll, after the last event it wraps to the first
  * Unlike roll, it wraps deliberately: the operator chose to move on
- * Rolling into events of 0 duration would make the playback be stuck, so they are passed over
+ * It passes over the events roll does, see hasTimeToPlay()
  * In a rundown with one event, that event follows itself
  */
 export function findNextRollEvent(
@@ -269,7 +269,7 @@ export function findNextRollEvent(
 
   for (let step = 0; step < playableEventOrder.length; step++) {
     const event = rundown.entries[playableEventOrder[(firstIndex + step) % playableEventOrder.length]] as PlayableEvent;
-    if (event.duration !== 0) return event;
+    if (hasTimeToPlay(event)) return event;
   }
   return null;
 }
