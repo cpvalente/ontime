@@ -33,9 +33,7 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
   const navigate = useNavigate();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isOpening, setIsOpening] = useState(false);
-  // a first run with the v4 hint has one thing to say: where the projects are
-  const startupMessage =
-    projectStartup?.reason === 'first-run' && hasLegacyProjects ? null : getStartupMessage(projectStartup, Boolean(isOntimeCloud));
+  const startupMessage = getStartupMessage(projectStartup, Boolean(isOntimeCloud));
   const { showWelcomeDialog, setShowWelcomeDialog } = useShowWelcomeDialog();
   const { inputProps, selectFile, isImporting } = useProjectImport({
     onImported: onClose,
