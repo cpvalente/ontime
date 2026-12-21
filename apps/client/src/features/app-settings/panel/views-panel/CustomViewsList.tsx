@@ -6,6 +6,7 @@ import { deleteCustomView } from '../../../../common/api/customViews';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import Dialog from '../../../../common/components/dialog/Dialog';
+import { useOnLoadedProjectChange } from '../../../../common/hooks-query/useProjectList';
 import * as Panel from '../../panel-utils/PanelUtils';
 import CustomViewsListItem from './CustomViewsListItem';
 
@@ -21,6 +22,9 @@ interface CustomViewsListProps {
 export default function CustomViewsList({ views, onOpenUpload, onMutate, onError }: CustomViewsListProps) {
   const [targetSlug, setTargetSlug] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // the next project may have a view of the same name
+  useOnLoadedProjectChange(() => setTargetSlug(null));
 
   const openDelete = (slug: string) => {
     setTargetSlug(slug);
@@ -82,7 +86,11 @@ export default function CustomViewsList({ views, onOpenUpload, onMutate, onError
         title='Delete custom view'
         showBackdrop
         showCloseButton
-        bodyElements='You will permanently delete this file. Are you sure?'
+        bodyElements={
+          <span>
+            Delete <strong>{targetSlug}</strong>? This cannot be undone.
+          </span>
+        }
         footerElements={
           <>
             <Button size='large' onClick={() => setTargetSlug(null)}>
