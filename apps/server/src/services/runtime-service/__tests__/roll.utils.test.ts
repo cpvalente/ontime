@@ -3,7 +3,7 @@ import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent, dayInMs } from 'ontime
 
 import { makeOntimeEvent, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { processRundown } from '../../../api-data/rundown/rundown.dao.js';
-import { type RollInput, type RollStep, findNextRollEvent, nextRollStep } from '../roll.utils.js';
+import { type RollInput, type RollStep, eventStart, findNextRollEvent, nextRollStep } from '../roll.utils.js';
 
 const hour = MILLIS_PER_HOUR;
 const minute = MILLIS_PER_MINUTE;
@@ -65,33 +65,34 @@ type Row = {
     eventId?: string;
     playback?: RollInput['playback'];
     dayZero?: Maybe<Instant>;
-    lateness?: number;
     endedAt?: Instant;
     wasPlaying?: boolean;
   };
   at: Instant;
-  step: RollStep;
+  step: ReturnType<typeof step> | RollStep;
 };
 
 function decide({ events, from, at }: Row) {
-  const { eventId = null, playback = 'stopped', dayZero = null, lateness = 0, endedAt = at, wasPlaying = true } = from;
+  const { eventId = null, playback = 'stopped', dayZero = null, endedAt = at, wasPlaying = true } = from;
   const { rundown, metadata } = prepare(events);
-  return nextRollStep(rollInput(), rundown, metadata, at);
+  const step = nextRollStep(rollInput(), rundown, metadata, at);
+  if (step.type !== 'start' && step.type !== 'wait') return step;
+  // rows place the event on the calendar, which reads more easily than the day zero of its run
+  const { dayZero: placedIn, ...rest } = step;
+  return { ...rest, plannedStart: eventStart(rundown.entries[step.eventId] as PlayableEvent, placedIn) };
 
   function rollInput(): RollInput {
     if (playback === 'stopped') return { eventId, playback };
     const base = { eventId, dayZero: dayZero as Instant };
     if (playback === 'finished') return { ...base, playback, endedAt };
-    if (playback === 'waiting') return { ...base, playback, lateness };
-    return { ...base, playback, wasPlaying, lateness };
+    if (playback === 'waiting') return { ...base, playback };
+    return { ...base, playback, wasPlaying };
   }
 }
 
-/** a step which loads its event, a row overrides what differs */
-function step(type: 'start' | 'wait', eventId: string, plannedStart: Instant, patch: object = {}): RollStep {
-  const placed = { eventId, plannedStart, loads: true, resumed: null, missed: [] };
-  if (type === 'start') return { type, ...placed, ...patch };
-  return { type, lateness: 0, ...placed, ...patch };
+/** a step which loads its event and starts it on plan, placed by its planned start, a row overrides what differs */
+function step(type: 'start' | 'wait', eventId: string, plannedStart: Instant, patch: object = {}) {
+  return { type, eventId, plannedStart, startsAt: plannedStart, loads: true, resumed: null, missed: [], ...patch };
 }
 
 describe('nextRollStep()', () => {
@@ -237,6 +238,16 @@ describe('nextRollStep()', () => {
       step: step('wait', 'B', on(87, 3 * hour + 15 * minute)),
     },
     {
+      case: 'waits for the next event when a count to end one ended in the hour the clock skips, as playback ends it',
+      events: [
+        ['A', hour + 30 * minute, 2 * hour + 30 * minute, { countToEnd: true }],
+        ['B', 3 * hour + 15 * minute, 4 * hour],
+      ],
+      from: {},
+      at: on(87, 3 * hour + 10 * minute),
+      step: step('wait', 'B', on(87, 3 * hour + 15 * minute)),
+    },
+    {
       case: 'starts nothing without an event with a duration',
       events: [['P', 9 * hour, 9 * hour]],
       from: {},
@@ -256,17 +267,24 @@ describe('nextRollStep()', () => {
 
   test.each<Row>([
     {
-      case: 'carries lateness into the wait for the next event of the day',
+      case: 'after a late end, starts the next event then, so it plays its full duration',
+      events: twoEvents,
+      from: finished('A'),
+      at: on(0, 10 * hour + 5 * minute),
+      step: step('start', 'B', on(0, 10 * hour), { startsAt: on(0, 10 * hour + 5 * minute) }),
+    },
+    {
+      case: 'after a late end, waits for the next event on its plan, the gap before it absorbs the lateness',
       events: [
         ['A', 9 * hour, 10 * hour],
         ['B', 10 * hour + 30 * minute, 11 * hour],
       ],
       from: finished('A'),
       at: on(0, 10 * hour + 5 * minute),
-      step: step('wait', 'B', on(0, 10 * hour + 30 * minute), { lateness: 5 * minute }),
+      step: step('wait', 'B', on(0, 10 * hour + 30 * minute)),
     },
     {
-      case: 'with lateness, starts a next event which has not ended on the late clock, rather than missing it',
+      case: 'after a late end past the end of the next event, plays it in full rather than missing it',
       events: [
         ['A', 9 * hour, 10 * hour],
         ['B', 10 * hour, 10 * hour + 5 * minute],
@@ -274,7 +292,21 @@ describe('nextRollStep()', () => {
       ],
       from: finished('A'),
       at: on(0, 10 * hour + 10 * minute),
-      step: step('start', 'B', on(0, 10 * hour)),
+      step: step('start', 'B', on(0, 10 * hour), { startsAt: on(0, 10 * hour + 10 * minute) }),
+    },
+    {
+      case: 'after a late end past the end of a count to end event, misses it and starts the one after from that end',
+      events: [
+        ['A', 9 * hour, 10 * hour],
+        ['B', 10 * hour, 10 * hour + 5 * minute, { countToEnd: true }],
+        ['C', 10 * hour + 5 * minute, 11 * hour],
+      ],
+      from: finished('A'),
+      at: on(0, 10 * hour + 10 * minute),
+      step: step('start', 'C', on(0, 10 * hour + 5 * minute), {
+        startsAt: on(0, 10 * hour + 10 * minute),
+        missed: ['B'],
+      }),
     },
     {
       case: 'running ahead never starts the next event early',
@@ -291,7 +323,7 @@ describe('nextRollStep()', () => {
       step: step('wait', 'day 1 am', on(1, 9 * hour)),
     },
     {
-      case: 'with lateness, judges the next rundown day on the clock, missing its event which ended',
+      case: 'after a late end past midnight, starts the event of the next rundown day it passed then',
       events: [
         ['A', 23 * hour, 5 * minute],
         ['B', 10 * minute, 15 * minute],
@@ -299,17 +331,17 @@ describe('nextRollStep()', () => {
       ],
       from: finished('A'),
       at: on(1, 20 * minute),
-      step: step('start', 'C', on(1, 15 * minute), { missed: ['B'] }),
+      step: step('start', 'B', on(1, 10 * minute), { startsAt: on(1, 20 * minute) }),
     },
     {
-      case: "after an event past midnight, drops lateness for the next rundown day's event",
+      case: "after an event past midnight, waits for the next rundown day's event on plan, the gap absorbs a late end",
       events: nightShows,
       from: finished('show 1'),
       at: on(1, 2 * hour + 10 * minute),
       step: step('wait', 'breakfast', on(1, 9 * hour)),
     },
     {
-      case: 'with lateness, a short event the lateness used up finishes at once, and the next one carries it',
+      case: 'after a late end, a short event plays its full duration from that end',
       events: [
         ['a', 9 * hour, 10 * hour],
         ['b', 10 * hour, 10 * hour + 5 * minute],
@@ -318,7 +350,7 @@ describe('nextRollStep()', () => {
       ],
       from: finished('b'),
       at: on(0, 10 * hour + 10 * minute),
-      step: step('start', 'c', on(0, 10 * hour + 5 * minute)),
+      step: step('start', 'c', on(0, 10 * hour + 5 * minute), { startsAt: on(0, 10 * hour + 10 * minute) }),
     },
     {
       case: 'measures lateness on the calendar, so an event across a DST change ends on its planned time',
@@ -339,14 +371,11 @@ describe('nextRollStep()', () => {
       step: step('start', 'C', on(0, 11 * hour), { missed: ['B'] }),
     },
     {
-      case: 'after an event loop stall over its end, carries the lateness it had when it ran out',
-      events: [
-        ['A', 9 * hour, 10 * hour],
-        ['B', 10 * hour + 30 * minute, 11 * hour],
-      ],
+      case: 'after an event loop stall over its end, starts the next event from when the one before ran out',
+      events: twoEvents,
       from: finished('A', { endedAt: on(0, 10 * hour + 5 * minute) }),
       at: on(0, 10 * hour + 5 * minute + 1500),
-      step: step('wait', 'B', on(0, 10 * hour + 30 * minute), { lateness: 5 * minute }),
+      step: step('start', 'B', on(0, 10 * hour), { startsAt: on(0, 10 * hour + 5 * minute) }),
     },
     {
       case: 'after more than a day of lateness, eg: a pause of days, goes by the clock',
@@ -434,7 +463,7 @@ describe('nextRollStep()', () => {
       events: editedToZero,
       from: finished('C'),
       at: on(0, 11 * hour + 10 * minute),
-      step: step('wait', 'D', on(0, 12 * hour), { lateness: 10 * minute }),
+      step: step('wait', 'D', on(0, 12 * hour)),
     },
   ])('when an event finishes, $case', (row) => {
     expect(decide(row)).toEqual(row.step);
@@ -442,10 +471,10 @@ describe('nextRollStep()', () => {
 
   test.each<Row>([
     {
-      case: 'starts the event it waits for when due, keeping its lateness',
+      case: 'starts the event it waits for when due, on its plan',
       events: twoEvents,
-      from: { eventId: 'B', playback: 'waiting', dayZero: jan1, lateness: 5 * minute },
-      at: on(0, 10 * hour + 5 * minute),
+      from: { eventId: 'B', playback: 'waiting', dayZero: jan1 },
+      at: on(0, 10 * hour),
       step: step('start', 'B', on(0, 10 * hour), { loads: false }),
     },
     {
