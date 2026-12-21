@@ -23,6 +23,8 @@ type ClosedMenu = {
 
 type CuesheetTableMenuStore = (OpenMenu | ClosedMenu) & {
   position: Anchor;
+  /** the scope which opened the menu, each table on screen mounts its own */
+  scopeId: string | null;
   openMenu: (
     position: Anchor,
     entryId: EntryId,
@@ -30,6 +32,7 @@ type CuesheetTableMenuStore = (OpenMenu | ClosedMenu) & {
     entryIndex: number,
     parentId: EntryId | null,
     flag: boolean | null,
+    scopeId: string,
   ) => void;
   closeMenu: () => void;
 };
@@ -42,6 +45,7 @@ export const useCuesheetTableMenu = create<CuesheetTableMenuStore>((set) => ({
   parentId: null,
   position: { x: 0, y: 0 },
   flag: null,
+  scopeId: null,
   openMenu: (
     position: Anchor,
     entryId: EntryId,
@@ -49,6 +53,7 @@ export const useCuesheetTableMenu = create<CuesheetTableMenuStore>((set) => ({
     entryIndex: number,
     parentId: EntryId | null,
     flag: null | boolean,
-  ) => set({ isOpen: true, position, entryId, entryType, entryIndex, parentId, flag }),
+    scopeId: string,
+  ) => set({ isOpen: true, position, entryId, entryType, entryIndex, parentId, flag, scopeId }),
   closeMenu: () => set({ isOpen: false }),
 }));

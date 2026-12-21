@@ -125,6 +125,12 @@ $skip-opacity: 0.2;
   flex-direction: column;
   margin: 0 0.5rem;
   gap: 0.25rem;
+
+  // still hoverable, the tooltip says why
+  button[aria-disabled='true'] {
+    opacity: $opacity-disabled;
+    cursor: not-allowed;
+  }
 }
 
 .eventTimers {

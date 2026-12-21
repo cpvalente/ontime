@@ -4,9 +4,11 @@ import { Toolbar } from '@base-ui/react/toolbar';
 import { memo } from 'react';
 
 import Tooltip from '../../../common/components/tooltip/Tooltip';
+import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { AppMode } from '../../../ontimeConfig';
 import { EditorLayoutMode, useEditorLayout } from '../../../views/editor/useEditorLayout';
 import { RundownViewMode } from '../rundown.options';
+import SplitRundownPicker, { SplitCloseButton } from '../split/SplitRundownPicker';
 import { useEditorFollowMode } from '../useEditorFollowMode';
 import RundownMenu from './RundownMenu';
 
@@ -40,6 +42,9 @@ export const HEADER_CONTROLS_CONFIG: Record<EditorLayoutMode, HeaderControlsConf
 
 export default memo(RundownHeader);
 function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProps) {
+  // only the split side chooses its rundown, the other sides follow the loaded one
+  const { followsLoaded } = useRundownScope();
+  const isChosenSplit = !followsLoaded;
   const { editorMode, setEditorMode } = useEditorFollowMode();
   const { layoutMode } = useEditorLayout();
 
@@ -60,6 +65,7 @@ function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProp
 
   return (
     <Toolbar.Root className={style.header}>
+      {isChosenSplit && <SplitRundownPicker />}
       {showRunEditToggle && (
         <ToggleGroup value={[editorMode]} onValueChange={toggleAppMode} className={style.group}>
           <Tooltip
@@ -92,7 +98,11 @@ function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProp
         </Tooltip>
       </ToggleGroup>
 
-      {showOverflowMenu && <RundownMenu allowNavigation={!isExtracted} />}
+      {isChosenSplit ? (
+        <SplitCloseButton className={style.apart} />
+      ) : (
+        showOverflowMenu && <RundownMenu allowNavigation={!isExtracted} />
+      )}
     </Toolbar.Root>
   );
 }

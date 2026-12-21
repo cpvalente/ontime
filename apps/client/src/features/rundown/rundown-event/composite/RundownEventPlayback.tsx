@@ -20,9 +20,11 @@ interface RundownEventPlaybackProps {
 export default memo(RundownEventPlayback);
 function RundownEventPlayback({ eventId, skip, isPlaying, isPaused, disablePlayback }: RundownEventPlaybackProps) {
   const { updateEntry } = useEntryActionsContext();
-  const { isLoaded: isRundownLoaded } = useRundownScope();
+  const { isLoaded: isRundownLoaded, followsLoaded } = useRundownScope();
   // playback commands act on the loaded rundown, so they cannot start an entry of another rundown
   const playbackTooltip = isRundownLoaded ? undefined : 'Load the rundown to play its events';
+  // the split side is a reference, it does not play even while it shows the loaded rundown
+  const canPlay = isRundownLoaded && followsLoaded;
 
   const toggleSkip = (event: MouseEvent) => {
     event.stopPropagation();
@@ -31,7 +33,7 @@ function RundownEventPlayback({ eventId, skip, isPlaying, isPaused, disablePlayb
 
   const actionHandler = (event: MouseEvent) => {
     event.stopPropagation();
-    if (!isRundownLoaded) {
+    if (!canPlay) {
       return;
     }
     // is playing -> pause
@@ -48,7 +50,7 @@ function RundownEventPlayback({ eventId, skip, isPlaying, isPaused, disablePlayb
 
   const load = (event: MouseEvent) => {
     event.stopPropagation();
-    if (!isRundownLoaded) {
+    if (!canPlay) {
       return;
     }
     setEventPlayback.loadEvent(eventId);
@@ -93,7 +95,7 @@ function RundownEventPlayback({ eventId, skip, isPlaying, isPaused, disablePlayb
         onClick={load}
         tabIndex={-1}
         disabled={disablePlayback}
-        aria-disabled={!isRundownLoaded}
+        aria-disabled={!canPlay}
         aria-label='Load event'
       >
         <IoReload className={style.flip} />
@@ -105,7 +107,7 @@ function RundownEventPlayback({ eventId, skip, isPlaying, isPaused, disablePlayb
         onClick={actionHandler}
         tabIndex={-1}
         disabled={disablePlayback}
-        aria-disabled={!isRundownLoaded}
+        aria-disabled={!canPlay}
         style={{
           backgroundColor: playButtonStyles.backgroundColor,
         }}
