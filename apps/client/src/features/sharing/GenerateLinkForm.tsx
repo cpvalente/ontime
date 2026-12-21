@@ -13,6 +13,7 @@ import QRCode from '../../common/components/qr-code/QrCode';
 import Select from '../../common/components/select/Select';
 import Switch from '../../common/components/switch/Switch';
 import { useUpdateUrlPreset } from '../../common/hooks-query/useUrlPresets';
+import { useCopiedFlag } from '../../common/hooks/useCopiedFlag';
 import { canCopyToClipboard, copyToClipboard, safeCopyPendingToClipboard } from '../../common/utils/copyToClipboard';
 import { isLoopbackAddress } from '../../common/utils/linkUtils';
 import { isUrlSafe } from '../../common/utils/regex';
@@ -63,14 +64,13 @@ function isLoopbackBaseUrl(baseUrl: string) {
 }
 
 function CopyLinkButton({ url }: { url: string }) {
-  const [copied, setCopied] = useState(false);
+  const { copied, flagCopied } = useCopiedFlag();
   const clipboardAvailable = canCopyToClipboard();
 
   const handleCopy = async () => {
     try {
       if (!(await copyToClipboard(url))) return;
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      flagCopied();
     } catch {
       // ignore errors
     }

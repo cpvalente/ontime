@@ -6,8 +6,10 @@ import Button from '../../../../../common/components/buttons/Button';
 import Dialog from '../../../../../common/components/dialog/Dialog';
 import Info from '../../../../../common/components/info/Info';
 import Modal from '../../../../../common/components/modal/Modal';
+import { useOnLoadedProjectChange } from '../../../../../common/hooks-query/useProjectList';
 import useViewSettings from '../../../../../common/hooks-query/useViewSettings';
 import * as Panel from '../../../panel-utils/PanelUtils';
+import OtherProjectWarning from './OtherProjectWarning';
 
 import style from './StyleEditorModal.module.scss';
 
@@ -27,9 +29,25 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
   const [exampleLoading, setExampleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [isOtherProject, setIsOtherProject] = useState(false);
   const exampleRequestId = useRef(0);
 
   const isDirty = savedCss.trim() !== draftCss.trim();
+
+  // the override belongs to the project, edits of the previous one are not saved into the next
+  // unsaved ones stay on screen, so they can be copied
+  useOnLoadedProjectChange(() => {
+    if (!isOpen) return;
+    exampleRequestId.current++;
+    setExampleLoading(false);
+    if (isDirty) {
+      setIsOtherProject(true);
+      return;
+    }
+    setConfirmDiscard(false);
+    onClose();
+  });
+
   const isOverrideEnabled = viewSettings.overrideStyles;
 
   const handleLoadExample = async () => {
@@ -60,7 +78,7 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
   };
 
   const handleSave = async () => {
-    if (viewSettingsStatus !== 'success' || cssLoadStatus !== 'success') {
+    if (isOtherProject || viewSettingsStatus !== 'success' || cssLoadStatus !== 'success') {
       return;
     }
 
@@ -102,6 +120,7 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
       if (isOpen) {
         try {
           setError(null);
+          setIsOtherProject(false);
           setExampleLoading(false);
           setCssLoadStatus('loading');
           const css = await getCSSContents();
@@ -148,7 +167,9 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
         }
         footerElements={
           <div className={style.column}>
-            {isOverrideEnabled ? (
+            {isOtherProject ? (
+              <OtherProjectWarning />
+            ) : isOverrideEnabled ? (
               <Info>
                 Saved changes apply immediately to all open views. Keep a view open to see your changes as you work.
                 <br />
@@ -164,7 +185,7 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
               <Button
                 variant='ghosted'
                 onClick={handleLoadExample}
-                disabled={saveLoading || exampleLoading || cssLoadStatus === 'loading'}
+                disabled={isOtherProject || saveLoading || exampleLoading || cssLoadStatus === 'loading'}
                 loading={exampleLoading}
               >
                 Load example CSS
@@ -177,6 +198,7 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
                   variant='primary'
                   onClick={handleSave}
                   disabled={
+                    isOtherProject ||
                     viewSettingsStatus !== 'success' ||
                     cssLoadStatus !== 'success' ||
                     saveLoading ||
