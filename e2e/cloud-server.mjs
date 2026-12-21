@@ -26,7 +26,7 @@ execFileSync('pnpm', ['--filter', 'ontime-server', 'build'], {
   stdio: 'inherit',
 });
 cpSync(join(serverDir, 'dist'), join(app, 'server'), { recursive: true });
-for (const folder of ['external', 'user', 'html']) {
+for (const folder of ['user', 'html']) {
   cpSync(join(serverDir, 'src', folder), join(app, folder), { recursive: true });
 }
 

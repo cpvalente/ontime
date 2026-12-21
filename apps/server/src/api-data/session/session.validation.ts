@@ -2,12 +2,14 @@ import { z } from 'zod';
 
 import { validateBody } from '../../middleware/validation.js';
 
+export const baseUrlSchema = z
+  .string()
+  .trim()
+  .refine((value) => URL.canParse(value), 'baseUrl must be a full URL, eg: http://192.168.10.1:4001');
+
 export const validateGenerateUrl = validateBody(
   z.object({
-    baseUrl: z
-      .string()
-      .trim()
-      .refine((value) => URL.canParse(value), 'baseUrl must be a full URL, eg: http://192.168.10.1:4001'),
+    baseUrl: baseUrlSchema,
     path: z.string().trim().min(1),
     authenticate: z.boolean(),
     lockConfig: z.boolean(),

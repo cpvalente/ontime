@@ -33,7 +33,11 @@ type InitClientPacket = {
 };
 type RenameClientPacket = { tag: MessageTag.ClientRename; payload: { target: string; name: string } };
 type RedirectClientPacket = { tag: MessageTag.ClientRedirect; payload: { target: string; path: string } };
-type DialogPacket = { tag: MessageTag.Dialog; payload: { dialog: 'welcome' } & ProjectStartup };
+// hasLegacyProjects: v4 left projects behind, told only to a write client on a start while the store holds at most one project
+type DialogPacket = {
+  tag: MessageTag.Dialog;
+  payload: { dialog: 'welcome'; hasLegacyProjects?: true } & ProjectStartup;
+};
 type ListClientPacket = {
   tag: MessageTag.ClientList;
   payload: Record<string, Client>;

@@ -35,8 +35,10 @@ export interface GetUrl {
   url: string;
 }
 
+/** a project in the projects folder, which is its own folder `<id>/` */
 export type ProjectFile = {
-  filename: string;
+  /** the name the user gave the project, unique whatever the case, never a path */
+  name: string;
   updatedAt: string;
   id: string;
   title: string;
@@ -47,7 +49,16 @@ export type ProjectFileList = ProjectFile[];
 
 export type ProjectFileListResponse = {
   files: ProjectFileList;
-  lastLoadedProject: string;
+  /** id of the loaded project, empty before one is loaded */
+  loadedProjectId: string;
+  /** how many entries in the projects folder the last scan did not list: loose .json files, eg: from an older version, and project files which cannot be read */
+  skipped: number;
+};
+
+/** a project in the projects folder: its id and its name */
+export type ProjectRef = {
+  id: string;
+  name: string;
 };
 
 export type MessageResponse = {

@@ -1,7 +1,7 @@
-import type { ProjectFileListResponse, Rundown, TeleprompterScript, TeleprompterSettings } from 'ontime-types';
+import type { Rundown, TeleprompterScript, TeleprompterSettings } from 'ontime-types';
 import { defaultTeleprompterSettings } from 'ontime-utils';
 
-import { type TestServer, startTestServer } from './testServer.js';
+import { type TestServer, loadedProject, startTestServer } from './testServer.js';
 
 async function settings(server: TestServer): Promise<TeleprompterSettings> {
   return (await server.get('/data/teleprompter/settings')).json();
@@ -15,7 +15,7 @@ describe('teleprompter project lifecycle', { timeout: 15_000 }, () => {
   test('settings survive restart and follow the project when switching away and back', async () => {
     const firstRun = await startTestServer();
     onTestFinished(() => firstRun.stop());
-    const { lastLoadedProject }: ProjectFileListResponse = await (await firstRun.get('/data/db/all')).json();
+    const { id: firstProjectId } = await loadedProject(firstRun);
     const saved: TeleprompterSettings = { script: 'title', charsPerLine: 20, heading: 'none' };
     expect((await firstRun.send('POST', '/data/teleprompter/settings', saved)).ok).toBe(true);
     const before = await script(firstRun);
@@ -27,11 +27,11 @@ describe('teleprompter project lifecycle', { timeout: 15_000 }, () => {
     expect(await settings(secondRun)).toEqual(saved);
     expect(await script(secondRun)).toMatchObject({ charsPerLine: saved.charsPerLine, events: before.events });
 
-    expect((await secondRun.send('POST', '/data/db/new', { filename: 'Empty prompt project' })).ok).toBe(true);
+    expect((await secondRun.send('POST', '/data/db/new', { name: 'Empty prompt project' })).ok).toBe(true);
     expect(await settings(secondRun)).toEqual(defaultTeleprompterSettings);
     expect((await script(secondRun)).events).toEqual([]);
 
-    expect((await secondRun.send('POST', '/data/db/load', { filename: lastLoadedProject })).ok).toBe(true);
+    expect((await secondRun.send('POST', '/data/db/load', { id: firstProjectId })).ok).toBe(true);
     expect(await settings(secondRun)).toEqual(saved);
     expect((await script(secondRun)).events).toEqual(before.events);
   });

@@ -187,6 +187,30 @@ describe('WebsocketAdapter', () => {
     expect(client.send.mock.lastCall?.[0]).not.toContain('secret');
   });
 
+  it.each([
+    ['tells a write client that v4 left projects behind', 'write', true],
+    ['leaves the v4 projects out for a read client', 'read', undefined],
+  ] as const)('%s', (_name, scope, expected) => {
+    authenticationMocks.reject = false;
+    authenticationMocks.scope = scope;
+    socket.init({} as Server, { reason: 'first-run', project: 'demo project' }, '', true);
+    const client = new websocketMocks.FakeWebSocket();
+    websocketMocks.getLatestServer()?.clients.add(client);
+    websocketMocks.getConnectionHandler()?.(client, {});
+
+    client.emit('message', JSON.stringify({ tag: MessageTag.ClientSetPath, payload: '/editor' }));
+
+    const dialog = client.send.mock.calls
+      .map(([data]) => JSON.parse(data))
+      .find(({ tag }) => tag === MessageTag.Dialog);
+    expect(dialog.payload).toEqual({
+      dialog: 'welcome',
+      reason: 'first-run',
+      project: 'demo project',
+      ...(expected && { hasLegacyProjects: expected }),
+    });
+  });
+
   it('does not share access tokens in redirects', () => {
     authenticationMocks.reject = false;
     socket.init({} as Server, null);

@@ -20,7 +20,7 @@ const startedAt = new Date();
 export async function getSessionStats(): Promise<SessionStats> {
   const { connectedClients, lastConnection } = socket.getStats();
   const lastRequest = getLastRequest();
-  const { filename } = await getCurrentProject();
+  const { name } = await getCurrentProject();
   const { playback } = runtimeService.getRuntimeState();
 
   return {
@@ -28,7 +28,7 @@ export async function getSessionStats(): Promise<SessionStats> {
     connectedClients,
     lastConnection: lastConnection !== null ? lastConnection.toISOString() : null,
     lastRequest: lastRequest !== null ? lastRequest.toISOString() : null,
-    projectName: filename,
+    projectName: name,
     playback,
     timezone: getTimezoneLabel(startedAt),
     version: ONTIME_VERSION,

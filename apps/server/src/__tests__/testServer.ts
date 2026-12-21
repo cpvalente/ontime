@@ -1,8 +1,9 @@
 import { mkdtemp } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { type DatabaseModel, MessageTag, type Rundown } from 'ontime-types';
+import { type DatabaseModel, MessageTag, type ProjectFileListResponse, type Rundown } from 'ontime-types';
 
+import { getAppDataPath } from '../setup/dataPaths.js';
 import { type FixtureProjectName, fixtureProjects } from './fixtures/projects/index.js';
 
 interface TestServerOptions {
@@ -60,6 +61,11 @@ export async function currentRundown(server: TestServer): Promise<Rundown> {
   return (await server.get('/data/rundowns/current')).json();
 }
 
+/** the folder v5 keeps its files in, inside a data folder (the test file's by default) */
+export function appDataDir(dataDir = process.env.ONTIME_DATA!): string {
+  return getAppDataPath(process.platform, { ONTIME_DATA: dataDir });
+}
+
 /** creates an empty data folder for another server, next to the test file's and removed with it */
 export function createDataDir(): Promise<string> {
   return mkdtemp(join(dirname(process.env.ONTIME_DATA!), 'data-'));
@@ -105,4 +111,12 @@ export async function editorWelcome(server: TestServer): Promise<unknown> {
   });
   socket.send(JSON.stringify({ tag: MessageTag.ClientSetPath, payload: '/editor' }));
   return welcome;
+}
+
+/** the project the server has loaded, by its id and its name */
+export async function loadedProject(server: TestServer): Promise<{ id: string; name: string }> {
+  const { files, loadedProjectId }: ProjectFileListResponse = await (await server.get('/data/db/all')).json();
+  const loaded = files.find((file) => file.id === loadedProjectId);
+  if (!loaded) throw new Error('No project is loaded');
+  return { id: loaded.id, name: loaded.name };
 }

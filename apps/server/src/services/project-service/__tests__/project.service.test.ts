@@ -5,37 +5,66 @@ import { parseDatabaseModel } from '../../../api-data/db/db.parser.js';
 import { makeOntimeDelay, makeOntimeEvent, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { rundownCache } from '../../../api-data/rundown/rundown.dao.js';
 import { initRundown } from '../../../api-data/rundown/rundown.service.js';
-import { getDataProvider, getFileToRead } from '../../../classes/data-provider/DataProvider.js';
+import {
+  getDataProvider,
+  getFileToRead,
+  getLoadedProjectId,
+  initPersistence,
+} from '../../../classes/data-provider/DataProvider.js';
+import { InvalidInputError } from '../../../middleware/errors.js';
 import { makeNewProject } from '../../../models/dataModel.js';
-import { isLastLoadedProject } from '../../app-state-service/appState.service.js';
+import { statIfExists } from '../../../utils/fileManagement.js';
 import { auxTimerService } from '../../aux-timer-service/auxTimer.service.js';
 import { applyTeleprompterSettings } from '../../teleprompter-service/teleprompter.service.js';
+import { ProjectInUse, ProjectNotFound } from '../project.errors.js';
 import {
   deleteProjectFile,
   duplicateProjectFile,
+  getProjectFileToRead,
   loadProjectFile,
   patchCurrentProject,
+  readProjectFile,
   renameProjectFile,
 } from '../project.service.js';
-import { doesProjectExist, parseJsonFile } from '../project.utils.js';
-
-// stop the database loading from initiating
-vi.mock('../../../setup/loadDb.js', () => {
-  return {
-    switchDb: vi.fn(),
-  };
-});
+import { projectStore } from '../project.store.js';
+import { parseJsonFile } from '../project.utils.js';
 
 vi.mock('../../app-state-service/appState.service.js', () => ({
-  isLastLoadedProject: vi.fn(),
+  getLastLoaded: vi.fn(),
   setLastLoaded: vi.fn(),
 }));
 
-vi.mock('../project.utils.js', () => ({
-  doesProjectExist: vi.fn(),
-  getPathToProject: vi.fn(),
+vi.mock('../../../utils/fileManagement.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../utils/fileManagement.js')>()),
+  statIfExists: vi.fn(),
+}));
+
+vi.mock('../project.utils.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../project.utils.js')>()),
   parseJsonFile: vi.fn(),
 }));
+
+vi.mock('../project.store.js', () => ({
+  projectStore: {
+    paths: vi.fn((id: string) => ({ file: `/projects/${id}/project.json` })),
+    get: vi.fn(),
+    add: vi.fn(),
+    rename: vi.fn(),
+    remove: vi.fn(),
+    forget: vi.fn(),
+    backUp: vi.fn(),
+    scan: vi.fn(),
+    list: vi.fn(() => []),
+  },
+}));
+
+const showEntry = {
+  id: 'a0a0a0a0-0000-4000-8000-000000000001',
+  name: 'show',
+  title: '',
+  revision: 0,
+  updatedAt: '',
+};
 
 vi.mock('../../../api-data/db/db.parser.js', () => ({
   parseDatabaseModel: vi.fn(),
@@ -49,6 +78,7 @@ vi.mock('../../../classes/data-provider/DataProvider.js', () => ({
   initPersistence: vi.fn(),
   getDataProvider: vi.fn(),
   getFileToRead: vi.fn(),
+  getLoadedProjectId: vi.fn(),
 }));
 
 vi.mock('../../runtime-service/runtime.service.js', () => ({
@@ -63,49 +93,87 @@ vi.mock('../../teleprompter-service/teleprompter.service.js', () => ({
   applyTeleprompterSettings: vi.fn(),
 }));
 
+const unknownId = 'a0a0a0a0-0000-4000-8000-0000000000ff';
+
+/** the store knows the show, whose file is on disk */
+function storeHoldsShow() {
+  (projectStore.get as Mock).mockImplementation((id: string) => (id === showEntry.id ? showEntry : undefined));
+  (statIfExists as Mock).mockResolvedValue({});
+}
+
 /**
  * tests only assert errors since the
  * controller depend on these to send the right responses
  */
+describe('a project which is not in the store', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (projectStore.get as Mock).mockReturnValue(undefined);
+  });
+
+  it.each([
+    ['is not duplicated', () => duplicateProjectFile(unknownId, 'doesnt matter')],
+    ['is not renamed', () => renameProjectFile(unknownId, 'doesnt matter')],
+    ['is not loaded', () => loadProjectFile(unknownId)],
+    ['is not read', () => readProjectFile(unknownId)],
+  ])('%s, it is not found', async (_, action) => {
+    await expect(action()).rejects.toThrow(ProjectNotFound);
+  });
+});
+
+describe('a project whose file is gone', () => {
+  it('is not found, and its entry is dropped from the store', async () => {
+    storeHoldsShow();
+    (statIfExists as Mock).mockResolvedValue(null);
+
+    await expect(getProjectFileToRead(showEntry.id)).rejects.toThrow(ProjectNotFound);
+
+    expect(projectStore.forget).toHaveBeenCalledWith(showEntry.id);
+  });
+});
+
+describe('a project removed while it is read', () => {
+  it('is not found, with no server path in the error', async () => {
+    storeHoldsShow();
+    (parseJsonFile as Mock).mockRejectedValueOnce(
+      Object.assign(new Error('ENOENT /srv/x/project.json'), { code: 'ENOENT' }),
+    );
+
+    await expect(readProjectFile(showEntry.id)).rejects.toThrow(ProjectNotFound);
+  });
+});
+
 describe('deleteProjectFile', () => {
-  it('throws an error if the project file does not exist', async () => {
-    (isLastLoadedProject as Mock).mockResolvedValue(false);
-    (doesProjectExist as Mock).mockReturnValue(null);
-    await expect(deleteProjectFile('nonexistentProject')).rejects.toThrow('Project file not found');
-  });
-});
-
-describe('duplicateProjectFile', () => {
-  it('throws an error if origin project does not exist', async () => {
-    (doesProjectExist as Mock).mockReturnValue(null);
-    await expect(duplicateProjectFile('does not exist', 'doesnt matter')).rejects.toThrow('Project file not found');
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (projectStore.get as Mock).mockReturnValue(undefined);
   });
 
-  it('throws an error if new file name is already a project', async () => {
-    // current project exists
-    (doesProjectExist as Mock).mockReturnValueOnce('thisoneexists');
-    // new project exists
-    (doesProjectExist as Mock).mockReturnValueOnce('existingproject');
-    await expect(duplicateProjectFile('thisoneexists', 'existingproject')).rejects.toThrow(
-      'Project file with name existingproject already exists',
-    );
-  });
-});
+  it('is not found for a project which is not in the store', async () => {
+    await expect(deleteProjectFile(unknownId)).rejects.toThrow(ProjectNotFound);
 
-describe('renameProjectFile', () => {
-  it('throws an error if origin project does not exist', async () => {
-    (doesProjectExist as Mock).mockReturnValue(null);
-    await expect(renameProjectFile('does not exist', 'doesnt matter')).rejects.toThrow('Project file not found');
+    expect(projectStore.remove).not.toHaveBeenCalled();
   });
 
-  it('throws an error if new file name is already a project', async () => {
-    // current project exists
-    (doesProjectExist as Mock).mockReturnValueOnce('this one exists');
-    // new project exists
-    (doesProjectExist as Mock).mockReturnValueOnce('existingproject');
-    await expect(renameProjectFile('this one exists', 'existingproject')).rejects.toThrow(
-      'Project file with name existingproject already exists',
-    );
+  it('refuses an id which is not a project id, so a file name is never taken for a deleted project', async () => {
+    await expect(deleteProjectFile('show')).rejects.toThrow(InvalidInputError);
+  });
+
+  it('removes a project which is not loaded', async () => {
+    storeHoldsShow();
+
+    await deleteProjectFile(showEntry.id);
+
+    expect(projectStore.remove).toHaveBeenCalledWith(showEntry.id);
+  });
+
+  it('cannot be deleted while it is the loaded project', async () => {
+    storeHoldsShow();
+    vi.mocked(getLoadedProjectId).mockReturnValueOnce(showEntry.id);
+
+    await expect(deleteProjectFile(showEntry.id)).rejects.toThrow(ProjectInUse);
+
+    expect(projectStore.remove).not.toHaveBeenCalled();
   });
 });
 
@@ -114,7 +182,7 @@ describe('loadProjectFile', () => {
     // the aux timers are long lived singletons, so loading a project must push the new names onto them
     // otherwise the editor and views keep showing the previous project's names
     const rundown = { id: 'default', title: '', order: [], flatOrder: [], entries: {}, revision: 0 };
-    (doesProjectExist as Mock).mockReturnValue('/projects/show.json');
+    storeHoldsShow();
     (parseJsonFile as Mock).mockResolvedValue({});
     (parseDatabaseModel as Mock).mockReturnValue({
       data: {
@@ -126,15 +194,110 @@ describe('loadProjectFile', () => {
       errors: [],
     });
 
-    await loadProjectFile('show.json');
+    await loadProjectFile(showEntry.id);
 
     expect(auxTimerService.loadNames).toHaveBeenCalledWith(['Speaker', 'Break', 'Q&A']);
     expect(initRundown).toHaveBeenCalled();
   });
 
+  it('loads the project under the id the store has for it', async () => {
+    // a migration which drops the id would otherwise leave the loaded project with an id the store does not know
+    const rundown = { id: 'default', title: '', order: [], flatOrder: [], entries: {}, revision: 0 };
+    storeHoldsShow();
+    (parseJsonFile as Mock).mockResolvedValue({});
+    (parseDatabaseModel as Mock).mockReturnValue({
+      data: {
+        projectId: 'another-id',
+        rundowns: { default: rundown },
+        customFields: [],
+        settings: { auxTimerNames: ['', '', ''] },
+      },
+      migrated: false,
+      errors: [],
+    });
+
+    await loadProjectFile(showEntry.id);
+
+    expect(initPersistence).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ projectId: showEntry.id }),
+    );
+  });
+
+  it('backs up a project which needs converting before it loads, without renaming it', async () => {
+    const rundown = { id: 'default', title: '', order: [], flatOrder: [], entries: {}, revision: 0 };
+    storeHoldsShow();
+    (parseJsonFile as Mock).mockResolvedValue({});
+    (parseDatabaseModel as Mock).mockReturnValue({
+      data: { rundowns: { default: rundown }, customFields: [], settings: { auxTimerNames: ['', '', ''] } },
+      migrated: true,
+      errors: [],
+    });
+    (projectStore.backUp as Mock).mockResolvedValue(undefined);
+    vi.clearAllMocks();
+
+    await expect(loadProjectFile(showEntry.id)).resolves.toEqual({ id: showEntry.id, name: 'show' });
+
+    expect(projectStore.rename).not.toHaveBeenCalled();
+    expect(projectStore.backUp).toHaveBeenCalledExactlyOnceWith(showEntry.id);
+    expect(initPersistence).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ projectId: showEntry.id }),
+    );
+
+    // without the copy the original would be lost, so the project stays as it is
+    vi.mocked(initPersistence).mockClear();
+    (projectStore.backUp as Mock).mockRejectedValueOnce(new Error('disk full'));
+    await expect(loadProjectFile(showEntry.id)).rejects.toThrow('disk full');
+    expect(initPersistence).not.toHaveBeenCalled();
+  });
+
+  describe('a project which loads with errors', () => {
+    const rundown = { id: 'default', title: '', order: [], flatOrder: [], entries: {}, revision: 0 };
+
+    function holdsWithErrors(entry: typeof showEntry) {
+      (projectStore.get as Mock).mockImplementation((id: string) => (id === entry.id ? entry : undefined));
+      (statIfExists as Mock).mockResolvedValue({});
+      (parseJsonFile as Mock).mockResolvedValue({});
+      (parseDatabaseModel as Mock).mockReturnValue({
+        data: { rundowns: { default: rundown }, customFields: [], settings: { auxTimerNames: ['', '', ''] } },
+        migrated: false,
+        errors: ['broken'],
+      });
+      (projectStore.backUp as Mock).mockResolvedValue(undefined);
+      (projectStore.rename as Mock).mockImplementation(async (id: string, name: string) => ({
+        ...entry,
+        id,
+        name,
+      }));
+    }
+
+    it('is backed up, then renamed as recovered', async () => {
+      holdsWithErrors(showEntry);
+      vi.clearAllMocks();
+
+      const loaded = await loadProjectFile(showEntry.id);
+
+      expect(projectStore.backUp).toHaveBeenCalledWith(showEntry.id);
+      expect(projectStore.rename).toHaveBeenCalledWith(showEntry.id, 'show (recovered)', { unique: true });
+      expect(loaded.name).toBe('show (recovered)');
+    });
+
+    it('already named as recovered is backed up and keeps its name', async () => {
+      holdsWithErrors({ ...showEntry, name: 'show (recovered)' });
+      vi.clearAllMocks();
+
+      const loaded = await loadProjectFile(showEntry.id);
+
+      expect(projectStore.backUp).toHaveBeenCalledWith(showEntry.id);
+      expect(projectStore.rename).not.toHaveBeenCalled();
+      expect(loaded.name).toBe('show (recovered)');
+    });
+  });
+
   it('reloads the loaded project from its file with every change saved', async () => {
     const rundown = { id: 'default', title: '', order: [], flatOrder: [], entries: {}, revision: 0 };
-    (doesProjectExist as Mock).mockReturnValue('/projects/show.json');
+    storeHoldsShow();
     (parseJsonFile as Mock).mockResolvedValue({});
     (parseDatabaseModel as Mock).mockReturnValue({
       data: {
@@ -145,10 +308,10 @@ describe('loadProjectFile', () => {
       migrated: false,
       errors: [],
     });
-    await loadProjectFile('show.json');
-    (getFileToRead as Mock).mockResolvedValue('/projects/show.json');
+    vi.mocked(getLoadedProjectId).mockReturnValueOnce(showEntry.id);
+    (getFileToRead as Mock).mockResolvedValue('/projects/show/project.json');
 
-    await loadProjectFile('show.json');
+    await loadProjectFile(showEntry.id);
 
     expect(getFileToRead).toHaveBeenCalled();
   });

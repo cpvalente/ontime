@@ -1,7 +1,9 @@
 import type { Request } from 'express';
 import multer, { type FileFilterCallback } from 'multer';
 
+import { InvalidInputError } from '../../middleware/errors.js';
 import { storage } from '../../middleware/upload.js';
+import { isImageFileName } from '../project-data/projectData.middleware.js';
 
 const filterProjectFile = (_req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
   if (file.mimetype.includes('application/json')) {
@@ -12,10 +14,11 @@ const filterProjectFile = (_req: Request, file: Express.Multer.File, cb: FileFil
 };
 
 const filterImageFile = (_req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
-  if (file.mimetype.includes('image')) {
+  // the mimetype is the client's word, the extension decides what we store and serve
+  if (file.mimetype.includes('image') && isImageFileName(file.originalname)) {
     cb(null, true);
   } else {
-    cb(null, false);
+    cb(new InvalidInputError('Use a PNG, JPG, GIF, WebP or SVG image'));
   }
 };
 

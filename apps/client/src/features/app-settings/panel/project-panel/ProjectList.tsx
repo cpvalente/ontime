@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { IoArrowDown, IoArrowUp } from 'react-icons/io5';
 
+import Info from '../../../../common/components/info/Info';
 import { ProjectSortMode, useOrderedProjectList } from '../../../../common/hooks-query/useProjectList';
 import * as Panel from '../../panel-utils/PanelUtils';
+import { getSkippedMessage } from './project.utils';
 import ProjectListItem, { EditMode } from './ProjectListItem';
 
 import style from './ProjectPanel.module.scss';
@@ -11,19 +13,19 @@ type SortParameter = 'alphabetical' | 'modified';
 
 export default function ProjectList() {
   const [editingMode, setEditingMode] = useState<EditMode | null>(null);
-  const [editingFilename, setEditingFilename] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<ProjectSortMode>('modified-desc');
 
   const { data, refetch, status } = useOrderedProjectList(sortMode);
 
-  const handleToggleEditMode = (editMode: EditMode, filename: string | null) => {
-    setEditingMode((prev) => (prev === editMode && filename === editingFilename ? null : editMode));
-    setEditingFilename(filename);
+  const handleToggleEditMode = (editMode: EditMode, id: string | null) => {
+    setEditingMode((prev) => (prev === editMode && id === editingId ? null : editMode));
+    setEditingId(id);
   };
 
   const handleClear = () => {
     setEditingMode(null);
-    setEditingFilename(null);
+    setEditingId(null);
   };
 
   const handleRefetch = async () => {
@@ -45,46 +47,47 @@ export default function ProjectList() {
     );
   }
 
-  const numProjects = data.reorderedProjectFiles.length;
+  const skippedMessage = getSkippedMessage(data.skipped);
 
   return (
     <>
+      {skippedMessage && (
+        <Panel.Section className={style.notes}>
+          <Info type='warning'>{skippedMessage}</Info>
+        </Panel.Section>
+      )}
       <Panel.Table>
         <thead>
           <tr>
-            <th className={style.containCell} onClick={() => handleSort('alphabetical')}>
-              <span className={style.sortableHeader}>
-                File Name
+            <th className={style.containCell} aria-sort={getAriaSort(sortMode, 'alphabetical')}>
+              <button type='button' className={style.sortableHeader} onClick={() => handleSort('alphabetical')}>
+                Project
                 <SortIcon sortMode={sortMode} type='alphabetical' />
-              </span>
+              </button>
             </th>
-            <th onClick={() => handleSort('modified')}>
-              <span className={style.sortableHeader}>
-                Last Used
+            <th aria-sort={getAriaSort(sortMode, 'modified')}>
+              <button type='button' className={style.sortableHeader} onClick={() => handleSort('modified')}>
+                Last modified
                 <SortIcon sortMode={sortMode} type='modified' />
-              </span>
+              </button>
             </th>
             <th />
           </tr>
         </thead>
         <tbody>
-          {numProjects === 0 && (
-            <Panel.TableEmpty
-              title='No projects yet'
-              description='Projects are the show files Ontime saves your rundown and settings into. Create one to get started.'
-            />
-          )}
           {data.reorderedProjectFiles.map((project) => (
             <ProjectListItem
-              key={project.filename}
-              filename={project.filename}
+              key={project.id}
+              id={project.id}
+              name={project.name}
+              title={project.title}
               updatedAt={project.updatedAt}
               onToggleEditMode={handleToggleEditMode}
               onSubmit={handleClear}
               onRefetch={handleRefetch}
-              editingFilename={editingFilename}
+              editingId={editingId}
               editingMode={editingMode}
-              current={project.filename === data.lastLoadedProject}
+              current={project.id === data.loadedProjectId}
             />
           ))}
         </tbody>
@@ -98,4 +101,10 @@ function SortIcon({ sortMode, type }: { sortMode: ProjectSortMode; type: SortPar
   if (sortMode === `${prefix}asc`) return <IoArrowDown />;
   if (sortMode === `${prefix}desc`) return <IoArrowUp />;
   return null;
+}
+
+function getAriaSort(sortMode: ProjectSortMode, type: SortParameter): 'ascending' | 'descending' | 'none' {
+  if (sortMode === `${type}-asc`) return 'ascending';
+  if (sortMode === `${type}-desc`) return 'descending';
+  return 'none';
 }

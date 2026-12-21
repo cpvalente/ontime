@@ -22,7 +22,23 @@ describe('maybeAxiosError', () => {
       },
     };
 
-    expect(maybeAxiosError(error)).toBe('Unprocessable Entity: Invalid OSC target');
+    expect(maybeAxiosError(error)).toBe('Invalid OSC target');
+  });
+
+  it('shows the message of the server as it is written', () => {
+    const error = {
+      isAxiosError: true,
+      response: { statusText: 'Conflict', data: { message: 'A project named "show" already exists' } },
+    };
+
+    expect(maybeAxiosError(error)).toBe('A project named "show" already exists');
+  });
+
+  it('names the status of an answer without a message', () => {
+    const answer = (data: unknown) => ({ isAxiosError: true, response: { statusText: 'Bad Gateway', data } });
+
+    expect(maybeAxiosError(answer('no upstream'))).toBe('Bad Gateway: no upstream');
+    expect(maybeAxiosError(answer({ code: 5 }))).toBe('Bad Gateway: {"code":5}');
   });
 
   it('explains a request which could not reach the server', () => {

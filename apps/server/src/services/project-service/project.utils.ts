@@ -1,167 +1,102 @@
-import { existsSync } from 'fs';
-import { copyFile, readFile, stat } from 'fs/promises';
-import { basename, extname, join } from 'path';
+import { readFile } from 'fs/promises';
+import { extname, join } from 'path';
 
-import { DatabaseModel, MaybeString, ProjectFile } from 'ontime-types';
+import { DatabaseModel } from 'ontime-types';
 import { generateId } from 'ontime-utils';
 
-import { parseRevision } from '../../api-data/rundown/rundown.parser.js';
-import { publicDir } from '../../setup/index.js';
-import {
-  dockerSafeRename,
-  fileIsReadable,
-  generateUniqueFileName,
-  getFilesFromFolder,
-  removeFileExtension,
-} from '../../utils/fileManagement.js';
+import { dockerSafeRename, ensureDirectory, getFilesFromFolder, isNodeError } from '../../utils/fileManagement.js';
 
 /**
- * Handles the upload of a new project file
- * @throws if the file already exits
- * @param filePath
- * @param name
- */
-export async function handleProjectUploaded(filePath: string, name: string) {
-  const newFilePath = join(publicDir.projectsDir, name);
-  await dockerSafeRename(filePath, newFilePath);
-}
-
-/**
- * Handles the upload of a logo image
- * Each upload gets a unique filename so logos cannot conflict across projects.
- * @param filePath
- * @param name
+ * Moves an uploaded image into the assets folder of a project
+ * Each upload gets a unique filename, so a replaced logo never shares a name with the old one.
+ * @param filePath where the upload is
+ * @param name original file name, for its extension
+ * @param assetsDir the assets folder of the project
  * @returns the generated filename
  */
-export async function handleImageUpload(filePath: string, name: string): Promise<string> {
-  const filename = `${generateId()}${extname(name)}`;
-  const newFilePath = join(publicDir.logoDir, filename);
-  await dockerSafeRename(filePath, newFilePath);
+export async function handleImageUpload(filePath: string, name: string, assetsDir: string): Promise<string> {
+  ensureDirectory(assetsDir);
+  const filename = `${generateId()}${extname(name).toLowerCase()}`;
+  await dockerSafeRename(filePath, join(assetsDir, filename));
   return filename;
 }
 
 /**
- * Copies a logo image under a new unique filename, so a duplicated project owns its logo
- * @returns the new filename, or null if the logo file does not exist
+ * Lists the project files in the folder a project to start with is placed in
+ * A folder which does not exist has none
  */
-export async function duplicateLogo(logo: string): Promise<string | null> {
-  if (basename(logo) !== logo) {
-    return null;
-  }
-
-  const logoPath = join(publicDir.logoDir, logo);
-  if (!(await fileIsReadable(logoPath))) {
-    return null;
-  }
-
-  const filename = `${generateId()}${extname(logo)}`;
-  await copyFile(logoPath, join(publicDir.logoDir, filename));
-  return filename;
-}
-
-/**
- * Checks whether any project file references the given logo
- * We need this to make sure that old projects dont lose their logos
- * Once all projects manage their own logos this will not be needed
- */
-export async function isLogoUsedInOtherProject(logo: string): Promise<boolean> {
-  const projectFiles = filterProjectFiles(await getFilesFromFolder(publicDir.projectsDir));
-  for (const file of projectFiles) {
-    try {
-      const projectFile = await parseJsonFile(join(publicDir.projectsDir, file));
-      if (projectFile.project?.logo === logo) {
-        return true;
-      }
-    } catch (_) {
-      /* a file we cannot parse cannot be loaded either */
-    }
-  }
-  return false;
-}
-
-/**
- * Asynchronously retrieves and returns an array of project files from the 'uploads' folder.
- * Each file in the 'uploads' folder is checked, and only those with a '.json' extension are processed.
- * For each qualifying file, its metadata is retrieved, including filename, creation time, and last modification time.
- *
- * @returns {Promise<Array<ProjectFile>>} A promise that resolves to an array of ProjectFile objects,
- *                                        each representing a file in the 'uploads' folder with its metadata.
- *                                        The metadata includes the filename, creation or overwriting time (updatedAt)
- *                                        and the id, title and revision saved in the file
- *
- * @throws {Error} Throws an error if there is an issue in reading the directory or fetching file statistics.
- */
-export async function getProjectFiles(): Promise<ProjectFile[]> {
-  const allFiles = await getFilesFromFolder(publicDir.projectsDir);
-  const filteredFiles = filterProjectFiles(allFiles);
-
-  return Promise.all(
-    filteredFiles.map(async (file): Promise<ProjectFile> => {
-      const filePath = join(publicDir.projectsDir, file);
-      const filename = removeFileExtension(file);
-      const [stats, identity] = await Promise.all([stat(filePath), readProjectIdentity(filePath)]);
-      return { filename, updatedAt: stats.mtime.toISOString(), ...identity };
-    }),
-  );
-}
-
-/** a file which cannot be read is listed with empty values */
-async function readProjectIdentity(filePath: string): Promise<Pick<ProjectFile, 'id' | 'title' | 'revision'>> {
+export async function listSeedFiles(directory: string): Promise<string[]> {
   try {
-    const { projectId, project, revision } = await parseJsonFile(filePath);
-    return {
-      id: typeof projectId === 'string' ? projectId : '',
-      title: typeof project?.title === 'string' ? project.title : '',
-      revision: parseRevision(revision),
-    };
-  } catch (_) {
-    return { id: '', title: '', revision: 0 };
+    return (await getFilesFromFolder(directory)).filter(isLooseProjectFile);
+  } catch (error) {
+    if (isNodeError(error) && error.code === 'ENOENT') return [];
+    throw error;
   }
 }
 
 /**
- * Checks whether a project of a given name exists
- * @param name
+ * Whether a file name is a project file, which is a `.json` file
+ * Dotfiles never are (eg: the temp files of a save)
  */
-export function doesProjectExist(name: string): MaybeString {
-  const projectFilePath = getPathToProject(name);
-  if (existsSync(projectFilePath)) {
-    return projectFilePath;
+export function isLooseProjectFile(file: string): boolean {
+  return !file.startsWith('.') && extname(file).toLowerCase() === '.json';
+}
+
+const maxNameLength = 100;
+const untitledName = 'untitled';
+
+/**
+ * The one place a project name is cleaned: NFC, control characters and runs of whitespace become one space,
+ * trimmed, at most 100 characters, and `untitled` when nothing is left
+ */
+export function normaliseName(value: unknown): string {
+  const text = typeof value === 'string' ? value : '';
+  const cleaned = text
+    .normalize('NFC')
+    .replace(/\p{Cc}/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return truncate(cleaned, maxNameLength).trim() || untitledName;
+}
+
+/** cuts a text without leaving half a character at its end, eg: of an emoji, which cannot be encoded in a URL */
+function truncate(text: string, length: number): string {
+  return text.slice(0, length).replace(/[\uD800-\uDBFF]$/, '');
+}
+
+/** Whether a project has the name, whatever the case */
+export function isNameTaken(name: string, existing: string[]): boolean {
+  const lower = normaliseName(name).toLowerCase();
+  return existing.some((other) => normaliseName(other).toLowerCase() === lower);
+}
+
+/**
+ * Gives a name a number when it is taken, whatever the case, and keeps the result within the name limit
+ * @example uniqueName('show', ['Show', 'show (1)']) => 'show (2)'
+ */
+export function uniqueName(name: string, existing: string[]): string {
+  // a longer number is part of the name, eg: a timestamp, and may be too large to count from
+  const numbered = /^(.*) \((\d{1,6})\)$/.exec(name);
+  const base = numbered ? numbered[1] : name;
+  let count = numbered ? Number(numbered[2]) : 0;
+  let candidate = name;
+  while (isNameTaken(candidate, existing)) {
+    count++;
+    const suffix = ` (${count})`;
+    candidate = `${truncate(base, maxNameLength - suffix.length).trimEnd()}${suffix}`;
   }
-  return null;
+  return candidate;
 }
 
 /**
- * Returns the absolute path to a project file
+ * Appends a suffix to a name, a name which already ends in the suffix keeps a single one
+ * The suffix may be followed by a uniqueness number, which is dropped (numbering is applied again by the caller)
+ * @example appendToNameOnce('show (recovered) (1)', '(recovered)') => 'show (recovered)'
  */
-export function getPathToProject(name: string): string {
-  return join(publicDir.projectsDir, name);
-}
-
-/**
- * Where a file is kept in a backup directory, eg: corrupted or migrated files
- * A file of the same name kept earlier stays, the new one gets a numbered name
- */
-export function getBackupPath(directory: string, name: string): string {
-  return join(directory, generateUniqueFileName(directory, name));
-}
-
-/**
- * Moves a file permanently to the corrupted directory
- */
-export async function moveCorruptFile(filePath: string, name: string): Promise<void> {
-  return dockerSafeRename(filePath, getBackupPath(publicDir.corruptDir, name));
-}
-
-/**
- * Given an array of file names, filters out any files that do not have a '.json' extension.
- * We assume these are project files
- */
-export function filterProjectFiles(files: Array<string>): Array<string> {
-  return files.filter((file) => {
-    const ext = extname(file).toLowerCase();
-    return ext === '.json';
-  });
+export function appendToNameOnce(name: string, suffix: string): string {
+  const escaped = suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const base = name.replace(new RegExp(`( ${escaped})+( \\(\\d+\\))?$`), '');
+  return `${base} ${suffix}`;
 }
 
 /**
@@ -169,10 +104,11 @@ export function filterProjectFiles(files: Array<string>): Array<string> {
  * @throws It will throw an error if it cannot read or parse the file
  */
 export async function parseJsonFile(filePath: string): Promise<Partial<DatabaseModel>> {
-  if (!filePath.endsWith('.json')) {
+  if (extname(filePath).toLowerCase() !== '.json') {
     throw new Error('Invalid file type');
   }
 
-  const rawdata = await readFile(filePath, 'utf-8');
-  return JSON.parse(rawdata);
+  const data = JSON.parse(await readFile(filePath, 'utf-8'));
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new Error('Not a project');
+  return data;
 }

@@ -9,6 +9,7 @@ import Button from '../../../../common/components/buttons/Button';
 import Info from '../../../../common/components/info/Info';
 import Modal from '../../../../common/components/modal/Modal';
 import Switch from '../../../../common/components/switch/Switch';
+import { useLoadedProjectName, useOnLoadedProjectChange } from '../../../../common/hooks-query/useProjectList';
 import * as Panel from '../../panel-utils/PanelUtils';
 import { makeProjectPatch } from './project.utils';
 
@@ -18,7 +19,8 @@ const formId = 'project-merge-form';
 
 interface ProjectMergeFromProps {
   onClose: () => void;
-  fileName: string;
+  projectId: string;
+  name: string;
 }
 
 type ProjectMergeFormValues = {
@@ -29,9 +31,13 @@ type ProjectMergeFormValues = {
   automation: boolean;
 };
 
-export default function ProjectMergeForm({ onClose, fileName }: ProjectMergeFromProps) {
+export default function ProjectMergeForm({ onClose, projectId, name }: ProjectMergeFromProps) {
   const [error, setError] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const loadedProjectName = useLoadedProjectName();
+
+  // the sections were picked for the project which was loaded
+  useOnLoadedProjectChange(onClose);
 
   const {
     handleSubmit,
@@ -62,7 +68,7 @@ export default function ProjectMergeForm({ onClose, fileName }: ProjectMergeFrom
       setError(null);
 
       // the server migrates files saved by older versions
-      const { data } = await readProject(fileName);
+      const { data } = await readProject(projectId);
       const patch = await makeProjectPatch(data, values);
 
       // request patch
@@ -87,15 +93,16 @@ export default function ProjectMergeForm({ onClose, fileName }: ProjectMergeFrom
           <Panel.Section className={style.mergeBody}>
             <div className={style.mergeIntro}>
               <Panel.Description>
-                Select the sections from <span className={style.sourceFile}>{`"${fileName}"`}</span> that you want to
-                merge into the current project.
+                Select the sections from <span className={style.sourceFile}>{`"${name}"`}</span> that you want to merge
+                into the loaded project <span className={style.sourceFile}>{`"${loadedProjectName}"`}</span>. The logo,
+                custom views, CSS override and translations are not merged.
               </Panel.Description>
             </div>
 
             <Info type='warning' className={style.mergeWarningInfo}>
               <Info.Title>Back up before merging</Info.Title>
               <Info.Body>
-                Merging can overwrite project data. Duplicate the project first to keep a recovery point.
+                Merging can overwrite project data. Duplicate the loaded project first to keep a recovery point.
               </Info.Body>
             </Info>
 

@@ -29,7 +29,9 @@ const {
   trayIcon,
   appIcon,
   getServerUrl,
+  projectsPath,
 } = require('./externals.js');
+const { createRevealProjectFolder } = require('./revealFolder.js');
 
 if (!isProduction) {
   console.log(`Electron running in ${env} environment`);
@@ -381,4 +383,12 @@ ipcMain.on('send-to-link', (_event, arg) => {
   } catch (_error) {
     /** unhandled error */
   }
+});
+
+/**
+ * Handles requests to show the folder of a project in the file manager
+ */
+const revealProjectFolder = createRevealProjectFolder(projectsPath, (folder) => shell.openPath(folder));
+ipcMain.on('reveal-project-folder', (_event, arg) => {
+  revealProjectFolder(arg);
 });

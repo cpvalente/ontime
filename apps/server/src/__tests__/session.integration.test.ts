@@ -1,5 +1,4 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 
 import { Playback, RuntimeStore } from 'ontime-types';
 
@@ -119,25 +118,5 @@ describe('session', { timeout: 15_000 }, () => {
     onTestFinished(() => secondRun.stop());
     expect(await playback(secondRun)).toBe(Playback.Stop);
     expect(await editorWelcome(secondRun)).toMatchObject({ dialog: 'welcome', reason: 'resumed' });
-  });
-
-  test('a project file saved before project ids keeps the id it gets, so a crash still resumes the show', async () => {
-    const firstRun = await startTestServer();
-    onTestFinished(() => firstRun.stop());
-    await firstRun.stop();
-
-    const projectFile = join(process.env.ONTIME_DATA!, 'projects', 'demo project.json');
-    const { projectId: _projectId, ...withoutId } = JSON.parse(await readFile(projectFile, 'utf-8'));
-    await writeFile(projectFile, JSON.stringify(withoutId));
-
-    const secondRun = await startTestServer();
-    onTestFinished(() => secondRun.stop());
-    await startShow(secondRun);
-    await secondRun.stop(1);
-
-    const thirdRun = await startTestServer();
-    onTestFinished(() => thirdRun.stop());
-
-    expect(await playback(thirdRun)).toBe(Playback.Play);
   });
 });

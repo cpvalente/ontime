@@ -225,6 +225,18 @@ describe('arePathsEquivalent()', () => {
 });
 
 describe('generateUrlPresetOptions', () => {
+  it('keeps the token of a pasted link out of the preset', () => {
+    const preset = generateUrlPresetOptions('test', 'https://cloud.getontime.no/timer?user=guest&token=secret');
+    expect(preset.search).toBe('user=guest');
+    expect(JSON.stringify(preset)).not.toContain('secret');
+  });
+
+  it('refuses the link of a custom view, which carries a token', () => {
+    expect(() => generateUrlPresetOptions('test', 'http://localhost:4001/external/my-view/?token=secret')).toThrow(
+      'Invalid target view',
+    );
+  });
+
   it.each([
     [
       'cloud URL without protocol',

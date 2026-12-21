@@ -1,20 +1,20 @@
-import { join, resolve } from 'node:path';
+import { writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 
 import { type CustomViewSummary } from 'ontime-types';
 
-import { defaultDemoHtml } from '../../bundle/bundledDemoHtml.js';
-import { publicDir } from '../../setup/index.js';
+import { defaultDemoHtml, demoViewSlug } from '../../bundle/bundledDemoHtml.js';
+import { getLoadedProjectPaths } from '../../services/project-service/project.service.js';
 import {
-  createDirectory,
   deleteDirectory,
   ensureDirectory,
   fileIsReadable,
   isNodeError,
   readDirectoryEntries,
-  replaceDirectory,
   statIfExists,
-  writeToFile,
+  writeTextFile,
 } from '../../utils/fileManagement.js';
+import { generateShareUrl, hashedPassword, hashedReadPassword } from '../session/session.service.js';
 import {
   CustomViewExistsError,
   CustomViewFileError,
@@ -60,12 +60,17 @@ export function isValidCustomViewSlug(slug: string): boolean {
   return true;
 }
 
+/** the folder of the views of the loaded project */
+function getViewsFolder(): string {
+  return getLoadedProjectPaths().views;
+}
+
 export function resolveCustomViewDirectory(slug: string): string {
   if (!isValidCustomViewSlug(slug)) {
     throw new CustomViewNameError();
   }
 
-  return resolve(publicDir.externalDir, slug);
+  return resolve(getViewsFolder(), slug);
 }
 
 export function getPathToCustomView(slug: string): string {
@@ -106,9 +111,11 @@ export function validateCustomViewUpload(file: CustomViewUploadFile | undefined)
 }
 
 export async function listCustomViews(): Promise<CustomViewSummary[]> {
-  ensureDirectory(publicDir.externalDir);
+  const folder = getViewsFolder();
+  // a project which never had a view has no folder, and listing does not create it
+  if ((await statIfExists(folder)) === null) return [];
 
-  const entries = await readDirectoryEntries(publicDir.externalDir);
+  const entries = await readDirectoryEntries(folder);
   const views: CustomViewSummary[] = [];
 
   for (const entry of entries) {
@@ -123,32 +130,42 @@ export async function listCustomViews(): Promise<CustomViewSummary[]> {
   return views.sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
+/**
+ * A link which opens a view and lets it connect: a view is sandboxed, so it uses the token of its own link
+ * Views show data, so the link only gives read access when the server has a read password
+ */
+export function getCustomViewLink(slug: string, baseUrl: string): string {
+  return generateShareUrl(baseUrl, `external/${slug}/`, {
+    authenticate: true,
+    lockConfig: false,
+    lockNav: false,
+    hash: hashedReadPassword ?? hashedPassword,
+  }).toString();
+}
+
+/**
+ * A view is replaced atomically, so a failed write keeps the old one
+ * @throws {CustomViewExistsError} the name is taken and the caller did not ask to replace the view
+ */
 export async function uploadCustomView(
   slug: string,
   file: CustomViewUploadFile | undefined,
+  replace: boolean,
 ): Promise<CustomViewSummary> {
   const uploadFile = validateCustomViewUpload(file);
-  ensureDirectory(publicDir.externalDir);
+  const filePath = getPathToCustomView(slug);
 
-  const viewDirectory = resolveCustomViewDirectory(slug);
-  const indexFile = getPathToCustomView(slug);
-
-  try {
-    await createDirectory(viewDirectory);
-  } catch (error) {
-    if (isNodeError(error) && error.code === 'EEXIST') {
-      throw new CustomViewExistsError(slug, { cause: error });
-    }
-    throw error;
-  }
-
-  try {
-    await writeToFile(indexFile, uploadFile.buffer);
+  if (replace) {
+    await writeTextFile(filePath, uploadFile.buffer.toString('utf-8'));
     return { slug };
-  } catch (error) {
-    await deleteDirectory(viewDirectory);
-    throw error;
   }
+
+  ensureDirectory(dirname(filePath));
+  // the file system refuses a name which exists, so two uploads at once cannot both have it
+  await writeFile(filePath, uploadFile.buffer, { flag: 'wx' }).catch((error) => {
+    throw isNodeError(error) && error.code === 'EEXIST' ? new CustomViewExistsError(slug) : error;
+  });
+  return { slug };
 }
 
 export async function getCustomViewDownloadPath(slug: string): Promise<string> {
@@ -161,19 +178,12 @@ export async function getCustomViewDownloadPath(slug: string): Promise<string> {
   return indexFile;
 }
 
-const demoViewSlug = 'demo';
 export async function restoreDemoView(): Promise<CustomViewSummary> {
-  ensureDirectory(publicDir.externalDir);
-
-  const viewDirectory = resolveCustomViewDirectory(demoViewSlug);
-  const indexFile = getPathToCustomView(demoViewSlug);
-
-  await replaceDirectory(viewDirectory);
-  await writeToFile(indexFile, defaultDemoHtml, { encoding: 'utf-8' });
-
+  await writeTextFile(getPathToCustomView(demoViewSlug), defaultDemoHtml);
   return { slug: demoViewSlug };
 }
 
+/** A view which is not there is already deleted */
 export async function deleteCustomView(slug: string): Promise<void> {
   await deleteDirectory(resolveCustomViewDirectory(slug));
 }
