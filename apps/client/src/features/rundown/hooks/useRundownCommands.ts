@@ -29,7 +29,7 @@ export function useRundownCommands({
   handleCollapseGroup,
 }: UseRundownCommandsOptions) {
   const { rundownId } = useRundownScope();
-  const { addEntry, clone, deleteEntry, move, reorderEntry } = entryActions;
+  const { addEntry, clone, deleteEntry, move, pasteEntries, reorderEntry } = entryActions;
 
   // positions found in the flat order count every entry, the selection counts events only
   const selectById = useCallback(
@@ -57,14 +57,28 @@ export function useRundownCommands({
     (atId: EntryId | null, above = false) => {
       // lazily get the value from the store
       const { entryCopyId, entryCopyRundownId, entryCopyMode, setEntryCopyId } = useEntryCopy.getState();
-      // nothing to paste, or it was copied from another rundown: the server clones within a rundown
-      if (entryCopyId === null || entryCopyRundownId !== rundownId || !entries[entryCopyId]) {
+      if (entryCopyId === null || entryCopyRundownId === null) {
+        return;
+      }
+
+      // the server reads an entry from another rundown, a cut pastes there as a copy since a move stays within its rundown
+      if (entryCopyRundownId !== rundownId) {
+        pasteEntries({
+          fromRundownId: entryCopyRundownId,
+          ids: [entryCopyId],
+          after: above ? undefined : (atId ?? undefined),
+          before: above ? (atId ?? undefined) : undefined,
+        });
+        return;
+      }
+
+      const elementToCopy = entries[entryCopyId];
+      if (!elementToCopy) {
         return;
       }
 
       let normalisedAtId = atId;
 
-      const elementToCopy = entries[entryCopyId];
       const refElement = atId ? entries[atId] : undefined;
 
       if (refElement && 'parent' in refElement && refElement.parent && elementToCopy.type === SupportedEntry.Group) {
@@ -98,7 +112,7 @@ export function useRundownCommands({
         before: above ? (normalisedAtId ?? undefined) : undefined,
       });
     },
-    [entries, flatOrder, clone, reorderEntry, rundownId],
+    [entries, flatOrder, clone, pasteEntries, reorderEntry, rundownId],
   );
 
   /**

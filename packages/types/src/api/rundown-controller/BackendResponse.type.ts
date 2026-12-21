@@ -8,6 +8,14 @@ export type InsertOptions = {
   before?: EntryId | true;
 };
 
+/** Entries to copy into a rundown, without an anchor they go to its end */
+export type PasteEntries = {
+  fromRundownId: string;
+  ids: EntryId[];
+  after?: EntryId;
+  before?: EntryId;
+};
+
 export type EventPostPayload = Partial<OntimeEntry> & InsertOptions;
 
 export type TransientEventPayload = Partial<OntimeEntry> & InsertOptions;
