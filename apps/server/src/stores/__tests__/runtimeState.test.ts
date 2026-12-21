@@ -499,7 +499,7 @@ describe('mutation on runtimeState', () => {
           pausedDuration: (2 * MILLIS_PER_MINUTE) as Duration,
           addedTime: (2 * MILLIS_PER_MINUTE) as Duration,
           startEpoch: startedAt,
-          startDayOffset: 0 as Day,
+          dayZero: timeCore.instantOnDay(startedAt, 0 as Day, 0 as TimeOfDay),
           offsetBaseline: null,
           groupStartedAt: null,
           rollStartsAt: null,
@@ -550,7 +550,7 @@ describe('mutation on runtimeState', () => {
           pausedDuration: 0 as Duration,
           addedTime: 0 as Duration,
           startEpoch: groupStartedAt,
-          startDayOffset: 1 as Day,
+          dayZero: timeCore.instantOnDay(groupStartedAt, -1 as Day, 0 as TimeOfDay),
           offsetBaseline: null,
           groupStartedAt,
           rollStartsAt: null,
@@ -564,8 +564,8 @@ describe('mutation on runtimeState', () => {
       const state = getState();
       expect(state.rundown.actualGroupStart).toBe(9 * MILLIS_PER_HOUR + 55 * MILLIS_PER_MINUTE);
       expect(state._groupStartedAt).toBe(groupStartedAt);
-      // the saved start day is kept, not rebuilt from the start event
-      expect(state._startDayOffset).toBe(1);
+      // the saved run is kept, not rebuilt from the start event
+      expect(state._dayZero).toBe(timeCore.instantOnDay(groupStartedAt, -1 as Day, 0 as TimeOfDay));
       expect(state.rundown.currentDay).toBe(1);
       expect(state.timer.current).toBe(50 * MILLIS_PER_MINUTE);
       expect(state.timer.elapsed).toBe(10 * MILLIS_PER_MINUTE);
@@ -830,7 +830,7 @@ describe('mutation on runtimeState', () => {
         pausedDuration: 0 as Duration,
         addedTime: 0 as Duration,
         startEpoch,
-        startDayOffset: 0 as Day,
+        dayZero: timeCore.instantOnDay(startEpoch, 0 as Day, 0 as TimeOfDay),
         offsetBaseline: null,
         groupStartedAt: null,
         rollStartsAt: null,
@@ -877,7 +877,7 @@ describe('mutation on runtimeState', () => {
           pausedDuration: 0 as Duration,
           addedTime: 0 as Duration,
           startEpoch: startedAt,
-          startDayOffset: 0 as Day,
+          dayZero: timeCore.instantOnDay(startedAt, 0 as Day, 0 as TimeOfDay),
           offsetBaseline: null,
           groupStartedAt: null,
           rollStartsAt: null,
@@ -1019,7 +1019,7 @@ describe('mutation on runtimeState', () => {
           pausedDuration: 0 as Duration,
           addedTime: 0 as Duration,
           startEpoch,
-          startDayOffset: 2 as Day,
+          dayZero: timeCore.instantOnDay(startEpoch, -2 as Day, 0 as TimeOfDay),
           offsetBaseline: (5 * MILLIS_PER_MINUTE) as Duration,
           groupStartedAt: null,
           rollStartsAt: null,

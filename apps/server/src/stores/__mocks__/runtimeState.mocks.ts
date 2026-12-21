@@ -54,7 +54,7 @@ const baseState: RuntimeState = {
   _end: null,
   _flag: null,
   _phaseThresholds: defaultPhaseThresholds,
-  _startDayOffset: null,
+  _dayZero: null,
   _startEpoch: null,
   _offsetBaseline: null,
   _groupStartedAt: null,

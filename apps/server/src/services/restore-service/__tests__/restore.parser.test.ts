@@ -1,5 +1,5 @@
 import { Playback, SimpleDirection, SimplePlayback } from 'ontime-types';
-import type { Day, Duration, Instant } from 'ontime-types';
+import type { Duration, Instant } from 'ontime-types';
 
 import { parseRestorePoint } from '../restore.parser.js';
 import type { RestorePoint, RuntimeRestore } from '../restore.types.js';
@@ -13,7 +13,7 @@ const runtime: RuntimeRestore = {
   pausedDuration: 0 as Duration,
   addedTime: 0 as Duration,
   startEpoch: 1 as Instant,
-  startDayOffset: 0 as Day,
+  dayZero: 0 as Instant,
   offsetBaseline: 1000 as Duration,
   groupStartedAt: null,
   rollStartsAt: null,
@@ -51,7 +51,7 @@ describe('parseRestorePoint()', () => {
       selectedEventId: null,
       startedAt: null,
       startEpoch: null,
-      startDayOffset: null,
+      dayZero: null,
       offsetBaseline: null,
       pausedDuration: 3000,
     };
@@ -85,11 +85,11 @@ describe('parseRestorePoint()', () => {
     ['an invalid timer value', { runtime: { ...savedRuntime, startedAt: 'invalid' } }],
     ['a malformed paused duration', { runtime: { ...savedRuntime, pausedDuration: '3000' } }],
     ['a malformed offset baseline', { runtime: { ...savedRuntime, offsetBaseline: '1' } }],
-    ['a malformed start day', { runtime: { ...savedRuntime, startDayOffset: '1' } }],
+    ['a malformed day zero', { runtime: { ...savedRuntime, dayZero: '1' } }],
     ['a malformed group start', { runtime: { ...savedRuntime, groupStartedAt: '1' } }],
     ['a malformed roll start', { runtime: { ...savedRuntime, rollStartsAt: '1' } }],
-    ['a point without the timer base', { runtime: { ...savedRuntime, startDayOffset: undefined } }],
-    ['a partial start anchor', { runtime: { ...savedRuntime, startDayOffset: null } }],
+    ['a point without the timer base', { runtime: { ...savedRuntime, dayZero: undefined } }],
+    ['a started run without its day zero', { runtime: { ...savedRuntime, dayZero: null } }],
     ['two aux timers', { auxTimers: [running, stopped] }],
     ['a running aux timer without a start', { auxTimers: [running, stopped, { ...running, startedAt: null }] }],
     ['a paused aux timer still counting', { auxTimers: [running, stopped, { ...running, playback: 'pause' }] }],

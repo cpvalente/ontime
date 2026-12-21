@@ -33,7 +33,7 @@ Before the pure timer calculations can move to `ontime-utils` for client use:
 
 - they take durations measured between instants by `runtimeState` (`sinceStart`, `pausedTime`), clients would measure them the same way;
 - `getRuntimeOffset` asserts its inputs in `DEV` blocks, which only the server build strips;
-- clients do not receive the timer base instants, `pausedDuration`, `_startDayOffset`, `hasFinished`, `triggerAhead` or the expected-time lookahead.
+- clients do not receive the timer base instants, `pausedDuration`, `_dayZero`, `hasFinished`, `triggerAhead` or the expected-time lookahead.
 
 Candidate brand, to decide during the inventory slice:
 
@@ -68,7 +68,7 @@ Done:
 
 - `runtimeState` keeps `_now` beside `clock`, and the base as instants: `_timer.startedAt`, `_timer.pausedAt`, `_startEpoch`, `_groupStartedAt`. The store's `timer.startedAt`, `rundown.actualStart` and `rundown.actualGroupStart` are their times of day, set only through the paired setters.
 - Timer calculations take durations measured between instants on the local wall clock (`sinceStart`, `pausedTime`, `timeCore.wallTimeSince`) instead of guessing midnight crossings from times of day. A pause longer than a day keeps all its time, and a DST change keeps the planned times.
-- The restore point saves the base: instants, `startDayOffset`, the offset reset baseline and `groupStartedAt`; `firstStart` and `currentDay` follow from `startEpoch`. Resume rebuilds nothing; a point without the base is rejected as invalid.
+- The restore point saves the base: instants, `dayZero`, the offset reset baseline and `groupStartedAt`; `currentDay` follows from `dayZero`. Resume rebuilds nothing; a point without the base is rejected as invalid.
 
 Still derived from times of day:
 

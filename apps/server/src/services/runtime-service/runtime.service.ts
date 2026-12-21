@@ -113,12 +113,9 @@ class RuntimeService {
         // the loaded event we were waiting for is due
         this.handleRollTransition(newState, at, () => runtimeState.roll(getCurrentRundown(), getRundownMetadata(), at));
       } else if (result.hasTimerFinished) {
-        // the event ended for roll when it ran out, so time the clock jumped or a late tick is no lateness, and an end
-        // detected ahead of time is not in the future
-        const endedAt = result.finishedAt < at ? result.finishedAt : at;
         emitLifecycle({ cycle: TimerLifeCycle.onFinish, state: newState });
         this.handleRollTransition(newState, at, () =>
-          runtimeState.rollNext(getCurrentRundown(), getRundownMetadata(), at, endedAt),
+          runtimeState.rollNext(getCurrentRundown(), getRundownMetadata(), at, result.finishedAt),
         );
       } else if (result.hasClockJumped) {
         // roll finds its place again by the clock, the time given to the event is lost

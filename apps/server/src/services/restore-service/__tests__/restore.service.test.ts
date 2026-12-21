@@ -1,5 +1,5 @@
 import { Playback, SimpleDirection, SimplePlayback } from 'ontime-types';
-import type { Day, Duration, Instant } from 'ontime-types';
+import type { Duration, Instant } from 'ontime-types';
 import { MILLIS_PER_HOUR } from 'ontime-utils';
 
 import * as logger from '../../../api-data/logs/logs.service.js';
@@ -51,7 +51,7 @@ const runtime: RuntimeRestore = {
   pausedDuration: 0 as Duration,
   addedTime: 0 as Duration,
   startEpoch: 1234 as Instant,
-  startDayOffset: 0 as Day,
+  dayZero: 0 as Instant,
   offsetBaseline: null,
   groupStartedAt: null,
   rollStartsAt: null,
