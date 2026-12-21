@@ -1,11 +1,14 @@
+$nav-width: min(30vw, 300px);
+
 .container {
-  width: min(30vw, 300px);
-  flex: 0 0 min(30vw, 300px);
-  min-width: min(30vw, 300px);
+  flex: 0 0 $nav-width;
+  width: $nav-width;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  overflow-y: auto;
+  // the search stays in place, only the list scrolls
+  min-height: 0;
+  overflow: hidden;
 }
 
 .tabs,
@@ -18,13 +21,17 @@ ul {
 .tabs {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .primary,
 .secondary {
   padding: 0.25rem 1rem;
   margin-right: 1rem;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
 
   &:focus-visible {
     background-color: $gray-1000;
@@ -39,7 +46,6 @@ ul {
 }
 
 .primary {
-  font-size: 1rem;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -64,7 +70,7 @@ ul {
       content: '';
       width: 0.5em;
       height: 0.5em;
-      border-radius: 99px;
+      border-radius: $component-border-radius-full;
       background-color: $red-400;
     }
   }
@@ -74,7 +80,6 @@ ul {
   margin-left: 1rem;
   color: $secondary-text-gray;
   border-left: 1px solid $white-10;
-  font-size: $inner-section-text-size;
 
   &.active {
     color: $ui-white;

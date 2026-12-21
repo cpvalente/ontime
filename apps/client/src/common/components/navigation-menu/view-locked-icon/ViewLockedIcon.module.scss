@@ -11,7 +11,7 @@
 }
 
 .lockIcon {
-  font-size: 1.5rem;
+  font-size: $text-title-size;
   color: $active-indicator;
   padding: 0.5em;
   padding-top: calc(0.5em + var(--pwa-safe-area-top));

@@ -47,6 +47,6 @@
 
   td {
     background-color: $gray-1200;
-    border-radius: 2px;
+    border-radius: $component-border-radius-sm;
   }
 }

@@ -45,12 +45,12 @@
 
 .title {
   color: $ui-white;
-  font-size: $inner-section-text-size;
+  font-size: $text-body-size;
 }
 
 .summary {
   color: $gray-400;
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
   line-height: 1.4;
 }
 
@@ -58,7 +58,7 @@
   // under the title, past the radio
   padding-inline: calc(1rem + 16px + 0.75rem) 1rem;
   color: $orange-400;
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
 
   &:not(:empty) {
     margin-top: -0.5rem;
@@ -85,7 +85,7 @@
 
 .value {
   color: $gray-300;
-  font-size: $inner-section-text-size;
+  font-size: $text-body-size;
   text-align: end;
 }
 

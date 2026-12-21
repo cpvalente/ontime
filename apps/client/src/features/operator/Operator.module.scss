@@ -39,7 +39,7 @@
   text-align: center;
 
   background: $backdrop-color;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
   padding: 0.5em 2em;
   color: $orange-500;
 
@@ -50,9 +50,4 @@
   &.show {
     opacity: 1;
   }
-}
-
-.schedule {
-  display: flex;
-  gap: 0.25em;
 }

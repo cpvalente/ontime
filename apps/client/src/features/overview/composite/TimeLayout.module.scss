@@ -1,11 +1,11 @@
 .label {
   color: $label-gray;
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
 }
 
 .clock {
   text-align: left;
-  font-size: 1.5rem;
+  font-size: $text-title-size;
   letter-spacing: 0.5px;
   min-width: 5em;
   font-variant-numeric: tabular-nums;

@@ -6,7 +6,7 @@
   width: 100%;
   display: flex;
   align-items: start;
-  font-size: 1rem;
+  font-size: $text-body-size;
   border-radius: 2px 0 0 0;
   background-color: $gray-1300;
   border-left: 4px solid var(--user-bg, $gray-500);

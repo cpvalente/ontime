@@ -33,7 +33,7 @@
   height: 100%;
   display: grid;
   place-content: center;
-  font-size: 1rem;
+  font-size: $text-body-size;
   background-color: var(--user-bg, $gray-1050);
   color: $section-white;
 }
@@ -62,7 +62,7 @@
 }
 
 .meta {
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
   color: $label-gray;
   white-space: nowrap;
   overflow: hidden;

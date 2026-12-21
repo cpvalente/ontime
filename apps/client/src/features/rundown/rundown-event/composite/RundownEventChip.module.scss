@@ -1,7 +1,7 @@
 .chip {
   white-space: nowrap;
 
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
   color: $label-gray;
   justify-self: end;
 

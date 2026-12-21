@@ -27,10 +27,10 @@
   display: flex;
   padding: 0.25rem;
   border: none;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
   background: none;
   color: inherit;
-  font-size: 1.25rem;
+  font-size: $text-heading-size;
   opacity: 0.5;
   cursor: grab;
   touch-action: none;

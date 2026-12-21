@@ -51,7 +51,7 @@
 }
 
 .delayLabel {
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
   color: $ontime-delay-text;
 
   &::after {
@@ -61,7 +61,7 @@
 
 .phaseIssue {
   min-height: 1lh;
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
   color: $warning-orange;
 }
 
@@ -104,7 +104,7 @@
 
 .customImage {
   display: grid;
-  grid-template-columns: 1fr 72px;
+  grid-template-columns: 1fr auto;
   gap: 1rem;
 }
 
