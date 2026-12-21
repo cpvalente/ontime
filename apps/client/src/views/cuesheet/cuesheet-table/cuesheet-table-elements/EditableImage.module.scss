@@ -7,27 +7,65 @@
   }
 }
 
+.emptyCell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+// the column width sizes the image, through the global img reset
 .imageCell {
   position: relative;
+  width: fit-content;
+  max-width: 100%;
   min-height: 2rem;
 
-  &:hover {
-    .overlay {
-      display: grid;
-      place-content: center;
-      justify-items: center;
-      gap: 1rem;
-      background-color: $black-60;
+  &:hover,
+  &:focus-within {
+    .delete {
+      opacity: 1;
+    }
+  }
+
+  // editors see why the image is missing, with the way to clear it
+  &[data-failed='true'] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+    .delete {
+      position: static;
+      opacity: 1;
     }
   }
 }
 
-.overlay {
-  position: absolute;
-  inset: 0;
-  display: none;
+.preview {
+  all: unset;
+  display: block;
+  max-width: 100%;
+  cursor: zoom-in;
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+    outline-offset: 2px;
+  }
 }
 
-.image {
-  min-height: 2rem;
+// hidden with opacity, not display, so it stays reachable by keyboard
+.delete {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  opacity: 0;
+
+  // touch cannot hover, an invisible button would delete on a stray tap
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
+.error {
+  font-size: $text-caption-size;
+  color: $error-red;
 }
