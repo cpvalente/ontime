@@ -102,12 +102,6 @@
   margin-left: 0.25em;
 }
 
-.customImage {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 1rem;
-}
-
 /* approximating the style of a disabled input */
 .textLikeInput {
   color: $gray-200;
