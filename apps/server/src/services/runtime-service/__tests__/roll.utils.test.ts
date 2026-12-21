@@ -1,7 +1,7 @@
 import { Instant, Maybe, OntimeEvent, PlayableEvent } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent, dayInMs } from 'ontime-utils';
 
-import { makeOntimeEvent, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
+import { makeOntimeDelay, makeOntimeEvent, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { processRundown } from '../../../api-data/rundown/rundown.dao.js';
 import { type RollInput, type RollStep, eventStart, findNextRollEvent, nextRollStep } from '../roll.utils.js';
 
@@ -589,6 +589,20 @@ describe('findNextRollEvent()', () => {
   ])('finds $scenario', ({ durations, fromId, expected }) => {
     const { rundown, metadata } = rundownWith(durations);
     expect(findNextRollEvent(rundown, metadata, fromId)?.id).toBe(expected);
+  });
+
+  test('passes over a count to end event whose delay uses up its duration, as roll does', () => {
+    const rundown = makeRundown({
+      entries: {
+        '1': makeOntimeEvent({ id: '1', timeStart: 0, timeEnd: 100, duration: 100 }),
+        delay: makeOntimeDelay({ id: 'delay', duration: 10 }),
+        '2': makeOntimeEvent({ id: '2', timeStart: 100, timeEnd: 110, duration: 10, countToEnd: true }),
+        '3': makeOntimeEvent({ id: '3', timeStart: 200, timeEnd: 300, duration: 100 }),
+      },
+      order: ['1', 'delay', '2', '3'],
+    });
+    const metadata = processRundown(rundown, []);
+    expect(findNextRollEvent({ ...rundown, entries: metadata.entries }, metadata, '1')?.id).toBe('3');
   });
 
   test('finds nothing when no event has a duration', () => {
