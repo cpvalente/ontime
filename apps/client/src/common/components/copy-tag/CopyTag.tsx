@@ -1,6 +1,7 @@
-import { PropsWithChildren, useRef, useState } from 'react';
+import { PropsWithChildren } from 'react';
 import { IoCheckmark, IoCopy } from 'react-icons/io5';
 
+import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import { copyToClipboard } from '../../utils/copyToClipboard';
 import { cx } from '../../utils/styleUtils';
 import Button from '../buttons/Button';
@@ -22,19 +23,12 @@ export default function CopyTag({
   children,
   onClick,
 }: PropsWithChildren<CopyTagProps>) {
-  const [copied, setCopied] = useState(false);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const { copied, flagCopied } = useCopiedFlag();
 
   const handleClick = async () => {
     try {
       if (!(await copyToClipboard(copyValue))) return;
-      setCopied(true);
-
-      // reset copied state
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-      timeoutRef.current = setTimeout(() => setCopied(false), 2000);
+      flagCopied();
     } catch {
       // ignore errors
     }

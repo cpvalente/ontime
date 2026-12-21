@@ -7,6 +7,8 @@ import Button from '../../../../common/components/buttons/Button';
 import Info from '../../../../common/components/info/Info';
 import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
 import useCustomViews from '../../../../common/hooks-query/useCustomViews';
+import { isLoopbackAddress } from '../../../../common/utils/linkUtils';
+import { serverURL } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
 import CustomViewForm from './CustomViewForm';
 import { customViewsDocs } from './customViews.utils';
@@ -37,7 +39,14 @@ export default function CustomViews() {
   return (
     <Panel.Section>
       <Panel.Card>
-        {isUploadOpen && <CustomViewForm onComplete={handleUploadComplete} onClose={() => setIsUploadOpen(false)} />}
+        {isUploadOpen && (
+          <CustomViewForm
+            takenSlugs={data.views.map((view) => view.slug)}
+            onComplete={handleUploadComplete}
+            onRefresh={refetch}
+            onClose={() => setIsUploadOpen(false)}
+          />
+        )}
         <Panel.SubHeader>
           Custom views
           <Panel.InlineElements>
@@ -54,7 +63,9 @@ export default function CustomViews() {
         <Panel.Section>
           <Info>
             <span>
-              Upload one <strong>index.html</strong> per view to <strong>/external/&lt;name&gt;/</strong>.
+              Each project keeps its own views, served at <strong>/external/&lt;name&gt;/</strong>. With a password set,
+              share a view with the copy button: its link carries the access the view needs.
+              {isLoopbackAddress(new URL(serverURL).hostname) && ' Links made here only work on this computer.'}
             </span>
             <ExternalLink href={customViewsDocs}>See the docs</ExternalLink>
           </Info>
