@@ -105,6 +105,13 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     });
     expect(unnamed.isError).toBe(true);
 
+    // a long name is refused as it is over http, not cut
+    const longName = await request(18, 'tools/call', {
+      name: 'ontime_rename_project',
+      arguments: { id: loadedProjectId, name: 'x'.repeat(101) },
+    });
+    expect(longName.isError).toBe(true);
+
     // a file name is not an id, so a delete never reports success for it
     const notAnId = await request(16, 'tools/call', { name: 'ontime_delete_project', arguments: { id: 'show.json' } });
     expect(notAnId.isError).toBe(true);

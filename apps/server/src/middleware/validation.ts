@@ -6,19 +6,42 @@ export const paramsWithId = [param('id').isString().trim().notEmpty(), requestVa
 type RequestWithFile = Request & { file?: unknown };
 
 /**
+ * zod's own messages do not say which field they are about, those written in a schema are sent as they are
+ */
+const nameField: z.core.$ZodErrorMap = (issue) => {
+  const reason = z.config().localeError?.(issue);
+  const message = typeof reason === 'string' ? reason : (reason?.message ?? 'Invalid input');
+  return issue.path?.length ? `${issue.path.join('.')}: ${message}` : message;
+};
+
+function validate(source: 'body' | 'params' | 'query', schema: z.ZodType) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const result = schema.safeParse(req[source], { error: nameField });
+    if (!result.success) {
+      // the client shows this message to the user
+      res.status(422).json({ message: result.error.issues.map((issue) => issue.message).join('; ') });
+      return;
+    }
+    // express only has a getter for the query
+    Object.defineProperty(req, source, { value: result.data, writable: true, configurable: true, enumerable: true });
+    next();
+  };
+}
+
+/**
  * Validates req.body against a zod schema, replacing it with the parsed value
  * Any errors are sent with status 422
  */
 export function validateBody(schema: z.ZodType) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const result = schema.safeParse(req.body);
-    if (!result.success) {
-      res.status(422).json({ message: z.prettifyError(result.error) });
-      return;
-    }
-    req.body = result.data;
-    next();
-  };
+  return validate('body', schema);
+}
+
+/**
+ * Validates req.params against a zod schema, replacing it with the parsed value
+ * Any errors are sent with status 422
+ */
+export function validateParams(schema: z.ZodType) {
+  return validate('params', schema);
 }
 
 /**
@@ -26,16 +49,7 @@ export function validateBody(schema: z.ZodType) {
  * Any errors are sent with status 422
  */
 export function validateQuery(schema: z.ZodType) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const result = schema.safeParse(req.query);
-    if (!result.success) {
-      res.status(422).json({ message: z.prettifyError(result.error) });
-      return;
-    }
-    // express only has a getter for the query
-    Object.defineProperty(req, 'query', { value: result.data, writable: true, configurable: true, enumerable: true });
-    next();
-  };
+  return validate('query', schema);
 }
 
 // #region operations on project rundowns =========================

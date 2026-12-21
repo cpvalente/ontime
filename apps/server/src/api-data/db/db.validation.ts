@@ -1,90 +1,66 @@
-import { body, param } from 'express-validator';
-import { parsePhaseThresholds } from 'ontime-utils';
+import type { DatabaseModel, QuickStartData } from 'ontime-types';
+import { z } from 'zod';
 
-import { requestValidationFunction } from '../../middleware/validation.js';
+import { validateBody, validateParams } from '../../middleware/validation.js';
 import { isProjectId } from '../../models/dataModel.js';
-import { rundownDefaultsSchema } from '../settings/settings.validation.js';
+import { projectDataSchema } from '../project-data/projectData.validation.js';
+import { phaseThresholdsSchema, rundownDefaultsSchema } from '../settings/settings.validation.js';
 
-/**
- * @description Validates request for a new project.
- */
-export const validateNewProject = [
-  body().notEmpty().withMessage('No object found in request'),
-  body('name').optional().isString().trim(),
-  body('title').optional().isString().trim(),
-  body('description').optional().isString().trim(),
-  body('url').optional().isString().trim(),
-  body('info').optional().isString().trim(),
-  body('logo').optional().isString().trim(),
-  body('custom').optional().isArray(),
+const nameMessage = 'Name must be 1 to 100 characters';
+/** The name of a project, the MCP tools check theirs with it too */
+export const projectNameSchema = z.string(nameMessage).trim().min(1, nameMessage).max(100, nameMessage);
+const nameSchema = z.object({ name: projectNameSchema });
 
-  requestValidationFunction,
-];
+const projectIdSchema = z.object({ id: z.custom<string>(isProjectId, 'Not a project id') });
 
-/**
- * @description Validates request for a quick project.
- */
-export const validateQuickProject = [
-  // Project fields
-  body('project.title').isString().trim(),
+const quickProjectSchema = z.object({
+  project: z.object({ title: z.string().trim() }),
+  settings: z
+    .object({ timeFormat: z.enum(['12', '24']), language: z.string().trim() })
+    .partial()
+    .default({}),
+}) satisfies z.ZodType<Pick<QuickStartData, 'project'> & { settings: Partial<QuickStartData['settings']> }>;
 
-  // Settings fields
-  body('settings.timeFormat').optional().isIn(['12', '24']),
-  body('settings.language').optional().isString().trim(),
+/** the parsers check and repair what is in a section, here we only refuse what is not a section */
+const section = z.looseObject({});
 
-  requestValidationFunction,
-];
+const patchProjectSchema = z
+  .object({
+    rundowns: section,
+    project: section,
+    settings: z.looseObject({
+      phaseThresholds: phaseThresholdsSchema.optional(),
+      rundownDefaults: rundownDefaultsSchema.optional(),
+    }),
+    viewSettings: section,
+    urlPresets: z.array(z.unknown()),
+    customFields: z.array(z.unknown()),
+    // replaces the stored section whole, so it has to be complete
+    automation: z.object({
+      enabledAutomations: z.boolean(),
+      enabledOscIn: z.boolean(),
+      oscPortIn: z.number(),
+      triggers: z.array(z.unknown()),
+      automations: section,
+    }),
+    teleprompter: section,
+  } satisfies Partial<Record<keyof DatabaseModel, z.ZodType>>)
+  .partial();
 
-/**
- * @description Validates request for pathing data in the project.
- */
-export const validatePatchProject = [
-  body().notEmpty().withMessage('No object found in request'),
-  body('rundowns').isObject().optional({ nullable: false }),
-  body('project').isObject().optional({ nullable: false }),
-  body('settings').isObject().optional({ nullable: false }),
-  body('settings.phaseThresholds')
-    .optional()
-    .custom((input) => parsePhaseThresholds(input) !== null)
-    .withMessage('phaseThresholds must hold a warning and a danger threshold')
-    .customSanitizer(parsePhaseThresholds),
-  body('settings.rundownDefaults')
-    .optional()
-    .custom((input) => rundownDefaultsSchema.safeParse(input).success)
-    .withMessage('rundownDefaults must hold all the rundown defaults'),
-  body('viewSettings').isObject().optional({ nullable: false }),
-  body('urlPresets').isArray().optional({ nullable: false }),
-  body('customFields').isArray().optional({ nullable: false }),
-  body('teleprompter').isObject().optional({ nullable: false }),
-  body('osc').isObject().optional({ nullable: false }),
-  body('http').isObject().optional({ nullable: false }),
+/** Validates request for a new project */
+export const validateNewProject = validateBody(nameSchema.extend(projectDataSchema.shape));
 
-  requestValidationFunction,
-];
+/** Validates request for a quick project */
+export const validateQuickProject = validateBody(quickProjectSchema);
 
-/**
- * @description Validates request with the name of a project in the body.
- */
-export const validateNameBody = [
-  body('name').isString().trim().isLength({ min: 1, max: 100 }).withMessage('Name must be 1 to 100 characters'),
+/** Validates request for patching data in the project, sections we do not know are dropped */
+export const validatePatchProject = validateBody(patchProjectSchema);
 
-  requestValidationFunction,
-];
+/** Validates request with the name of a project in the body */
+export const validateNameBody = validateBody(nameSchema);
 
-/**
- * @description Validates request with a project id in the params.
- */
-export const validateProjectIdParam = [
-  param('id').custom(isProjectId).withMessage('Not a project id'),
+/** Validates request with a project id in the params */
+export const validateProjectIdParam = validateParams(projectIdSchema);
 
-  requestValidationFunction,
-];
-
-/**
- * @description Validates request with a project id in the body.
- */
-export const validateProjectIdBody = [
-  body('id').custom(isProjectId).withMessage('Not a project id'),
-
-  requestValidationFunction,
-];
+/** Validates request with a project id in the body */
+export const validateProjectIdBody = validateBody(projectIdSchema);
