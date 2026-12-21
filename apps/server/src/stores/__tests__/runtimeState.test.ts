@@ -1086,39 +1086,37 @@ describe('mutation on runtimeState', () => {
       expect(state.offset.expectedRundownEnd).toBe(135_000);
     });
 
-    test('a reset while waiting to roll keeps the offset roll follows', async () => {
+    test('a reset while roll runs late holds until roll starts an event on plan again', async () => {
       clearState(timeCore.now());
       const entries = {
         first: { ...mockEvent, id: 'first', timeStart: 0, timeEnd: 60_000, duration: 60_000 },
-        later: { ...mockEvent, id: 'later', timeStart: 120_000, timeEnd: 180_000, duration: 60_000 },
+        second: { ...mockEvent, id: 'second', timeStart: 60_000, timeEnd: 120_000, duration: 60_000 },
+        later: { ...mockEvent, id: 'later', timeStart: 180_000, timeEnd: 240_000, duration: 60_000 },
       };
-      await initTestRundown(makeRundown({ entries, order: ['first', 'later'] }));
+      await initTestRundown(makeRundown({ entries, order: ['first', 'second', 'later'] }));
       const { rundown, metadata } = rundownCache.get();
       load(rundown.entries.first as PlayableEvent, rundown, metadata, timeCore.now());
       vi.setSystemTime('jan 1 00:00:10');
       start(timeCore.now());
       roll(rundown, metadata, timeCore.now());
-      // the first event ends ten seconds late, roll waits for the second one
+      // the first event ends ten seconds late, so the second one starts then
       vi.setSystemTime('jan 1 00:01:10');
       update(timeCore.now());
       rollNext(rundown, metadata, timeCore.now(), timeCore.now());
-      expect(getState().timer.secondaryTimer).toBe(60_000);
+      expect(getState().offset.absolute).toBe(10_000);
 
-      // the roll countdown follows the absolute offset, which a reset keeps
       expect(resetOffset()).toBe(true);
-      const state = getState();
-      expect(state.offset.absolute).toBe(10_000);
-      expect(state.offset.relative).toBe(0);
+      expect(getState().offset).toMatchObject({ absolute: 10_000, relative: 0 });
 
-      // roll starts the next event on plan, which drops the reset
-      vi.setSystemTime('jan 1 00:02:11');
+      // the gap absorbs the lateness, roll starts the last event on plan, which drops the reset
+      vi.setSystemTime('jan 1 00:02:10');
+      update(timeCore.now());
+      expect(rollNext(rundown, metadata, timeCore.now(), timeCore.now())).toMatchObject({ type: 'wait' });
+      vi.setSystemTime('jan 1 00:03:00');
       update(timeCore.now());
       roll(rundown, metadata, timeCore.now());
       update(timeCore.now());
-      const started = getState();
-      expect(started.eventNow?.id).toBe('later');
-      expect(started.offset.absolute).toBe(0);
-      expect(started.offset.relative).toBe(0);
+      expect(getState()).toMatchObject({ eventNow: { id: 'later' }, offset: { absolute: 0, relative: 0 } });
     });
 
     test('back to plan measures from the published times again', async () => {
