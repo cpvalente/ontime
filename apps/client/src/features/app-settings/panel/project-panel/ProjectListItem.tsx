@@ -4,6 +4,7 @@ import {
   IoDocumentOutline,
   IoDownloadOutline,
   IoEllipsisHorizontal,
+  IoFolderOpenOutline,
   IoPencilOutline,
   IoTrash,
 } from 'react-icons/io5';
@@ -21,6 +22,7 @@ import IconButton from '../../../../common/components/buttons/IconButton';
 import Dialog from '../../../../common/components/dialog/Dialog';
 import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import Tag from '../../../../common/components/tag/Tag';
+import { useElectronEvent } from '../../../../common/hooks/useElectronEvent';
 import { cx } from '../../../../common/utils/styleUtils';
 import * as Panel from '../../panel-utils/PanelUtils';
 import ProjectForm, { ProjectFormValues } from './ProjectForm';
@@ -32,25 +34,30 @@ export type EditMode = 'rename' | 'duplicate' | 'merge' | null;
 
 interface ProjectListItemProps {
   current?: boolean;
-  filename: string;
+  id: string;
+  name: string;
+  title: string;
   updatedAt: string;
-  onToggleEditMode: (editMode: EditMode, filename: string | null) => void;
+  onToggleEditMode: (editMode: EditMode, id: string | null) => void;
   onSubmit: () => void;
   onRefetch: () => Promise<void>;
-  editingFilename: string | null;
+  editingId: string | null;
   editingMode: EditMode | null;
 }
 
 export default function ProjectListItem({
   current,
+  title,
   updatedAt,
-  editingFilename,
+  editingId,
   editingMode,
-  filename,
+  id,
+  name,
   onRefetch,
   onSubmit,
   onToggleEditMode,
 }: ProjectListItemProps) {
+  const { sendToElectron } = useElectronEvent();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [isDeleteOpen, setDeleteOpen] = useState(false);
@@ -60,12 +67,12 @@ export default function ProjectListItem({
       setLoading(true);
       setSubmitError(null);
       try {
-        if (!values.filename) {
-          setSubmitError('Filename cannot be blank');
+        if (!values.name) {
+          setSubmitError('Name cannot be blank');
           return;
         }
         const action = actionType === 'rename' ? renameProject : duplicateProject;
-        await action(filename, values.filename);
+        await action(id, values.name);
         await onRefetch();
         onSubmit();
       } catch (error) {
@@ -76,11 +83,11 @@ export default function ProjectListItem({
     };
   };
 
-  const handleLoad = async (filename: string) => {
+  const handleLoad = async () => {
     setLoading(true);
     setSubmitError(null);
     try {
-      await loadProject(filename);
+      await loadProject(id);
       await onRefetch();
       await invalidateAllCaches();
     } catch (error) {
@@ -90,11 +97,11 @@ export default function ProjectListItem({
     }
   };
 
-  const handleDelete = async (filename: string) => {
+  const handleDelete = async () => {
     setLoading(true);
     setSubmitError(null);
     try {
-      await deleteProject(filename);
+      await deleteProject(id);
       await onRefetch();
     } catch (error) {
       setSubmitError(maybeAxiosError(error));
@@ -104,69 +111,88 @@ export default function ProjectListItem({
   };
 
   const submitDelete = async () => {
-    await handleDelete(filename);
+    await handleDelete();
     setDeleteOpen(false);
   };
 
-  const handleToggleEditMode = (editMode: EditMode, filename: string | null) => {
+  const handleDownload = async () => {
     setSubmitError(null);
-    onToggleEditMode(editMode, filename);
+    try {
+      await downloadProject(id, name);
+    } catch (error) {
+      setSubmitError(maybeAxiosError(error));
+    }
+  };
+
+  const handleToggleEditMode = (editMode: EditMode, projectId: string | null) => {
+    setSubmitError(null);
+    onToggleEditMode(editMode, projectId);
   };
 
   const handleCancel = () => {
     handleToggleEditMode(null, null);
   };
 
-  const isCurrentlyBeingEdited = filename === editingFilename;
-  const showProjectForm = (editingMode === 'rename' || editingMode === 'duplicate') && filename === editingFilename;
+  const isCurrentlyBeingEdited = id === editingId;
+  const showProjectForm = (editingMode === 'rename' || editingMode === 'duplicate') && isCurrentlyBeingEdited;
   const showMergeForm = editingMode === 'merge' && isCurrentlyBeingEdited;
   const classes = cx([current && !isCurrentlyBeingEdited && style.current, isCurrentlyBeingEdited && style.isEditing]);
 
   return (
     <>
       {submitError && (
-        <tr key='filename-error'>
+        <tr key='name-error'>
           <td colSpan={99}>
             <Panel.Error>{submitError}</Panel.Error>
           </td>
         </tr>
       )}
-      <tr key={filename} className={classes}>
+      <tr key={id} className={classes}>
         {showProjectForm ? (
           <td colSpan={99}>
             <ProjectForm
               action={editingMode}
-              filename={filename}
+              name={name}
               onSubmit={editingMode === 'duplicate' ? handleSubmitAction('duplicate') : handleSubmitAction('rename')}
               onCancel={handleCancel}
             />
           </td>
         ) : (
           <>
-            <td className={style.containCell}>{filename}</td>
+            <td className={style.containCell}>
+              {name}
+              {/* the name is what the user manages, the title is what the project calls itself */}
+              {title && title !== name && <div className={style.projectTitle}>{title}</div>}
+            </td>
             <td>{current ? <Tag variant='active'>Loaded</Tag> : new Date(updatedAt).toLocaleString()}</td>
             <td>
               <ActionMenu
                 current={current}
-                filename={filename}
+                id={id}
                 onChangeEditMode={handleToggleEditMode}
                 onDelete={() => setDeleteOpen(true)}
+                onDownload={handleDownload}
+                onShowFolder={() => sendToElectron('reveal-project-folder', id)}
                 onLoad={handleLoad}
                 isDisabled={loading || showMergeForm}
-                onMerge={(filename) => handleToggleEditMode('merge', filename)}
+                onMerge={() => handleToggleEditMode('merge', id)}
               />
             </td>
           </>
         )}
       </tr>
-      {showMergeForm && <ProjectMergeForm onClose={handleCancel} fileName={filename} />}
+      {showMergeForm && <ProjectMergeForm onClose={handleCancel} projectId={id} name={name} />}
       <Dialog
         isOpen={isDeleteOpen}
         onClose={() => setDeleteOpen(false)}
         title='Delete project'
         showBackdrop
         showCloseButton
-        bodyElements='You will permanently remove this project file. Are you sure?'
+        bodyElements={
+          <p>
+            Delete <strong>{name}</strong>? This cannot be undone.
+          </p>
+        }
         footerElements={
           <>
             <Button size='large' onClick={() => setDeleteOpen(false)}>
@@ -184,26 +210,25 @@ export default function ProjectListItem({
 
 interface ActionMenuProps {
   current?: boolean;
-  filename: string;
+  id: string;
   isDisabled: boolean;
-  onChangeEditMode: (editMode: EditMode, filename: string) => void;
+  onChangeEditMode: (editMode: EditMode, id: string) => void;
   onDelete: () => void;
-  onLoad: (filename: string) => Promise<void>;
-  onMerge: (filename: string) => void;
+  onDownload: () => Promise<void>;
+  onLoad: () => Promise<void>;
+  onMerge: () => void;
+  onShowFolder: () => void;
 }
 function ActionMenu(props: ActionMenuProps) {
-  const { current, filename, isDisabled, onChangeEditMode, onDelete, onLoad, onMerge } = props;
+  const { current, id, isDisabled, onChangeEditMode, onDelete, onDownload, onLoad, onMerge, onShowFolder } = props;
+  const { isElectron } = useElectronEvent();
 
   const handleRename = () => {
-    onChangeEditMode('rename', filename);
+    onChangeEditMode('rename', id);
   };
 
   const handleDuplicate = () => {
-    onChangeEditMode('duplicate', filename);
-  };
-
-  const handleDownload = async () => {
-    await downloadProject(filename);
+    onChangeEditMode('duplicate', id);
   };
 
   return (
@@ -215,19 +240,23 @@ function ActionMenu(props: ActionMenuProps) {
           type: 'item',
           icon: IoDownloadOutline,
           label: 'Load',
-          onClick: () => onLoad(filename),
+          onClick: onLoad,
           disabled: current,
         },
         {
           type: 'item',
           icon: IoDownloadOutline,
           label: 'Partial Load',
-          onClick: () => onMerge(filename),
+          onClick: onMerge,
           disabled: current,
         },
         { type: 'item', icon: IoPencilOutline, label: 'Rename', onClick: handleRename },
         { type: 'item', icon: IoCopyOutline, label: 'Duplicate', onClick: handleDuplicate },
-        { type: 'item', icon: IoDocumentOutline, label: 'Download', onClick: handleDownload },
+        { type: 'item', icon: IoDocumentOutline, label: 'Download project file', onClick: onDownload },
+        // the folder is on the machine running Ontime, the desktop app can open it
+        ...(isElectron
+          ? [{ type: 'item' as const, icon: IoFolderOpenOutline, label: 'Show project folder', onClick: onShowFolder }]
+          : []),
         { type: 'divider' },
         { type: 'item', icon: IoTrash, label: 'Delete', onClick: onDelete, disabled: current },
       ]}

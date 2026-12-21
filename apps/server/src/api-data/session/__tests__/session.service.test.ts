@@ -1,6 +1,20 @@
 import { generateShareUrl } from '../session.service.js';
 
 describe('generateAuthenticatedUrl()', () => {
+  describe('for a custom view', () => {
+    const options = { lockConfig: false, lockNav: false, authenticate: true };
+
+    it('adds the token the view connects with, and keeps the path', () => {
+      const url = generateShareUrl('http://192.168.10.173:4001', 'external/my-view/', { ...options, hash: '1234' });
+      expect(url.toString()).toBe('http://192.168.10.173:4001/external/my-view/?token=1234');
+    });
+
+    it('has no token when the server has no password', () => {
+      const url = generateShareUrl('http://192.168.10.173:4001', 'external/my-view/', { ...options, hash: undefined });
+      expect(url.toString()).toBe('http://192.168.10.173:4001/external/my-view/');
+    });
+  });
+
   describe('for local IP addresses', () => {
     it('generates a link without locking or authentication', () => {
       const localhostNotLocked = generateShareUrl('http://localhost:3000', 'timer', {

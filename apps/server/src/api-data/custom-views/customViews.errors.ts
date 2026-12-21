@@ -10,8 +10,8 @@ export class CustomViewNameError extends InvalidInputError {
 export class CustomViewFileError extends InvalidInputError {}
 
 export class CustomViewExistsError extends ConflictError {
-  constructor(slug: string, options?: ErrorOptions) {
-    super(`Name "${slug}" already exists`, options);
+  constructor(slug: string) {
+    super(`Custom view "${slug}" already exists`);
   }
 }
 

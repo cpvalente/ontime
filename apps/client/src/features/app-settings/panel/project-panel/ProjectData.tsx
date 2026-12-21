@@ -10,9 +10,10 @@ import Button from '../../../../common/components/buttons/Button';
 import Input from '../../../../common/components/input/input/Input';
 import Textarea from '../../../../common/components/input/textarea/Textarea';
 import useProjectData, { useUpdateProjectData } from '../../../../common/hooks-query/useProjectData';
+import { useOnLoadedProjectChange } from '../../../../common/hooks-query/useProjectList';
 import { preventEscape } from '../../../../common/utils/keyEvent';
 import { cx } from '../../../../common/utils/styleUtils';
-import { validateLogo } from '../../../../common/utils/uploadUtils';
+import { logoExtensions, validateLogo } from '../../../../common/utils/uploadUtils';
 import { documentationUrl } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
 import CustomDataImage from './CustomDataImage';
@@ -29,6 +30,8 @@ export default function ProjectData() {
   const { data, status } = useProjectData();
   const { updateProjectData } = useUpdateProjectData();
   const [pendingLogo, setPendingLogo] = useState<PendingLogo | null>(null);
+  // not an error of the form, which would keep it from saving the other fields
+  const [logoError, setLogoError] = useState<string | null>(null);
 
   const {
     handleSubmit,
@@ -61,6 +64,13 @@ export default function ProjectData() {
     }
   }, [data, reset]);
 
+  // edits and a picked logo belong to the project they were made in
+  useOnLoadedProjectChange(() => {
+    setLogoError(null);
+    setPendingLogo(null);
+    reset(data, { keepDirtyValues: false });
+  });
+
   useEffect(() => {
     return () => {
       if (pendingLogo) {
@@ -71,7 +81,7 @@ export default function ProjectData() {
 
   const handleUploadProjectLogo = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    clearErrors('logo');
+    setLogoError(null);
 
     if (!file) {
       return;
@@ -84,8 +94,7 @@ export default function ProjectData() {
         previewUrl: URL.createObjectURL(file),
       });
     } catch (error) {
-      const message = maybeAxiosError(error);
-      setError('logo', { message });
+      setLogoError(maybeAxiosError(error));
     } finally {
       // Allow selecting the same local file again after an upload attempt.
       event.target.value = '';
@@ -103,6 +112,7 @@ export default function ProjectData() {
   const handleDeleteLogo = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    setLogoError(null);
     setPendingLogo(null);
     setValue('logo', null, {
       shouldDirty: true,
@@ -133,6 +143,7 @@ export default function ProjectData() {
   const onSubmit = async (formData: ProjectData) => {
     try {
       clearErrors();
+      setLogoError(null);
       const logo = (await uploadPendingLogo()) ?? formData.logo;
       await updateProjectData({ ...formData, logo });
       setPendingLogo(null);
@@ -144,6 +155,7 @@ export default function ProjectData() {
 
   // reset data to the initial state
   const onReset = () => {
+    setLogoError(null);
     setPendingLogo(null);
     reset(data, { keepDirtyValues: false });
   };
@@ -190,7 +202,7 @@ export default function ProjectData() {
               <input
                 type='file'
                 style={{ display: 'none' }}
-                accept='image/*'
+                accept={logoExtensions.join(',')}
                 {...projectLogoRest}
                 ref={(e) => {
                   ref(e);
@@ -226,7 +238,7 @@ export default function ProjectData() {
                     Upload logo
                   </Button>
                 )}
-                {errors?.logo?.message && <Panel.Error>{errors.logo.message}</Panel.Error>}
+                {logoError && <Panel.Error>{logoError}</Panel.Error>}
               </Panel.Card>
             </label>
           </Panel.Section>

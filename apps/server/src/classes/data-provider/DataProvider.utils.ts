@@ -8,10 +8,17 @@ import { normaliseUrlPresets } from '../../api-data/url-presets/urlPresets.utils
  * Writes a project as its file stores it: rundowns keep only the user input
  */
 export function stringifyProjectFile(data: DatabaseModel): string {
+  return JSON.stringify(toStoredProject(data), null, 2);
+}
+
+/**
+ * A project in the shape its file stores it
+ */
+export function toStoredProject<T extends Pick<DatabaseModel, 'rundowns'>>(data: T) {
   const rundowns = Object.fromEntries(
     Object.entries(data.rundowns).map(([id, rundown]) => [id, toStoredRundown(rundown)]),
   );
-  return JSON.stringify({ ...data, rundowns }, null, 2);
+  return { ...data, rundowns };
 }
 
 /**

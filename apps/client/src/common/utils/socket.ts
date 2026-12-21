@@ -18,6 +18,7 @@ import {
   CURRENT_RUNDOWN_QUERY_KEY,
   CUSTOM_FIELDS,
   PROJECT_DATA,
+  PROJECT_LIST,
   REPORT,
   RUNDOWN,
   RUNTIME,
@@ -201,8 +202,8 @@ export const connectSocket = () => {
 
         case MessageTag.Dialog: {
           if (payload.dialog === 'welcome') {
-            const { dialog, ...projectStartup } = payload;
-            addDialog(dialog, projectStartup);
+            const { dialog, hasLegacyProjects, ...projectStartup } = payload;
+            addDialog(dialog, projectStartup, hasLegacyProjects);
           }
           break;
         }
@@ -230,6 +231,9 @@ export const connectSocket = () => {
               break;
             case RefetchKey.ProjectData:
               ontimeQueryClient.invalidateQueries({ queryKey: PROJECT_DATA });
+              break;
+            case RefetchKey.ProjectList:
+              ontimeQueryClient.invalidateQueries({ queryKey: PROJECT_LIST });
               break;
             case RefetchKey.Report:
               ontimeQueryClient.invalidateQueries({ queryKey: REPORT });

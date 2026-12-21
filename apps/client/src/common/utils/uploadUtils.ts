@@ -58,11 +58,18 @@ export function isOntimeFile(file: File | null) {
   return file?.name.endsWith('.json');
 }
 
+/** the image types the server accepts for a logo */
+export const logoExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'];
+
 /**
- * Collection of rules for pre-validating a project file
+ * Collection of rules for pre-validating a logo
  * @param file
  */
 export function validateLogo(file: File) {
+  if (!logoExtensions.some((extension) => file.name.toLowerCase().endsWith(extension))) {
+    throw new Error('Use a PNG, JPG, GIF, WebP or SVG image');
+  }
+
   // Check if file is empty
   if (file.size === 0) {
     throw new Error('File is empty');

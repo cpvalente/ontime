@@ -6,8 +6,8 @@ import {
 
 describe('useCuesheetRundownSelection helpers', () => {
   it('builds a project-scoped storage key', () => {
-    expect(getCuesheetRundownStorageKey('http://localhost:4001', 'My Project')).toBe(
-      'cuesheet-selected-rundown:http://localhost:4001:My Project',
+    expect(getCuesheetRundownStorageKey('http://localhost:4001', 'a0a0a0a0-0000-4000-8000-000000000001')).toBe(
+      'cuesheet-selected-rundown:http://localhost:4001:a0a0a0a0-0000-4000-8000-000000000001',
     );
   });
 

@@ -15,7 +15,6 @@ COPY apps/client/build/ ./client/
 
 # Prepare Backend
 COPY apps/server/dist/ ./server/
-COPY apps/server/src/external/ ./external/
 COPY apps/server/src/user/ ./user/
 COPY apps/server/src/html/ ./html/
 

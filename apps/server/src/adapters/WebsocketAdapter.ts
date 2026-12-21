@@ -18,6 +18,7 @@ import type { Server } from 'http';
 
 import {
   Access,
+  AccessScope,
   Client,
   LogOrigin,
   MaybeNumber,
@@ -50,6 +51,8 @@ class SocketServer implements IAdapter {
   private lastConnection: Date | null = null;
   /** sent once, to the first editor which connects */
   private welcome: ProjectStartup | null = null;
+  /** whether v4 left projects behind, which only a write client is told since only it can import */
+  private showLegacyHint = false;
 
   constructor() {
     if (instance) {
@@ -62,8 +65,9 @@ class SocketServer implements IAdapter {
     this.wss = null;
   }
 
-  init(server: Server, welcome: ProjectStartup | null, prefix?: string) {
+  init(server: Server, welcome: ProjectStartup | null, prefix?: string, showLegacyHint = false) {
     this.welcome = welcome;
+    this.showLegacyHint = showLegacyHint;
     this.wss = new WebSocketServer({ path: `${prefix}/ws`, server, maxPayload: this.MAX_PAYLOAD });
 
     this.wss.on('connection', (ws, req) => {
@@ -126,7 +130,7 @@ class SocketServer implements IAdapter {
               updatedClient.path = removeTokenFromPath(updatedClient.path);
               this.clients.set(clientId, updatedClient);
               if (this.welcome && updatedClient.path?.toLowerCase().includes('editor')) {
-                sendPacket(MessageTag.Dialog, { dialog: 'welcome', ...this.welcome });
+                sendPacket(MessageTag.Dialog, this.getWelcomePayload(this.welcome, connectionScope));
                 this.welcome = null;
               }
               this.sendClientList();
@@ -137,7 +141,7 @@ class SocketServer implements IAdapter {
               previousData.path = removeTokenFromPath(payload);
               this.clients.set(clientId, previousData);
               if (this.welcome && previousData.path.toLowerCase().includes('editor')) {
-                sendPacket(MessageTag.Dialog, { dialog: 'welcome', ...this.welcome });
+                sendPacket(MessageTag.Dialog, this.getWelcomePayload(this.welcome, connectionScope));
                 this.welcome = null;
               }
               this.sendClientList();
@@ -181,6 +185,16 @@ class SocketServer implements IAdapter {
     return {
       connectedClients: this.clients.size,
       lastConnection: this.lastConnection,
+    };
+  }
+
+  /** importing the v4 projects is for a client which may write */
+  private getWelcomePayload(welcome: ProjectStartup, scope: AccessScope) {
+    const hasLegacyProjects = scope === Access.write && this.showLegacyHint;
+    return {
+      dialog: 'welcome' as const,
+      ...welcome,
+      ...(hasLegacyProjects ? { hasLegacyProjects: true as const } : {}),
     };
   }
 

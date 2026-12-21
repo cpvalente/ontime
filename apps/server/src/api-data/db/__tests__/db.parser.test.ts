@@ -94,9 +94,16 @@ describe('test parseDatabaseModel() edge cases', () => {
   });
 
   it('keeps the id of the project', () => {
-    const { data } = parseDatabaseModel({ ...structuredClone(demoDb), projectId: 'show-id' });
+    const showId = 'a0a0a0a0-0000-4000-8000-000000000002';
+    const { data } = parseDatabaseModel({ ...structuredClone(demoDb), projectId: showId });
 
-    expect(data.projectId).toBe('show-id');
+    expect(data.projectId).toBe(showId);
+  });
+
+  it('gives a new id to a project file whose id is not a lowercase UUID', () => {
+    const { data } = parseDatabaseModel({ ...structuredClone(demoDb), projectId: 'Show-ID' });
+
+    expect(data.projectId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('gives a new id to each project file which has none', () => {

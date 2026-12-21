@@ -1,43 +1,58 @@
-import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
-
 import { RefetchKey, type TranslationObject } from 'ontime-types';
 
 import { defaultCss } from '../../bundle/bundledCss.js';
+import { defaultTranslation } from '../../bundle/bundledTranslations.js';
 import { notifyChange } from '../../services/change-service/change.service.js';
-import { publicFiles } from '../../setup/index.js';
+import { getLoadedProjectPaths } from '../../services/project-service/project.service.js';
+import { readTextIfExists, writeTextFile } from '../../utils/fileManagement.js';
 
 /**
- * Reads the user's css file
+ * Reads the css override of the loaded project
+ * A project without one gets the bundled default, which is not written until the user saves
  * @returns css contents in the file
  */
 export async function readCssFile(): Promise<string> {
-  const path = publicFiles.cssOverride;
-  if (!existsSync(path)) {
-    await writeFile(path, defaultCss, { encoding: 'utf8' });
-  }
-
-  const css = await readFile(path, { encoding: 'utf8' });
-
-  return css;
+  const css = await readTextIfExists(getLoadedProjectPaths().css);
+  return css ?? defaultCss;
 }
 
 /**
- * Writes the user's css file
+ * Writes the css override of the loaded project
  * @param css the updated css to write to file
  */
 export async function writeCssFile(css: string) {
-  await writeFile(publicFiles.cssOverride, css, { encoding: 'utf8' });
+  await writeTextFile(getLoadedProjectPaths().css, css);
   notifyChange(RefetchKey.CssOverride);
 }
 
 /**
- * Writes the user's custom translation file
+ * Reads the custom translations of the loaded project
+ * Only string values are kept, since a view renders them as text
+ * A project without a file, or with one which is not a JSON object, gets the bundled default
+ * The default is not written until the user saves
+ */
+export async function readUserTranslation(): Promise<Record<string, string>> {
+  const text = await readTextIfExists(getLoadedProjectPaths().translations);
+  return parseTranslation(text) ?? JSON.parse(defaultTranslation);
+}
+
+function parseTranslation(text: string | null): Record<string, string> | null {
+  if (text === null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  return Object.fromEntries(Object.entries(parsed).filter(([, value]) => typeof value === 'string'));
+}
+
+/**
+ * Writes the custom translations of the loaded project
  * @param translations the updated translations to write to file
  */
 export async function writeUserTranslation(translations: TranslationObject) {
-  const path = publicFiles.translationsFile;
-  const translationsString = JSON.stringify(translations, null, 2);
-  await writeFile(path, translationsString, { encoding: 'utf8' });
+  await writeTextFile(getLoadedProjectPaths().translations, JSON.stringify(translations, null, 2));
   notifyChange(RefetchKey.Translation);
 }

@@ -1,9 +1,8 @@
 import { body, param } from 'express-validator';
 import { parsePhaseThresholds } from 'ontime-utils';
-import sanitize from 'sanitize-filename';
 
 import { requestValidationFunction } from '../../middleware/validation.js';
-import { ensureJsonExtension } from '../../utils/fileManagement.js';
+import { isProjectId } from '../../models/dataModel.js';
 import { rundownDefaultsSchema } from '../settings/settings.validation.js';
 
 /**
@@ -11,7 +10,7 @@ import { rundownDefaultsSchema } from '../settings/settings.validation.js';
  */
 export const validateNewProject = [
   body().notEmpty().withMessage('No object found in request'),
-  body('filename').optional().isString().trim(),
+  body('name').optional().isString().trim(),
   body('title').optional().isString().trim(),
   body('description').optional().isString().trim(),
   body('url').optional().isString().trim(),
@@ -64,49 +63,28 @@ export const validatePatchProject = [
 ];
 
 /**
- * @description Validates request with newFilename in the body.
+ * @description Validates request with the name of a project in the body.
  */
-export const validateNewFilenameBody = [
-  body('newFilename')
-    .isString()
-    .trim()
-    .customSanitizer((input: string) => sanitize(input))
-    .withMessage('Failed to sanitize the filename')
-    .notEmpty()
-    .withMessage('Filename was empty or contained only invalid characters')
-    .customSanitizer((input: string) => ensureJsonExtension(input)),
+export const validateNameBody = [
+  body('name').isString().trim().isLength({ min: 1, max: 100 }).withMessage('Name must be 1 to 100 characters'),
 
   requestValidationFunction,
 ];
 
 /**
- * @description Validates request with filename in the body.
+ * @description Validates request with a project id in the params.
  */
-export const validateFilenameBody = [
-  body('filename')
-    .isString()
-    .trim()
-    .customSanitizer((input: string) => sanitize(input))
-    .withMessage('Failed to sanitize the filename')
-    .notEmpty()
-    .withMessage('Filename was empty or contained only invalid characters')
-    .customSanitizer((input: string) => ensureJsonExtension(input)),
+export const validateProjectIdParam = [
+  param('id').custom(isProjectId).withMessage('Not a project id'),
 
   requestValidationFunction,
 ];
 
 /**
- * @description Validates request with filename in the params.
+ * @description Validates request with a project id in the body.
  */
-export const validateFilenameParam = [
-  param('filename')
-    .isString()
-    .trim()
-    .customSanitizer((input: string) => sanitize(input))
-    .withMessage('Failed to sanitize the filename')
-    .notEmpty()
-    .withMessage('Filename was empty or contained only invalid characters')
-    .customSanitizer((input: string) => ensureJsonExtension(input)),
+export const validateProjectIdBody = [
+  body('id').custom(isProjectId).withMessage('Not a project id'),
 
   requestValidationFunction,
 ];

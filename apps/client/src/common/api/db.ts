@@ -1,5 +1,12 @@
 import axios, { AxiosResponse } from 'axios';
-import { DatabaseModel, MessageResponse, ProjectData, ProjectFileListResponse, QuickStartData } from 'ontime-types';
+import {
+  DatabaseModel,
+  MessageResponse,
+  ProjectData,
+  ProjectFileListResponse,
+  ProjectRef,
+  QuickStartData,
+} from 'ontime-types';
 
 import { apiEntryUrl } from './constants';
 import type { RequestOptions } from './requestOptions';
@@ -9,41 +16,35 @@ import { createBlob, downloadBlob } from './utils';
 const dbPath = `${apiEntryUrl}/db`;
 
 /**
- * HTTP request to the current DB
+ * HTTP request to get the file of a project
  */
-export function getDb(filename: string): Promise<AxiosResponse<DatabaseModel>> {
-  return axios.post(`${dbPath}/download`, { filename }, { timeout: axiosConfig.longTimeout });
+export function getDb(id: string): Promise<AxiosResponse<DatabaseModel>> {
+  return axios.get(`${dbPath}/${id}/download`, { timeout: axiosConfig.longTimeout });
 }
 
 /**
- * HTTP request to read a project file in the current format
+ * HTTP request to read a project in the current format, without loading it
  * Files saved by older versions are migrated, the file itself is left as it is
  */
-export function readProject(filename: string): Promise<AxiosResponse<DatabaseModel>> {
-  return axios.post(`${dbPath}/read`, { filename }, { timeout: axiosConfig.longTimeout });
+export function readProject(id: string): Promise<AxiosResponse<DatabaseModel>> {
+  return axios.get(`${dbPath}/${id}`, { timeout: axiosConfig.longTimeout });
 }
 
 /**
- * Request download of the current project file
- * @param fileName
+ * Request download of a project file
+ * @param id id of the project
+ * @param name name of the project, without the extension
  */
-export async function downloadProject(fileName: string) {
-  try {
-    const { data, name } = await fileDownload(fileName);
-
-    const fileContent = JSON.stringify(data, null, 2);
-
-    const blob = createBlob(fileContent, 'application/json;charset=utf-8;');
-    downloadBlob(blob, `${name}.json`);
-  } catch (error) {
-    console.error(error);
-  }
+export async function downloadProject(id: string, name: string) {
+  const { data } = await getDb(id);
+  const blob = createBlob(JSON.stringify(data, null, 2), 'application/json;charset=utf-8;');
+  downloadBlob(blob, `${name}.json`);
 }
 
 /**
  * HTTP request to upload project file
  */
-export async function uploadProjectFile(file: File): Promise<MessageResponse> {
+export async function uploadProjectFile(file: File): Promise<ProjectRef> {
   const formData = new FormData();
   formData.append('project', file);
   const response = await axios.post(`${dbPath}/upload`, formData, {
@@ -68,10 +69,10 @@ export async function patchData(patchDb: Partial<DatabaseModel>): Promise<AxiosR
 export async function createProject(
   project: Partial<
     ProjectData & {
-      filename: string;
+      name: string;
     }
   >,
-): Promise<MessageResponse> {
+): Promise<ProjectRef> {
   const res = await axios.post(`${dbPath}/new`, project);
   return res.data;
 }
@@ -79,7 +80,7 @@ export async function createProject(
 /**
  * HTTP request to create a project file
  */
-export async function quickProject(data: QuickStartData): Promise<MessageResponse> {
+export async function quickProject(data: QuickStartData): Promise<ProjectRef> {
   const res = await axios.post(`${dbPath}/quick`, data);
   return res.data;
 }
@@ -96,74 +97,41 @@ export async function getProjects(options?: RequestOptions): Promise<ProjectFile
 }
 
 /**
- * HTTP request to load a project file
+ * HTTP request to load a project by id
  */
-export async function loadProject(filename: string): Promise<MessageResponse> {
-  const res = await axios.post(`${dbPath}/load`, {
-    filename,
-  });
+export async function loadProject(id: string): Promise<ProjectRef> {
+  const res = await axios.post(`${dbPath}/load`, { id });
   return res.data;
 }
 
 /**
  * HTTP request to load the demo project file
  */
-export async function loadDemo(): Promise<MessageResponse> {
+export async function loadDemo(): Promise<ProjectRef> {
   const res = await axios.post(`${dbPath}/demo`);
   return res.data;
 }
 
 /**
- * HTTP request to duplicate a project file
+ * HTTP request to duplicate a project
  */
-export async function duplicateProject(filename: string, newFilename: string): Promise<MessageResponse> {
-  const url = `${dbPath}/${filename}/duplicate`;
-  const decodedUrl = decodeURIComponent(url);
-  const res = await axios.post(decodedUrl, {
-    newFilename,
-  });
+export async function duplicateProject(id: string, name: string): Promise<ProjectRef> {
+  const res = await axios.post(`${dbPath}/${id}/duplicate`, { name });
   return res.data;
 }
 
 /**
  * HTTP request to rename a project file
  */
-export async function renameProject(filename: string, newFilename: string): Promise<MessageResponse> {
-  const url = `${dbPath}/${filename}/rename`;
-  const decodedUrl = decodeURIComponent(url);
-  const res = await axios.put(decodedUrl, {
-    newFilename,
-  });
+export async function renameProject(id: string, name: string): Promise<MessageResponse> {
+  const res = await axios.put(`${dbPath}/${id}/rename`, { name });
   return res.data;
 }
 
 /**
- * HTTP request to delete a project file
+ * HTTP request to delete a project, its file and its folder
  */
-export async function deleteProject(filename: string): Promise<MessageResponse> {
-  const url = `${dbPath}/${filename}`;
-  const decodedUrl = decodeURIComponent(url);
-  const res = await axios.delete(decodedUrl);
+export async function deleteProject(id: string): Promise<MessageResponse> {
+  const res = await axios.delete(`${dbPath}/${id}`);
   return res.data;
-}
-
-/**
- * Utility function gets project from db
- * @param fileName
- * @returns
- */
-async function fileDownload(fileName: string): Promise<{ data: DatabaseModel; name: string }> {
-  const response = await getDb(fileName);
-
-  const headerLine = response.headers['Content-Disposition'];
-
-  // try and get the filename from the response
-  let name = fileName;
-  if (headerLine != null) {
-    const startFileNameIndex = headerLine.indexOf('"') + 1;
-    const endFileNameIndex = headerLine.lastIndexOf('"');
-    name = headerLine.substring(startFileNameIndex, endFileNameIndex);
-  }
-
-  return { data: response.data, name };
 }

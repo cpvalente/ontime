@@ -5,20 +5,32 @@ type StartupMessage = { type: 'info' | 'warning'; text: string };
 /**
  * Explains which project the server loaded on startup
  * Without a startup reason, eg: the dialog opened from the menu, there is nothing to explain
- * @param isCloud the corrupt files folder is not reachable in Ontime Cloud
+ * @param isCloud the projects folder is not reachable in Ontime Cloud
+ * A resumed session needs no message, the title and the loaded row say it
  */
 export function getStartupMessage(projectStartup: ProjectStartup | null, isCloud: boolean): StartupMessage | null {
   switch (projectStartup?.reason) {
     case 'first-run':
-      return { type: 'info', text: 'The demo project is loaded. Import a project or create a new one to get started.' };
-    case 'resumed':
-      return { type: 'info', text: `"${projectStartup.project}" is loaded from your last session.` };
+      return {
+        type: 'info',
+        text: 'The demo project is loaded. Import a project or create a new one to get started.',
+      };
     case 'recovered': {
-      const failure = `"${projectStartup.failedProject}" could not be loaded. A new project "${projectStartup.project}" was started instead.`;
+      const { failedProject, project } = projectStartup;
+      // the name is unknown when the last project is not in the folder at all
+      if (!failedProject) {
+        return {
+          type: 'warning',
+          text: `The last project could not be loaded, so a new project "${project}" was started.`,
+        };
+      }
       const recovery = isCloud
         ? 'Import a backup of the project to restore it.'
-        : 'Check the corrupt files folder for the original file.';
-      return { type: 'warning', text: `${failure} ${recovery}` };
+        : 'It is left as it was in the projects folder.';
+      return {
+        type: 'warning',
+        text: `"${failedProject}" could not be loaded, so a new project "${project}" was started. ${recovery}`,
+      };
     }
     default:
       return null;

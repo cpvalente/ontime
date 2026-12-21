@@ -3,6 +3,7 @@ export enum RefetchKey {
   Automation = 'automation',
   CustomFields = 'custom-fields',
   ProjectData = 'project-data',
+  ProjectList = 'project-list',
   ProjectRundowns = 'project-rundowns',
   Report = 'report',
   Rundown = 'rundown',

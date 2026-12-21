@@ -1,3 +1,4 @@
+const { existsSync } = require('fs');
 const { Menu, shell } = require('electron');
 
 const {
@@ -7,10 +8,8 @@ const {
   isProduction,
   isMac,
   projectsPath,
-  corruptProjectsPath,
+  legacyProjectsPath,
   crashLogPath,
-  stylesPath,
-  externalPath,
   downloadPath,
 } = require('../externals.js');
 
@@ -136,10 +135,9 @@ function makeFileMenu(askToQuit, serverUrl, redirectWindow, showDialog, download
         label: 'Open Data Folder',
         submenu: [
           makeItemOpenInDesktop('Projects', projectsPath),
-          makeItemOpenInDesktop('Corrupted projects', corruptProjectsPath),
+          // only offered when v4 left projects behind
+          ...(existsSync(legacyProjectsPath) ? [makeItemOpenInDesktop('Ontime v4 projects', legacyProjectsPath)] : []),
           makeItemOpenInDesktop('Crash logs', crashLogPath),
-          makeItemOpenInDesktop('CSS override', stylesPath),
-          makeItemOpenInDesktop('External', externalPath),
         ],
       },
       { type: 'separator' },

@@ -21,6 +21,23 @@ export function validateBody(schema: z.ZodType) {
   };
 }
 
+/**
+ * Validates req.query against a zod schema, replacing it with the parsed value
+ * Any errors are sent with status 422
+ */
+export function validateQuery(schema: z.ZodType) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const result = schema.safeParse(req.query);
+    if (!result.success) {
+      res.status(422).json({ message: z.prettifyError(result.error) });
+      return;
+    }
+    // express only has a getter for the query
+    Object.defineProperty(req, 'query', { value: result.data, writable: true, configurable: true, enumerable: true });
+    next();
+  };
+}
+
 // #region operations on project rundowns =========================
 
 /**

@@ -4,7 +4,7 @@ import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent } from 'ontime-utils';
 import { makeNewProject } from '../../../models/dataModel.js';
 
 /** all fixture projects share one id, as copies of the same show would */
-export const fixtureProjectId = 'fixture-project';
+export const fixtureProjectId = 'f1f1f1f1-0000-4000-8000-000000000001';
 
 /** a group with the entries nested in it, in order */
 type FixtureGroup = { group: OntimeGroup; entries: OntimeEntry[] };

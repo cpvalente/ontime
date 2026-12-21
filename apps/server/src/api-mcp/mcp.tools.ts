@@ -14,6 +14,7 @@ import {
   reorderCustomFields,
 } from '../api-data/rundown/rundown.service.js';
 import { getDataProvider } from '../classes/data-provider/DataProvider.js';
+import { InvalidInputError } from '../middleware/errors.js';
 import { makeNewProject } from '../models/dataModel.js';
 import {
   createProjectWithPatch,
@@ -515,30 +516,31 @@ export const TOOL_DEFINITIONS = [
   // --- Project file management ---
   {
     name: 'ontime_list_projects',
-    description: 'List all project files on disk. Returns filenames, timestamps, and the last-loaded project name.',
+    description:
+      'List all projects. Returns the id, name, title, revision and time of update of each, and the id of the loaded project.',
     inputSchema: { type: 'object', properties: {} },
     annotations: READ,
   },
   {
     name: 'ontime_load_project',
     description:
-      'Load a different project file by filename. This swaps the database and reinitialises runtime. If playback is running, confirm the user accepts interrupting the live project before calling.',
+      'Load a different project by id. This swaps the database and reinitialises runtime. If playback is running, confirm the user accepts interrupting the live project before calling.',
     inputSchema: {
       type: 'object',
-      required: ['filename'],
-      properties: { filename: { type: 'string', description: 'Project filename, e.g. "my-show.json"' } },
+      required: ['id'],
+      properties: { id: { type: 'string', description: 'Project id, from ontime_list_projects' } },
     },
     annotations: WRITE_DESTRUCTIVE,
   },
   {
     name: 'ontime_create_project',
     description:
-      'Create a new project file and switch to it. This swaps the loaded project. If playback is running, confirm the user accepts interrupting the live project before calling. Omit the .json extension — Ontime appends it.',
+      'Create a new project and switch to it. This swaps the loaded project. If playback is running, confirm the user accepts interrupting the live project before calling.',
     inputSchema: {
       type: 'object',
-      required: ['filename'],
+      required: ['name'],
       properties: {
-        filename: { type: 'string', description: 'Filename without extension, e.g. "my-show"' },
+        name: { type: 'string', description: 'Name of the project, e.g. "my show"' },
         title: { type: 'string', description: 'Optional project title' },
         description: { type: 'string', description: 'Optional project description' },
       },
@@ -547,37 +549,37 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: 'ontime_rename_project',
-    description: 'Rename a project file. If the renamed project is currently loaded, it is reloaded with the new name.',
+    description: 'Rename a project. The loaded project stays loaded.',
     inputSchema: {
       type: 'object',
-      required: ['filename', 'newFilename'],
+      required: ['id', 'name'],
       properties: {
-        filename: { type: 'string', description: 'Current filename (with .json extension)' },
-        newFilename: { type: 'string', description: 'New filename (with .json extension)' },
+        id: { type: 'string', description: 'Project id, from ontime_list_projects' },
+        name: { type: 'string', description: 'New name of the project' },
       },
     },
     annotations: WRITE_IDEM,
   },
   {
     name: 'ontime_duplicate_project',
-    description: 'Duplicate a project file on disk with a new filename. Does not switch to the copy.',
+    description: 'Duplicate a project, with its folder, under a new name. Does not switch to the copy.',
     inputSchema: {
       type: 'object',
-      required: ['filename', 'newFilename'],
+      required: ['id', 'name'],
       properties: {
-        filename: { type: 'string', description: 'Source filename to copy (with .json extension)' },
-        newFilename: { type: 'string', description: 'Filename of the new copy (with .json extension)' },
+        id: { type: 'string', description: 'Id of the project to copy, from ontime_list_projects' },
+        name: { type: 'string', description: 'Name of the new copy' },
       },
     },
     annotations: WRITE,
   },
   {
     name: 'ontime_delete_project',
-    description: 'Delete a project file from disk. Fails if the file is currently loaded.',
+    description: 'Delete a project and everything it owns. It cannot be undone. Fails if the project is loaded.',
     inputSchema: {
       type: 'object',
-      required: ['filename'],
-      properties: { filename: { type: 'string', description: 'Project filename to delete (with .json extension)' } },
+      required: ['id'],
+      properties: { id: { type: 'string', description: 'Id of the project to delete, from ontime_list_projects' } },
     },
     annotations: WRITE_DESTRUCTIVE,
   },
@@ -743,44 +745,51 @@ const TOOL_HANDLERS: Record<ToolName, (args: Record<string, unknown>) => Promise
   ontime_list_projects: async () => ok(await getProjectList()),
 
   ontime_load_project: async (args) => {
-    const { filename } = args as { filename: string };
-    await loadProjectFile(filename);
+    const { id } = args as { id: string };
+    await loadProjectFile(id);
     return ok(await getProjectList());
   },
 
   ontime_create_project: async (args) => {
     const {
-      filename,
+      name,
       title = '',
       description = '',
     } = args as {
-      filename: string;
+      name: string;
       title?: string;
       description?: string;
     };
+    assertName(name);
     const project: ProjectData = { ...makeNewProject().project, title, description };
-    const newFileName = await createProjectWithPatch(filename, { project });
-    return ok({ filename: newFileName });
+    return ok(await createProjectWithPatch(name, { project }));
   },
 
   ontime_rename_project: async (args) => {
-    const { filename, newFilename } = args as { filename: string; newFilename: string };
-    await renameProjectFile(filename, newFilename);
+    const { id, name } = args as { id: string; name: string };
+    assertName(name);
+    await renameProjectFile(id, name);
     return ok(await getProjectList());
   },
 
   ontime_duplicate_project: async (args) => {
-    const { filename, newFilename } = args as { filename: string; newFilename: string };
-    await duplicateProjectFile(filename, newFilename);
+    const { id, name } = args as { id: string; name: string };
+    assertName(name);
+    await duplicateProjectFile(id, name);
     return ok(await getProjectList());
   },
 
   ontime_delete_project: async (args) => {
-    const { filename } = args as { filename: string };
-    await deleteProjectFile(filename);
+    const { id } = args as { id: string };
+    await deleteProjectFile(id);
     return ok(await getProjectList());
   },
 };
+
+/** the store names a project without a name untitled, which is not what a caller who forgot it asked for */
+function assertName(name: unknown) {
+  if (typeof name !== 'string' || !name.trim()) throw new InvalidInputError('name is required');
+}
 
 // ---- Tool call dispatcher ----
 export async function handleToolCall(name: string, args: Record<string, unknown>): Promise<CallToolResult> {

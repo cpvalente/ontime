@@ -10,6 +10,10 @@ interface ProjectImportOptions {
   onError: (message: string) => void;
 }
 
+function getImportError(file: File, error: unknown): string {
+  return `Could not import "${file.name}": ${maybeAxiosError(error)}`;
+}
+
 /**
  * Imports a project file picked through a hidden file input
  */
@@ -33,7 +37,7 @@ export function useProjectImport({ onImported, onError }: ProjectImportOptions) 
       validateProjectFile(selectedFile);
     } catch (error) {
       // nothing reached the server
-      onError(`Error uploading file: ${maybeAxiosError(error)}`);
+      onError(getImportError(selectedFile, error));
       return;
     }
 
@@ -43,7 +47,7 @@ export function useProjectImport({ onImported, onError }: ProjectImportOptions) 
       // before the refresh, so a dialog closes without waiting on slow queries
       onImported?.();
     } catch (error) {
-      onError(`Error uploading file: ${maybeAxiosError(error)}`);
+      onError(getImportError(selectedFile, error));
     } finally {
       // a failed import may still have changed the projects
       await invalidateAllCaches();

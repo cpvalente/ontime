@@ -1,6 +1,8 @@
 import { param } from 'express-validator';
+import { z } from 'zod';
 
-import { requestValidationFunction } from '../../middleware/validation.js';
+import { requestValidationFunction, validateQuery } from '../../middleware/validation.js';
+import { baseUrlSchema } from '../session/session.validation.js';
 import { isValidCustomViewSlug } from './customViews.service.js';
 
 export const validateCustomViewSlugParam = [
@@ -14,3 +16,7 @@ export const validateCustomViewSlugParam = [
 
   requestValidationFunction,
 ];
+
+export const validateViewLink = validateQuery(z.object({ baseUrl: baseUrlSchema }));
+
+export const validateViewUpload = validateQuery(z.object({ replace: z.enum(['true', 'false']).optional() }));
