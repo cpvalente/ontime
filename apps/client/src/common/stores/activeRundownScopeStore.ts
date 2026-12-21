@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 
 type ActiveRundownScopeStore = {
-  /** scopes on screen, in mount order */
+  /** scopes on screen, the ones which follow the loaded rundown first */
   scopeIds: string[];
   /** the scope the user last worked in, if it is still on screen */
   activeScopeId: string | null;
-  register: (scopeId: string) => void;
+  register: (scopeId: string, followsLoaded: boolean) => void;
   unregister: (scopeId: string) => void;
   activate: (scopeId: string) => void;
 };
@@ -13,7 +13,9 @@ type ActiveRundownScopeStore = {
 export const useActiveRundownScopeStore = create<ActiveRundownScopeStore>((set) => ({
   scopeIds: [],
   activeScopeId: null,
-  register: (scopeId) => set((state) => ({ scopeIds: [...state.scopeIds, scopeId] })),
+  // a scope nested in another mounts before it, so the mount order cannot tell which owns the keyboard at first
+  register: (scopeId, followsLoaded) =>
+    set((state) => ({ scopeIds: followsLoaded ? [scopeId, ...state.scopeIds] : [...state.scopeIds, scopeId] })),
   unregister: (scopeId) =>
     set((state) => ({
       scopeIds: state.scopeIds.filter((id) => id !== scopeId),

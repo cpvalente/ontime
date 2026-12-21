@@ -22,6 +22,7 @@ import { useSetEntryCopy } from '../../common/stores/entryCopyStore';
 import { deviceAlt } from '../../common/utils/deviceUtils';
 import { RundownMetadataObject, lastMetadataKey } from '../../common/utils/rundownMetadata';
 import { AppMode } from '../../ontimeConfig';
+import { useEditModal } from '../../views/cuesheet/cuesheet-edit-modal/useEditModal';
 import QuickAddButtons from './entry-editor/quick-add-buttons/QuickAddButtons';
 import QuickAddInline from './entry-editor/quick-add-cursor/QuickAddInline';
 import { useListFollow } from './hooks/useListFollow';
@@ -79,6 +80,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
   const entryActions = useEntryActionsContext();
   const { selectionStore } = useRundownScope();
   const isActiveScope = useIsActiveRundownScope();
+  const isEditingInModal = useEditModal((state) => state.selectedEntryId !== null);
   const setEntryCopyId = useSetEntryCopy();
 
   // cursor
@@ -180,7 +182,8 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
 
   // Keyboard shortcuts
   useRundownKeyboard({
-    enabled: isActiveScope,
+    // behind the edit modal, a shortcut would change the rundown out of sight
+    enabled: isActiveScope && !isEditingInModal,
     cursor,
     commands,
     clearSelectedEvents,

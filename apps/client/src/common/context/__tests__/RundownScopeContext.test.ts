@@ -223,6 +223,24 @@ describe('active rundown scope', () => {
     expect(active).toMatchObject({ left: false, right: true });
   });
 
+  it('gives the keyboard to the loaded rundown, not to the scope nested in it', async () => {
+    await act(async () => {
+      root?.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(
+            RundownScopeProvider,
+            { rundownId: null },
+            createElement(PanelReader, { name: 'left' }),
+            panel('right', 'background'),
+          ),
+        ),
+      );
+    });
+    expect(active).toMatchObject({ left: true, right: false });
+  });
+
   it('tells apart two scopes of the same rundown', async () => {
     await render([panel('left', null), panel('right', 'loaded')]);
     expect(active).toMatchObject({ left: true, right: false });

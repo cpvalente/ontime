@@ -40,6 +40,14 @@ $max-playback-width: 30rem;
   display: flex;
 }
 
+.splitPanel {
+  // both rundowns share the width evenly, whatever their content
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
 .titlesPanel {
   // align rundown start with the + - buttons in the playback controls
   // start + iconbtn + iconbt + 2 x gap
