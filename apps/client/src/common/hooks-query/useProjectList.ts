@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ProjectFile, ProjectFileList, ProjectFileListResponse } from 'ontime-types';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { queryRefetchIntervalSlow } from '../../ontimeConfig';
 import { PROJECT_LIST } from '../api/constants';
@@ -8,46 +8,102 @@ import { getProjects } from '../api/db';
 
 const placeholderProjectList: ProjectFileListResponse = {
   files: [],
-  lastLoadedProject: '',
+  loadedProjectId: '',
+  skipped: 0,
+};
+
+const projectListQuery = {
+  queryKey: PROJECT_LIST,
+  queryFn: ({ signal }: { signal: AbortSignal }) => getProjects({ signal }),
+  placeholderData: (previousData: ProjectFileListResponse | undefined) => previousData,
+  refetchInterval: queryRefetchIntervalSlow,
 };
 
 function useProjectList() {
-  const { data, status, refetch } = useQuery({
-    queryKey: PROJECT_LIST,
-    queryFn: ({ signal }) => getProjects({ signal }),
-    placeholderData: (previousData, _previousQuery) => previousData,
-    refetchInterval: queryRefetchIntervalSlow,
-  });
+  const { data, status, refetch } = useQuery(projectListQuery);
   return { data: data ?? placeholderProjectList, status, refetch };
 }
 
 export type ProjectSortMode = 'alphabetical-asc' | 'alphabetical-desc' | 'modified-asc' | 'modified-desc';
 type SortComparator = (a: ProjectFile, b: ProjectFile) => number;
 const sortComparators: Record<ProjectSortMode, SortComparator> = {
-  'alphabetical-asc': (a, b) => a.filename.localeCompare(b.filename),
-  'alphabetical-desc': (a, b) => b.filename.localeCompare(a.filename),
+  'alphabetical-asc': (a, b) => a.name.localeCompare(b.name),
+  'alphabetical-desc': (a, b) => b.name.localeCompare(a.name),
   'modified-asc': (a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime(),
   'modified-desc': (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
 };
 
+/**
+ * Sorts the projects, keeping the loaded project, found by its id, on top
+ */
+export function orderProjects(files: ProjectFileList, loadedProjectId: string, sort: ProjectSortMode): ProjectFileList {
+  const sorted = [...files].sort(sortComparators[sort]);
+
+  const currentlyLoadedIndex = sorted.findIndex((project) => project.id === loadedProjectId);
+  if (currentlyLoadedIndex > 0) {
+    const [loaded] = sorted.splice(currentlyLoadedIndex, 1);
+    sorted.unshift(loaded);
+  }
+
+  return sorted;
+}
+
 export function useOrderedProjectList(sort: ProjectSortMode = 'modified-desc') {
   const response = useProjectList();
-  const { files, lastLoadedProject } = response.data;
+  const { files, loadedProjectId, skipped } = response.data;
 
-  const reorderedProjectFiles: ProjectFileList = useMemo(() => {
-    if (!files.length) return [];
+  const reorderedProjectFiles = useMemo(
+    () => orderProjects(files, loadedProjectId, sort),
+    [files, loadedProjectId, sort],
+  );
 
-    const sorted = [...files].sort(sortComparators[sort]);
+  return {
+    ...response,
+    data: { reorderedProjectFiles, loadedProjectId, skipped },
+  };
+}
 
-    // keep loaded always on top
-    const currentlyLoadedIndex = sorted.findIndex((project) => project.filename === lastLoadedProject);
-    if (currentlyLoadedIndex > 0) {
-      const [loaded] = sorted.splice(currentlyLoadedIndex, 1);
-      sorted.unshift(loaded);
+/**
+ * The id of the loaded project, empty before one is loaded
+ * Reads the project list query without sorting it
+ */
+export function useLoadedProjectId(): string {
+  const { data } = useQuery({
+    ...projectListQuery,
+    select: (response) => response.loadedProjectId,
+  });
+  return data ?? '';
+}
+
+/**
+ * The name of the loaded project, empty before one is loaded
+ */
+export function useLoadedProjectName(): string {
+  const { data } = useQuery({
+    ...projectListQuery,
+    select: ({ files, loadedProjectId }) => files.find((project) => project.id === loadedProjectId)?.name,
+  });
+  return data ?? '';
+}
+
+/**
+ * Calls back when another project is loaded, so editors of the previous project do not save into the new one
+ * Reading the list for the first time is not a switch
+ */
+export function useOnLoadedProjectChange(onChange: () => void) {
+  const loadedProjectId = useLoadedProjectId();
+  const previousId = useRef(loadedProjectId);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+
+  useEffect(() => {
+    if (!loadedProjectId) return;
+    if (previousId.current && previousId.current !== loadedProjectId) {
+      onChangeRef.current();
     }
-
-    return sorted;
-  }, [files, lastLoadedProject, sort]);
-
-  return { ...response, data: { reorderedProjectFiles, lastLoadedProject: response.data.lastLoadedProject } };
+    previousId.current = loadedProjectId;
+  }, [loadedProjectId]);
 }

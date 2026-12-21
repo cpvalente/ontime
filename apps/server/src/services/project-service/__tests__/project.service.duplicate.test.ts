@@ -1,80 +1,68 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
-import type { DatabaseModel } from 'ontime-types';
-
+import { writeProjectFolder } from '../../../__tests__/projectFolders.js';
 import { makeNewProject } from '../../../models/dataModel.js';
 import { publicDir } from '../../../setup/index.js';
+import { InvalidProjectFile, ProjectNotFound } from '../project.errors.js';
 import { duplicateProjectFile } from '../project.service.js';
+import { projectStore } from '../project.store.js';
+import { parseJsonFile } from '../project.utils.js';
 
-// stop the database loading from initiating
-vi.mock('../../../setup/loadDb.js', () => {
-  return {
-    switchDb: vi.fn(),
-  };
+vi.mock('../project.utils.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../project.utils.js')>();
+  return { ...actual, parseJsonFile: vi.fn(actual.parseJsonFile) };
 });
 
-function writeProject(fileName: string, logo: string | null) {
+/** writes a project named `name`, which the store lists after a scan */
+async function writeProject(name: string, logo: string | null): Promise<string> {
   const project = makeNewProject();
   project.project.logo = logo;
-  writeFileSync(join(publicDir.projectsDir, fileName), JSON.stringify(project));
+  const id = writeProjectFolder(publicDir.projectsDir, project, { name });
+  await projectStore.scan();
+  return id;
 }
 
-function readProject(fileName: string): DatabaseModel {
-  return JSON.parse(readFileSync(join(publicDir.projectsDir, fileName), 'utf-8'));
-}
-
-function readProjectLogo(fileName: string): string | null {
-  return readProject(fileName).project.logo;
-}
+const idOf = (name: string) => projectStore.list().find((entry) => entry.name === name)!.id;
 
 describe('duplicateProjectFile', () => {
-  it('gives the duplicate its own copy of the logo', async () => {
-    writeFileSync(join(publicDir.logoDir, 'original-logo.png'), 'logo');
-    writeProject('with-logo.json', 'original-logo.png');
+  it('answers not found when the source is deleted while it is read', async () => {
+    await writeProject('vanishing', null);
+    const id = idOf('vanishing');
+    vi.mocked(parseJsonFile).mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 'ENOENT' }));
 
-    await duplicateProjectFile('with-logo.json', 'with-logo-copy.json');
-
-    const duplicateLogo = readProjectLogo('with-logo-copy.json');
-    expect(duplicateLogo).not.toBe('original-logo.png');
-    expect(duplicateLogo).toMatch(/\.png$/);
-    expect(readFileSync(join(publicDir.logoDir, duplicateLogo as string), 'utf-8')).toBe('logo');
-    expect(readProjectLogo('with-logo.json')).toBe('original-logo.png');
+    await expect(duplicateProjectFile(id, 'vanishing copy')).rejects.toThrow(ProjectNotFound);
   });
 
-  it('clears the logo of the duplicate if the logo file is missing', async () => {
-    writeProject('missing-logo.json', 'missing-logo.png');
+  it('copies the file as it is, with what the parser would drop from a damaged project', async () => {
+    const id = await writeProject('damaged', 'missing-logo.png');
+    const { file } = projectStore.paths(id);
+    const damaged = { ...JSON.parse(readFileSync(file, 'utf-8')), customFields: undefined, unknown: 'kept' };
+    writeFileSync(file, JSON.stringify(damaged));
 
-    await duplicateProjectFile('missing-logo.json', 'missing-logo-copy.json');
+    const copy = await duplicateProjectFile(id, 'damaged copy');
 
-    expect(readProjectLogo('missing-logo-copy.json')).toBeNull();
+    expect(JSON.parse(readFileSync(projectStore.paths(copy.id).file, 'utf-8'))).toEqual({
+      ...JSON.parse(JSON.stringify(damaged)),
+      projectId: copy.id,
+      revision: 0,
+    });
   });
 
-  it('duplicates a project without a logo', async () => {
-    writeProject('no-logo.json', null);
+  it('refuses a file which is not JSON, and leaves nothing behind', async () => {
+    const id = await writeProject('refused', null);
+    writeFileSync(projectStore.paths(id).file, '{ not json');
+    const before = readdirSync(publicDir.projectsDir).sort();
 
-    await duplicateProjectFile('no-logo.json', 'no-logo-copy.json');
+    await expect(duplicateProjectFile(id, 'refused-copy')).rejects.toThrow(InvalidProjectFile);
 
-    expect(existsSync(join(publicDir.projectsDir, 'no-logo-copy.json'))).toBe(true);
-    expect(readProjectLogo('no-logo-copy.json')).toBeNull();
+    expect(readdirSync(publicDir.projectsDir).sort()).toEqual(before);
   });
 
-  it('gives the duplicate its own project id', async () => {
-    writeProject('identity.json', null);
+  it('answers with the id and the name of the duplicate', async () => {
+    await writeProject('answers', null);
 
-    await duplicateProjectFile('identity.json', 'identity-copy.json');
+    const duplicate = await duplicateProjectFile(idOf('answers'), 'answers copy');
 
-    expect(readProject('identity-copy.json').projectId).toMatch(/.+/);
-    expect(readProject('identity-copy.json').projectId).not.toBe(readProject('identity.json').projectId);
-  });
-
-  it('starts the duplicate at revision 0', async () => {
-    const project = makeNewProject();
-    project.revision = 12;
-    writeFileSync(join(publicDir.projectsDir, 'original.json'), JSON.stringify(project));
-
-    await duplicateProjectFile('original.json', 'original copy.json');
-
-    expect(readProject('original copy.json').revision).toBe(0);
+    expect(duplicate).toEqual({ id: idOf('answers copy'), name: 'answers copy' });
   });
 });

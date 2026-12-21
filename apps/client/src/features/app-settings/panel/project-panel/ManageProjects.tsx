@@ -25,7 +25,7 @@ export default function ManageProjects() {
           Projects
           <Panel.InlineElements>
             <Button onClick={handleImport} disabled={isImporting} loading={isImporting}>
-              Import
+              Import project
             </Button>
             <Button onClick={() => setLocation('project__create')} disabled={isImporting}>
               New <IoAdd />

@@ -5,174 +5,113 @@ import {
   MessageResponse,
   ProjectFileListResponse,
   ProjectLogoResponse,
+  ProjectRef,
   TimeFormat,
 } from 'ontime-types';
-import { getErrorMessage } from 'ontime-utils';
 import sanitize from 'sanitize-filename';
 
 import { getPartialProject } from '../../models/dataModel.js';
 import * as projectService from '../../services/project-service/project.service.js';
-import { handleImageUpload, handleProjectUploaded } from '../../services/project-service/project.utils.js';
+import { handleImageUpload } from '../../services/project-service/project.utils.js';
 
-export async function patchPartialProjectFile(req: Request, res: Response<DatabaseModel | ErrorResponse>) {
-  try {
-    const { rundowns, project, settings, viewSettings, urlPresets, customFields, automation, teleprompter } = req.body;
-    const patchDb: Partial<DatabaseModel> = {
-      rundowns,
-      project,
-      settings,
-      viewSettings,
-      urlPresets,
-      customFields,
-      automation,
-      teleprompter,
-    };
+export async function patchPartialProjectFile(req: Request, res: Response<DatabaseModel>) {
+  const { rundowns, project, settings, viewSettings, urlPresets, customFields, automation, teleprompter } = req.body;
+  const patchDb: Partial<DatabaseModel> = {
+    rundowns,
+    project,
+    settings,
+    viewSettings,
+    urlPresets,
+    customFields,
+    automation,
+    teleprompter,
+  };
 
-    const newData = await projectService.patchCurrentProject(patchDb);
-    res.status(200).send(newData);
-  } catch (error) {
-    const message = getErrorMessage(error);
-    res.status(400).send({ message });
-  }
+  const newData = await projectService.patchCurrentProject(patchDb);
+  res.status(200).send(newData);
 }
 
 /**
- * Creates a new project file.
- * Receives the project filename (`filename`) from the request body.
- *
- * @param {Request} req - The express request object. Expects `filename` in the request body.
- * @param {Response} res - The express response object. Sends a 200 status with a success message upon successful creation,
- *                         a 409 status if there are validation errors,
- *                         or a 500 status with an error message in case of an exception.
+ * Creates and loads a new project from the project fields in the request body and its `name`
+ * Answers with the id and the name of the project
  */
-export async function createProjectFile(req: Request, res: Response<{ filename: string } | ErrorResponse>) {
-  try {
-    const { filename, ...project } = req.body;
-    const newFileName = await projectService.createProjectWithPatch(filename, {
-      project,
-    });
+export async function createProjectFile(req: Request, res: Response<ProjectRef>) {
+  const { name, ...project } = req.body;
+  const created = await projectService.createProjectWithPatch(name, { project });
 
-    res.status(200).send({
-      filename: newFileName,
-    });
-  } catch (error) {
-    const message = getErrorMessage(error);
-    res.status(500).send({ message });
-  }
+  res.status(200).send(created);
 }
 
 /**
  * Creates and loads a new project with partial DataBase data
  */
-export async function quickProjectFile(req: Request, res: Response<{ filename: string } | ErrorResponse>) {
-  try {
-    const maybeProjectTitle: string | undefined = req.body.project?.title;
-    const maybeTimeFormat: TimeFormat | undefined = req.body.settings?.timeFormat;
-    const maybeLanguage: string | undefined = req.body.settings?.language;
+export async function quickProjectFile(req: Request, res: Response<ProjectRef>) {
+  const maybeProjectTitle: string | undefined = req.body.project?.title;
+  const maybeTimeFormat: TimeFormat | undefined = req.body.settings?.timeFormat;
+  const maybeLanguage: string | undefined = req.body.settings?.language;
 
-    const projectTitle = maybeProjectTitle ? sanitize(maybeProjectTitle) : 'untitled';
-    const project = getPartialProject('project');
-    const settings = getPartialProject('settings');
+  const projectTitle = maybeProjectTitle?.trim() || 'untitled';
+  const project = getPartialProject('project');
+  const settings = getPartialProject('settings');
 
-    project.title = projectTitle;
-    if (maybeTimeFormat) settings.timeFormat = maybeTimeFormat;
-    if (maybeLanguage) settings.language = maybeLanguage;
+  project.title = projectTitle;
+  if (maybeTimeFormat) settings.timeFormat = maybeTimeFormat;
+  if (maybeLanguage) settings.language = maybeLanguage;
 
-    const filename = await projectService.createProjectWithPatch(projectTitle, {
-      project,
-      settings,
-    });
+  const created = await projectService.createProjectWithPatch(projectTitle, { project, settings });
 
-    res.status(200).send({ filename });
-  } catch (error) {
-    const message = getErrorMessage(error);
-    res.status(500).send({ message });
-  }
+  res.status(200).send(created);
 }
 
 /**
  * Allows downloading of current project file
  */
 export async function currentProjectDownload(_req: Request, res: Response) {
-  const { filename } = await projectService.getCurrentProject();
-  const pathToFile = await projectService.getProjectFileToRead(filename);
-  if (!pathToFile) {
-    res.status(404).send({ message: `Project ${filename} not found.` });
-    return;
-  }
-
-  res.download(pathToFile, filename, (error: Error | null) => {
-    if (error) {
-      const message = getErrorMessage(error);
-      res.status(500).send({ message });
-    }
-  });
+  const { id } = await projectService.getCurrentProject();
+  await sendProjectFile(res, id);
 }
 
 /**
- * Allows downloading of project files
+ * Allows downloading of a project file by id
  */
 export async function projectDownload(req: Request, res: Response) {
-  const { filename } = req.body;
-  const pathToFile = await projectService.getProjectFileToRead(filename);
-  if (!pathToFile) {
-    res.status(404).send({ message: `Project ${filename} not found.` });
-    return;
-  }
+  await sendProjectFile(res, req.params.id as string);
+}
 
-  res.download(pathToFile, filename, { dotfiles: 'allow' }, (error) => {
-    if (error) {
-      const message = getErrorMessage(error);
-      res.status(500).send({ message });
-    }
-  });
+async function sendProjectFile(res: Response, id: string) {
+  const { name, filePath } = await projectService.getProjectFileToRead(id);
+  // a name may hold characters a file name cannot, eg: a slash would cut it to what follows
+  const downloadName = sanitize(name, { replacement: '-' }).trim() || 'project';
+  res.download(filePath, `${downloadName}.json`, { dotfiles: 'allow' });
 }
 
 /**
  * Reads a project file in the current format, migrating it if needed
- * The file on disk is left as it is
+ * The file on disk is left as it is and the project is not loaded
  */
-export async function readProjectFile(req: Request, res: Response<DatabaseModel | ErrorResponse>) {
-  try {
-    const data = await projectService.readProjectFile(req.body.filename);
-    res.status(200).send(data);
-  } catch (error) {
-    const message = getErrorMessage(error);
-    res.status(400).send({ message });
-  }
+export async function readProjectFile(req: Request, res: Response<DatabaseModel>) {
+  res.status(200).send(await projectService.readProjectFile(req.params.id as string));
 }
 
 /**
  * uploads, parses and applies the data from a given file
  * Pretty much loadProject but with the extra upload step
  */
-export async function postProjectFile(req: Request, res: Response<MessageResponse | ErrorResponse>) {
+export async function postProjectFile(req: Request, res: Response<ProjectRef | ErrorResponse>) {
   if (!req.file) {
     res.status(400).send({ message: 'File not found' });
     return;
   }
 
-  try {
-    const { filename, path } = req.file;
-    await handleProjectUploaded(path, filename);
-    await projectService.loadUploadedProject(filename);
+  const { originalname, path } = req.file;
+  const loaded = await projectService.loadUploadedProject(path, originalname);
 
-    res.status(201).send({
-      message: `Loaded project ${filename}`,
-    });
-  } catch (error) {
-    const message = getErrorMessage(error);
-    if (message.startsWith('Project file')) {
-      res.status(403).send({ message });
-      return;
-    }
-    res.status(400).send({ message });
-  }
+  res.status(201).send(loaded);
 }
 
 /**
  * Uploads an image file to be used as a project logo.
- * The image file is saved in the logo directory.
+ * The image file is saved in the assets folder of the loaded project.
  */
 export async function postProjectLogo(req: Request, res: Response<ProjectLogoResponse | ErrorResponse>) {
   if (!req.file) {
@@ -180,167 +119,62 @@ export async function postProjectLogo(req: Request, res: Response<ProjectLogoRes
     return;
   }
 
-  try {
-    const { filename, path } = req.file;
+  const { filename, path } = req.file;
+  const logoFilename = await handleImageUpload(path, filename, projectService.getLoadedProjectPaths().assets);
 
-    const logoFilename = await handleImageUpload(path, filename);
-
-    res.status(201).send({
-      logoFilename,
-    });
-  } catch (error) {
-    const message = getErrorMessage(error);
-    res.status(500).send({ message });
-  }
+  res.status(201).send({ logoFilename });
 }
 
 /**
- * Retrieves and lists all project files from the uploads directory.
+ * Lists the projects in the projects folder, with those added or removed outside the app
  */
-export async function listProjects(_req: Request, res: Response<ProjectFileListResponse | ErrorResponse>) {
-  try {
-    const data = await projectService.getProjectList();
-    res.status(200).send(data);
-  } catch (error) {
-    const message = getErrorMessage(error);
-    res.status(500).send({ message });
-  }
+export async function listProjects(_req: Request, res: Response<ProjectFileListResponse>) {
+  res.status(200).send(await projectService.getProjectList());
 }
 
 /**
- * Receives a `filename` from the request body and loads the project file from the uploads directory.
+ * Receives the `id` of a project in the request body and loads it
  */
-export async function loadProject(req: Request, res: Response<MessageResponse | ErrorResponse>) {
-  try {
-    const name = req.body.filename;
-    await projectService.loadProjectFile(name);
-
-    res.status(201).send({
-      message: `Loaded project ${name}`,
-    });
-  } catch (error) {
-    const message = getErrorMessage(error);
-    if (message.startsWith('Project file')) {
-      res.status(403).send({ message });
-      return;
-    }
-    res.status(500).send({ message });
-  }
+export async function loadProject(req: Request, res: Response<ProjectRef>) {
+  res.status(201).send(await projectService.loadProjectFile(req.body.id));
 }
 
 /**
  * Loads the demo project
  */
-export async function loadDemo(_req: Request, res: Response<MessageResponse | ErrorResponse>) {
-  try {
-    const projectName = await projectService.loadDemoProject();
-
-    res.status(201).send({
-      message: `Loaded demo project: ${projectName}`,
-    });
-  } catch (error) {
-    const message = getErrorMessage(error);
-    if (message.startsWith('Project file')) {
-      res.status(403).send({ message });
-      return;
-    }
-    res.status(500).send({ message });
-  }
+export async function loadDemo(_req: Request, res: Response<ProjectRef>) {
+  res.status(201).send(await projectService.loadDemoProject());
 }
 
 /**
- * Duplicates a project file.
- * Receives the original project filename (`filename`) from the request parameters
- * and the filename for the duplicate (`newFilename`) from the request body.
- *
- * @param {Request} req - The express request object. Expects `filename` in the request parameters and `newFilename` in the request body.
- * @param {Response} res - The express response object. Sends a 201 status with a success message upon successful duplication,
- *                         a 409 status if there are validation errors,
- *                         or a 500 status with an error message in case of an exception.
+ * Duplicates a project, with its folder
+ * Receives the id of the original in the request parameters and the name of the duplicate in the body
  */
-export async function duplicateProjectFile(req: Request, res: Response<MessageResponse | ErrorResponse>) {
-  // file to copy from
-  const { filename } = req.params;
-  // new file name
-  const { newFilename } = req.body;
+export async function duplicateProjectFile(req: Request, res: Response<ProjectRef>) {
+  const { name } = req.body;
+  const duplicate = await projectService.duplicateProjectFile(req.params.id as string, name);
 
-  try {
-    await projectService.duplicateProjectFile(filename, newFilename);
-
-    res.status(201).send({
-      message: `Duplicated project ${filename} to ${newFilename}`,
-    });
-  } catch (error) {
-    const message = getErrorMessage(error);
-    if (message.startsWith('Project file')) {
-      res.status(403).send({ message });
-      return;
-    }
-
-    res.status(500).send({ message });
-  }
+  res.status(201).send(duplicate);
 }
 
 /**
- * Renames a project file.
- * Receives the current filename (`filename`) from the request parameters
- * and the new filename (`newFilename`) from the request body.
- *
- * @param {Request} req - The express request object. Expects `filename` in the request parameters and `newFilename` in the request body.
- * @param {Response} res - The express response object. Sends a 201 status with a success message upon successful renaming,
- *                         a 409 status if there are validation errors,
- *                         or a 500 status with an error message in case of an exception.
+ * Renames a project
+ * Receives the id of the project in the request parameters and its new name in the body
  */
-export async function renameProjectFile(req: Request, res: Response<MessageResponse | ErrorResponse>) {
-  try {
-    const { newFilename } = req.body;
-    const { filename } = req.params;
+export async function renameProjectFile(req: Request, res: Response<MessageResponse>) {
+  const { name } = req.body;
+  await projectService.renameProjectFile(req.params.id as string, name);
 
-    await projectService.renameProjectFile(filename, newFilename);
-
-    res.status(201).send({
-      message: `Renamed project ${filename} to ${newFilename}`,
-    });
-  } catch (error) {
-    const message = getErrorMessage(error);
-    if (message.startsWith('Project file')) {
-      res.status(403).send({ message });
-      return;
-    }
-
-    res.status(500).send({ message });
-  }
+  res.status(201).send({ message: `Renamed project to ${name}` });
 }
 
 /**
- * Deletes an existing project file.
- * Receives the project filename (`filename`) from the request parameters.
- *
- * @param {Request} req - The express request object. Expects `filename` in the request parameters.
- * @param {Response} res - The express response object. Sends a 204 status with a success message upon successful deletion,
- *                         a 403 status if attempting to delete the currently loaded project,
- *                         a 409 status if there are validation errors,
- *                         or a 500 status with an error message in case of an exception.
+ * Deletes a project and its folder
+ * Receives the id of the project in the request parameters
  */
-export async function deleteProjectFile(req: Request, res: Response<MessageResponse | ErrorResponse>) {
-  const { filename } = req.params;
-  try {
-    await projectService.deleteProjectFile(filename);
+export async function deleteProjectFile(req: Request, res: Response<MessageResponse>) {
+  const id = req.params.id as string;
+  await projectService.deleteProjectFile(id);
 
-    res.status(200).send({
-      message: `Deleted project ${filename}`,
-    });
-  } catch (error) {
-    const message = getErrorMessage(error);
-    if (message === 'Cannot delete currently loaded project') {
-      res.status(403).send({ message });
-      return;
-    }
-    if (message === 'Project file not found') {
-      res.status(404).send({ message });
-      return;
-    }
-
-    res.status(500).send({ message });
-  }
+  res.status(200).send({ message: `Deleted project ${id}` });
 }

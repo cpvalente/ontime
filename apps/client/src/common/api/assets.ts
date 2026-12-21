@@ -2,7 +2,7 @@ import axios from 'axios';
 import { TranslationObject } from 'ontime-types';
 
 import { ontimeQueryClient } from '../../common/queryClient';
-import { TRANSLATION, apiEntryUrl, customTranslationsURL } from './constants';
+import { TRANSLATION, apiEntryUrl } from './constants';
 import type { RequestOptions } from './requestOptions';
 
 const assetsPath = `${apiEntryUrl}/assets`;
@@ -37,7 +37,7 @@ export async function getCSSExample(): Promise<string> {
  * HTTP request to get user translation
  */
 export async function getUserTranslation(options?: RequestOptions): Promise<TranslationObject> {
-  const res = await axios.get(customTranslationsURL, { signal: options?.signal });
+  const res = await axios.get(`${assetsPath}/translations`, { signal: options?.signal });
   return res.data;
 }
 

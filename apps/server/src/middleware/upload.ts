@@ -5,7 +5,7 @@ import path from 'path';
 import multer from 'multer';
 import sanitize from 'sanitize-filename';
 
-import { getAppDataPath, publicDir } from '../setup/index.js';
+import { publicDir } from '../setup/index.js';
 import { ensureDirectory } from '../utils/fileManagement.js';
 
 function generateNewFileName(filePath: string, callback: (newName: string) => void) {
@@ -33,11 +33,6 @@ function generateNewFileName(filePath: string, callback: (newName: string) => vo
 // Define multer storage object
 export const storage = multer.diskStorage({
   destination: function (_req, file, cb) {
-    const appDataPath = getAppDataPath();
-    if (appDataPath === '') {
-      throw new Error('Could not resolve public folder for platform');
-    }
-
     ensureDirectory(publicDir.uploadsDir);
 
     const sanitisedName = sanitize(file.originalname);

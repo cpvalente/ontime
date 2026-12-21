@@ -69,4 +69,44 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     await request(9, 'tools/call', { name: 'ontime_set_css_override', arguments: { css, enabled: false } });
     expect(await (await server.get(`${prefix}/data/view-settings`)).json()).toMatchObject({ overrideStyles: false });
   });
+
+  test('manages projects by id', async () => {
+    const call = async (id: number, name: string, args: Record<string, unknown> = {}) => {
+      const result = await request(id, 'tools/call', { name, arguments: args });
+      expect(result.isError).not.toBe(true);
+      return JSON.parse(result.content[0].text);
+    };
+
+    const { files, loadedProjectId } = await call(10, 'ontime_list_projects');
+    expect(loadedProjectId).toBe(files.find((file: { id: string }) => file.id === loadedProjectId).id);
+
+    const duplicated = await call(11, 'ontime_duplicate_project', { id: loadedProjectId, name: 'mcp copy' });
+    const copy = duplicated.files.find((file: { name: string }) => file.name === 'mcp copy');
+    expect(copy.id).not.toBe(loadedProjectId);
+
+    const renamed = await call(12, 'ontime_rename_project', { id: copy.id, name: 'mcp renamed' });
+    expect(renamed.files.find((file: { id: string }) => file.id === copy.id).name).toBe('mcp renamed');
+
+    const deleted = await call(13, 'ontime_delete_project', { id: copy.id });
+    expect(deleted.files.map((file: { id: string }) => file.id)).not.toContain(copy.id);
+
+    const loadedAgain = await call(14, 'ontime_load_project', { id: loadedProjectId });
+    expect(loadedAgain.loadedProjectId).toBe(loadedProjectId);
+
+    const refused = await request(15, 'tools/call', {
+      name: 'ontime_delete_project',
+      arguments: { id: loadedProjectId },
+    });
+    expect(refused.isError).toBe(true);
+
+    const unnamed = await request(17, 'tools/call', {
+      name: 'ontime_rename_project',
+      arguments: { id: loadedProjectId },
+    });
+    expect(unnamed.isError).toBe(true);
+
+    // a file name is not an id, so a delete never reports success for it
+    const notAnId = await request(16, 'tools/call', { name: 'ontime_delete_project', arguments: { id: 'show.json' } });
+    expect(notAnId.isError).toBe(true);
+  });
 });

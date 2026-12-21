@@ -38,7 +38,5 @@ export const getRundownCacheKey = (rundownId: string) =>
 export const apiEntryUrl = `${serverURL}/data`;
 
 const userAssetsPath = 'user';
-const customTranslationsPath = 'translations/translations.json';
 
 export const projectLogoPath = `${serverURL}/${userAssetsPath}/logo`;
-export const customTranslationsURL = `${serverURL}/${userAssetsPath}/${customTranslationsPath}`;

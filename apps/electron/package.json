@@ -114,13 +114,6 @@
         ]
       },
       {
-        "from": "../server/src/external/",
-        "to": "extraResources/external/",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
         "from": "../server/src/user/",
         "to": "extraResources/user/",
         "filter": [
