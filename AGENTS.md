@@ -2,6 +2,8 @@
 
 Make the smallest maintainable change. Keep scope narrow. Inspect nearby code first. Reuse helpers and boundaries when semantics match.
 
+New server endpoints validate requests with zod (`validateBody` in `apps/server/src/middleware/validation.ts`), never express-validator. Test only the rules Ontime adds to a schema (eg: a value the handler relies on, a key which must not be dropped), not that zod rejects a wrong type.
+
 ## Load only relevant guides
 
 - Commands, validation, formatting, imports, PRs: [workflow](docs/agent-guides/workflow.md).

@@ -2,7 +2,44 @@
   "$schema": "../../node_modules/oxlint/configuration_schema.json",
   "extends": ["../../.oxlintrc.json"],
   "plugins": ["unicorn", "typescript", "oxc", "vitest", "node", "promise"],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": ["ontime-types/src/*", "ontime-utils/src/*"],
+        "paths": [
+          {
+            "name": "express-validator",
+            "message": "Validate requests with zod through validateBody in middleware/validation.ts"
+          }
+        ]
+      }
+    ]
+  },
   "overrides": [
+    {
+      // still to migrate to zod: remove a file once it is migrated, never add one
+      "files": [
+        "src/api-data/assets/__tests__/assets.validation.test.ts",
+        "src/api-data/assets/assets.validation.ts",
+        "src/api-data/automation/automation.validation.ts",
+        "src/api-data/custom-fields/customFields.validation.ts",
+        "src/api-data/custom-views/customViews.validation.ts",
+        "src/api-data/db/__tests__/db.validation.test.ts",
+        "src/api-data/db/db.validation.ts",
+        "src/api-data/excel/excel.validation.ts",
+        "src/api-data/project-data/projectData.validation.ts",
+        "src/api-data/rundown/rundown.router.ts",
+        "src/api-data/rundown/rundown.validation.ts",
+        "src/api-data/sheets/sheets.validation.ts",
+        "src/api-data/url-presets/__tests__/urlPresets.validation.test.ts",
+        "src/api-data/url-presets/urlPresets.validation.ts",
+        "src/middleware/validation.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": ["ontime-types/src/*", "ontime-utils/src/*"] }]
+      }
+    },
     {
       "files": ["src/stores/runtimeState.ts", "src/services/runtime-service/*.utils.ts"],
       "rules": {
