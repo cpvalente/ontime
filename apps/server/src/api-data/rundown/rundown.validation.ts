@@ -1,8 +1,9 @@
 import { body, param } from 'express-validator';
-import { type EntryId, type InsertOptions, type OntimeGroup, type Rundown } from 'ontime-types';
+import { type EntryId, type InsertOptions, type OntimeGroup, type PasteEntries, type Rundown } from 'ontime-types';
 import { validateRundownTitle } from 'ontime-utils';
+import { z } from 'zod';
 
-import { requestValidationFunction } from '../../middleware/validation.js';
+import { requestValidationFunction, validateBody } from '../../middleware/validation.js';
 import { InvalidEntryOperationError } from './rundown.errors.js';
 
 // #region operations on project rundowns =========================
@@ -77,6 +78,22 @@ export const clonePostValidator = [
 
   requestValidationFunction,
 ];
+
+const idSchema = z.string().min(1);
+
+const pasteEntriesSchema = z
+  .object({
+    fromRundownId: idSchema,
+    ids: z.array(idSchema).min(1),
+    after: idSchema.optional(),
+    before: idSchema.optional(),
+  })
+  .strict()
+  .refine(({ after, before }) => after === undefined || before === undefined, {
+    message: 'Use only one insertion anchor: after or before',
+  }) satisfies z.ZodType<PasteEntries>;
+
+export const validatePasteEntries = validateBody(pasteEntriesSchema);
 
 export const entryPutValidator = [body('id').isString().trim().notEmpty(), requestValidationFunction];
 
