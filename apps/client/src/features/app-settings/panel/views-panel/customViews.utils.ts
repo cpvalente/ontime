@@ -1,3 +1,4 @@
+import { getCustomViewLink } from '../../../../common/api/customViews';
 import { baseURI, serverURL } from '../../../../externals';
 
 export const customViewsDocs = 'https://docs.getontime.no/features/custom-views/';
@@ -36,4 +37,13 @@ export function getViewUrl(slug: string): string {
   const path = slug ? `external/${encodeURIComponent(slug)}/` : 'external/';
   url.pathname = baseURI ? `${baseURI}/${path}` : `/${path}`;
   return url.toString();
+}
+
+/**
+ * A link which opens a view and lets it connect
+ * A view is sandboxed and cannot read the cookie, so it connects with the token of its own link
+ * The token is added when the link is made and used, it is not stored or put in a preset
+ */
+export function createViewLink(slug: string): Promise<string> {
+  return getCustomViewLink(slug, serverURL);
 }

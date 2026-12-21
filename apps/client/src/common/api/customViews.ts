@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { type CustomViewsListResponse, type MessageResponse } from 'ontime-types';
+import { type CustomViewsListResponse, type GetUrl, type MessageResponse } from 'ontime-types';
 
 import { apiEntryUrl } from './constants';
 import type { RequestOptions } from './requestOptions';
@@ -16,12 +16,32 @@ export async function getCustomViews(options?: RequestOptions): Promise<CustomVi
   return response.data;
 }
 
-export async function uploadCustomView(slug: string, file: File, options?: RequestOptions): Promise<MessageResponse> {
+/**
+ * A link which opens a view with the access it needs
+ */
+export async function getCustomViewLink(slug: string, baseUrl: string): Promise<string> {
+  const response = await axios.get<GetUrl>(`${customViewsPath}/${encodeURIComponent(slug)}/link`, {
+    params: { baseUrl },
+    timeout: axiosConfig.shortTimeout,
+  });
+  return response.data.url;
+}
+
+/**
+ * @param replace a name which exists is refused, unless the user was told that its view is replaced
+ */
+export async function uploadCustomView(
+  slug: string,
+  file: File,
+  replace: boolean,
+  options?: RequestOptions,
+): Promise<MessageResponse> {
   const formData = new FormData();
   formData.append('indexHtml', file);
 
   return (
     await axios.post<MessageResponse>(`${customViewsPath}/${encodeURIComponent(slug)}/upload`, formData, {
+      params: { replace },
       signal: options?.signal,
       timeout: options?.timeout ?? axiosConfig.longTimeout,
       headers: {

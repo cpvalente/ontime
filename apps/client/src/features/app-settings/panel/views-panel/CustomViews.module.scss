@@ -27,7 +27,6 @@
 .urlCell {
   font-size: $text-caption-size;
   color: $gray-300;
-  user-select: all;
   white-space: nowrap;
 }
 
@@ -44,4 +43,16 @@
 .actionsGroup {
   width: 100%;
   justify-content: flex-end;
+}
+
+.manualCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.manualLink {
+  color: $gray-200;
+  overflow-wrap: anywhere;
+  user-select: all;
 }

@@ -28,17 +28,18 @@ export async function safeCopyToClipboard(text: string): Promise<void> {
  * Copy text which is not yet available (eg: pending a network request) and safely ignore errors
  * Safari only allows clipboard writes started synchronously within a user gesture,
  * so this must be called from the event handler before any await
+ * Resolves to whether the text reached the clipboard
  */
-export function safeCopyPendingToClipboard(text: Promise<string>): void {
-  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
-    text.then(safeCopyToClipboard).catch(() => {
-      // Silently ignore errors
-    });
-    return;
-  }
+export async function safeCopyPendingToClipboard(text: Promise<string>): Promise<boolean> {
+  try {
+    if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+      return await copyToClipboard(await text);
+    }
 
-  const item = new ClipboardItem({ 'text/plain': text.then((value) => new Blob([value], { type: 'text/plain' })) });
-  navigator.clipboard.write([item]).catch(() => {
-    // Silently ignore errors
-  });
+    const item = new ClipboardItem({ 'text/plain': text.then((value) => new Blob([value], { type: 'text/plain' })) });
+    await navigator.clipboard.write([item]);
+    return true;
+  } catch {
+    return false;
+  }
 }

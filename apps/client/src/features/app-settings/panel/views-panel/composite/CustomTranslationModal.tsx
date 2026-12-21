@@ -1,5 +1,5 @@
 import { TranslationObject, langEn } from 'ontime-types';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { maybeAxiosError } from '../../../../../common/api/utils';
@@ -7,8 +7,10 @@ import Button from '../../../../../common/components/buttons/Button';
 import Info from '../../../../../common/components/info/Info';
 import Input from '../../../../../common/components/input/input/Input';
 import Modal from '../../../../../common/components/modal/Modal';
+import { useOnLoadedProjectChange } from '../../../../../common/hooks-query/useProjectList';
 import { useTranslation } from '../../../../../translation/TranslationProvider';
 import * as Panel from '../../../panel-utils/PanelUtils';
+import OtherProjectWarning from './OtherProjectWarning';
 
 import style from './CustomTranslationModal.module.scss';
 
@@ -19,6 +21,7 @@ interface CustomTranslationModalProps {
 
 export default function CustomTranslationModal({ isOpen, onClose }: CustomTranslationModalProps) {
   const { userTranslation, postUserTranslation } = useTranslation();
+  const [isOtherProject, setIsOtherProject] = useState(false);
   const customTranslationFormValues = useMemo(() => toFormValues(userTranslation), [userTranslation]);
 
   const {
@@ -32,14 +35,32 @@ export default function CustomTranslationModal({ isOpen, onClose }: CustomTransl
     mode: 'onChange',
   });
 
-  // keep data up to date
+  // the translations belong to the project, edits of the previous one are not saved into the next
+  // unsaved ones stay on screen, so they can be copied
+  useOnLoadedProjectChange(() => {
+    if (!isOpen) return;
+    if (isDirty) {
+      setIsOtherProject(true);
+    } else {
+      onClose();
+    }
+  });
+
+  // keep data up to date, the translations of the next project can arrive before we know it was loaded
   useEffect(() => {
     if (isOpen) {
-      reset(customTranslationFormValues);
+      reset(customTranslationFormValues, { keepDirtyValues: true });
     }
   }, [customTranslationFormValues, isOpen, reset]);
 
+  const handleClose = () => {
+    setIsOtherProject(false);
+    reset(customTranslationFormValues);
+    onClose();
+  };
+
   const onSubmit = async (formData: Record<string, string>) => {
+    if (isOtherProject) return;
     try {
       const translationData: Record<string, string> = {};
       Object.keys(formData).forEach((key) => {
@@ -61,7 +82,7 @@ export default function CustomTranslationModal({ isOpen, onClose }: CustomTransl
     <Modal
       title='Edit custom translations'
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleClose}
       showCloseButton
       showBackdrop
       bodyElements={
@@ -85,18 +106,19 @@ export default function CustomTranslationModal({ isOpen, onClose }: CustomTransl
       }
       footerElements={
         <div className={style.footer}>
+          {isOtherProject && <OtherProjectWarning />}
           {errors?.root && <Panel.Error>{errors.root.message}</Panel.Error>}
           <Panel.InlineElements align='apart'>
-            <Button variant='ghosted' onClick={resetToEnglish} disabled={isSubmitting}>
+            <Button variant='ghosted' onClick={resetToEnglish} disabled={isOtherProject || isSubmitting}>
               Reset to English
             </Button>
             <Panel.InlineElements>
-              <Button onClick={onClose}>Cancel</Button>
+              <Button onClick={handleClose}>Cancel</Button>
               <Button
                 variant='primary'
                 type='submit'
                 form='custom-translations-form'
-                disabled={isSubmitting || !isDirty || !isValid}
+                disabled={isOtherProject || isSubmitting || !isDirty || !isValid}
                 loading={isSubmitting}
               >
                 Save changes

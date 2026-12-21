@@ -6,6 +6,7 @@ import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import Input from '../../../../common/components/input/input/Input';
 import Modal from '../../../../common/components/modal/Modal';
+import { useOnLoadedProjectChange } from '../../../../common/hooks-query/useProjectList';
 import * as Panel from '../../panel-utils/PanelUtils';
 import { getFileError, getSlugError, getViewUrl, maxUploadLabel } from './customViews.utils';
 
@@ -14,11 +15,14 @@ import style from './CustomViews.module.scss';
 const formId = 'custom-view-form';
 
 interface CustomViewFormProps {
+  /** names of the views of the loaded project */
+  takenSlugs: string[];
   onComplete: () => void;
+  onRefresh: () => void;
   onClose: () => void;
 }
 
-export default function CustomViewForm({ onComplete, onClose }: CustomViewFormProps) {
+export default function CustomViewForm({ takenSlugs, onComplete, onRefresh, onClose }: CustomViewFormProps) {
   const [slug, setSlug] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [slugDirty, setSlugDirty] = useState(false);
@@ -27,9 +31,13 @@ export default function CustomViewForm({ onComplete, onClose }: CustomViewFormPr
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // the view was meant for the project which was loaded
+  useOnLoadedProjectChange(onClose);
+
   const normalisedSlug = useMemo(() => slug.trim().toLowerCase(), [slug]);
   const previewUrl = getViewUrl(normalisedSlug);
   const slugError = useMemo(() => getSlugError(normalisedSlug), [normalisedSlug]);
+  const isReplacing = takenSlugs.includes(normalisedSlug);
   const fileError = useMemo(() => getFileError(selectedFile), [selectedFile]);
   const canUpload = Boolean(normalisedSlug && selectedFile) && !slugError && !fileError && !isUploading;
 
@@ -46,10 +54,12 @@ export default function CustomViewForm({ onComplete, onClose }: CustomViewFormPr
     try {
       setIsUploading(true);
       setError(null);
-      await uploadCustomView(normalisedSlug, selectedFile);
+      await uploadCustomView(normalisedSlug, selectedFile, isReplacing);
       onComplete();
     } catch (err) {
       setError(maybeAxiosError(err));
+      // the name may have been taken by someone else, the new list offers to replace that view
+      onRefresh();
     } finally {
       setIsUploading(false);
     }
@@ -95,6 +105,11 @@ export default function CustomViewForm({ onComplete, onClose }: CustomViewFormPr
               Preview URL: <Panel.Highlight>{previewUrl}</Panel.Highlight>
             </Panel.Description>
             {slugDirty && slugError && <Panel.Error>{slugError}</Panel.Error>}
+            {isReplacing && (
+              <Panel.Description tone='warning'>
+                “{normalisedSlug}” already exists. Uploading replaces it.
+              </Panel.Description>
+            )}
           </div>
 
           <div className={style.step}>
@@ -118,7 +133,7 @@ export default function CustomViewForm({ onComplete, onClose }: CustomViewFormPr
           {error && <Panel.Error>{error}</Panel.Error>}
           <Button onClick={onClose}>Cancel</Button>
           <Button variant='primary' type='submit' form={formId} loading={isUploading} disabled={!canUpload}>
-            Upload view <IoCloudUploadOutline />
+            {isReplacing ? 'Replace view' : 'Upload view'} <IoCloudUploadOutline />
           </Button>
         </>
       }

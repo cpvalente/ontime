@@ -9,6 +9,7 @@ import ExternalLink from '../../../../common/components/link/external-link/Exter
 import Select from '../../../../common/components/select/Select';
 import Switch from '../../../../common/components/switch/Switch';
 import Tag from '../../../../common/components/tag/Tag';
+import { useOnLoadedProjectChange } from '../../../../common/hooks-query/useProjectList';
 import useSettings, { useUpdateSettings } from '../../../../common/hooks-query/useSettings';
 import useViewSettings, { useUpdateViewSettings } from '../../../../common/hooks-query/useViewSettings';
 import { preventEscape } from '../../../../common/utils/keyEvent';
@@ -66,6 +67,8 @@ export default function ViewSettings() {
   };
 
   const onReset = () => reset(toFields(), { keepDirtyValues: false });
+  // the changes were meant for the project which was loaded
+  useOnLoadedProjectChange(onReset);
 
   const isLoading = settingsStatus === 'pending' || viewStatus === 'pending';
   const overrideStylesEnabled = watch('overrideStyles');
@@ -167,7 +170,7 @@ export default function ViewSettings() {
                     { value: 'custom', label: 'Custom' },
                   ]}
                 />
-                <Button onClick={translationHandler.open}>Edit custom translation</Button>
+                <Button onClick={translationHandler.open}>Edit custom translations</Button>
               </Panel.ListItem>
             </Panel.ListGroup>
           </Panel.Section>
