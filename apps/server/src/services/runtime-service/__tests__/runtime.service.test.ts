@@ -327,7 +327,7 @@ describe('resume()', () => {
     pausedDuration: 0 as Duration,
     addedTime: 0 as Duration,
     startEpoch: null,
-    startDayOffset: null,
+    dayZero: null,
     offsetBaseline: null,
     groupStartedAt: null,
     rollStartsAt: null,

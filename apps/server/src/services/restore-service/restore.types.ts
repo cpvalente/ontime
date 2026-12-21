@@ -1,4 +1,4 @@
-import { Day, Duration, Instant, Maybe, MaybeString, Playback } from 'ontime-types';
+import { Duration, Instant, Maybe, MaybeString, Playback } from 'ontime-types';
 
 import type { AuxTimers } from '../aux-timer-service/auxTimer.utils.js';
 
@@ -16,15 +16,12 @@ export type RuntimeRestore = {
   pausedDuration: Duration;
   addedTime: Duration;
   startEpoch: Maybe<Instant>;
-  /** rundown day playback started on */
-  startDayOffset: Maybe<Day>;
+  /** day zero of the run playback is in, known before the run starts while roll waits to start it */
+  dayZero: Maybe<Instant>;
   /** the absolute offset when the offset was last reset, null measures from the plan */
   offsetBaseline: Maybe<Duration>;
   groupStartedAt: Maybe<Instant>;
-  /**
-   * while roll waits, when it starts the loaded event: its planned start plus the lateness roll carries
-   * a run it starts has no start anchor yet, so its day zero is read from this
-   */
+  /** while roll waits, when it starts the loaded event: its delayed start */
   rollStartsAt: Maybe<Instant>;
 };
 

@@ -1,12 +1,4 @@
-import {
-  type Day,
-  type Duration,
-  EndAction,
-  type Instant,
-  Playback,
-  type PlayableEvent,
-  TimerLifeCycle,
-} from 'ontime-types';
+import { type Duration, EndAction, type Instant, Playback, type PlayableEvent, TimerLifeCycle } from 'ontime-types';
 
 import { triggerAutomations } from '../../../api-data/automation/automation.service.js';
 import { makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
@@ -239,7 +231,7 @@ describe('runtime service playback', () => {
       pausedDuration: 0 as Duration,
       addedTime: 0 as Duration,
       startEpoch: startedAt,
-      startDayOffset: 0 as Day,
+      dayZero: new Date(startedAt).setHours(0, 0, 0, 0) as Instant,
       offsetBaseline: null,
       groupStartedAt: null,
       rollStartsAt: null,

@@ -27,7 +27,7 @@ const stopped: Omit<RuntimeRestore, 'playback' | 'selectedEventId'> = {
   pausedDuration: 0 as Duration,
   addedTime: 0 as Duration,
   startEpoch: null,
-  startDayOffset: null,
+  dayZero: null,
   offsetBaseline: null,
   groupStartedAt: null,
   rollStartsAt: null,
@@ -42,7 +42,7 @@ function playing(eventId: string, startedAt: string, patch: Partial<RuntimeResto
     selectedEventId: eventId,
     startedAt: start,
     startEpoch: start,
-    startDayOffset: 0 as RuntimeRestore['startDayOffset'],
+    dayZero: onShowDay('00:00'),
     ...patch,
   };
 }

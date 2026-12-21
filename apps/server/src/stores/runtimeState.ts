@@ -32,13 +32,7 @@ import { RundownMetadata } from '../api-data/rundown/rundown.types.js';
 import { getPlayableIndexFromTimedIndex } from '../api-data/rundown/rundown.utils.js';
 import * as timeCore from '../lib/time-core/timeCore.js';
 import type { RuntimeRestore } from '../services/restore-service/restore.types.js';
-import {
-  type RollInput,
-  type RollStep,
-  nextRollStep,
-  scheduledStart,
-  waitDayZero,
-} from '../services/runtime-service/roll.utils.js';
+import { type RollInput, type RollStep, nextRollStep, scheduledStart } from '../services/runtime-service/roll.utils.js';
 import {
   type CurrentInput,
   type ElapsedInput,
@@ -90,8 +84,11 @@ export type RuntimeState = {
   _phaseThresholds: PhaseThresholds;
   /** when playback started, rundown.actualStart is its time of day */
   _startEpoch: Maybe<Instant>;
-  /** rundown day playback started on */
-  _startDayOffset: Maybe<Day>;
+  /**
+   * day zero of the run playback is in: the local midnight which starts the rundown's first day
+   * every rundown day is counted from it, it is known before the run starts while roll waits to start it
+   */
+  _dayZero: Maybe<Instant>;
   /** the absolute offset when the offset was last reset, null measures from the plan */
   _offsetBaseline: Maybe<Duration>;
   /** when the loaded group started, rundown.actualGroupStart is its time of day */
@@ -127,7 +124,7 @@ const runtimeState: RuntimeState = {
   _end: null,
   _phaseThresholds: defaultPhaseThresholds,
   _startEpoch: null,
-  _startDayOffset: null,
+  _dayZero: null,
   _offsetBaseline: null,
   _groupStartedAt: null,
 };
@@ -216,7 +213,7 @@ export function clearState(at: Instant) {
 function clearStartAnchor(state = runtimeState) {
   setStartEpoch(state, null);
   state.rundown.currentDay = null;
-  state._startDayOffset = null;
+  state._dayZero = null;
   state._offsetBaseline = null;
 }
 
@@ -258,7 +255,7 @@ export function snapshotPlayback(state: Readonly<RuntimeState>, rundownId: strin
     pausedDuration: state._timer.pausedDuration,
     addedTime: state.timer.addedTime as Duration,
     startEpoch: state._startEpoch,
-    startDayOffset: state._startDayOffset,
+    dayZero: state._dayZero,
     offsetBaseline: state._offsetBaseline,
     groupStartedAt: state._groupStartedAt,
     rollStartsAt: state._timer.rollStartsAt,
@@ -297,11 +294,11 @@ function restorePlayback(state: RuntimeState, snapshot: RuntimeRestore) {
 
 /** Puts back where playback started, and the rundown day it is on by the clock, if the snapshot has it */
 function restoreStartAnchor(state: RuntimeState, snapshot: RuntimeRestore): boolean {
-  const { startEpoch, startDayOffset } = snapshot;
-  if (startEpoch === null || startDayOffset === null) return false;
+  const { startEpoch, dayZero } = snapshot;
+  if (startEpoch === null || dayZero === null) return false;
   setStartEpoch(state, startEpoch);
-  state._startDayOffset = startDayOffset;
-  state.rundown.currentDay = (startDayOffset + timeCore.daysSinceStart(startEpoch, state._now)) as Day;
+  state._dayZero = dayZero;
+  state.rundown.currentDay = timeCore.daysSinceStart(dayZero, state._now);
   return true;
 }
 
@@ -486,16 +483,15 @@ export function updateAll(rundown: Rundown, metadata: RundownMetadata) {
   // a missing event is passed as null: the default index would load whichever event took its place
   const foundIndex = metadata.timedEventOrder.findIndex((id) => id === runtimeState.eventNow?.id);
   const eventNowIndex = foundIndex >= 0 ? foundIndex : null;
-  // the run roll waits in, from the event before its edit
-  const dayZero = runDayZero(runtimeState);
 
   loadNow(rundown, metadata, eventNowIndex);
   loadNext(rundown, metadata, eventNowIndex);
   updateLoaded(runtimeState.eventNow ?? undefined);
-  if (runtimeState._timer.rollStartsAt !== null && runtimeState.eventNow !== null && dayZero !== null) {
+  const { eventNow, _dayZero } = runtimeState;
+  if (runtimeState._timer.rollStartsAt !== null && eventNow !== null && _dayZero !== null) {
     // the wait follows the event's new time, delay and rundown day in the run roll is in
     // a wait which has now passed ends on the next update, where roll decides what starts and reports it
-    setRollWait(runtimeState, runtimeState.eventNow, dayZero);
+    setRollWait(runtimeState, eventNow, _dayZero);
   }
   loadGroupFlagAndEnd(rundown, metadata);
   resolveTimerPhases(runtimeState);
@@ -504,7 +500,7 @@ export function updateAll(rundown: Rundown, metadata: RundownMetadata) {
 
 /**
  * Starts the loaded event, or resumes it from a pause
- * @param rollStart - roll starts the event in Roll, backdated to when roll starts it, in the run roll places it in
+ * @param rollStart - roll starts the event in Roll, backdated to when it starts, in the run at dayZero
  */
 export function start(
   at: Instant,
@@ -537,13 +533,9 @@ export function start(
 
   if (state._startEpoch === null) {
     // Play finds the day closest to the plan, roll knows it, as it may start an event more than half a day late
-    state._startDayOffset =
-      rollStart === undefined
-        ? ((findDayOffset(getDelayedStart(state.eventNow) as TimeOfDay, timeCore.toTimeOfDay(startedAt)) +
-            state.eventNow.dayOffset) as Day)
-        : timeCore.daysSinceStart(rollStart.dayZero, startedAt);
+    state._dayZero = rollStart?.dayZero ?? closestDayZero(state.eventNow, startedAt);
     setStartEpoch(state, startedAt);
-    state.rundown.currentDay = (state._startDayOffset + timeCore.daysSinceStart(startedAt, at)) as Day;
+    state.rundown.currentDay = timeCore.daysSinceStart(state._dayZero, at);
   }
 
   if (state.groupNow !== null && state._groupStartedAt === null) {
@@ -678,10 +670,9 @@ export function update(at: Instant): UpdateResult {
     return updateIfIdle();
   }
 
-  // calculate currentDay (days elapsed since playback was started)
-  if (runtimeState._startEpoch !== null && runtimeState._startDayOffset !== null) {
-    const daysSinceStart = timeCore.daysSinceStart(runtimeState._startEpoch, at);
-    runtimeState.rundown.currentDay = runtimeState._startDayOffset + daysSinceStart;
+  // before the day zero of a run roll waits to start it is negative, so expected starts stay on the calendar
+  if (runtimeState._dayZero !== null) {
+    runtimeState.rundown.currentDay = timeCore.daysSinceStart(runtimeState._dayZero, at);
   }
 
   // 2. are we waiting to roll?
@@ -744,12 +735,6 @@ export function update(at: Instant): UpdateResult {
 
 /** Counts down to the event roll waits for, see setRollWait() */
 function updateRollWait(state: RuntimeState, rollStartsAt: Instant): Duration {
-  // a run which starts while roll waits has no start anchor yet, its rundown day counts from the day zero it waits in,
-  // as Play counts it from the anchor, before that day zero it is negative so expected starts stay on the calendar
-  const dayZero = runDayZero(state);
-  if (state._startEpoch === null && dayZero !== null) {
-    state.rundown.currentDay = timeCore.daysSinceStart(dayZero, state._now);
-  }
   const wait = timeCore.timeUntil(state._now, rollStartsAt);
   state.timer.phase = TimerPhase.Pending;
   state.timer.secondaryTimer = wait;
@@ -771,11 +756,14 @@ export function roll(rundown: Rundown, metadata: RundownMetadata, at: Instant): 
 
 /**
  * Moves roll on from the event which finished
- * @param endedAt - when the event ended for roll, see RollInput
+ * It ended for roll when it ran out, so time the clock jumped or a late tick is no lateness, but an end detected ahead
+ * of time is not in the future
+ * @param finishedAt - when the event ran out, see UpdateResult
  */
-export function rollNext(rundown: Rundown, metadata: RundownMetadata, at: Instant, endedAt: Instant): RollStep {
+export function rollNext(rundown: Rundown, metadata: RundownMetadata, at: Instant, finishedAt: Instant): RollStep {
   const eventId = runtimeState.eventNow?.id ?? null;
-  const dayZero = runDayZero(runtimeState);
+  const dayZero = runtimeState._dayZero;
+  const endedAt = finishedAt < at ? finishedAt : at;
   const input: RollInput =
     dayZero === null ? { eventId, playback: 'stopped' } : { eventId, dayZero, playback: 'finished', endedAt };
   return decideAndApply(input, rundown, metadata, at);
@@ -805,9 +793,12 @@ export function resumeRoll(
     if (step !== null) return step;
   }
 
-  const dayZero = dayZeroFrom(event, snapshot.startEpoch, snapshot.startDayOffset, rollStartsAt);
+  const { dayZero } = snapshot;
   // without a run to go back to, eg: the event roll waited for to start a run was deleted, roll starts again
-  if (dayZero === null) return decideAndApply({ eventId: null, playback: 'stopped' }, rundown, metadata, at);
+  const wasInRun = snapshot.startEpoch !== null || (event !== null && rollStartsAt !== null);
+  if (dayZero === null || !wasInRun) {
+    return decideAndApply({ eventId: null, playback: 'stopped' }, rundown, metadata, at);
+  }
   const step = nextRollStep(
     { eventId, dayZero, playback: 'resync', wasPlaying: rollStartsAt === null },
     rundown,
@@ -820,7 +811,7 @@ export function resumeRoll(
   // back in the run and the group it was in, the group keeps its start, as Play's restore does
   const { groupNow } = runtimeState;
   const savedGroupId = event?.parent ?? null;
-  const isSameGroup = groupNow !== null && groupNow.id === savedGroupId && runDayZero(runtimeState) === dayZero;
+  const isSameGroup = groupNow !== null && groupNow.id === savedGroupId && runtimeState._dayZero === dayZero;
   if (isSameGroup && snapshot.groupStartedAt !== null) setGroupStartedAt(runtimeState, snapshot.groupStartedAt);
   return step;
 }
@@ -836,7 +827,7 @@ function resumeRollPlaying(
   metadata: RundownMetadata,
   at: Instant,
 ): RollStep | null {
-  if (snapshot.startedAt === null || snapshot.startEpoch === null || snapshot.startDayOffset === null) return null;
+  if (snapshot.startedAt === null || snapshot.startEpoch === null || snapshot.dayZero === null) return null;
   if (!load(event, rundown, metadata, at)) return null;
   restorePlayback(runtimeState, snapshot);
   const { current } = runtimeState.timer;
@@ -848,16 +839,13 @@ function resumeRollPlaying(
 
   // the event ran out while the server was down: roll goes on from when it ended, as after a stall over its end,
   // without the event's end actions, which would run late
-  const dayZero = runDayZero(runtimeState);
-  if (dayZero === null) return null;
-  const endedAt = timeCore.addDuration(at, (current ?? 0) as Duration);
-  return decideAndApply({ eventId: event.id, dayZero, playback: 'finished', endedAt }, rundown, metadata, at);
+  return rollNext(rundown, metadata, at, timeCore.addDuration(at, (current ?? 0) as Duration));
 }
 
 function rollInput(): RollInput {
   const { timer, _timer, eventNow } = runtimeState;
   const eventId = eventNow?.id ?? null;
-  const dayZero = runDayZero(runtimeState);
+  const dayZero = runtimeState._dayZero;
   // a roll from Stop or a loaded event goes by the clock, a run left by earlier playback is not its own
   if (timer.playback !== Playback.Roll || dayZero === null) return { eventId, playback: 'stopped' };
   if (_timer.rollStartsAt !== null) return { eventId, dayZero, playback: 'waiting' };
@@ -913,6 +901,8 @@ function applyRollStep(
 
 /** Waits for an event's delayed start, which is on plan, so the wait carries no offset and a reset has nothing to measure from */
 function setRollWait(state: RuntimeState, event: PlayableEvent, dayZero: Instant) {
+  state._dayZero = dayZero;
+  state.rundown.currentDay = timeCore.daysSinceStart(dayZero, state._now);
   state._timer.rollStartsAt = scheduledStart(event, dayZero);
   state.offset.absolute = 0;
   state.offset.relative = 0;
@@ -920,30 +910,10 @@ function setRollWait(state: RuntimeState, event: PlayableEvent, dayZero: Instant
   updateRollWait(state, state._timer.rollStartsAt);
 }
 
-/** Day zero of the run playback is in, see eventStart() */
-function runDayZero(state: RuntimeState): Maybe<Instant> {
-  return dayZeroFrom(state.eventNow, state._startEpoch, state._startDayOffset, state._timer.rollStartsAt);
-}
-
-/**
- * Day zero of a run from its start anchors or, as a run roll waits to start has none until the event starts,
- * from when roll starts the event it waits for, see waitDayZero()
- */
-function dayZeroFrom(
-  event: Maybe<PlayableEvent>,
-  startEpoch: Maybe<Instant>,
-  startDayOffset: Maybe<Day>,
-  rollStartsAt: Maybe<Instant>,
-): Maybe<Instant> {
-  const anchored = anchoredDayZero(startEpoch, startDayOffset);
-  if (anchored !== null || rollStartsAt === null || event === null) return anchored;
-  return waitDayZero(event, rollStartsAt);
-}
-
-/** Day zero from where playback started: the local midnight which started the rundown's first day */
-function anchoredDayZero(startEpoch: Maybe<Instant>, startDayOffset: Maybe<Day>): Maybe<Instant> {
-  if (startEpoch === null || startDayOffset === null) return null;
-  return timeCore.instantOnDay(startEpoch, -startDayOffset as Day, 0 as TimeOfDay);
+/** Day zero of a run Play starts, which puts the event's delayed start closest to when it started */
+function closestDayZero(event: PlayableEvent, startedAt: Instant): Instant {
+  const startDay = findDayOffset(getDelayedStart(event), timeCore.toTimeOfDay(startedAt)) + event.dayOffset;
+  return timeCore.instantOnDay(startedAt, -startDay as Day, 0 as TimeOfDay);
 }
 
 /**
@@ -1050,14 +1020,10 @@ function runtimeOffsetInput(state: RuntimeState): RuntimeOffsetInput {
   };
 }
 
-/** The day the current event started on, relative to the rundown's first event: the show's start day plus the days playback ran since */
+/** The rundown day the current event started on */
 function startedAtDay(state: RuntimeState): Maybe<Day> {
-  const { _startDayOffset, _startEpoch } = state;
-  const startedAt = state._timer.startedAt;
-  if (_startDayOffset === null || _startEpoch === null || startedAt === null) {
-    return _startDayOffset;
-  }
-  return (_startDayOffset + Math.max(0, timeCore.daysSinceStart(_startEpoch, startedAt))) as Day;
+  const { startedAt } = state._timer;
+  return startedAt === null || state._dayZero === null ? null : timeCore.daysSinceStart(state._dayZero, startedAt);
 }
 
 function timerPhaseInput(state: RuntimeState): TimerPhaseInput {
