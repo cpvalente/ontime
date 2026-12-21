@@ -10,6 +10,7 @@ import {
   getState,
   load,
   pause,
+  resetOffset,
   roll,
   rollNext,
   start,
@@ -70,8 +71,7 @@ describe('roll schedule', () => {
     });
   });
 
-  // Update this characterization when roll starts applying delay entries.
-  test('an unapplied delay entry currently leaves playback on the original schedule', () => {
+  test('waits for an event a delay moved, and starts it on its delayed time with no offset', () => {
     const { rundown, metadata } = prepare([
       event('first', hour, 2 * hour),
       makeOntimeDelay({ duration: 10 * minute }),
@@ -79,9 +79,77 @@ describe('roll schedule', () => {
     ]);
     at(2 * hour + 5 * minute);
 
+    expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ type: 'wait', eventId: 'next' });
+    expect(getState()).toMatchObject({ timer: { secondaryTimer: 5 * minute }, offset: { absolute: 0 } });
+
+    expect(update(at(2 * hour + 10 * minute))).toMatchObject({ hasSecondaryTimerFinished: true });
     expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ type: 'start', eventId: 'next' });
     update(timeCore.now());
-    expect(getState().timer).toMatchObject({ startedAt: 2 * hour, current: 55 * minute });
+    expect(getState()).toMatchObject({
+      timer: { playback: Playback.Roll, startedAt: 2 * hour + 10 * minute, current: hour },
+      offset: { absolute: 0 },
+    });
+  });
+
+  test('joining a delayed event mid-way counts from its delayed start, with no offset', () => {
+    const { rundown, metadata } = prepare([
+      makeOntimeDelay({ duration: 10 * minute }),
+      event('next', 2 * hour, 3 * hour),
+    ]);
+    at(2 * hour + 30 * minute);
+
+    expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ type: 'start', eventId: 'next' });
+    update(timeCore.now());
+    expect(getState()).toMatchObject({ timer: { current: 40 * minute }, offset: { absolute: 0 } });
+  });
+
+  test('a delay which moves an event past midnight: roll waits across midnight and starts it on its delayed time', () => {
+    const { rundown, metadata } = prepare([
+      event('show', 22 * hour, 23 * hour),
+      makeOntimeDelay({ duration: 30 * minute }),
+      event('late show', 23 * hour + 50 * minute, 30 * minute),
+    ]);
+    at(23 * hour + 10 * minute);
+
+    expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ type: 'wait', eventId: 'late show' });
+    expect(getState().timer.secondaryTimer).toBe(70 * minute);
+    update(at(23 * hour + 40 * minute));
+    expect(getState().timer.secondaryTimer).toBe(40 * minute);
+
+    expect(update(at(dayInMs + 20 * minute))).toMatchObject({ hasSecondaryTimerFinished: true });
+    expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ type: 'start', eventId: 'late show' });
+    update(at(dayInMs + 30 * minute));
+    expect(getState()).toMatchObject({ timer: { current: 30 * minute }, offset: { absolute: 0 } });
+  });
+
+  test('roll passes over a count to end event whose delay uses up its duration, rather than waiting for it', () => {
+    const { rundown, metadata } = prepare([
+      event('before', 9 * hour, 10 * hour),
+      makeOntimeDelay({ duration: 10 * minute }),
+      { ...event('deadline', 10 * hour, 10 * hour + 5 * minute), countToEnd: true },
+      event('next', 12 * hour, 13 * hour),
+    ]);
+    at(9 * hour);
+    roll(rundown, metadata, timeCore.now());
+    const finished = at(10 * hour);
+    update(finished);
+
+    expect(rollNext(rundown, metadata, finished, finished)).toMatchObject({ type: 'wait', eventId: 'next' });
+  });
+
+  test('playing a delayed event in Roll and in Play shows the same offset', () => {
+    const { rundown, metadata } = prepare([
+      makeOntimeDelay({ duration: 10 * minute }),
+      event('next', 2 * hour, 3 * hour),
+    ]);
+    load(rundown.entries.next as PlayableEvent, rundown, metadata, at(2 * hour + 15 * minute));
+    start(timeCore.now());
+    update(timeCore.now());
+    expect(getState().offset.absolute).toBe(5 * minute);
+
+    roll(rundown, metadata, timeCore.now());
+    update(at(2 * hour + 16 * minute));
+    expect(getState()).toMatchObject({ timer: { playback: Playback.Roll }, offset: { absolute: 5 * minute } });
   });
 });
 
@@ -301,7 +369,7 @@ describe('roll and rundown edits', () => {
     expect(rollNext(rundown, metadata, finishedAt, finishedAt)).toMatchObject({
       type: 'wait',
       eventId: 'B',
-      plannedStart: midnight + dayInMs + 8 * hour,
+      dayZero: midnight,
     });
 
     // B now starts after A, on the first day
@@ -311,23 +379,23 @@ describe('roll and rundown edits', () => {
     expect(getState().timer).toMatchObject({ phase: TimerPhase.Pending, secondaryTimer: 30 * minute });
   });
 
-  test('an edit which moves the event roll waits for to the next rundown day drops the lateness it carried', () => {
+  test('a delay added before the event roll waits for moves the wait by it', () => {
     const { rundown, metadata } = prepare([event('A', 9 * hour, 10 * hour), event('B', 11 * hour, 12 * hour)]);
     at(9 * hour + 30 * minute);
     roll(rundown, metadata, timeCore.now());
-    const finished = at(10 * hour + 5 * minute);
+    const finished = at(10 * hour + 30 * minute);
     update(finished);
-    rollNext(rundown, metadata, finished, finished);
-    expect(getState().offset.absolute).toBe(5 * minute);
+    expect(rollNext(rundown, metadata, finished, finished)).toMatchObject({ type: 'wait', eventId: 'B' });
+    expect(getState().timer.secondaryTimer).toBe(30 * minute);
 
-    // B now starts before A, on the second day
-    const edited = prepare([event('A', 9 * hour, 10 * hour), event('B', 8 * hour, 12 * hour)]);
+    const edited = prepare([
+      event('A', 9 * hour, 10 * hour),
+      makeOntimeDelay({ duration: 10 * minute }),
+      event('B', 11 * hour, 12 * hour),
+    ]);
     updateAll(edited.rundown, edited.metadata);
 
-    expect(getState()).toMatchObject({
-      timer: { secondaryTimer: 22 * hour - 5 * minute },
-      offset: { absolute: 0 },
-    });
+    expect(getState()).toMatchObject({ timer: { secondaryTimer: 40 * minute }, offset: { absolute: 0 } });
   });
 });
 
@@ -338,20 +406,120 @@ describe('roll carrying a runtime delay', () => {
     at(before.timeStart);
     roll(rundown, metadata, timeCore.now());
     addTime(timeGiven, timeCore.now());
-    const finished = at(before.timeEnd + timeGiven);
+    const finished = at(before.timeStart + before.duration + timeGiven);
     expect(update(finished)).toMatchObject({ hasTimerFinished: true });
     return { rundown, metadata, result: rollNext(rundown, metadata, finished, finished) };
   }
 
-  test('lateness carries into the wait for the next event of the day', () => {
+  test('a gap before the next event absorbs a late end: roll waits for it on plan', () => {
     const { result } = rollOnFrom(event('before', 30 * minute, 45 * minute), 5 * minute, [
       event('next', hour, 2 * hour),
     ]);
     expect(result).toMatchObject({ type: 'wait', eventId: 'next' });
-    expect(getState()).toMatchObject({ timer: { secondaryTimer: 15 * minute }, offset: { absolute: 5 * minute } });
+    expect(getState()).toMatchObject({ timer: { secondaryTimer: 10 * minute }, offset: { absolute: 0 } });
+  });
 
-    update(at(51 * minute));
-    expect(getState().timer.secondaryTimer).toBe(14 * minute);
+  test('lateness carries through back to back events, each plays its full duration', () => {
+    const { rundown, metadata } = rollOnFrom(event('before', 30 * minute, hour), 5 * minute, [
+      event('next', hour, 2 * hour),
+      event('last', 2 * hour, 3 * hour),
+    ]);
+    const nextEnd = at(2 * hour + 5 * minute);
+    expect(update(nextEnd)).toMatchObject({ hasTimerFinished: true });
+    expect(rollNext(rundown, metadata, nextEnd, nextEnd)).toMatchObject({ type: 'start', eventId: 'last' });
+    update(at(2 * hour + 10 * minute));
+
+    expect(getState()).toMatchObject({ timer: { current: 55 * minute }, offset: { absolute: 5 * minute } });
+  });
+
+  test('a late end after the delayed start of the next event starts it then, offset from its delayed start', () => {
+    const { rundown, metadata } = prepare([
+      event('before', 9 * hour, 10 * hour),
+      makeOntimeDelay({ duration: 10 * minute }),
+      event('next', 10 * hour, 11 * hour),
+    ]);
+    at(9 * hour);
+    roll(rundown, metadata, timeCore.now());
+    addTime(15 * minute, timeCore.now());
+    const finished = at(10 * hour + 15 * minute);
+    expect(update(finished)).toMatchObject({ hasTimerFinished: true });
+
+    expect(rollNext(rundown, metadata, finished, finished)).toMatchObject({ type: 'start', eventId: 'next' });
+    update(at(10 * hour + 20 * minute));
+    expect(getState()).toMatchObject({ timer: { current: 55 * minute }, offset: { absolute: 5 * minute } });
+  });
+
+  test('a late end starts a count to end event then, which still ends on its planned end', () => {
+    const { result } = rollOnFrom(event('before', 9 * hour, 10 * hour), 10 * minute, [
+      { ...event('deadline', 10 * hour, 11 * hour), countToEnd: true },
+    ]);
+    expect(result).toMatchObject({ type: 'start', eventId: 'deadline' });
+    update(at(10 * hour + 20 * minute));
+
+    expect(getState().timer.current).toBe(40 * minute);
+  });
+
+  test('an evening event, then one at 10:00: a late end waits for the next day on plan', () => {
+    const { rundown, metadata, result } = rollOnFrom(event('evening', 20 * hour, 21 * hour), 10 * minute, [
+      event('morning', 10 * hour, 11 * hour),
+    ]);
+    expect(result).toMatchObject({ type: 'wait', eventId: 'morning' });
+    expect(getState()).toMatchObject({
+      timer: { secondaryTimer: 12 * hour + 50 * minute },
+      offset: { absolute: 0 },
+    });
+
+    expect(update(at(dayInMs + 10 * hour))).toMatchObject({ hasSecondaryTimerFinished: true });
+    expect(roll(rundown, metadata, timeCore.now())).toMatchObject({ type: 'start', eventId: 'morning' });
+    update(timeCore.now());
+    expect(getState()).toMatchObject({ timer: { current: hour }, offset: { absolute: 0 }, rundown: { currentDay: 1 } });
+  });
+
+  test('a wait drops an offset reset, as roll starts the event it waits for on plan', () => {
+    const { rundown, metadata } = prepare([
+      event('before', 9 * hour, 10 * hour),
+      event('next', 10 * hour + 30 * minute, 11 * hour),
+      event('last', 11 * hour + 30 * minute, 12 * hour),
+    ]);
+    at(9 * hour);
+    roll(rundown, metadata, timeCore.now());
+    addTime(10 * minute, timeCore.now());
+    expect(resetOffset()).toBe(true);
+    const finished = at(10 * hour + 10 * minute);
+    update(finished);
+    expect(rollNext(rundown, metadata, finished, finished)).toMatchObject({ type: 'wait', eventId: 'next' });
+    updateAll(rundown, metadata);
+
+    expect(getState().offset).toMatchObject({ absolute: 0, relative: 0, expectedRundownEnd: 12 * hour });
+  });
+
+  test('an end more than half a day late, into the next run, keeps the rundown day and its offset', () => {
+    const { rundown, metadata } = prepare([
+      event('first', 0, hour),
+      event('second', hour, 2 * hour),
+      event('late', 22 * hour, 23 * hour),
+    ]);
+    at(22 * hour);
+    roll(rundown, metadata, timeCore.now());
+    addTime(14 * hour, timeCore.now());
+    const finished = at(dayInMs + 13 * hour);
+    update(finished);
+    expect(rollNext(rundown, metadata, finished, finished)).toMatchObject({ type: 'start', eventId: 'first' });
+    expect(getState()).toMatchObject({ offset: { absolute: 13 * hour }, rundown: { currentDay: 0 } });
+  });
+
+  test('a late end past midnight starts the event after midnight then, for its full duration', () => {
+    const { result } = rollOnFrom({ ...event('before midnight', 23 * hour, 0), duration: hour }, 10 * minute, [
+      event('after midnight', 0, hour),
+    ]);
+    expect(result).toMatchObject({ type: 'start', eventId: 'after midnight' });
+    update(at(dayInMs + 20 * minute));
+
+    expect(getState()).toMatchObject({
+      timer: { current: 50 * minute },
+      offset: { absolute: 10 * minute },
+      rundown: { currentDay: 1 },
+    });
   });
 
   test('a hot reload while running ahead keeps waiting for the cue', () => {
@@ -364,7 +532,7 @@ describe('roll carrying a runtime delay', () => {
     expect(getState().timer).toMatchObject({ phase: TimerPhase.Pending, secondaryTimer: 5 * minute });
   });
 
-  test.fails('starting a delayed cue preserves its shifted finish time', () => {
+  test('a late end after the next event is due starts it then, so it keeps its full duration', () => {
     rollOnFrom(event('before', 30 * minute, hour), 5 * minute, [event('next', hour, 2 * hour)]);
     update(at(hour + 10 * minute));
 
