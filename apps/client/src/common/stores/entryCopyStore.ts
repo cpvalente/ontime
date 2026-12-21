@@ -13,8 +13,7 @@ type EntryCopyStore = {
 
 /**
  * One clipboard for every rundown surface.
- * Entries are cloned and moved within their own rundown, so the source rundown
- * is kept to tell a paste into another rundown apart; that paste is not supported.
+ * The source rundown is kept: an entry pastes into any rundown, a cut only moves within its own.
  */
 export const useEntryCopy = create<EntryCopyStore>()((set) => ({
   entryCopyId: null,
