@@ -2,7 +2,7 @@
 $gap-left: calc(2rem + 0.25rem + 3rem);
 
 .indicators {
-  font-size: calc(1rem - 5px);
+  font-size: $text-caption-size;
   position: absolute;
   top: -1em;
   z-index: $zindex-floating;
@@ -15,7 +15,7 @@ $gap-left: calc(2rem + 0.25rem + 3rem);
 
 @mixin indicator($bg-colour) {
   padding: 0 0.5rem;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
   background-color: $bg-colour;
   color: $ui-white;
 }

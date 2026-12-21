@@ -1,9 +1,9 @@
 .tooltip {
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
   background-color: $ui-white;
   color: $ui-black;
   padding: 0.125rem 0.5rem;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
   line-height: 1.25em;
   max-width: 200px;
 

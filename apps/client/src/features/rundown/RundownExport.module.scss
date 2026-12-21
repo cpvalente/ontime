@@ -48,7 +48,7 @@
   padding: 1rem;
   padding-right: 0;
   background-color: $gray-1325;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 $panel-border-radius $panel-border-radius 0;
 
   flex: 1 1 0; /* flex-grow: 1, flex-shrink: 1, flex-basis: 0 */
   // width is locked to swatch picker elements

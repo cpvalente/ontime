@@ -168,7 +168,7 @@
     // above the message overlay, which also hides behind a blackout
     z-index: $zindex-floating + 1;
     padding: 0.125em 0.5em;
-    border-radius: 2px;
+    border-radius: $component-border-radius-sm;
     outline: 1px solid $gray-700;
     background: $ui-black;
     font-size: max(10px, 2.5cqw);

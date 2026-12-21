@@ -29,7 +29,7 @@ $qr-size: 162px;
   gap: 0.75rem;
   padding: 1rem;
   background-color: $gray-1350;
-  border-radius: 3px;
+  border-radius: $component-border-radius-md;
   user-select: text;
 }
 
@@ -53,7 +53,7 @@ $qr-size: 162px;
   height: $qr-size;
   padding: 3rem;
   border: 1px dashed $gray-1100;
-  border-radius: 3px;
+  border-radius: $component-border-radius-md;
   color: $gray-1100;
 }
 
@@ -67,11 +67,11 @@ $qr-size: 162px;
   display: grid;
   place-content: center;
   padding: 1rem;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
   background-color: rgba($gray-1350, 0.85);
   text-align: center;
-  font-size: calc(1rem - 2px);
-  color: $orange-500;
+  font-size: $text-caption-size;
+  color: $warning-orange;
 }
 
 // reserves room for long links so the panel does not reflow once a link is created
@@ -81,7 +81,7 @@ $qr-size: 162px;
   width: 100%;
   height: 4.5rem;
   overflow-y: auto;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
   line-height: 1.125rem;
   color: $gray-300;
   text-align: center;

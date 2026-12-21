@@ -30,7 +30,7 @@
 
 .title {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: $text-title-size;
   font-weight: 600;
   text-transform: capitalize;
 }
@@ -42,7 +42,7 @@
 
 .pin {
   height: 3rem;
-  font-size: 1.75rem;
+  font-size: $text-title-size;
   text-align: center;
   letter-spacing: 0.75em;
   // offsets the trailing letter spacing to keep the characters centered
@@ -64,7 +64,7 @@
 .error {
   margin: 0.5rem 0 0;
   color: $error-red;
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
 }
 
 .submit {

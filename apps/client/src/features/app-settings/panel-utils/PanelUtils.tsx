@@ -162,7 +162,7 @@ export function Loader({ isLoading }: { isLoading: boolean }) {
 type AllowedInlineTags = 'div' | 'td';
 type InlineProps<C extends AllowedInlineTags> = {
   as?: C;
-  relation?: 'inner' | 'component' | 'section';
+  relation?: 'inner' | 'component';
   align?: 'start' | 'end' | 'apart';
   wrap?: 'wrap' | 'nowrap';
 } & Omit<React.JSX.IntrinsicElements[C], 'align'>;

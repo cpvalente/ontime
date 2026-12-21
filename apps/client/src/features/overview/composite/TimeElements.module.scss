@@ -35,19 +35,19 @@
 }
 
 .icon {
-  font-size: 1rem;
+  font-size: $text-body-size;
   color: $secondary-text-gray;
   flex-shrink: 0;
 }
 
 .label {
   color: $label-gray;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
   text-align: right;
 }
 
 .time {
-  font-size: 1.25rem;
+  font-size: $text-heading-size;
   letter-spacing: 0.25px;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -60,7 +60,7 @@
 
   &::after {
     content: '+' attr(data-day-offset);
-    font-size: 0.75rem;
+    font-size: $text-caption-size;
     font-weight: 400;
     color: $ui-white;
     background: $gray-900; // same as the tag component
@@ -79,13 +79,13 @@
   text-overflow: ellipsis;
 
   color: $active-indicator;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
   text-align: right;
 }
 
 .dueTime {
   text-transform: capitalize;
-  font-size: 1rem;
+  font-size: $text-body-size;
   letter-spacing: 0;
   color: $playback-over;
   border-left: 3px solid $playback-over;

@@ -17,13 +17,13 @@
 }
 
 .tallButtons {
-  height: 28px;
+  height: 2rem;
 }
 
 // same height as the -/+ buttons above it, smaller text so the label fits the column
 .addTime .reset {
-  height: 28px;
-  font-size: calc(1rem - 2px);
+  height: 2rem;
+  font-size: $text-caption-size;
   letter-spacing: 0;
   white-space: nowrap;
 }

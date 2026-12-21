@@ -8,9 +8,9 @@
   gap: 0.5rem;
   padding: 0.25rem 1rem;
   background-color: $blue-700;
-  color: #fff;
-  font-size: 1rem;
-  border-radius: 99px;
+  color: $ui-white;
+  font-size: $text-body-size;
+  border-radius: $component-border-radius-full;
   cursor: pointer;
 
   &:hover {
@@ -41,7 +41,7 @@
 
   // tablet
   @media (min-width: $min-tablet) {
-    font-size: 1.25rem;
+    font-size: $text-heading-size;
     gap: 1rem;
   }
 }

@@ -60,14 +60,14 @@
   justify-items: end;
   min-width: 2em;
   color: $label-gray;
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
   height: 6.5rem;
 }
 
 .flag {
   grid-row: 1;
   color: $active-indicator;
-  font-size: 1rem;
+  font-size: $text-body-size;
 }
 
 .index {

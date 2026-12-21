@@ -19,7 +19,7 @@
   align-items: center;
   gap: 0.75rem;
   color: $gray-500;
-  font-size: $inner-section-text-size;
+  font-size: $text-caption-size;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -60,13 +60,13 @@
 
 .description {
   color: $gray-500;
-  font-size: $inner-section-text-size;
+  font-size: $text-caption-size;
 }
 
 .origin {
   flex: 0 0 auto;
   color: $gray-500;
-  font-size: $inner-section-text-size;
+  font-size: $text-caption-size;
   white-space: nowrap;
 }
 

@@ -2,7 +2,7 @@
   overflow: hidden;
 
   color: $ui-white;
-  font-size: 1rem;
+  font-size: $text-body-size;
   background-color: $white-3;
   border: 1px solid $gray-1100;
   border-radius: $component-border-radius-md;
@@ -76,7 +76,7 @@
   grid-template-columns: minmax(0, 1fr);
   row-gap: 0.25rem;
   padding: 0.625rem 0;
-  font-size: $inner-section-text-size;
+  font-size: $text-caption-size;
 }
 
 /**
@@ -103,11 +103,12 @@
 
 .title {
   color: $ui-white;
+  font-size: $text-body-size;
 }
 
 .description {
   color: $gray-400;
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
   line-height: 1.4;
 }
 

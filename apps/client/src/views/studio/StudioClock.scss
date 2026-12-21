@@ -39,10 +39,9 @@ $studio-idle: $red-1300;
     background: $studio-idle;
     width: 1rem;
     height: 1rem;
-    border-radius: 99px;
+    border-radius: $component-border-radius-full;
 
     position: absolute;
-    top: 0;
     top: 50%;
     left: 50%;
 
@@ -60,7 +59,7 @@ $studio-idle: $red-1300;
     text-align: center;
     padding: 0.125em 0.25em;
     line-height: 1em;
-    border-radius: 3px;
+    border-radius: $component-border-radius-md;
     font-weight: 600;
     letter-spacing: 0.05em;
     font-size: var(--small-font-size);

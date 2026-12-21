@@ -69,12 +69,12 @@
 
 .title {
   font-weight: 600;
-  font-size: 1.25rem;
+  font-size: $text-heading-size;
   line-height: 1.2;
 }
 
 .target {
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
   color: $gray-600;
 }
 

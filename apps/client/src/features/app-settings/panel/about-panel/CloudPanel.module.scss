@@ -6,15 +6,15 @@
 
 .eyebrow {
   color: $action-text-color;
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .title {
-  margin-top: 0.35rem;
-  font-size: 1.5rem;
+  margin-top: 0.25rem;
+  font-size: $text-title-size;
   font-weight: 600;
   line-height: 1.15;
 }
@@ -24,7 +24,7 @@
   flex-direction: column;
   gap: 0.75rem;
   max-width: 33rem;
-  margin-top: 0.9rem;
+  margin-top: 1rem;
   color: $gray-300;
   line-height: 1.5;
 }
@@ -33,7 +33,7 @@
   padding-top: 0.75rem;
   border-top: 1px solid $white-10;
   color: $gray-400;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
 }
 
 .benefits {
@@ -55,7 +55,7 @@
     flex: 0 0 auto;
     margin-top: 0.1rem;
     color: $action-text-color;
-    font-size: 1.1rem;
+    font-size: $text-heading-size;
   }
 }
 
