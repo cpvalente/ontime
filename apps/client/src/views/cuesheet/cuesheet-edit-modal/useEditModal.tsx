@@ -5,13 +5,17 @@ interface SelectedEntryState {
   selectedEntryId: EntryId | null;
   /** the rundown the entry belongs to, the modal must not edit any other */
   selectedRundownId: string | null;
-  setEditableEntry: (entryId: EntryId, rundownId: string) => void;
+  /** the scope which asked, two scopes on screen may show the same rundown */
+  selectedScopeId: string | null;
+  setEditableEntry: (entryId: EntryId, rundownId: string, scopeId: string) => void;
   clearSelection: () => void;
 }
 
 export const useEditModal = create<SelectedEntryState>((set) => ({
   selectedEntryId: null,
   selectedRundownId: null,
-  setEditableEntry: (entryId, rundownId) => set({ selectedEntryId: entryId, selectedRundownId: rundownId }),
-  clearSelection: () => set({ selectedEntryId: null, selectedRundownId: null }),
+  selectedScopeId: null,
+  setEditableEntry: (entryId, rundownId, scopeId) =>
+    set({ selectedEntryId: entryId, selectedRundownId: rundownId, selectedScopeId: scopeId }),
+  clearSelection: () => set({ selectedEntryId: null, selectedRundownId: null, selectedScopeId: null }),
 }));

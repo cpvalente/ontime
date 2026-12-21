@@ -4,6 +4,7 @@ import { CSSProperties, memo } from 'react';
 import { IoEllipsisHorizontal } from 'react-icons/io5';
 
 import IconButton from '../../../../common/components/buttons/IconButton';
+import { useRundownScope } from '../../../../common/context/RundownScopeContext';
 import { AppMode } from '../../../../ontimeConfig';
 import { useCuesheetTableMenu } from '../cuesheet-table-menu/useCuesheetTableMenu';
 import type { CuesheetColumn, CuesheetTable, CuesheetTableMeta } from '../cuesheetTable.features';
@@ -36,6 +37,7 @@ function GroupRow({
   const { id: groupId, colour } = entry;
   const { cuesheetMode, hideIndexColumn } = options;
 
+  const { scopeId } = useRundownScope();
   const openMenu = useCuesheetTableMenu((store) => store.openMenu);
   const cells = table.getRow(rowId).getAllCellsByColumnId();
 
@@ -56,7 +58,7 @@ function GroupRow({
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const yPos = 8 + rect.y + rect.height / 2;
-              openMenu({ x: rect.x, y: yPos }, groupId, SupportedEntry.Group, rowIndex, null, null);
+              openMenu({ x: rect.x, y: yPos }, groupId, SupportedEntry.Group, rowIndex, null, null, scopeId);
             }}
           >
             <IoEllipsisHorizontal />

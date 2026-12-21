@@ -1,10 +1,11 @@
 import { lazy } from 'react';
 
-import { useActivateRundownScopeProps } from '../../common/context/RundownScopeContext';
+import { RundownScopeProvider, useActivateRundownScopeProps } from '../../common/context/RundownScopeContext';
 import TrackingPlaybackBar from '../../features/control/playback/tracking-playback-bar/TrackingPlaybackBar';
 import { AppMode } from '../../ontimeConfig';
 import TitleList from './title-list/TitleList';
 import { EditorLayoutMode, useEditorLayout } from './useEditorLayout';
+import { useSplitRundown } from './useSplitRundown';
 
 import styles from './Editor.module.scss';
 
@@ -14,6 +15,7 @@ const MessageControl = lazy(() => import('../../features/control/message/Message
 
 export default function Editor() {
   const { layoutMode } = useEditorLayout();
+  const { splitRundownId } = useSplitRundown();
   // the titles belong to the scope, so clicking them gives it the keyboard as the rundown does
   const activateProps = useActivateRundownScopeProps();
 
@@ -41,6 +43,25 @@ export default function Editor() {
           </div>
         </div>
         <TrackingPlaybackBar />
+      </div>
+    );
+  }
+
+  if (splitRundownId) {
+    // the titles stay with the loaded rundown, the same rundown may show on both sides
+    return (
+      <div id='panels' className={styles.panelContainer}>
+        <div className={styles.titlesPanel} {...activateProps}>
+          <TitleList mode={AppMode.Edit} />
+        </div>
+        <div className={styles.splitPanel}>
+          <Rundown isSplit />
+        </div>
+        <div className={styles.splitPanel}>
+          <RundownScopeProvider rundownId={splitRundownId}>
+            <Rundown isSplit />
+          </RundownScopeProvider>
+        </div>
       </div>
     );
   }
