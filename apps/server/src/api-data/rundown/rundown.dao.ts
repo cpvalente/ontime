@@ -23,6 +23,7 @@ import {
   OntimeDelay,
   OntimeEntry,
   OntimeEvent,
+  OntimeMilestone,
   OntimeGroup,
   PatchWithId,
   Rundown,
@@ -460,11 +461,16 @@ function swap(rundown: Rundown, eventFrom: OntimeEvent, eventTo: OntimeEvent) {
 
 /**
  * Inserts a clone of the given entry into the rundown
- * Handles cloning children if the entry is a group
+ * The source rundown holds the entry and, for a group, its nested entries
  */
-function clone(rundown: Rundown, entry: OntimeEntry, options?: InsertOptions): OntimeEntry {
+function clone(
+  rundown: Rundown,
+  entry: OntimeEntry,
+  options?: InsertOptions,
+  source: Readonly<Rundown> = rundown,
+): OntimeEntry {
   if (isOntimeGroup(entry)) {
-    const { newGroup, nestedEntries } = makeDeepClone(entry, rundown);
+    const { newGroup, nestedEntries } = makeDeepClone(entry, rundown, source);
 
     // insert all entries into the rundown
     rundown.entries[newGroup.id] = newGroup;
@@ -508,7 +514,8 @@ function clone(rundown: Rundown, entry: OntimeEntry, options?: InsertOptions): O
         return undefined;
       })();
 
-      const referenceEntry = referenceId ? rundown.entries[referenceId] : entry;
+      // without an anchor the clone joins the group of its original, unless that is in another rundown
+      const referenceEntry = referenceId ? rundown.entries[referenceId] : source === rundown ? entry : undefined;
       const parentId = referenceEntry && !isOntimeGroup(referenceEntry) ? referenceEntry.parent : null;
       if (parentId === null) return null;
 
@@ -527,6 +534,8 @@ function clone(rundown: Rundown, entry: OntimeEntry, options?: InsertOptions): O
       return { after, before };
     })();
 
+    // the clone belongs to the group it lands in, not to the group of its original
+    (clonedEntry as OntimeEvent | OntimeDelay | OntimeMilestone).parent = parent?.id ?? null;
     return addToRundown(rundown, clonedEntry, parent, position.after, position.before);
   }
 }

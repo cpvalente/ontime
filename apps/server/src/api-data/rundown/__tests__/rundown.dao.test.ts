@@ -2070,6 +2070,52 @@ describe('rundownMutation.clone()', () => {
     expect((testRundown.entries[newEntry.id] as OntimeGroup).entries[0]).not.toBe('1a');
   });
 
+  it('clones an event from another rundown on top, outside any group', () => {
+    const source = makeRundown({
+      order: ['group'],
+      entries: {
+        group: makeOntimeGroup({ id: 'group', entries: ['event'] }),
+        event: makeOntimeEvent({ id: 'event', cue: 'copied', parent: 'group' }),
+      },
+    });
+    // the target has a group with the same id as the group the event came from
+    const target = makeRundown({
+      order: ['first', 'group'],
+      entries: {
+        first: makeOntimeEvent({ id: 'first', parent: null }),
+        group: makeOntimeGroup({ id: 'group', entries: [] }),
+      },
+    });
+
+    const newEntry = rundownMutation.clone(target, source.entries.event, { before: true }, source);
+
+    expect(target.order).toStrictEqual([newEntry.id, 'first', 'group']);
+    expect(target.entries[newEntry.id]).toMatchObject({ cue: 'copied', parent: null });
+    expect(target.entries.group).toMatchObject({ entries: [] });
+  });
+
+  it('clones a group from another rundown with its nested entries', () => {
+    const source = makeRundown({
+      order: ['group'],
+      entries: {
+        group: makeOntimeGroup({ id: 'group', title: 'copied', entries: ['nested'] }),
+        nested: makeOntimeEvent({ id: 'nested', cue: 'inside', parent: 'group' }),
+      },
+    });
+    const target = makeRundown({
+      order: ['first'],
+      entries: { first: makeOntimeEvent({ id: 'first', parent: null }) },
+    });
+
+    const newGroup = rundownMutation.clone(target, source.entries.group, { after: 'first' }, source) as OntimeGroup;
+
+    expect(target.order).toStrictEqual(['first', newGroup.id]);
+    expect(target.entries[newGroup.id]).toMatchObject({ title: 'copied' });
+    const nestedId = (target.entries[newGroup.id] as OntimeGroup).entries[0];
+    expect(target.entries[nestedId]).toMatchObject({ cue: 'inside', parent: newGroup.id });
+    expect(source.entries.group).toMatchObject({ entries: ['nested'] });
+  });
+
   it('clones an entry from a group inside another group', () => {
     const testRundown = makeRundown({
       order: ['group1', 'group2'],

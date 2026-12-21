@@ -487,15 +487,21 @@ export function cloneGroup(entry: OntimeGroup, newId: EntryId): OntimeGroup {
 export function makeDeepClone(
   group: OntimeGroup,
   rundown: Rundown,
+  // the nested entries are read from the rundown the group comes from, new ids are unique in the target rundown
+  source: Readonly<Rundown> = rundown,
 ): { newGroup: OntimeGroup; nestedEntries: OntimeEntry[] } {
   const newGroupId = getUniqueId(rundown);
   const newGroup = cloneGroup(group, newGroupId);
+  // the copy marker tells a group from its original, a group pasted into another rundown has no original beside it
+  if (source !== rundown) {
+    newGroup.title = group.title;
+  }
   const nestedEntries: OntimeEntry[] = [];
   const nestedEntryIds: EntryId[] = [];
 
   for (let i = 0; i < group.entries.length; i++) {
     const nestedEntryId = group.entries[i];
-    const nestedEntry = rundown.entries[nestedEntryId];
+    const nestedEntry = source.entries[nestedEntryId];
     if (!nestedEntry) {
       continue;
     }
