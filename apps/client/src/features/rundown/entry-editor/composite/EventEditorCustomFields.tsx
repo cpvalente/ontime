@@ -2,11 +2,11 @@ import { CustomFields, OntimeEvent, OntimeGroup, OntimeMilestone } from 'ontime-
 import { CSSProperties, Fragment } from 'react';
 
 import * as Editor from '../../../../common/components/editor-utils/EditorUtils';
+import ImageUrlField from '../../../../common/components/image-url/ImageUrlField';
 import Select from '../../../../common/components/select/Select';
 import { getOptionTint, makeOptionSelectItems } from '../../../../common/utils/customFieldOptions';
 import { getAccessibleColour } from '../../../../common/utils/styleUtils';
 import { EventEditorUpdateFields } from '../EventEditor';
-import EventEditorImage from './EventEditorImage';
 import EventTextArea from './EventTextArea';
 import EntryEditorTextInput from './EventTextInput';
 
@@ -43,7 +43,7 @@ export default function EntryEditorCustomFields({ customFields, handleSubmit, en
             );
           case 'image':
             return (
-              <div key={key} className={style.customImage}>
+              <ImageUrlField key={key} src={initialValue} title={labelText}>
                 <EntryEditorTextInput
                   key={key}
                   field={fieldName}
@@ -55,8 +55,7 @@ export default function EntryEditorCustomFields({ customFields, handleSubmit, en
                   maxLength={255}
                   style={{ '--decorator-bg': backgroundColor, '--decorator-color': color } as CSSProperties}
                 />
-                <EventEditorImage src={initialValue} />
-              </div>
+              </ImageUrlField>
             );
           case 'option':
             return (
