@@ -16,6 +16,7 @@ import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
 import Dialog from '../../../../common/components/dialog/Dialog';
+import LoadRundownDialog from '../../../../common/components/dialog/LoadRundownDialog';
 import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import Tag from '../../../../common/components/tag/Tag';
 import { useMutateProjectRundowns, useProjectRundowns } from '../../../../common/hooks-query/useProjectRundowns';
@@ -250,28 +251,7 @@ export default function ManageRundowns() {
           </>
         }
       />
-      <Dialog
-        isOpen={isOpenLoad}
-        onClose={loadHandlers.close}
-        title='Load rundown'
-        showBackdrop
-        showCloseButton
-        bodyElements={
-          <>
-            The current playback will be stopped. <br /> Are you sure?
-          </>
-        }
-        footerElements={
-          <>
-            <Button size='large' onClick={loadHandlers.close}>
-              Cancel
-            </Button>
-            <Button variant='primary' size='large' onClick={submitRundownLoad}>
-              Load rundown
-            </Button>
-          </>
-        }
-      />
+      <LoadRundownDialog isOpen={isOpenLoad} onClose={loadHandlers.close} onConfirm={submitRundownLoad} />
     </>
   );
 }

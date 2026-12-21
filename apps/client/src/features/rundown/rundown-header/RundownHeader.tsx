@@ -8,6 +8,7 @@ import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { AppMode } from '../../../ontimeConfig';
 import { EditorLayoutMode, useEditorLayout } from '../../../views/editor/useEditorLayout';
 import { RundownViewMode } from '../rundown.options';
+import SplitLoadButton from '../split/SplitLoadButton';
 import SplitRundownPicker, { SplitCloseButton } from '../split/SplitRundownPicker';
 import { useEditorFollowMode } from '../useEditorFollowMode';
 import RundownMenu from './RundownMenu';
@@ -99,7 +100,10 @@ function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProp
       </ToggleGroup>
 
       {isChosenSplit ? (
-        <SplitCloseButton className={style.apart} />
+        <div className={style.apart}>
+          <SplitLoadButton />
+          <SplitCloseButton />
+        </div>
       ) : (
         showOverflowMenu && <RundownMenu allowNavigation={!isExtracted} />
       )}
