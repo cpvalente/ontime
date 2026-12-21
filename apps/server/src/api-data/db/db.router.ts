@@ -32,7 +32,7 @@ router.get('/', currentProjectDownload);
 router.post('/upload', uploadProjectFile, postProjectFile);
 
 router.patch('/', validatePatchProject, patchPartialProjectFile);
-router.post('/new', validateNameBody, validateNewProject, createProjectFile);
+router.post('/new', validateNewProject, createProjectFile);
 router.post('/quick', validateQuickProject, quickProjectFile);
 
 router.get('/all', listProjects);

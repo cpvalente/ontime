@@ -11,7 +11,7 @@ const pinSchema = z
   .nullable()
   .transform((pin) => pin || null);
 
-const phaseThresholdsSchema = z.unknown().transform((input, context) => {
+export const phaseThresholdsSchema = z.unknown().transform((input, context) => {
   const thresholds = parsePhaseThresholds(input);
   if (!thresholds) {
     context.addIssue({ code: 'custom', message: 'phaseThresholds must hold a warning and a danger threshold' });
