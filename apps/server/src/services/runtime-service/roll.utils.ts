@@ -1,5 +1,5 @@
-import { Day, Duration, EntryId, Instant, Maybe, PlayableEvent, Rundown, TimeOfDay } from 'ontime-types';
-import { dayInMs } from 'ontime-utils';
+import { Day, EntryId, Instant, Maybe, PlayableEvent, Rundown, TimeOfDay } from 'ontime-types';
+import { dayInMs, getDelayedStart } from 'ontime-utils';
 
 import { RundownMetadata } from '../../api-data/rundown/rundown.types.js';
 import * as timeCore from '../../lib/time-core/timeCore.js';
@@ -8,16 +8,16 @@ import * as timeCore from '../../lib/time-core/timeCore.js';
  * What roll acts from: the loaded event, and the day zero of the run roll is in
  * - stopped: roll from Stop or a loaded event, it has no run yet: the loaded event picks the rundown day, the clock the event
  * - resync: roll lost its place, the clock skipped out of the rolling event or the server restarted, wasPlaying unless
- *   roll was waiting for the loaded event, lateness is what that wait carried
- * - waiting: roll counts down to the loaded event, lateness is the offset it carried into the wait
- * - finished: the rolling event finished, it ended for roll at endedAt: now, or when it ran out if the clock jumped
- *   past its end, as time the clock jumped is no lateness, see runtimeState.update()
+ *   roll was waiting for the loaded event
+ * - waiting: roll counts down to the loaded event's delayed start
+ * - finished: the rolling event finished, it ended for roll at endedAt: when it ran out, so time the clock jumped is no
+ *   lateness, see RuntimeService.checkTimerUpdate()
  */
 export type RollInput =
   | { playback: 'stopped'; eventId: Maybe<EntryId> }
   | ({ eventId: Maybe<EntryId>; dayZero: Instant } & (
-      | { playback: 'resync'; wasPlaying: boolean; lateness: number }
-      | { playback: 'waiting'; lateness: number }
+      | { playback: 'resync'; wasPlaying: boolean }
+      | { playback: 'waiting' }
       | { playback: 'finished'; endedAt: Instant }
     ));
 
@@ -26,14 +26,20 @@ export type RollStep =
   | { type: 'takeover' }
   /** roll has no event to play */
   | { type: 'over'; reason: 'no-events' }
-  /** roll starts the event backdated to its planned start, which works the offset out again */
+  /** roll starts the event backdated to when it starts, so it plays its full duration, see startOf() */
   | ({ type: 'start' } & PlacedEvent)
-  /** roll waits for the event, carrying lateness as its offset */
-  | ({ type: 'wait'; lateness: number } & PlacedEvent);
+  /**
+   * roll waits for the event until its delayed start: an end after that start would have been due, so it never moves
+   * a wait
+   */
+  | ({ type: 'wait' } & PlacedEvent);
 
 type PlacedEvent = {
   eventId: EntryId;
-  plannedStart: Instant;
+  /** day zero of the run roll places the event in, see eventStart() */
+  dayZero: Instant;
+  /** when roll starts the event: at its delayed start, or once the event before ended, see startOf() */
+  startsAt: Instant;
   /** roll loads the event unless it is the loaded one and its timer never ran: a wait or a stop */
   loads: boolean;
   /**
@@ -67,42 +73,36 @@ export function nextRollStep(input: RollInput, rundown: Rundown, metadata: Rundo
   const fromIndex = input.playback === 'stopped' ? firstOfDay(events, isDaily, loaded) : loadedIndex;
   const dayZero = input.playback === 'stopped' ? dayZeroByClock(events, isDaily, fromIndex, at) : input.dayZero;
 
-  // lateness = offset only when moving on in the same rundown day, or while waiting: roll goes by a clock that much behind
-  // a stopped roll starts on plan, roll finding its place again measures from the plan, or from the wait it was in,
-  // and lateness is dropped on the next rundown day, roll spec "Lateness carries through a rundown day"
-  let lateness = 0;
-  if (input.playback === 'waiting' || input.playback === 'resync') lateness = input.lateness;
-  if (input.playback === 'finished') {
-    // measured on the calendar, so a DST change in the event is no lateness
-    lateness = Math.max(0, timeCore.timeSince(input.endedAt, eventEnd(loaded, dayZero)));
-    // more than a day of it, eg: a pause of days, roll goes by the clock
-    if (lateness > dayInMs) lateness = 0;
-  }
-
-  // roll spec "Lateness carries through a rundown day": an event on another rundown day or in another run goes by the clock
-  const latenessFor = (event: PlayableEvent, runDayZero: Instant) =>
-    runDayZero === dayZero && event.dayOffset === loaded.dayOffset ? lateness : 0;
-
   const isMovingOn = input.playback === 'finished' && isPlaced;
   // a stopped roll always finds an event, its day zero by the clock has one which has not ended
-  const found = walk(events, runDays, dayZero, isMovingOn ? loadedIndex + 1 : fromIndex, at, latenessFor);
+  const found = walk(events, runDays, dayZero, isMovingOn ? loadedIndex + 1 : fromIndex, at, notBefore(input, loaded));
   const target = found.event;
-  const carried = latenessFor(target, found.dayZero);
   // roll finding its place again on the event it was on, in its run, picks it up rather than playing it again
   const isResumed =
     input.playback === 'resync' && isPlaced && target.id === input.eventId && found.dayZero === input.dayZero;
-  const plannedStart = eventStart(target, found.dayZero);
-  const isDue = timeCore.timeUntil(at, rollStart(plannedStart, carried)) <= 0;
+  const isDue = timeCore.timeUntil(at, found.startsAt) <= 0;
   const placed: PlacedEvent = {
     eventId: target.id,
-    plannedStart,
+    dayZero: found.dayZero,
+    startsAt: found.startsAt,
     loads: target.id !== input.eventId || input.playback === 'finished' || input.playback === 'resync',
     // a wait sends the start once it ends, eg: after the clock moved back before the event, so only its load was sent
     resumed: isResumed ? (input.wasPlaying && isDue ? 'started' : 'loaded') : null,
     missed: missedEvents(found, input, isPlaced),
   };
   if (isDue) return { type: 'start', ...placed };
-  return { type: 'wait', lateness: carried, ...placed };
+  return { type: 'wait', ...placed };
+}
+
+/**
+ * An event never starts before the event roll played before it ended, so it keeps its full duration
+ * Roll from Stop or finding its place again played nothing before it, so it goes by the plan
+ */
+function notBefore(input: RollInput, loaded: PlayableEvent): Maybe<Instant> {
+  if (input.playback !== 'finished') return null;
+  // more than a day after its delayed end, eg: a pause of days, roll goes by the clock
+  const lateBy = timeCore.wallTimeSince(input.endedAt, scheduledStart(loaded, input.dayZero)) - loaded.duration;
+  return lateBy > dayInMs ? null : input.endedAt;
 }
 
 /**
@@ -121,6 +121,11 @@ function missedEvents(found: Found, input: RollInput, isPlaced: boolean): EntryI
   return [...new Set(missed)].filter((id) => id !== found.event.id);
 }
 
+/** Whether an event has a duration, and a delay leaves some of it: a count to end event keeps its end, so it can use it up */
+function hasTimeToPlay(event: PlayableEvent): boolean {
+  return event.duration !== 0 && !(event.countToEnd && event.delay >= event.duration);
+}
+
 /**
  * The events roll plays, on the rundown's days, see calculateDayOffset()
  * The rundown runs again once it is over, on the next day its first event's time comes after its last end:
@@ -129,8 +134,8 @@ function missedEvents(found: Found, input: RollInput, isPlaced: boolean): EntryI
 function placeEvents(rundown: Rundown, metadata: RundownMetadata): { events: PlayableEvent[]; runDays: number } {
   const events = metadata.playableEventOrder
     .map((id) => rundown.entries[id] as PlayableEvent)
-    // events without a duration would keep roll stuck, roll passes over them and misses none
-    .filter((event) => event.duration !== 0);
+    // events without time to play would keep roll stuck, roll passes over them and misses none
+    .filter(hasTimeToPlay);
   if (events.length === 0) return { events, runDays: 1 };
   const onRundownClock = (event: PlayableEvent) => event.dayOffset * dayInMs + event.timeStart;
   const lastEnd = Math.max(...events.map((event) => onRundownClock(event) + event.duration));
@@ -145,35 +150,36 @@ export function eventStart(event: PlayableEvent, dayZero: Instant): Instant {
   return timeCore.instantOnDay(dayZero, event.dayOffset, event.timeStart as TimeOfDay);
 }
 
-/** Day zero of the run an event starts in at an instant, see eventStart() */
-export function dayZeroOf(event: PlayableEvent, startsAt: Instant): Instant {
-  return timeCore.instantOnDay(startsAt, -event.dayOffset as Day, 0 as TimeOfDay);
+/** Day zero of the run roll waits in, from the delayed start it waits for, which a delay can move past midnight */
+export function waitDayZero(event: PlayableEvent, rollStartsAt: Instant): Instant {
+  const delayedDays = Math.floor(getDelayedStart(event) / dayInMs);
+  return timeCore.instantOnDay(rollStartsAt, (-event.dayOffset - delayedDays) as Day, 0 as TimeOfDay);
+}
+
+/** An event's start on the calendar moved by its delay, as Play measures its offset from it, see getDelayedStart() */
+export function scheduledStart(event: PlayableEvent, dayZero: Instant): Instant {
+  return timeCore.instantOnDay(dayZero, event.dayOffset, getDelayedStart(event) as TimeOfDay);
 }
 
 /**
- * An event's planned end on the calendar, its duration after its start, on a later day if it runs past midnight
- * Lateness counts from it: an end in the hour the clock skips in spring lands after the skip, so the skip is no lateness
+ * When roll starts an event: at its delayed start, or once the event before it ended if that is later
+ * Running ahead never starts an event early
  */
-function eventEnd(event: PlayableEvent, dayZero: Instant): Instant {
-  return timeCore.instantOnDay(dayZero, event.dayOffset, (event.timeStart + event.duration) as TimeOfDay);
-}
-
-/** Whether an event has ended as playback ends it: once its duration passed on the wall clock since its start */
-function hasEnded(event: PlayableEvent, dayZero: Instant, at: Instant): boolean {
-  return timeCore.wallTimeSince(at, eventStart(event, dayZero)) >= event.duration;
-}
-
-/** The clock roll goes by: lateness keeps roll that much behind it, running ahead never starts an event early */
-function rollClock(at: Instant, lateness: number): Instant {
-  return (at - Math.max(lateness, 0)) as Instant;
+function startOf(event: PlayableEvent, dayZero: Instant, notBefore: Maybe<Instant>): Instant {
+  const scheduled = scheduledStart(event, dayZero);
+  return notBefore !== null && notBefore > scheduled ? notBefore : scheduled;
 }
 
 /**
- * When roll starts an event, its planned start on the clock roll goes by
- * Deciding a step and counting down the wait share it, so the countdown ends when a step would start the event
+ * Whether an event roll starts at startsAt has ended, as playback ends it: once its full duration passed on the wall
+ * clock, so a DST change is no lateness. A count to end event ends once the clock reads its planned end, whenever it
+ * starts, so an end before it past that skips it
  */
-export function rollStart(plannedStart: Instant, lateness: number): Instant {
-  return timeCore.addDuration(plannedStart, Math.max(lateness, 0) as Duration);
+function hasEnded(event: PlayableEvent, dayZero: Instant, at: Instant, startsAt = scheduledStart(event, dayZero)) {
+  if (event.countToEnd) {
+    return timeCore.wallTimeSince(at, dayZero) >= event.dayOffset * dayInMs + event.timeStart + event.duration;
+  }
+  return timeCore.wallTimeSince(at, startsAt) >= event.duration;
 }
 
 /**
@@ -203,11 +209,11 @@ function dayZeroByClock(events: PlayableEvent[], isDaily: boolean, index: number
   return timeCore.instantOnDay(today, 1 as Day, 0 as TimeOfDay);
 }
 
-type Found = { event: PlayableEvent; dayZero: Instant; missed: EntryId[] };
+type Found = { event: PlayableEvent; dayZero: Instant; startsAt: Instant; missed: EntryId[] };
 
 /**
  * Walks the run forward from a place to the first event which has not ended, it never looks back to an earlier day
- * Each event goes by the clock roll goes by, a clock lateness keeps behind
+ * No event starts earlier than notBefore, the events it passes never played, so they move none
  * After the last event it goes on into the next run or, if the clock moved on by runs, the run on now
  * It lists the events it passed in the run it started in and in the run it ends in, not those of the runs between
  */
@@ -217,15 +223,16 @@ function walk(
   dayZero: Instant,
   fromIndex: number,
   at: Instant,
-  latenessFor: (event: PlayableEvent, dayZero: Instant) => number,
+  notBefore: Maybe<Instant>,
 ): Found {
   const missed: EntryId[] = [];
   for (const event of events.slice(fromIndex)) {
-    if (!hasEnded(event, dayZero, rollClock(at, latenessFor(event, dayZero)))) return { event, dayZero, missed };
+    const startsAt = startOf(event, dayZero, notBefore);
+    if (!hasEnded(event, dayZero, at, startsAt)) return { event, dayZero, startsAt, missed };
     missed.push(event.id);
   }
   // the next run has an event which has not ended, so the walk ends there
-  const next = walk(events, runDays, nextRun(events, runDays, dayZero, at), 0, at, latenessFor);
+  const next = walk(events, runDays, nextRun(events, runDays, dayZero, at), 0, at, notBefore);
   return { ...next, missed: [...missed, ...next.missed] };
 }
 

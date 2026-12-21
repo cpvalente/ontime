@@ -17,7 +17,7 @@ import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent, dayInMs } from 'ontime
 import { addAutomation, addTrigger } from '../../../api-data/automation/automation.dao.js';
 import * as httpClient from '../../../api-data/automation/clients/http.client.js';
 import * as logger from '../../../api-data/logs/logs.service.js';
-import { makeOntimeGroup, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
+import { makeOntimeDelay, makeOntimeGroup, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { getCurrentRundownId, rundownCache } from '../../../api-data/rundown/rundown.dao.js';
 import { getFileToRead, initPersistence } from '../../../classes/data-provider/DataProvider.js';
 import * as timeCore from '../../../lib/time-core/timeCore.js';
@@ -344,12 +344,12 @@ describe('roll after a restart', () => {
     });
   });
 
-  test('roll waiting with lateness keeps waiting as long, from the restore point it saved', async () => {
+  test('roll waiting after a late end keeps waiting for the next event on plan, from the restore point it saved', async () => {
     prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour + 30 * minute, 11 * hour)], 9 * hour + 30 * minute);
     runtimeService.roll();
     runtimeService.addTime(5 * minute);
     await tickAt(10 * hour + 5 * minute);
-    expect(getState()).toMatchObject({ timer: { secondaryTimer: 30 * minute }, offset: { absolute: 5 * minute } });
+    expect(getState()).toMatchObject({ timer: { secondaryTimer: 25 * minute }, offset: { absolute: 0 } });
     const saved = vi.mocked(restoreService.save).mock.lastCall![0];
 
     vi.setSystemTime(midnight + 10 * hour + 20 * minute);
@@ -358,8 +358,31 @@ describe('roll after a restart', () => {
 
     expect(getState()).toMatchObject({
       eventNow: { id: 'B' },
-      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 15 * minute },
-      offset: { absolute: 5 * minute },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 10 * minute },
+      offset: { absolute: 0 },
+    });
+  });
+
+  test('roll waiting for an event a delay moved past midnight waits as long after a restart', () => {
+    prepare(
+      [
+        event('show', 22 * hour, 23 * hour),
+        makeOntimeDelay({ duration: 30 * minute }),
+        event('late show', 23 * hour + 50 * minute, 30 * minute),
+      ],
+      23 * hour + 10 * minute,
+    );
+    runtimeService.roll();
+    expect(getState().timer.secondaryTimer).toBe(70 * minute);
+    const saved = vi.mocked(restoreService.save).mock.lastCall![0];
+
+    vi.setSystemTime(midnight + 23 * hour + 30 * minute);
+    clearState(timeCore.now());
+    runtimeService.resume(saved);
+
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'late show' },
+      timer: { playback: Playback.Roll, phase: TimerPhase.Pending, secondaryTimer: 50 * minute },
     });
   });
 
