@@ -178,8 +178,11 @@ function LazyImage({ row, column, table }: CuesheetCellContext) {
   }
 
   const canWrite = column.columnDef.meta?.canWrite;
-  const initialValue = event.custom[column.id];
-  return <EditableImage initialValue={initialValue} updateValue={update} readOnly={!canWrite} />;
+  // entries only carry the fields which were filled
+  const initialValue = event.custom[column.id] ?? '';
+  const { header } = column.columnDef;
+  const title = typeof header === 'string' ? header : 'Image';
+  return <EditableImage initialValue={initialValue} title={title} updateValue={update} readOnly={!canWrite} />;
 }
 
 function MakeSingleLineField({ row, column, table }: CuesheetCellContext) {
