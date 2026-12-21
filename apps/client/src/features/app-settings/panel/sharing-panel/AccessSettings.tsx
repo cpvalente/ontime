@@ -49,7 +49,7 @@ export default function AccessSettings() {
   const disableSubmit = isSubmitting || !isDirty || !isValid;
 
   const onReset = () => {
-    reset(toAccessFields(data));
+    reset(toAccessFields(data), { keepDirtyValues: false });
   };
 
   const isLoading = status === 'pending';
