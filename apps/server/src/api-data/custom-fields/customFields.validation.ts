@@ -1,17 +1,18 @@
 import { body, param } from 'express-validator';
 import { customFieldTypes } from 'ontime-utils';
+import { z } from 'zod';
 
-import { requestValidationFunction } from '../../middleware/validation.js';
+import { requestValidationFunction, validateBody } from '../../middleware/validation.js';
 
 // the service checks the label and options rules, they are shared with the MCP tools
-export const validateCustomField = [
-  body('label').isString(),
-  body('type').isIn(customFieldTypes),
-  body('colour').isString().trim(),
-  body('options').optional().isArray(),
-
-  requestValidationFunction,
-];
+export const validateCustomField = validateBody(
+  z.object({
+    label: z.string(),
+    type: z.enum(customFieldTypes),
+    colour: z.string().trim(),
+    options: z.array(z.unknown()).optional(),
+  }),
+);
 
 export const validateEditCustomField = [
   param('key').isString().trim().notEmpty(),
@@ -27,9 +28,4 @@ export const validateEditCustomField = [
 
 export const validateDeleteCustomField = [param('key').isString().notEmpty(), requestValidationFunction];
 
-export const validateReorderCustomFields = [
-  body('order').isArray(),
-  body('order.*').isString().notEmpty(),
-
-  requestValidationFunction,
-];
+export const validateReorderCustomFields = validateBody(z.object({ order: z.array(z.string().min(1)) }));
