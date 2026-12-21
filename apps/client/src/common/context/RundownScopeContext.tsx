@@ -27,6 +27,8 @@ export type RundownScopeValue = {
   rundownId: string;
   /** whether this scope targets the rundown the runtime is playing */
   isLoaded: boolean;
+  /** false for a rundown chosen beside the loaded one, eg: the split side */
+  followsLoaded: boolean;
   /** selection and cursor, scoped to this rundown */
   selectionStore: EventSelectionStoreApi;
 };
@@ -98,9 +100,10 @@ export function RundownScopeProvider({ children, rundownId }: RundownScopeProvid
       rundownId: targetId,
       // an unresolved target is not the loaded rundown, it is not yet any rundown
       isLoaded: Boolean(loaded) && targetId === loaded,
+      followsLoaded: rundownId === null,
       selectionStore,
     }),
-    [scopeId, targetId, loaded, selectionStore],
+    [scopeId, targetId, loaded, rundownId, selectionStore],
   );
 
   const actions = useEntryActions(targetId);

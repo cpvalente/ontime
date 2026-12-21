@@ -5,6 +5,7 @@ import { CSSProperties, memo, useMemo } from 'react';
 import { IoEllipsisHorizontal } from 'react-icons/io5';
 
 import IconButton from '../../../../common/components/buttons/IconButton';
+import { useRundownScope } from '../../../../common/context/RundownScopeContext';
 import { cx, getAccessibleColour } from '../../../../common/utils/styleUtils';
 import { AppMode } from '../../../../ontimeConfig';
 import { useCuesheetTableMenu } from '../cuesheet-table-menu/useCuesheetTableMenu';
@@ -48,6 +49,7 @@ function EventRow({
   const { id, colour, flag, skip, parent } = entry;
   const { cuesheetMode, hideIndexColumn } = options;
 
+  const { scopeId } = useRundownScope();
   const openMenu = useCuesheetTableMenu((store) => store.openMenu);
 
   const { rowBgColour, backgroundColor, mutedText } = useMemo(() => {
@@ -101,7 +103,7 @@ function EventRow({
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const yPos = 8 + rect.y + rect.height / 2;
-              openMenu({ x: rect.x, y: yPos }, id, SupportedEntry.Event, rowIndex, parent, flag);
+              openMenu({ x: rect.x, y: yPos }, id, SupportedEntry.Event, rowIndex, parent, flag, scopeId);
             }}
           >
             <IoEllipsisHorizontal />
