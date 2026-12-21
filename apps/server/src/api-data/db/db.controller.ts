@@ -14,20 +14,11 @@ import { getPartialProject } from '../../models/dataModel.js';
 import * as projectService from '../../services/project-service/project.service.js';
 import { handleImageUpload } from '../../services/project-service/project.utils.js';
 
-export async function patchPartialProjectFile(req: Request, res: Response<DatabaseModel>) {
-  const { rundowns, project, settings, viewSettings, urlPresets, customFields, automation, teleprompter } = req.body;
-  const patchDb: Partial<DatabaseModel> = {
-    rundowns,
-    project,
-    settings,
-    viewSettings,
-    urlPresets,
-    customFields,
-    automation,
-    teleprompter,
-  };
-
-  const newData = await projectService.patchCurrentProject(patchDb);
+export async function patchPartialProjectFile(
+  req: Request<unknown, unknown, Partial<DatabaseModel>>,
+  res: Response<DatabaseModel>,
+) {
+  const newData = await projectService.patchCurrentProject(req.body);
   res.status(200).send(newData);
 }
 
