@@ -11,7 +11,7 @@ import * as timeCore from '../../lib/time-core/timeCore.js';
  *   roll was waiting for the loaded event
  * - waiting: roll counts down to the loaded event's delayed start
  * - finished: the rolling event finished, it ended for roll at endedAt: when it ran out, so time the clock jumped is no
- *   lateness, see RuntimeService.checkTimerUpdate()
+ *   lateness, see runtimeState.rollNext()
  */
 export type RollInput =
   | { playback: 'stopped'; eventId: Maybe<EntryId> }
@@ -148,12 +148,6 @@ function placeEvents(rundown: Rundown, metadata: RundownMetadata): { events: Pla
  */
 export function eventStart(event: PlayableEvent, dayZero: Instant): Instant {
   return timeCore.instantOnDay(dayZero, event.dayOffset, event.timeStart as TimeOfDay);
-}
-
-/** Day zero of the run roll waits in, from the delayed start it waits for, which a delay can move past midnight */
-export function waitDayZero(event: PlayableEvent, rollStartsAt: Instant): Instant {
-  const delayedDays = Math.floor(getDelayedStart(event) / dayInMs);
-  return timeCore.instantOnDay(rollStartsAt, (-event.dayOffset - delayedDays) as Day, 0 as TimeOfDay);
 }
 
 /** An event's start on the calendar moved by its delay, as Play measures its offset from it, see getDelayedStart() */

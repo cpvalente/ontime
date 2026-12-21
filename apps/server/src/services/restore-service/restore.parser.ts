@@ -55,7 +55,7 @@ function isSavedRuntime(point: unknown): point is SavedRuntime {
       'pausedDuration',
       'addedTime',
       'startEpoch',
-      'startDayOffset',
+      'dayZero',
       'offsetBaseline',
       'groupStartedAt',
     ])
@@ -80,15 +80,21 @@ function isSavedRuntime(point: unknown): point is SavedRuntime {
   }
 
   if (
-    ![point.startedAt, point.pausedAt, point.groupStartedAt, point.offsetBaseline].every(isMaybeNumber) ||
+    ![
+      point.startedAt,
+      point.startEpoch,
+      point.dayZero,
+      point.pausedAt,
+      point.groupStartedAt,
+      point.offsetBaseline,
+    ].every(isMaybeNumber) ||
     ('rollStartsAt' in point && !isMaybeNumber(point.rollStartsAt))
   ) {
     return false;
   }
 
-  // the start anchor is saved whole or not at all
-  const anchor = [point.startEpoch, point.startDayOffset];
-  return anchor.every(is.number) || anchor.every((value) => value === null);
+  // a run which started has a day zero, one roll waits to start has only that
+  return point.startEpoch === null || point.dayZero !== null;
 }
 
 function isAuxTimers(timers: unknown): timers is AuxTimers {

@@ -1,7 +1,6 @@
 import { join } from 'node:path';
 
 import {
-  Day,
   Duration,
   EndAction,
   Instant,
@@ -318,7 +317,7 @@ const restorePoint = (patch: Partial<RuntimeRestore>): RuntimeRestore => ({
   pausedDuration: 0 as Duration,
   addedTime: 0 as Duration,
   startEpoch: null,
-  startDayOffset: null,
+  dayZero: null,
   offsetBaseline: null,
   groupStartedAt: null,
   rollStartsAt: null,
@@ -404,7 +403,7 @@ describe('roll after a restart', () => {
         selectedEventId: 'A',
         startedAt,
         startEpoch: startedAt,
-        startDayOffset: 0 as Day,
+        dayZero: midnight as Instant,
         groupStartedAt: startedAt,
       }),
     );
@@ -417,7 +416,7 @@ describe('roll after a restart', () => {
     const startedAt = (midnight + 9 * hour) as Instant;
 
     runtimeService.resume(
-      restorePoint({ selectedEventId: 'A', startedAt, startEpoch: startedAt, startDayOffset: 0 as Day }),
+      restorePoint({ selectedEventId: 'A', startedAt, startEpoch: startedAt, dayZero: midnight as Instant }),
     );
     await tickAt(9 * hour + 30 * minute + timerConfig.updateRate);
 
@@ -431,7 +430,9 @@ describe('roll after a restart', () => {
   test('roll waiting for an event which is due after the restart starts it, without loading it again', async () => {
     prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)], 10 * hour + 30 * minute);
 
-    runtimeService.resume(restorePoint({ rollStartsAt: (midnight + 10 * hour) as Instant }));
+    runtimeService.resume(
+      restorePoint({ dayZero: midnight as Instant, rollStartsAt: (midnight + 10 * hour) as Instant }),
+    );
     await flushLifecycle();
 
     expect(lifecycleOutputs()).toEqual([{ cycle: TimerLifeCycle.onStart, eventId: 'B' }]);
@@ -446,7 +447,7 @@ describe('roll after a restart', () => {
       restorePoint({
         startedAt: (midnight + dayInMs + 8 * hour) as Instant,
         startEpoch: (midnight + 9 * hour) as Instant,
-        startDayOffset: 0 as Day,
+        dayZero: midnight as Instant,
       }),
     );
     await flushLifecycle();
@@ -588,7 +589,7 @@ describe('roll logs', () => {
 
     const startedAt = (midnight + 9 * hour) as Instant;
     runtimeService.resume(
-      restorePoint({ selectedEventId: 'A', startedAt, startEpoch: startedAt, startDayOffset: 0 as Day }),
+      restorePoint({ selectedEventId: 'A', startedAt, startEpoch: startedAt, dayZero: midnight as Instant }),
     );
 
     expect(rollLogs().slice(before)).toEqual(['Event missed id=B']);
