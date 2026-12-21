@@ -4,8 +4,8 @@ import { useCallback } from 'react';
 
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import type { EntryActions } from '../../../common/hooks/useEntryAction';
-import { useEntryCopy } from '../../../common/stores/entryCopyStore';
 import { getSelectionIndex } from '../../../common/stores/eventSelectionStore';
+import { pasteClipboard } from '../rundownClipboard';
 import { SelectionMode } from '../useEventSelection';
 
 const PAGE_SIZE = 5;
@@ -28,8 +28,8 @@ export function useRundownCommands({
   selectEntry: applySelection,
   handleCollapseGroup,
 }: UseRundownCommandsOptions) {
-  const { rundownId } = useRundownScope();
-  const { addEntry, clone, deleteEntry, move, pasteEntries, reorderEntry } = entryActions;
+  const { rundownId, selectionStore } = useRundownScope();
+  const { addEntry, clone, deleteEntry, move } = entryActions;
 
   // positions found in the flat order count every entry, the selection counts events only
   const selectById = useCallback(
@@ -54,65 +54,9 @@ export function useRundownCommands({
   );
 
   const insertCopyAtId = useCallback(
-    (atId: EntryId | null, above = false) => {
-      // lazily get the value from the store
-      const { entryCopyId, entryCopyRundownId, entryCopyMode, setEntryCopyId } = useEntryCopy.getState();
-      if (entryCopyId === null || entryCopyRundownId === null) {
-        return;
-      }
-
-      // the server reads an entry from another rundown, a cut pastes there as a copy since a move stays within its rundown
-      if (entryCopyRundownId !== rundownId) {
-        pasteEntries({
-          fromRundownId: entryCopyRundownId,
-          ids: [entryCopyId],
-          after: above ? undefined : (atId ?? undefined),
-          before: above ? (atId ?? undefined) : undefined,
-        });
-        return;
-      }
-
-      const elementToCopy = entries[entryCopyId];
-      if (!elementToCopy) {
-        return;
-      }
-
-      let normalisedAtId = atId;
-
-      const refElement = atId ? entries[atId] : undefined;
-
-      if (refElement && 'parent' in refElement && refElement.parent && elementToCopy.type === SupportedEntry.Group) {
-        normalisedAtId = refElement.parent;
-      }
-
-      if (entryCopyMode === 'cut') {
-        if (!normalisedAtId) {
-          const firstId = flatOrder[0];
-          if (!firstId || firstId === entryCopyId) {
-            return;
-          }
-          reorderEntry(entryCopyId, firstId, 'before')
-            .then(() => setEntryCopyId(null, null))
-            .catch(() => {});
-          return;
-        }
-        if (normalisedAtId === entryCopyId) {
-          return;
-        }
-        const placement = above ? 'before' : 'after';
-        reorderEntry(entryCopyId, normalisedAtId, placement)
-          .then(() => setEntryCopyId(null, null))
-          .catch(() => {});
-        return;
-      }
-
-      clone(entryCopyId, {
-        after: above ? undefined : (normalisedAtId ?? undefined),
-        // if we don't have a cursor add the new event on top
-        before: above ? (normalisedAtId ?? undefined) : undefined,
-      });
-    },
-    [entries, flatOrder, clone, pasteEntries, reorderEntry, rundownId],
+    (atId: EntryId | null, above = false) =>
+      pasteClipboard(atId, { rundownId, selectionStore }, entryActions, { above, firstId: flatOrder[0] }),
+    [entryActions, flatOrder, rundownId, selectionStore],
   );
 
   /**

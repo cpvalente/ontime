@@ -3,6 +3,7 @@ import express from 'express';
 import { matchedData } from 'express-validator';
 import {
   OntimeEntry,
+  PasteResult,
   ProjectRundowns,
   ProjectRundownsList,
   RenumberCues,
@@ -213,9 +214,9 @@ router.post('/:rundownId/clone/:id', paramsWithId, clonePostValidator, async (re
 /**
  * Copies entries from a rundown of the project into this one
  */
-router.post('/:rundownId/paste', validatePasteEntries, async (req: Request, res: Response<Rundown>) => {
-  const rundown = await pasteEntries(req.params.rundownId, req.body);
-  res.status(200).send(rundown);
+router.post('/:rundownId/paste', validatePasteEntries, async (req: Request, res: Response<PasteResult>) => {
+  const result = await pasteEntries(req.params.rundownId, req.body);
+  res.status(200).send(result);
 });
 
 /**
