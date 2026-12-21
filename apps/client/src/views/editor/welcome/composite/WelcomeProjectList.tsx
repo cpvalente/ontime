@@ -1,4 +1,4 @@
-import Tag from '../../../../common/components/tag/Tag';
+import { ProjectModified, ProjectName, dateCell } from '../../../../common/components/project-list/ProjectListCells';
 import { useOrderedProjectList } from '../../../../common/hooks-query/useProjectList';
 import { cx } from '../../../../common/utils/styleUtils';
 
@@ -31,13 +31,12 @@ export default function WelcomeProjectList(props: WelcomeProjectListProps) {
                   choose();
                 }}
               >
-                {project.name}
-                {project.title && project.title !== project.name && (
-                  <span className={style.projectTitle}>{project.title}</span>
-                )}
+                <ProjectName name={project.name} title={project.title} />
               </button>
             </td>
-            <td>{isLoaded ? <Tag variant='active'>Loaded</Tag> : new Date(project.updatedAt).toLocaleString()}</td>
+            <td className={dateCell}>
+              <ProjectModified updatedAt={project.updatedAt} isLoaded={isLoaded} />
+            </td>
           </tr>
         );
       })}
