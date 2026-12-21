@@ -1,6 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { CustomFieldPatch, EntryId, NewCustomField, ProjectData } from 'ontime-types';
 
+import { projectNameSchema } from '../api-data/db/db.validation.js';
 import { editCurrentProjectData, getProjectData } from '../api-data/project-data/projectData.dao.js';
 import { getProjectCustomFields, getRundownMetadata } from '../api-data/rundown/rundown.dao.js';
 import {
@@ -786,9 +787,10 @@ const TOOL_HANDLERS: Record<ToolName, (args: Record<string, unknown>) => Promise
   },
 };
 
-/** the store names a project without a name untitled, which is not what a caller who forgot it asked for */
+/** the store repairs a name (untitled when missing, cut when too long), which is not what the caller asked for */
 function assertName(name: unknown) {
-  if (typeof name !== 'string' || !name.trim()) throw new InvalidInputError('name is required');
+  const result = projectNameSchema.safeParse(name);
+  if (!result.success) throw new InvalidInputError(result.error.issues[0].message);
 }
 
 // ---- Tool call dispatcher ----
