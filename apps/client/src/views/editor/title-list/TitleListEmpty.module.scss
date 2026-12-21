@@ -22,12 +22,12 @@
 
 .emptyTitle {
   margin: 0 0 0.25rem;
-  font-size: calc(1rem + 2px);
+  font-size: $text-heading-size;
   font-weight: 400;
   color: rgba($gray-200, 0.72);
 }
 
 .emptyBody {
   margin: 0;
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
 }

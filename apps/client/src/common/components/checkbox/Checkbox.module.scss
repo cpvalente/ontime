@@ -30,7 +30,7 @@
   }
 
   &:disabled {
-    opacity: 0.4;
+    opacity: $opacity-disabled;
     cursor: not-allowed;
   }
 

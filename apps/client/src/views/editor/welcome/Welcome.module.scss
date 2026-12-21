@@ -13,7 +13,7 @@
 
 .about {
   @extend .column;
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
   padding-inline: 0.25rem;
 }
 
@@ -24,7 +24,7 @@
 }
 
 .header {
-  font-size: 1.5rem;
+  font-size: $text-title-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -53,7 +53,7 @@
 
 .table {
   width: 100%;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
 
   tbody {
     background-color: $gray-1300;
@@ -81,7 +81,7 @@
 
   th {
     text-align: left;
-    font-size: calc(1rem - 3px);
+    font-size: $text-caption-size;
     color: $label-gray;
   }
 }

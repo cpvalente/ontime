@@ -6,7 +6,7 @@
   display: flex;
   align-items: flex-start;
   gap: 1rem;
-  font-size: $inner-section-text-size;
+  font-size: $text-caption-size;
   border-radius: 3px 3px 0 0;
 
   transition: background-color 0.2s ease-in-out;
@@ -130,7 +130,7 @@
   border: 1px solid transparent;
   border-radius: $component-border-radius-md;
   color: $gray-400;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
   font-weight: 600;
 
   &[data-disabled] {

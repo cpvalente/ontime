@@ -8,9 +8,9 @@
 
   color: $ui-white;
   background-color: $gray-1250;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
 
-  border-radius: 3px;
+  border-radius: $component-border-radius-md;
   border: 1px solid $gray-1000;
   box-shadow: $box-shadow-l1;
   outline: none;
@@ -43,7 +43,7 @@
   }
 
   &[data-disabled] {
-    opacity: 0.4;
+    opacity: $opacity-disabled;
     cursor: not-allowed;
   }
 
@@ -58,7 +58,7 @@
     position: absolute;
     inset-block: 0;
     inset-inline: 0.25rem;
-    border-radius: 3px;
+    border-radius: $component-border-radius-md;
     background-color: $gray-1000;
   }
 
@@ -89,13 +89,13 @@
 
 .description {
   color: $gray-400;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
   line-height: 1.3;
 }
 
 .shortcut {
   color: $gray-500;
-  font-size: calc(1rem - 4px);
+  font-size: $text-caption-size;
   letter-spacing: 0.02em;
 }
 
@@ -109,7 +109,7 @@
   padding-block: 0.25rem 0.5rem;
   padding-inline: 1rem;
   color: $gray-500;
-  font-size: calc(1rem - 4px);
+  font-size: $text-caption-size;
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }

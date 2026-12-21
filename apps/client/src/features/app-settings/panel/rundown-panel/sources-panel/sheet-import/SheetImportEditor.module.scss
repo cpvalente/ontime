@@ -28,7 +28,7 @@
 
 .worksheetLabel {
   color: $gray-300;
-  font-size: 0.9rem;
+  font-size: $text-body-size;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -88,7 +88,7 @@
 .mappingPaneTitle,
 .previewPaneTitle {
   color: $ui-white;
-  font-size: 0.95rem;
+  font-size: $text-body-size;
   font-weight: 600;
 }
 
@@ -112,7 +112,7 @@
 .mappingField {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.25rem;
 }
 
 .mappingFieldHeader {
@@ -131,13 +131,13 @@
 
 .mappingFieldLabel {
   color: $ui-white;
-  font-size: 0.9rem;
+  font-size: $text-body-size;
   font-weight: 600;
 }
 
 .mappingFieldWarning {
   color: $orange-400;
-  font-size: 0.8rem;
+  font-size: $text-caption-size;
   line-height: 1.3;
 }
 

@@ -2,7 +2,7 @@
 .empty,
 .error {
   padding-inline: 0.5rem;
-  font-size: 1rem;
+  font-size: $text-body-size;
   // rows grow when a match is shown from a note or custom field
   min-height: 3rem;
   padding-block: 0.35rem;
@@ -24,7 +24,7 @@
 .more {
   padding-inline: 0.5rem;
   padding-block: 0.75rem;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
   color: $label-gray;
   border-top: 1px solid $gray-1000;
   text-align: center;
@@ -43,7 +43,7 @@
 }
 
 .filterLabel {
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
   color: $label-gray;
   margin-right: 0.15rem;
 }
@@ -62,7 +62,7 @@
     grid-area: index;
     // background and text colour come from getAccessibleColour, which keeps the
     // number legible whatever colour the user gave the entry
-    border-radius: 2px;
+    border-radius: $component-border-radius-sm;
     padding-block: 0.25rem;
     width: 3.5rem;
     align-self: center;
@@ -78,7 +78,7 @@
 
   .cue {
     grid-area: cue;
-    font-size: calc(1rem - 2px);
+    font-size: $text-caption-size;
     color: $label-gray;
     min-height: 0;
     white-space: nowrap;
@@ -88,7 +88,7 @@
 
   .match {
     grid-area: match;
-    font-size: calc(1rem - 3px);
+    font-size: $text-caption-size;
     color: $label-gray;
     white-space: nowrap;
     overflow: hidden;
@@ -107,7 +107,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
   color: $label-gray;
 }
 
@@ -126,7 +126,7 @@
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
   color: $label-gray;
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
 }
 
 .hintItem {

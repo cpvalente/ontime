@@ -1,5 +1,3 @@
-@use '../../../theme/ontimeStyles' as *;
-
 .form {
   padding: 0.25rem 0.5rem 0.5rem;
 }
@@ -9,5 +7,5 @@
   flex-direction: column;
   gap: 0.5rem;
   color: $label-gray;
-  font-size: $inner-section-text-size;
+  font-size: $text-caption-size;
 }

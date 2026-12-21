@@ -3,15 +3,12 @@
 
 $block-width: 32rem;
 
-$block-gap: 0.25rem;
-$block-element-spacing: 0.25rem;
 $block-binder-width: 2rem;
 $block-clearance: 0.5rem;
-$block-border-radius: 3px;
+$block-border-radius: $component-border-radius-md;
 $block-text-color: $gray-50;
 $block-bg: $gray-1250;
 $block-bg2: $gray-1050; // for delay and blocks
-$block-box-shadow: rgba(0, 0, 0, 0.5) 0 0 3px 2px;
 $secondary-block-height: 2.5rem;
 $block-selected-color: $blue-400;
 $block-cursor-color: $orange-400;
@@ -25,6 +22,19 @@ $block-cursor-color: $orange-400;
   overflow: hidden;
 
   min-width: $block-width;
+}
+
+// keyboard cursor and copy target outlines, shared by every rundown entry
+@mixin block-outlines() {
+  &.hasCursor {
+    outline: 1px solid $block-cursor-color;
+    outline-offset: -1px;
+  }
+
+  &.copyTarget {
+    outline: 2px dashed $blue-500;
+    outline-offset: -2px;
+  }
 }
 
 // Make the binder the drag surface; the icon is only an affordance.
@@ -51,7 +61,7 @@ $block-cursor-color: $orange-400;
 }
 
 @mixin drag-style() {
-  font-size: 20px;
+  font-size: 1.5rem;
   justify-self: center;
   opacity: 0.3;
   cursor: grab;

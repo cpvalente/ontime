@@ -5,7 +5,7 @@
   color: $ui-white;
   background-color: $gray-1250;
 
-  border-radius: 3px;
+  border-radius: $component-border-radius-md;
   box-shadow: $box-shadow-l1;
   border: 1px solid $gray-1000;
 
@@ -24,6 +24,6 @@
 }
 
 .title {
-  font-size: 1rem;
+  font-size: $text-body-size;
   margin-bottom: 0.5rem;
 }

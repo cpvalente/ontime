@@ -21,15 +21,11 @@
 
 .fileName {
   color: $gray-300;
-  font-size: calc(1rem - 2px);
-}
-
-.missing {
-  color: $warning-orange;
+  font-size: $text-caption-size;
 }
 
 .urlCell {
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
   color: $gray-300;
   user-select: all;
   white-space: nowrap;

@@ -33,25 +33,6 @@
   gap: 0.5em;
 }
 
-.fullWidth {
-  width: 100%;
-}
-
-.innerColumn {
-  margin: 0 2rem;
-  margin-bottom: 2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1em;
-}
-
-.inlineLabels {
-  label {
-    display: flex;
-    gap: 1rem;
-  }
-}
-
 .loaderBox {
   height: 300px;
   position: relative;
@@ -68,8 +49,8 @@
 }
 
 .sourceFile {
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  border-radius: $component-border-radius-full;
   background-color: $white-3;
   color: $orange-400;
   white-space: nowrap;
@@ -101,20 +82,20 @@
 .optionCopy {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.25rem;
   min-width: 0;
 }
 
 .optionTitle {
   color: $ui-white;
-  font-size: 0.95rem;
+  font-size: $text-body-size;
   font-weight: 600;
   line-height: 1.35;
 }
 
 .optionBody {
   color: $gray-400;
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
   line-height: 1.45;
 }
 

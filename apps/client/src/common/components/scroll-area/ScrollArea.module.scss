@@ -1,6 +1,3 @@
-@use '../../../theme/ontimeColours' as *;
-@use '../../../theme/ontimeStyles' as *;
-
 // copied from index.scss
 $track-color: $white-1;
 $thumb-color: $white-20;
@@ -53,7 +50,7 @@ $thumb-color-hover: $white-60;
 
 .thumb {
   background: $thumb-color;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
 
   &:hover {
     background: $thumb-color-hover;

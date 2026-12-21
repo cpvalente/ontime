@@ -77,9 +77,12 @@ $label-gray: $gray-600;
 $secondary-text-gray: $gray-400;
 $muted-gray: $gray-600;
 $section-white: $ui-white;
-$inner-section-text-size: calc(1rem - 2px);
-$text-body-size: calc(1rem - 1px);
-$aux-text-size: calc(1rem - 3px);
+// type scale for the editor interface, keep to these four sizes
+// large display numbers (timers, clocks) are the only exception
+$text-caption-size: 0.875rem; // labels, help text, table headers, badges
+$text-body-size: 1rem; // default text, navigation, inputs, buttons
+$text-heading-size: 1.25rem; // section and dialog headings
+$text-title-size: 1.5rem; // panel titles
 
 // media queries
 $min-tablet: 500px;

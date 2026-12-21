@@ -8,20 +8,12 @@
   background-color: $block-bg2;
 
   display: grid;
-  grid-template-columns: 2rem 1fr auto auto;
+  grid-template-columns: $block-binder-width 1fr auto auto;
   align-items: center;
   height: $secondary-block-height;
   gap: 0.5rem;
 
-  &.hasCursor {
-    outline: 1px solid $block-cursor-color;
-    outline-offset: -1px;
-  }
-
-  &.copyTarget {
-    outline: 1px dashed $blue-500;
-    outline-offset: -1px;
-  }
+  @include block-outlines;
 }
 
 .drag {

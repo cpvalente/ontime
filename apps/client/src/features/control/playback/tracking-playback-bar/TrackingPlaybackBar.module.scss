@@ -1,6 +1,3 @@
-@use '../../../../theme/ontimeColours' as *;
-@use '../../../../theme/ontimeStyles' as *;
-
 $element-height: 4.5rem; // matches go button height in PlaybackButtons
 
 .container {
@@ -30,7 +27,7 @@ $element-height: 4.5rem; // matches go button height in PlaybackButtons
   justify-content: center;
 
   svg {
-    font-size: 1.25rem;
+    font-size: $text-heading-size;
   }
 }
 
@@ -41,13 +38,13 @@ $element-height: 4.5rem; // matches go button height in PlaybackButtons
 }
 
 .goLabel {
-  font-size: 1.25rem;
+  font-size: $text-heading-size;
   font-weight: 600;
   line-height: 1.2;
 }
 
 .shortcutHint {
-  font-size: calc(1rem - 4px);
+  font-size: $text-caption-size;
   opacity: 0.6;
 }
 
@@ -113,7 +110,7 @@ $element-height: 4.5rem; // matches go button height in PlaybackButtons
   display: grid;
   place-content: center;
 
-  font-size: 1rem;
+  font-size: $text-body-size;
   font-weight: 400;
   color: $gray-200;
   font-variant-numeric: tabular-nums;

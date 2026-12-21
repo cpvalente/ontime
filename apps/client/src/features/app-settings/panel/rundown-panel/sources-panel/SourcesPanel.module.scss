@@ -8,7 +8,7 @@
 .finishTitle {
   margin: 0;
   color: $ui-white;
-  font-size: 1rem;
+  font-size: $text-body-size;
   font-weight: 600;
 }
 
@@ -58,12 +58,12 @@
 .setupIntroText {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.25rem;
 }
 
 .sourceTitle {
   margin: 0;
-  font-size: 1rem;
+  font-size: $text-body-size;
   color: $ui-white;
   font-weight: 600;
 }
@@ -71,7 +71,7 @@
 .sourceMeta,
 .setupHint {
   color: $gray-500;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
 }
 
 .finishSection {
@@ -85,15 +85,15 @@
 }
 
 .finishBadge {
-  padding: 0.35rem 0.7rem;
-  font-size: calc(1rem - 3px);
+  padding: 0.25rem 0.75rem;
+  font-size: $text-caption-size;
   font-weight: 600;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
   color: $blue-300;
-  background-color: rgb(87 153 255 / 12%);
-  border: 1px solid rgb(87 153 255 / 22%);
+  background-color: rgba($action-blue, 0.12);
+  border: 1px solid rgba($action-blue, 0.22);
 }
 
 .setupShell {
@@ -127,12 +127,12 @@
 
 .statusPending {
   color: $orange-400;
-  background-color: rgb(255 162 0 / 10%);
+  background-color: rgba($orange-600, 0.1);
 }
 
 .statusReady {
   color: $green-400;
-  background-color: rgb(57 198 120 / 10%);
+  background-color: rgba($green-500, 0.1);
 }
 
 @media (max-width: $medium-screen) {

@@ -10,6 +10,6 @@
 .guidance {
   max-width: 28rem;
   margin: 0.5rem auto 0;
-  font-size: calc(1rem - 1px);
+  font-size: $text-caption-size;
   color: var(--secondary-color-override, $viewer-secondary-color);
 }

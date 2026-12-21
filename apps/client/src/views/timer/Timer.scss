@@ -234,7 +234,7 @@
   .sound-prompt {
     position: absolute;
     bottom: calc($view-block-padding + var(--pwa-safe-area-bottom));
-    left: $view-inline-padding;
+    left: calc($view-inline-padding + var(--pwa-safe-area-left));
     padding: 0.5em 0.75em;
     border-radius: $element-border-radius;
     background-color: $viewer-card-bg-color;

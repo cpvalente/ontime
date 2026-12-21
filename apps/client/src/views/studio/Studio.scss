@@ -1,4 +1,5 @@
 @use '@/theme/viewerDefs' as *;
+@use '../common/projectHeader' as *;
 
 .studio {
   margin: 0;
@@ -30,33 +31,7 @@
 
   /* =================== HEADER + EXTRAS ===================*/
 
-  .project-header {
-    grid-area: header;
-    font-size: $header-font-size;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-  }
-
-  .project-header__brand {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    min-width: 0;
-  }
-
-  .project-header__brand--without-logo {
-    align-self: baseline;
-  }
-
-  .logo {
-    max-width: min(clamp(200px, calc(200 * var(--viewer-font-unit, 1px)), 400px), 20vw);
-  }
-
-  .title {
-    line-height: 1.1em;
-  }
+  @include project-header;
 }
 
 /* =================== MOBILE ===================*/
