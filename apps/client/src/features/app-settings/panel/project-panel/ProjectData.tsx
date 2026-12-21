@@ -15,6 +15,7 @@ import { cx } from '../../../../common/utils/styleUtils';
 import { validateLogo } from '../../../../common/utils/uploadUtils';
 import { documentationUrl } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
+import CustomDataImage from './CustomDataImage';
 
 import style from './ProjectData.module.scss';
 
@@ -311,23 +312,12 @@ export default function ProjectData() {
                       />
                       {rowErrors?.value?.message && <Panel.Error>{rowErrors.value.message}</Panel.Error>}
                     </label>
-                    <label>
-                      Image URL (optional)
-                      <div className={style.customImage}>
-                        <Input
-                          fluid
-                          className={Panel.pendingClass(dirtyFields.custom?.[idx]?.url)}
-                          defaultValue={field.url}
-                          placeholder='Paste image URL (optional)'
-                          {...register(`custom.${idx}.url`)}
-                        />
-                        <div className={style.imageContainer}>
-                          {watch(`custom.${idx}.url`) && (
-                            <img src={watch(`custom.${idx}.url`)} alt='' loading='lazy' className='info__image' />
-                          )}
-                        </div>
-                      </div>
-                    </label>
+                    <CustomDataImage
+                      initialUrl={field.url}
+                      title={field.title}
+                      className={Panel.pendingClass(dirtyFields.custom?.[idx]?.url)}
+                      inputProps={register(`custom.${idx}.url`)}
+                    />
                   </div>
                 );
               })}
