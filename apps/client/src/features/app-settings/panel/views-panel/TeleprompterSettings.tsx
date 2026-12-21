@@ -55,7 +55,7 @@ export default function TeleprompterSettings() {
     }
   };
 
-  const onReset = () => reset(data);
+  const onReset = () => reset(data, { keepDirtyValues: false });
 
   const scriptOptions = makeScriptSourceOptions(customFields);
 

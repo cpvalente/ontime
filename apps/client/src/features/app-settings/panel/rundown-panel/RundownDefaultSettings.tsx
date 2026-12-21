@@ -49,7 +49,7 @@ export default function RundownDefaultSettings() {
   };
 
   const onReset = () => {
-    reset(toRundownDefaultFields(data));
+    reset(toRundownDefaultFields(data), { keepDirtyValues: false });
   };
 
   const { rundownDefaults, phaseThresholds } = watch();
