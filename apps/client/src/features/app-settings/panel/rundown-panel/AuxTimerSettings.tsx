@@ -46,7 +46,7 @@ export default function AuxTimerSettings() {
   };
 
   const onReset = () => {
-    reset(toAuxTimerFields(data));
+    reset(toAuxTimerFields(data), { keepDirtyValues: false });
   };
 
   const isLoading = status === 'pending';

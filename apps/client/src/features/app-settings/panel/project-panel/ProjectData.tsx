@@ -144,19 +144,20 @@ export default function ProjectData() {
   // reset data to the initial state
   const onReset = () => {
     setPendingLogo(null);
-    reset(data);
+    reset(data, { keepDirtyValues: false });
   };
 
   const isLoading = status === 'pending';
   const logo = watch('logo');
 
   return (
-    <Panel.Section as='form' onSubmit={handleSubmit(onSubmit)} onKeyDown={(event) => preventEscape(event, onReset)}>
+    // Escape does not revert here, it would discard long texts without asking
+    <Panel.Section as='form' onSubmit={handleSubmit(onSubmit)} onKeyDown={(event) => preventEscape(event)}>
       <Panel.Card>
         <Panel.SubHeader>
           Project data
           <Panel.InlineElements>
-            <Button onClick={onReset} disabled={isSubmitting || !isDirty}>
+            <Button onClick={onReset} disabled={isSubmitting || (!isDirty && !pendingLogo)}>
               Revert to saved
             </Button>
             <Button

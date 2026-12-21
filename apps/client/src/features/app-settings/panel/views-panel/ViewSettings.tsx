@@ -65,7 +65,7 @@ export default function ViewSettings() {
     }
   };
 
-  const onReset = () => reset(toFields());
+  const onReset = () => reset(toFields(), { keepDirtyValues: false });
 
   const isLoading = settingsStatus === 'pending' || viewStatus === 'pending';
   const overrideStylesEnabled = watch('overrideStyles');
