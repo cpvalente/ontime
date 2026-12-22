@@ -1,3 +1,5 @@
+import { extname } from 'node:path';
+
 import { DatabaseModel, ProjectData } from 'ontime-types';
 
 import { getPartialProject } from '../../models/dataModel.js';
@@ -9,6 +11,13 @@ import { ErrorEmitter } from '../../utils/parserUtils.js';
  */
 export function isLogoName(value: unknown): value is string {
   return typeof value === 'string' && /^[^\\/\0.][^\\/\0]*$/.test(value);
+}
+
+/** the image types a logo can be, and the only files served as a logo */
+const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg']);
+
+export function isImageFileName(filename: string): boolean {
+  return imageExtensions.has(extname(filename).toLowerCase());
 }
 
 /**

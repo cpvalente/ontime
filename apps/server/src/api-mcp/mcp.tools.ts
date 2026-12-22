@@ -19,11 +19,11 @@ import { InvalidInputError } from '../middleware/errors.js';
 import { makeNewProject } from '../models/dataModel.js';
 import {
   createProjectWithPatch,
-  deleteProjectFile,
-  duplicateProjectFile,
+  deleteProject,
+  duplicateProject,
   getProjectList,
-  loadProjectFile,
-  renameProjectFile,
+  loadProject,
+  renameProject,
 } from '../services/project-service/project.service.js';
 import { getState } from '../stores/runtimeState.js';
 import { EVENT_WRITABLE_FIELDS, RUNDOWN_TARGET_FIELD } from './mcp.schema.js';
@@ -747,7 +747,7 @@ const TOOL_HANDLERS: Record<ToolName, (args: Record<string, unknown>) => Promise
 
   ontime_load_project: async (args) => {
     const { id } = args as { id: string };
-    await loadProjectFile(id);
+    await loadProject(id);
     return ok(await getProjectList());
   },
 
@@ -769,20 +769,20 @@ const TOOL_HANDLERS: Record<ToolName, (args: Record<string, unknown>) => Promise
   ontime_rename_project: async (args) => {
     const { id, name } = args as { id: string; name: string };
     assertName(name);
-    await renameProjectFile(id, name);
+    await renameProject(id, name);
     return ok(await getProjectList());
   },
 
   ontime_duplicate_project: async (args) => {
     const { id, name } = args as { id: string; name: string };
     assertName(name);
-    await duplicateProjectFile(id, name);
+    await duplicateProject(id, name);
     return ok(await getProjectList());
   },
 
   ontime_delete_project: async (args) => {
     const { id } = args as { id: string };
-    await deleteProjectFile(id);
+    await deleteProject(id);
     return ok(await getProjectList());
   },
 };

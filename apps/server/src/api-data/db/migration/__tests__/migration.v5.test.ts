@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { AutomationSettings } from 'ontime-types';
+import type { AutomationSettings, DatabaseModel } from 'ontime-types';
 
 import { stringifyProjectFile } from '../../../../classes/data-provider/DataProvider.utils.js';
 import { ONTIME_VERSION } from '../../../../ONTIME_VERSION.js';
 import { parseDatabaseModel } from '../../db.parser.js';
+import { isLegacyProject, migrateLegacyProject } from '../db.migration.js';
 import * as v5 from '../db.migration.v5.js';
 
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -152,7 +153,7 @@ describe('migrateToV5()', () => {
 
 describe('v4 project files load in v5', () => {
   test.each(['v4.0.json', 'v4.15.json'])('%s loads and is stamped with v5', (fileName) => {
-    const { data, errors } = parseDatabaseModel(readFixture(fileName));
+    const { data, errors } = parseDatabaseModel(migrateLegacyProject(readFixture(fileName)));
 
     expect(errors).toStrictEqual([]);
     expect(data.settings.version).toBe(ONTIME_VERSION);
@@ -162,11 +163,10 @@ describe('v4 project files load in v5', () => {
     expect(Object.keys(rundown.entries).length).toBeGreaterThan(0);
   });
 
-  test('a v4 file keeps its project, entries and custom fields, and is flagged as migrated', () => {
+  test('a v4 file keeps its project, entries and custom fields', () => {
     const fixture = readFixture('v4.15.json');
-    const { data, migrated } = parseDatabaseModel(fixture);
+    const { data } = parseDatabaseModel(migrateLegacyProject(fixture));
 
-    expect(migrated).toBe(true);
     expect(data.project).toMatchObject(fixture.project);
     expect(data.customFields).toStrictEqual(asList(fixture.customFields));
     expect(Object.keys(data.rundowns.demo.entries).sort()).toStrictEqual(
@@ -179,10 +179,22 @@ describe('v4 project files load in v5', () => {
     }
   });
 
-  test('a file saved by v5 is not flagged as migrated', () => {
-    const { data } = parseDatabaseModel(readFixture('v4.15.json'));
-    const reloaded = parseDatabaseModel(JSON.parse(stringifyProjectFile(data)));
-    expect(reloaded.migrated).toBe(false);
-    expect(reloaded.errors).toStrictEqual([]);
+  test('a v4 file is converted once, and what v5 saves is not a legacy project', () => {
+    const fixture = readFixture('v4.15.json');
+    expect(isLegacyProject(fixture)).toBe(true);
+
+    const converted = migrateLegacyProject(fixture);
+    expect(isLegacyProject(converted)).toBe(false);
+    const { data } = parseDatabaseModel(converted);
+    const saved = JSON.parse(stringifyProjectFile(data));
+    expect(isLegacyProject(saved)).toBe(false);
+    expect(parseDatabaseModel(saved)).toEqual({ data, errors: [] });
+  });
+
+  test('a project from before v3 cannot be converted', () => {
+    const v2 = { settings: { app: 'ontime', version: '2.28.0' } } as unknown as Partial<DatabaseModel>;
+
+    expect(isLegacyProject(v2)).toBe(true);
+    expect(() => migrateLegacyProject(v2)).toThrow();
   });
 });

@@ -45,11 +45,11 @@ function formatMetadata(rundown: Rundown, project: DatabaseModel): string {
 
 const { needsRepair: _needsRepair, ...validProjects } = fixtureProjects;
 
-// built from the current factories, a valid project parses to itself: nothing repaired, migrated or dropped
+// built from the current factories, a valid project parses to itself: nothing repaired or dropped
 test.each(Object.entries({ ...validProjects, largeProject: makeLargeProject() }))(
   'the %s fixture parses to itself',
   (_name, project) => {
-    expect(parse(project)).toEqual({ data: project, errors: [], migrated: false });
+    expect(parse(project)).toEqual({ data: project, errors: [] });
   },
 );
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { removeFileExtension, validateLogo } from '../uploadUtils';
+import { removeFileExtension, validateExportedProject, validateLogo, validateProjectFile } from '../uploadUtils';
 
 describe('removeFileExtension()', () => {
   it('removes a trailing extension', () => {
@@ -33,5 +33,26 @@ describe('validateLogo()', () => {
 
   it.each(['logo.avif', 'logo.bmp', 'logo.heic', 'logo'])('refuses an unsupported image type: %s', (name) => {
     expect(() => validateLogo(file(name))).toThrow('Use a PNG, JPG, GIF, WebP or SVG image');
+  });
+});
+
+describe('validateExportedProject() and validateProjectFile()', () => {
+  const file = (name: string, size = 10) => new File([new Uint8Array(size)], name);
+
+  it('take the file each is for, whatever the case of its extension', () => {
+    expect(() => validateExportedProject(file('show.ontime'))).not.toThrow();
+    expect(() => validateExportedProject(file('Show.ONTIME'))).not.toThrow();
+    expect(() => validateProjectFile(file('show.json'))).not.toThrow();
+    expect(() => validateProjectFile(file('Show.JSON'))).not.toThrow();
+  });
+
+  it('say which file to use instead of another kind', () => {
+    expect(() => validateExportedProject(file('show.zip'))).toThrow('(.ontime)');
+    expect(() => validateProjectFile(file('show.ontime'))).toThrow('Use a project file (.json)');
+  });
+
+  it('refuse a file which is empty or too large', () => {
+    expect(() => validateExportedProject(file('show.ontime', 0))).toThrow('File is empty');
+    expect(() => validateProjectFile(file('show.json', 11_000_000))).toThrow('10MB');
   });
 });

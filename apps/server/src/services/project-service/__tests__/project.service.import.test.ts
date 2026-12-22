@@ -1,169 +1,198 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { readProjectData } from '../../../__tests__/projectFolders.js';
+import { stringifyProjectFile } from '../../../classes/data-provider/DataProvider.utils.js';
 import { makeNewProject, makeProjectId } from '../../../models/dataModel.js';
 import { publicDir } from '../../../setup/index.js';
-import { InvalidProjectFile } from '../project.errors.js';
-import { importProject } from '../project.service.js';
+import { packProject } from '../project.archive.js';
+import { InvalidProjectFile, LegacyProject, ProjectNotFound } from '../project.errors.js';
+import { createProjectFromFile, deleteProject, exportProject, importProject } from '../project.service.js';
 import { projectStore } from '../project.store.js';
 
-const uploadPath = (name: string) => join(publicDir.projectsDir, '..', `${name}.json`);
+const readStored = (id: string) => readProjectData(publicDir.projectsDir, id);
 
-function writeSource(name: string, content: unknown): string {
-  const path = uploadPath(name);
-  writeFileSync(path, typeof content === 'string' ? content : JSON.stringify(content));
-  return path;
+function makeArchive(project: unknown, files: Record<string, string> = {}): Promise<Buffer> {
+  const content = typeof project === 'string' ? project : JSON.stringify(project);
+  const entries = Object.entries({ 'project.json': content, ...files });
+  return packProject(new Map(entries.map(([path, text]) => [path, Buffer.from(text)])));
 }
 
-function readStored(id: string) {
-  return readProjectData(publicDir.projectsDir, id);
-}
+/** what a refused project must leave as it was */
+const snapshot = () => ({ listed: projectStore.list(), folders: readdirSync(publicDir.projectsDir).sort() });
+
+const v4Project = { ...makeNewProject(), settings: { app: 'ontime', version: '4.15.0' }, customFields: {} };
 
 describe('importProject()', () => {
-  it('keeps the id and revision of a project which brings its own', async () => {
-    const id = makeProjectId();
-    const file = writeSource('keeps', { ...makeNewProject(), projectId: id, revision: 7 });
+  it('stores the project as it was exported: id, revision, name, logo and CSS override', async () => {
+    const project = { ...makeNewProject(), projectId: makeProjectId(), revision: 7 };
+    project.project.logo = 'logo.png';
+    project.viewSettings.overrideStyles = true;
+    const archive = await makeArchive(project, {
+      'name.txt': 'Gala',
+      'assets/logo.png': 'logo',
+      'override.css': ':root {}',
+      'views/stage/index.html': '<p>stage</p>',
+    });
 
-    const entry = await importProject({ file }, { name: 'keeps', newIdentity: false });
+    const imported = await importProject(archive, 'whatever the browser called it (2).ontime');
 
-    expect(entry).toMatchObject({ id, revision: 7, name: 'keeps' });
-    expect(readStored(id)).toMatchObject({ projectId: id, revision: 7 });
+    expect(imported).toEqual({ id: project.projectId, name: 'Gala' });
+    expect(readStored(imported.id)).toEqual(JSON.parse(stringifyProjectFile(project)));
+    const { assets, css, views } = projectStore.paths(imported.id);
+    expect(readFileSync(join(assets, 'logo.png'), 'utf-8')).toBe('logo');
+    expect(readFileSync(css, 'utf-8')).toBe(':root {}');
+    expect(readFileSync(join(views, 'stage', 'index.html'), 'utf-8')).toBe('<p>stage</p>');
   });
 
-  it('gives a new id and revision 0 when asked for a new identity', async () => {
-    const id = makeProjectId();
-    const data = { ...makeNewProject(), projectId: id, revision: 7 };
+  it('gives a new id and a numbered name to a project which is already in the store, and leaves that one alone', async () => {
+    const project = { ...makeNewProject(), projectId: makeProjectId(), revision: 3 };
+    const archive = await makeArchive(project, { 'name.txt': 'twice' });
+    const first = await importProject(archive, 'twice.ontime');
 
-    const entry = await importProject({ data }, { name: 'copy', newIdentity: true });
+    const second = await importProject(archive, 'twice.ontime');
 
-    expect(entry.id).not.toBe(id);
-    expect(readStored(entry.id)).toMatchObject({ projectId: entry.id, revision: 0 });
+    expect(first.id).toBe(project.projectId);
+    expect(second.id).not.toBe(first.id);
+    expect(second.name).toBe('twice (1)');
+    expect(readStored(second.id)).toMatchObject({ projectId: second.id, revision: 3 });
+    expect(projectStore.get(first.id)?.name).toBe('twice');
   });
 
   it.each([
     ['is missing', undefined],
     ['is not a lowercase UUID', 'Not-A-UUID'],
-  ])('gives a new id to a project whose id %s', async (_case, projectId) => {
-    const data = { ...makeNewProject(), projectId };
+  ])('gives a new id to a project whose id %s', async (name, projectId) => {
+    const archive = await makeArchive({ ...makeNewProject(), projectId });
 
-    const entry = await importProject({ data }, { name: `no id ${_case}`, newIdentity: false });
+    const { id } = await importProject(archive, `id ${name}.ontime`);
 
-    expect(entry.id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(entry.id).not.toBe(projectId);
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('gives a new id to a project whose id is already in the store, numbering the name', async () => {
-    const id = makeProjectId();
-    const first = await importProject(
-      { data: { ...makeNewProject(), projectId: id } },
-      { name: 'taken', newIdentity: false },
-    );
+  it('takes the name of the file when the archive has none', async () => {
+    const archive = await makeArchive(makeNewProject());
 
-    const second = await importProject(
-      { data: { ...makeNewProject(), projectId: id } },
-      { name: 'taken', newIdentity: false },
-    );
+    await expect(importProject(archive, 'From a file.ontime')).resolves.toMatchObject({ name: 'From a file' });
+  });
 
-    expect(first.id).toBe(id);
-    expect(second.id).not.toBe(id);
-    expect(second.name).toBe('taken (1)');
-    expect(projectStore.get(id)?.name).toBe('taken');
+  it('repairs a damaged project on load, and keeps what was imported in its backups', async () => {
+    const project = JSON.parse(JSON.stringify(makeNewProject()));
+    project.project.custom = [{ title: 5 }];
+
+    const imported = await importProject(await makeArchive(project, { 'name.txt': 'damaged' }), 'damaged.ontime');
+
+    expect(imported.name).toBe('damaged (recovered)');
+    const backup = readFileSync(join(projectStore.paths(imported.id).backups, 'project.json'), 'utf-8');
+    expect(JSON.parse(backup).project.custom).toEqual([{ title: 5 }]);
+  });
+
+  it.each([
+    ['is not JSON', '{ not json', InvalidProjectFile],
+    ['is not an object', '[]', InvalidProjectFile],
+    ['has no settings', { rundowns: {} }, InvalidProjectFile],
+    ['is from v4', v4Project, LegacyProject],
+  ])('refuses an archive whose project %s, and leaves nothing behind', async (_case, project, error) => {
+    const before = snapshot();
+
+    await expect(importProject(await makeArchive(project), 'refused.ontime')).rejects.toThrow(error);
+
+    expect(snapshot()).toEqual(before);
+  });
+});
+
+describe('exportProject()', () => {
+  it.each([
+    ['is damaged', '{ not json', InvalidProjectFile],
+    ['is from v4', JSON.stringify(v4Project), LegacyProject],
+  ])('refuses a project which %s, since it would not import again', async (name, content, error) => {
+    const { id } = await projectStore.add({ ...makeNewProject(), projectId: makeProjectId() }, { name });
+    writeFileSync(projectStore.paths(id).file, content);
+
+    await expect(exportProject(id)).rejects.toThrow(error);
+  });
+
+  it('waits for a delete in progress, and finds the project gone', async () => {
+    const { id } = await projectStore.add({ ...makeNewProject(), projectId: makeProjectId() }, { name: 'deleted' });
+
+    const deleted = deleteProject(id);
+
+    await expect(exportProject(id)).rejects.toThrow(ProjectNotFound);
+    await deleted;
+  });
+
+  it('refuses a project which is not in the store', async () => {
+    await expect(exportProject(makeProjectId())).rejects.toThrow(ProjectNotFound);
+  });
+});
+
+describe('createProjectFromFile()', () => {
+  it('starts a new project at revision 0 with its own id, however often the file is used', async () => {
+    const project = { ...makeNewProject(), projectId: makeProjectId(), revision: 7 };
+    project.project.title = 'Gala night';
+    const file = JSON.stringify(project);
+
+    const first = await createProjectFromFile(file, 'reused.json');
+    const second = await createProjectFromFile(file, 'reused.json');
+
+    expect([first.name, second.name]).toEqual(['reused', 'reused (1)']);
+    expect(new Set([project.projectId, first.id, second.id]).size).toBe(3);
+    expect(readStored(first.id)).toMatchObject({ projectId: first.id, revision: 0, project: { title: 'Gala night' } });
+  });
+
+  it('converts a file from v4', async () => {
+    const field = { type: 'text', label: 'Song', colour: '#fff' };
+    const file = JSON.stringify({ ...v4Project, customFields: { Song: field } });
+
+    const { id } = await createProjectFromFile(file, 'old.json');
+
+    expect(readStored(id).customFields).toEqual([{ ...field, key: 'Song' }]);
+    expect(existsSync(projectStore.paths(id).backups)).toBe(false);
+  });
+
+  it('marks a project which lost damaged entries as recovered, and keeps the file it came from in its backups', async () => {
+    const project = JSON.parse(JSON.stringify(makeNewProject()));
+    project.project.custom = [{ title: 5 }, { title: 'kept', value: 'x', url: '' }];
+    const file = JSON.stringify(project);
+
+    const { id, name } = await createProjectFromFile(file, 'lossy.json');
+
+    expect(name).toBe('lossy (recovered)');
+    expect(readStored(id).project.custom).toEqual([{ title: 'kept', value: 'x', url: '' }]);
+    expect(readFileSync(join(projectStore.paths(id).backups, 'project.json'), 'utf-8')).toBe(file);
+  });
+
+  it('starts without the logo and the CSS override, since the file does not bring them', async () => {
+    const project = makeNewProject();
+    project.project.logo = 'logo.png';
+    project.viewSettings.overrideStyles = true;
+
+    const { id } = await createProjectFromFile(JSON.stringify(project), 'styled.json');
+
+    expect(readStored(id).project.logo).toBeNull();
+    expect(readStored(id).viewSettings.overrideStyles).toBe(false);
   });
 
   it.each([
     ['is not JSON', '{ not json'],
     ['is not an object', '[]'],
-    ['has no settings', { projectId: makeProjectId(), rundowns: {} }],
-  ])('refuses a file which %s, and leaves nothing behind', async (name, content) => {
-    const before = { listed: projectStore.list(), files: readdirSync(publicDir.projectsDir).sort() };
-    const file = writeSource('refused', content);
+    ['has no settings', '{"rundowns":{}}'],
+    ['is an exported project', 'PK\u0003\u0004'],
+    ['is from before v3', '{"settings":{"app":"ontime","version":"2.28.0"}}'],
+    [
+      'is from v3 and cannot be converted',
+      JSON.stringify({
+        settings: { app: 'ontime', version: '3.10.0' },
+        project: { title: 'old show' },
+        rundown: [{ id: 'a', type: 'event', title: 'one', cue: '1', custom: null }],
+        customFields: {},
+      }),
+    ],
+  ])('refuses a file which %s, and leaves nothing behind', async (_case, content) => {
+    const before = snapshot();
 
-    await expect(importProject({ file }, { name: `refused ${name}`, newIdentity: false })).rejects.toThrow(
-      InvalidProjectFile,
-    );
+    await expect(createProjectFromFile(content, 'refused.json')).rejects.toThrow(InvalidProjectFile);
 
-    expect(projectStore.list()).toEqual(before.listed);
-    expect(readdirSync(publicDir.projectsDir).sort()).toEqual(before.files);
-  });
-
-  it('refuses a project from an old version which cannot be converted, rather than storing an empty one', async () => {
-    const file = writeSource('old', {
-      settings: { app: 'ontime', version: '3.10.0' },
-      project: { title: 'old show' },
-      rundown: [{ id: 'a', type: 'event', title: 'one', cue: '1', custom: null }],
-      customFields: {},
-    });
-
-    await expect(importProject({ file }, { name: 'old', newIdentity: false })).rejects.toThrow(InvalidProjectFile);
-  });
-
-  it('keeps the original of a file which was converted or repaired, and of no other', async () => {
-    const good = JSON.parse(JSON.stringify(makeNewProject()));
-    const damaged = { ...good, project: { ...good.project, custom: [{ title: 5 }] } };
-    const v4 = { ...good, customFields: {} };
-    const importAs = (name: string, content: object) =>
-      importProject({ file: writeSource(name, content) }, { name, newIdentity: true });
-
-    const repaired = await importAs('damaged', damaged);
-    const converted = await importAs('v4', v4);
-    const clean = await importAs('clean', good);
-
-    const readBackup = (id: string) =>
-      JSON.parse(readFileSync(join(projectStore.paths(id).backups, 'project.json'), 'utf-8'));
-    expect(readBackup(repaired.id)).toEqual(damaged);
-    expect(readBackup(converted.id)).toEqual(v4);
-    expect(existsSync(projectStore.paths(clean.id).backups)).toBe(false);
-  });
-
-  it('turns the CSS override off, since a file does not bring the CSS', async () => {
-    const styled = { ...makeNewProject(), viewSettings: { overrideStyles: true } };
-
-    const entry = await importProject({ data: styled }, { name: 'styled file', newIdentity: true });
-
-    expect(readStored(entry.id).viewSettings.overrideStyles).toBe(false);
-  });
-
-  describe('logo', () => {
-    const withLogo = (logo: string) => {
-      const data = makeNewProject();
-      data.project.logo = logo;
-      return data;
-    };
-
-    it('clears a logo which names a file the new project does not have', async () => {
-      const entry = await importProject({ data: withLogo('dangling.png') }, { name: 'dangling', newIdentity: true });
-
-      expect(readStored(entry.id).project.logo).toBeNull();
-    });
-
-    it('does not take the logo of the folder of a project which has the id, when the id is taken', async () => {
-      const id = makeProjectId();
-      await importProject({ data: { ...makeNewProject(), projectId: id } }, { name: 'owner', newIdentity: false });
-      const { assets } = projectStore.paths(id);
-      mkdirSync(assets, { recursive: true });
-      writeFileSync(join(assets, 'theirs.png'), 'logo');
-
-      const entry = await importProject(
-        { data: { ...makeNewProject(), projectId: id, project: { ...makeNewProject().project, logo: 'theirs.png' } } },
-        { name: 'second', newIdentity: false },
-      );
-
-      expect(entry.id).not.toBe(id);
-      expect(readStored(entry.id).project.logo).toBeNull();
-    });
-
-    it('keeps a logo which is one of the asset files it starts with', async () => {
-      const file = join(publicDir.projectsDir, '..', 'bundled.png');
-      writeFileSync(file, 'logo');
-
-      const entry = await importProject(
-        { data: withLogo('bundled.png'), assetFiles: [file] },
-        { name: 'bundled', newIdentity: true },
-      );
-
-      expect(readStored(entry.id).project.logo).toBe('bundled.png');
-      expect(readFileSync(join(projectStore.paths(entry.id).assets, 'bundled.png'), 'utf-8')).toBe('logo');
-    });
+    expect(snapshot()).toEqual(before);
   });
 });

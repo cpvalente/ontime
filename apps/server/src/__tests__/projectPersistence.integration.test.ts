@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,14 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseModel, Rundown, SupportedEntry } from 'ontime-types';
 
 import { makeProjectId } from '../models/dataModel.js';
-import {
-  type TestServer,
-  appDataDir,
-  createDataDir,
-  editorWelcome,
-  loadedProject,
-  startTestServer,
-} from './testServer.js';
+import { type TestServer, appDataDir, createDataDir, loadedProject, startTestServer } from './testServer.js';
 
 const v4Fixture = fileURLToPath(new URL('../api-data/db/migration/__tests__/fixtures/v4.15.json', import.meta.url));
 const loadedName = async (server: TestServer) => (await loadedProject(server)).name;
@@ -145,7 +139,7 @@ describe('project persistence', { timeout: 15_000 }, () => {
     const response = await server.request('/data/db/upload', { method: 'POST', body });
 
     expect(response.status).toBe(201);
-    expect(await loadedName(server)).toBe('repaired import');
+    expect(await loadedName(server)).toBe('repaired import (recovered)');
     const stored: DatabaseModel = JSON.parse(await readFile(projectFile((await loadedProject(server)).id), 'utf-8'));
     expect(Object.values(stored.rundowns)[0].entries).not.toHaveProperty('orphan');
     const logs: { text: string }[] = await (await server.get('/data/logs/entries')).json();
@@ -154,7 +148,7 @@ describe('project persistence', { timeout: 15_000 }, () => {
     expect(logs.filter(({ text }) => text === repairLine)).toHaveLength(1);
   });
 
-  test('an uploaded v4 project is converted to a new v5 project at import, and loads as it is', async () => {
+  test('starting a new project from a v4 file converts it, and the file is not kept', async () => {
     const server = await startTestServer();
     onTestFinished(() => server.stop());
     const v4 = await readFile(v4Fixture, 'utf-8');
@@ -168,45 +162,26 @@ describe('project persistence', { timeout: 15_000 }, () => {
     const { id } = await loadedProject(server);
     const stored: DatabaseModel = JSON.parse(await readFile(projectFile(id), 'utf-8'));
     expect(Array.isArray(stored.customFields)).toBe(true);
-    expect(await readFile(join(backupsDir(id), 'project.json'), 'utf-8')).toBe(v4);
-    expect(await readdir(appDataDir())).not.toContain('migrated files');
+    expect(stored.settings).not.toHaveProperty('serverPort');
+    expect(existsSync(backupsDir(id))).toBe(false);
   });
 
-  test('a v4 project already in the store loads converted, and its original is kept', async () => {
+  test('a v4 project in the store is refused with 422, and left as it is', async () => {
     const server = await startTestServer();
     onTestFinished(() => server.stop());
-    const v4 = await readFile(v4Fixture, 'utf-8');
-    const oldId = makeProjectId();
-    await mkdir(join(projectsDir(), oldId));
-    await writeFile(projectFile(oldId), JSON.stringify({ ...JSON.parse(v4), projectId: oldId }));
-    await writeFile(join(projectsDir(), oldId, 'name.txt'), 'old');
-    const { files } = await (await server.get('/data/db/all')).json();
-    const old = files.find((file: { name: string }) => file.name === 'old');
+    const before = await loadedProject(server);
+    const id = makeProjectId();
+    const v4 = JSON.stringify({ ...JSON.parse(await readFile(v4Fixture, 'utf-8')), projectId: id });
+    await mkdir(join(projectsDir(), id));
+    await writeFile(projectFile(id), v4);
+    // the list finds what was put in the folder
+    await server.get('/data/db/all');
 
-    const response = await server.send('POST', '/data/db/load', { id: old.id });
+    const response = await server.send('POST', '/data/db/load', { id });
 
-    expect(response.status).toBe(201);
-    expect((await loadedProject(server)).id).toBe(old.id);
-    const backup = JSON.parse(await readFile(join(backupsDir(oldId), 'project.json'), 'utf-8'));
-    expect(backup).toEqual({ ...JSON.parse(v4), projectId: oldId });
-  });
-
-  test('a start which resumes a v4 project in the store loads it instead of replacing it', async () => {
-    const firstRun = await startTestServer();
-    onTestFinished(() => firstRun.stop());
-    const { id: projectId } = await loadedProject(firstRun);
-    await firstRun.stop();
-    // v4 content which keeps the id the app state resumes
-    await writeFile(
-      projectFile(projectId),
-      JSON.stringify({ ...JSON.parse(await readFile(v4Fixture, 'utf-8')), projectId }),
-    );
-
-    const secondRun = await startTestServer();
-    onTestFinished(() => secondRun.stop());
-
-    // it was resumed, not replaced
-    expect((await editorWelcome(secondRun))?.reason).not.toBe('recovered');
-    expect((await loadedProject(secondRun)).id).toBe(projectId);
+    expect(response.status).toBe(422);
+    expect((await response.json()).message).toContain('older version of Ontime');
+    expect(await loadedProject(server)).toEqual(before);
+    expect(await readFile(projectFile(id), 'utf-8')).toBe(v4);
   });
 });
