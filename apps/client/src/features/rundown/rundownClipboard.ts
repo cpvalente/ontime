@@ -46,15 +46,16 @@ export async function pasteClipboard(
     return;
   }
 
+  const { cursor } = selectionStore.getState();
   const pastedIds = await pasteEntries({
     fromRundownId: entryCopyRundownId,
     ids: entryCopyIds,
     after: above ? undefined : (atId ?? undefined),
     before: above ? (atId ?? undefined) : undefined,
   });
-  // the next paste follows this one
+  // the next paste follows this one, unless the user moved on while it was on its way
   const lastId = pastedIds.at(-1);
-  if (lastId) {
+  if (lastId && selectionStore.getState().cursor === cursor) {
     selectionStore.getState().selectAndReveal(lastId);
   }
 }

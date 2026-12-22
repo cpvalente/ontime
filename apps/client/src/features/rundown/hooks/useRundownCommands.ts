@@ -54,8 +54,12 @@ export function useRundownCommands({
   );
 
   const insertCopyAtId = useCallback(
-    (atId: EntryId | null, above = false) =>
-      pasteClipboard(atId, { rundownId, selectionStore }, entryActions, { above, firstId: flatOrder[0] }),
+    (atId: EntryId | null, above = false) => {
+      // beside the whole selection, the cursor stays on its first entry
+      const selected = selectionStore.getState().getCopyIds();
+      const besideId = (above ? selected.at(0) : selected.at(-1)) ?? atId;
+      return pasteClipboard(besideId, { rundownId, selectionStore }, entryActions, { above, firstId: flatOrder[0] });
+    },
     [entryActions, flatOrder, rundownId, selectionStore],
   );
 

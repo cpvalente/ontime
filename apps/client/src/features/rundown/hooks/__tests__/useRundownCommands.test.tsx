@@ -76,6 +76,17 @@ describe('insertCopyAtId()', () => {
     expect(reorderEntry).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['after its last', false, { after: 'b', before: undefined }],
+    ['before its first', true, { after: undefined, before: 'a' }],
+  ])('pastes a selection of several %s entry, not inside it', async (_case, above, placement) => {
+    // a shift range leaves the cursor on the entry it started from
+    selectionStore.setState({ selectedEvents: new Set(['a', 'b']), cursor: 'a' });
+    useEntryCopy.getState().setEntryCopyIds(['a', 'b'], 'target');
+    await run(({ insertCopyAtId }) => insertCopyAtId('a', above));
+    expect(pasteEntries).toHaveBeenCalledWith(expect.objectContaining(placement));
+  });
+
   it('moves a cut within its own rundown', async () => {
     useEntryCopy.getState().setEntryCopyIds(['a'], 'target', 'cut');
     await run(({ insertCopyAtId }) => insertCopyAtId('b'));
@@ -90,5 +101,15 @@ describe('insertCopyAtId()', () => {
     await run(({ insertCopyAtId }) => insertCopyAtId('a'));
     expect(selectionStore.getState().cursor).toBe('pasted-2');
     expect(reveal).toHaveBeenCalledWith('pasted-2');
+  });
+
+  it('leaves the cursor where the user moved it while the paste was on its way', async () => {
+    pasteEntries.mockImplementationOnce(async () => {
+      selectionStore.getState().setSelectedEvents({ id: 'b', index: 1, selectMode: 'click' });
+      return ['pasted-1'];
+    });
+    useEntryCopy.getState().setEntryCopyIds(['a'], 'target');
+    await run(({ insertCopyAtId }) => insertCopyAtId('a'));
+    expect(selectionStore.getState().cursor).toBe('b');
   });
 });
