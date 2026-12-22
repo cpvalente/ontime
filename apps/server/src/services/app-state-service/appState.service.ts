@@ -10,10 +10,19 @@ import { isProjectId } from '../../models/dataModel.js';
 import { publicFiles } from '../../setup/index.js';
 import { shouldCrashDev } from '../../utils/development.js';
 
+interface ImportedSeed {
+  /** the id in the seed */
+  seedId: string;
+  /** the id of the project it became, a new one when the seed's id was taken */
+  projectId: string;
+}
+
 interface AppState {
   /** what the last start resumes, a state without a valid id resumes nothing */
   projectId?: string;
   rundownId?: string;
+  /** the last project imported from the import folder */
+  lastSeed?: ImportedSeed;
   showWelcomeDialog?: boolean;
   serverPort?: number;
   /** false while a session runs, until it shuts down cleanly */
@@ -56,6 +65,15 @@ export async function setLastLoaded(projectId: string, rundownId?: string): Prom
 
 export async function setLastLoadedRundown(rundownKey: string): Promise<void> {
   await patch({ rundownId: rundownKey });
+}
+
+export async function getLastSeed(): Promise<ImportedSeed | undefined> {
+  await ready();
+  return config.data.lastSeed;
+}
+
+export async function setLastSeed(lastSeed: ImportedSeed): Promise<void> {
+  await patch({ lastSeed });
 }
 
 export async function getShowWelcomeDialog(): Promise<boolean> {

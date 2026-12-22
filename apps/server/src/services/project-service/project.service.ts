@@ -32,7 +32,7 @@ import { demoDb } from '../../models/demoProject.js';
 import { config } from '../../setup/config.js';
 import { publicDir, srcFiles } from '../../setup/index.js';
 import { deleteFile, isNodeError, removeFileExtension, statIfExists } from '../../utils/fileManagement.js';
-import { getLastLoaded, setLastLoaded } from '../app-state-service/appState.service.js';
+import { getLastLoaded, getLastSeed, setLastLoaded, setLastSeed } from '../app-state-service/appState.service.js';
 import { auxTimerService } from '../aux-timer-service/auxTimer.service.js';
 import { notifyChange } from '../change-service/change.service.js';
 import { runtimeService } from '../runtime-service/runtime.service.js';
@@ -240,8 +240,9 @@ async function isLoadable(id: string): Promise<boolean> {
 
 /**
  * Loads the project placed in the import folder, if any, so a server can start with its project
- * A project already in the store is not imported again, so a seed which stays mounted does not undo later edits
- * It returns null then, and the project resumes as after any restart
+ * A seed is imported once, so one which stays mounted does not undo later edits or bring back a deleted project
+ * It returns null then, and the last project resumes as after any restart
+ * Only a seed whose project is damaged is imported again
  * @throws {InvalidProjectSeed} the seed cannot be used, and the server must not start without it
  */
 export async function loadSeedProject(): Promise<ProjectStartup | null> {
@@ -260,20 +261,27 @@ export async function loadSeedProject(): Promise<ProjectStartup | null> {
     throw new InvalidProjectSeed(`Project to import ${seedFiles[0]} has no valid projectId`);
   }
 
-  // a seed already in the store is skipped, and the server resumes the project with the rundown it was left at
+  // a seed whose id was taken became a project with another id
+  const lastSeed = await getLastSeed();
+  const wasImported = lastSeed?.seedId === seed.projectId;
+  const stored = store.get(wasImported ? lastSeed.projectId : seed.projectId);
+  // the server resumes the project it was left at, which may be another one
   // the file stays: it may hold edits the stored project does not have
-  const stored = store.get(seed.projectId);
-  if (stored && (await isLoadable(stored.id))) {
-    logger.warning(LogOrigin.Server, 'Project to import skipped', { project: stored.name, reason: 'already-imported' });
+  if (stored ? await isLoadable(stored.id) : wasImported) {
+    logger.warning(LogOrigin.Server, 'Project to import skipped', {
+      project: stored?.name ?? seedFiles[0],
+      reason: 'already-imported',
+    });
     return null;
   }
 
-  const { name } = await importAndLoad(
+  const { id, name } = await importAndLoad(
     { file: seedPath },
     { name: removeFileExtension(seedFiles[0]), newIdentity: false },
     { initialLoad: true },
   );
-  // the next start would find it in the store, so a seed we cannot remove is only worth a warning
+  await setLastSeed({ seedId: seed.projectId, projectId: id });
+  // the next start skips it, so a seed we cannot remove is only worth a warning
   await deleteFile(seedPath);
   return { reason: 'resumed', project: name };
 }

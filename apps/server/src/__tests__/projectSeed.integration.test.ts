@@ -57,7 +57,7 @@ describe('project seed', { timeout: 15_000 }, () => {
     const first = await startSeeded(dataDir);
     await first.send('PATCH', '/data/db', { project: { title: 'Edited since' } });
     await first.stop();
-    // Cloud keeps the seed mounted, and it may hold edits made elsewhere
+    // the seed may stay mounted, and hold edits made elsewhere
     const seed = JSON.stringify({ ...seedProject, revision: 99 });
     await writeFile(join(importDir, 'seed.json'), seed);
 
@@ -83,6 +83,41 @@ describe('project seed', { timeout: 15_000 }, () => {
     expect(list.files.find((file) => file.id === list.loadedProjectId)).toMatchObject({ title: 'Seed' });
     expect(list.loadedProjectId).not.toBe(fixtureProjectId);
     expect(await readFile(damaged, 'utf-8')).toBe('{ not json');
+  });
+
+  test('a seed which is put back does not bring back a project deleted in the app', async () => {
+    const { dataDir, importDir } = await dataDirWithSeed({ 'seed.json': seedProject });
+    const first = await startSeeded(dataDir);
+    const created = await (await first.send('POST', '/data/db/new', { name: 'mine' })).json();
+    await first.send('DELETE', `/data/db/${fixtureProjectId}`);
+    await first.stop();
+    await writeFile(join(importDir, 'seed.json'), JSON.stringify(seedProject));
+
+    const second = await startSeeded(dataDir);
+
+    const list = await listProjects(second);
+    expect(list.files.map((file) => file.name)).toEqual(['mine']);
+    expect(list.loadedProjectId).toBe(created.id);
+  });
+
+  test('a seed imported in place of a damaged project is not imported again at the next start', async () => {
+    const { dataDir, importDir } = await dataDirWithSeed({ 'seed.json': seedProject });
+    const first = await startSeeded(dataDir);
+    await first.stop();
+    await writeFile(join(appDataDir(dataDir), 'projects', fixtureProjectId, 'project.json'), '{ not json');
+    await writeFile(join(importDir, 'seed.json'), JSON.stringify(seedProject));
+    const second = await startSeeded(dataDir);
+    await second.send('PATCH', '/data/db', { project: { title: 'Edited since' } });
+    const { loadedProjectId } = await listProjects(second);
+    await second.stop();
+    await writeFile(join(importDir, 'seed.json'), JSON.stringify(seedProject));
+
+    const third = await startSeeded(dataDir);
+
+    const list = await listProjects(third);
+    expect(list.files).toHaveLength(2);
+    expect(list.loadedProjectId).toBe(loadedProjectId);
+    expect(list.files.find((file) => file.id === loadedProjectId)?.title).toBe('Edited since');
   });
 
   test('a seed with a new id is imported and loaded in place of the project which was loaded', async () => {
