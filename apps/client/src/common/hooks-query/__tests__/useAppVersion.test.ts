@@ -2,10 +2,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getLatestVersion } from '../../api/external';
-import useAppVersion from '../useAppVersion';
+// loaded after the mocks: another test file may have loaded the hook without them, as files share modules
+let useAppVersion: typeof import('../useAppVersion').default;
+let getLatestVersion: typeof import('../../api/external').getLatestVersion;
 
 vi.mock('../../api/external', () => ({ getLatestVersion: vi.fn<typeof getLatestVersion>() }));
 vi.mock('../../../externals', async (importOriginal) => ({
@@ -34,6 +35,12 @@ describe('useAppVersion', () => {
   async function unmount() {
     await act(async () => root.render(null));
   }
+
+  beforeAll(async () => {
+    vi.resetModules();
+    ({ default: useAppVersion } = await import('../useAppVersion'));
+    ({ getLatestVersion } = await import('../../api/external'));
+  });
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

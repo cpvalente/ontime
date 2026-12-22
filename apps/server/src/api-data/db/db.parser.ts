@@ -1,7 +1,5 @@
 import { DatabaseModel, LogOrigin } from 'ontime-types';
-import { getErrorMessage } from 'ontime-utils';
 
-import { portManager } from '../../classes/port-manager/PortManager.js';
 import { isProjectId, makeProjectId } from '../../models/dataModel.js';
 import { parseAutomationSettings } from '../automation/automation.parser.js';
 import { parseCustomFields } from '../custom-fields/customFields.parser.js';
@@ -10,10 +8,8 @@ import { parseProjectData } from '../project-data/projectData.parser.js';
 import { parseRevision, parseRundowns } from '../rundown/rundown.parser.js';
 import { parseSettings } from '../settings/settings.parser.js';
 import { parseTeleprompter } from '../teleprompter/teleprompter.parser.js';
+import { parseUrlPresets } from '../url-presets/urlPresets.parser.js';
 import { parseViewSettings } from '../view-settings/viewSettings.parser.js';
-import * as v3 from './migration/db.migration.v3.js';
-import * as v4 from './migration/db.migration.v4.js';
-import * as v5 from './migration/db.migration.v5.js';
 
 type ParsingError = {
   context: string;
@@ -21,57 +17,19 @@ type ParsingError = {
 };
 
 /**
- * @description handles parsing of ontime project file
- * @param {object} jsonData - project file to be parsed
- * @returns {object} parsed object
+ * Parses a project file in the current format
+ * A file from before v5 is converted first, see migrateLegacyProject()
+ * @throws the settings are not ours, so the file is not a project
  */
-export function parseDatabaseModel(
-  jsonData: Partial<DatabaseModel>,
-  initialLoad = false,
-): {
+export function parseDatabaseModel(jsonData: Partial<DatabaseModel>): {
   data: DatabaseModel;
   errors: ParsingError[];
-  migrated: boolean;
 } {
-  let migrated = false;
-  let migratedData = jsonData;
   const errors: ParsingError[] = [];
-
-  if (v3.shouldUseThisMigration(jsonData)) {
-    try {
-      migrated = true;
-      migratedData = v3.migrateAllData(jsonData);
-    } catch (error) {
-      const message = getErrorMessage(error);
-      logger.error(LogOrigin.Server, 'Project migration failed', { from: 'v3', error: message });
-      errors.push({ context: 'v3 migration', message });
-      migratedData = jsonData;
-    }
-  }
-
-  if (v4.shouldMigrateServerPort(migratedData)) {
-    try {
-      migrated = true;
-      const { db, serverPort } = v4.migrateServerPort(migratedData);
-      if (initialLoad && serverPort) portManager.migratePortFromProjectFile(serverPort);
-      migratedData = db;
-    } catch (error) {
-      const message = getErrorMessage(error);
-      logger.error(LogOrigin.Server, 'Settings migration failed', { key: 'serverPort', error: message });
-      errors.push({ context: 'v4 migration', message });
-      // keep the result of the v3 migration, the port is only a setting
-    }
-  }
-
-  // migrated files are backed up by the project service, since v4 cannot open the result
-  if (v5.shouldMigrateToV5(migratedData)) {
-    migrated = true;
-    migratedData = v5.migrateToV5(migratedData);
-  }
 
   // we need to parse settings first to make sure the data is ours
   // this may throw
-  const settings = parseSettings(migratedData);
+  const settings = parseSettings(jsonData);
 
   const makeEmitError = (context: string) => (message: string) => {
     logger.error(LogOrigin.Server, 'Project parse failed', { section: context, error: message });
@@ -79,24 +37,21 @@ export function parseDatabaseModel(
   };
 
   // we need to parse the custom fields first so they can be used in validating events
-  const customFields = parseCustomFields(migratedData, makeEmitError('Custom Fields'));
-  const rundowns = parseRundowns(migratedData, customFields, makeEmitError('Rundowns'));
-
-  const presetMigration = v4.migrateUrlPresetAliases(migratedData, makeEmitError('URL Presets'));
-  migrated ||= presetMigration.migrated;
+  const customFields = parseCustomFields(jsonData, makeEmitError('Custom Fields'));
+  const rundowns = parseRundowns(jsonData, customFields, makeEmitError('Rundowns'));
 
   const data: DatabaseModel = {
-    projectId: isProjectId(migratedData.projectId) ? migratedData.projectId : makeProjectId(),
-    revision: parseRevision(migratedData.revision),
+    projectId: isProjectId(jsonData.projectId) ? jsonData.projectId : makeProjectId(),
+    revision: parseRevision(jsonData.revision),
     rundowns,
-    project: parseProjectData(migratedData, makeEmitError('Project')),
+    project: parseProjectData(jsonData, makeEmitError('Project')),
     settings,
-    viewSettings: parseViewSettings(migratedData, makeEmitError('View Settings')),
-    urlPresets: presetMigration.urlPresets,
+    viewSettings: parseViewSettings(jsonData, makeEmitError('View Settings')),
+    urlPresets: parseUrlPresets(jsonData, makeEmitError('URL Presets')),
     customFields,
-    automation: parseAutomationSettings(migratedData),
-    teleprompter: parseTeleprompter(migratedData),
+    automation: parseAutomationSettings(jsonData),
+    teleprompter: parseTeleprompter(jsonData),
   };
 
-  return { data, errors, migrated };
+  return { data, errors };
 }

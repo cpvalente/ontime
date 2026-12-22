@@ -1,4 +1,4 @@
-import { ConflictError, InvalidInputError, NotFoundError } from '../../middleware/errors.js';
+import { ConflictError, InvalidInputError, NotFoundError, PayloadTooLargeError } from '../../middleware/errors.js';
 
 /** The file is not a project Ontime can read, eg: it is not JSON or its settings are missing */
 export class InvalidProjectFile extends InvalidInputError {
@@ -7,11 +7,24 @@ export class InvalidProjectFile extends InvalidInputError {
   }
 }
 
-/** The project to start with, in the import folder, cannot be used, so the server does not start */
-export class InvalidProjectSeed extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = new.target.name;
+/** The file is not an exported project, eg: it is not a zip, or it is damaged */
+export class InvalidProjectArchive extends InvalidInputError {
+  constructor(options?: ErrorOptions) {
+    super('This file is not an exported Ontime project (.ontime), or it is damaged', options);
+  }
+}
+
+/** The project is in a format from before v5, which is only read to start a new project from it */
+export class LegacyProject extends InvalidInputError {
+  constructor() {
+    super('This project is from an older version of Ontime. Create a new project from its project file');
+  }
+}
+
+/** The files of a project are too large to move it as one file */
+export class ProjectTooLarge extends PayloadTooLargeError {
+  constructor(readonly limit: number) {
+    super(`A project can be up to ${limit / 1_000_000}MB, with its logo and custom views`);
   }
 }
 

@@ -73,8 +73,6 @@ export const publicDir = {
   crashDir: join(resolvePublicDirectory, config.crash),
   /** path to projects folder */
   projectsDir: join(resolvePublicDirectory, config.projects),
-  /** path to the folder a project to start with is placed in */
-  importDir: join(resolvePublicDirectory, config.import),
   logsDir: join(resolvePublicDirectory, config.logs.directory),
   /** path to uploads folder */
   uploadsDir: join(resolvePublicDirectory, config.uploads),

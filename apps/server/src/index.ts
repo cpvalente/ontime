@@ -13,7 +13,7 @@ async function startOntime() {
     await startServer();
   } catch (error) {
     consoleError(`Request failed: ${error}`);
-    // a server which did not start must not look alive to the container, eg: a bad project in the import folder
+    // a server which did not start must not look alive to the container
     process.exit(1);
   }
 

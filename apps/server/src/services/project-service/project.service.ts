@@ -3,7 +3,7 @@ import { basename, join } from 'path';
 import {
   DatabaseModel,
   LogOrigin,
-  ProjectFileListResponse,
+  ProjectListResponse,
   ProjectRef,
   ProjectStartup,
   RefetchKey,
@@ -12,11 +12,14 @@ import {
 import { getErrorMessage, getFirstRundown, isObjectEmpty, withoutUndefinedValues } from 'ontime-utils';
 
 import { parseCustomFields } from '../../api-data/custom-fields/customFields.parser.js';
+import { customViewIndexFilename } from '../../api-data/custom-views/customViews.utils.js';
 import { parseDatabaseModel } from '../../api-data/db/db.parser.js';
+import { isLegacyProject, migrateLegacyProject } from '../../api-data/db/migration/db.migration.js';
 import * as logger from '../../api-data/logs/logs.service.js';
 import { getCurrentRundown, replaceStoredRundown } from '../../api-data/rundown/rundown.dao.js';
 import { parseRundowns } from '../../api-data/rundown/rundown.parser.js';
 import { initRundown, mergeCustomFields } from '../../api-data/rundown/rundown.service.js';
+import { parseSettings } from '../../api-data/settings/settings.parser.js';
 import { parseUrlPresets } from '../../api-data/url-presets/urlPresets.parser.js';
 import { defaultDemoHtml, demoViewSlug } from '../../bundle/bundledDemoHtml.js';
 import {
@@ -30,32 +33,28 @@ import { InvalidInputError } from '../../middleware/errors.js';
 import { isProjectId, makeNewProject, makeProjectId } from '../../models/dataModel.js';
 import { demoDb } from '../../models/demoProject.js';
 import { config } from '../../setup/config.js';
-import { publicDir, srcFiles } from '../../setup/index.js';
-import { deleteFile, isNodeError, removeFileExtension, statIfExists } from '../../utils/fileManagement.js';
+import { srcFiles } from '../../setup/index.js';
+import { isNodeError, removeFileExtension, statIfExists } from '../../utils/fileManagement.js';
 import { getLastLoaded, setLastLoaded } from '../app-state-service/appState.service.js';
 import { auxTimerService } from '../aux-timer-service/auxTimer.service.js';
 import { notifyChange } from '../change-service/change.service.js';
 import { runtimeService } from '../runtime-service/runtime.service.js';
 import { applyTeleprompterSettings } from '../teleprompter-service/teleprompter.service.js';
-import { InvalidProjectFile, InvalidProjectSeed, ProjectInUse, ProjectNotFound } from './project.errors.js';
-import { type ProjectEntry, projectStore as store } from './project.store.js';
-import { appendToNameOnce, listSeedFiles, parseJsonFile } from './project.utils.js';
+import { packProject, readProjectFolder, unpackProject } from './project.archive.js';
+import { InvalidProjectFile, LegacyProject, ProjectInUse, ProjectNotFound } from './project.errors.js';
+import { type ProjectEntry, type ProjectFiles, layout, projectStore as store } from './project.store.js';
+import { appendToNameOnce, parseJsonFile, parseProjectJson } from './project.utils.js';
 
-/** a project as its file holds it, which is not the shape the app works with, and may be from an older version */
-type ProjectFileData = { projectId?: unknown; revision?: unknown; [field: string]: unknown };
-
-type ImportSource = ({ data: ProjectFileData } | { file: string }) & {
-  /** files the new project starts with in its assets folder */
-  assetFiles?: string[];
-  /** the index.html of the custom views the new project starts with, by slug */
-  views?: Record<string, string>;
-};
-
-type ImportOptions = {
+/** what a new project starts with, next to its data */
+type NewProjectOptions = {
   /** name of the new project, the store numbers it when taken */
   name: string;
-  /** a new id and revision 0, otherwise the id stays unless it is missing, invalid or taken */
-  newIdentity: boolean;
+  /** files the new project starts with in its assets folder */
+  assetFiles?: string[];
+  /** other files the new project starts with, by their path in its folder */
+  files?: ProjectFiles;
+  /** the file the data was read from, kept as a backup when parts of it could not be read */
+  original?: string;
 };
 
 /** project switches and deletes run one at a time, so the service never sees half a switch */
@@ -85,12 +84,12 @@ export async function getCurrentProject(): Promise<ProjectRef> {
 }
 
 /**
- * Private function loads a project file and handles necessary side effects
+ * Private function makes a project the loaded one and handles necessary side effects
  * Runs inside the switch queue
  * @param projectData
  * @param entry the project in the store
  */
-async function loadProject(projectData: DatabaseModel, entry: ProjectEntry, rundownId?: string) {
+async function applyProject(projectData: DatabaseModel, entry: ProjectEntry, rundownId?: string) {
   // change LowDB to point to new file, it saves the outgoing project first
   await initPersistence(store.paths(entry.id).file, projectData);
   // from here the switch stands: a failure below does not take it back, the file is the one saved to
@@ -139,10 +138,8 @@ async function loadDemoUnlocked(): Promise<ProjectRef> {
   // a build without the bundled file gets a demo without a logo, rather than no demo
   const assetFiles = (await statIfExists(srcFiles.logo)) ? [srcFiles.logo] : [];
   // and the demo custom view, which a project of its own keeps in its views folder
-  return importAndLoadUnlocked(
-    { data: demo, assetFiles, views: { [demoViewSlug]: defaultDemoHtml } },
-    { name: config.demoProject, newIdentity: true },
-  );
+  const files = new Map([[`views/${demoViewSlug}/${customViewIndexFilename}`, Buffer.from(defaultDemoHtml)]]);
+  return addAndLoad(() => addNewProject(demo, { name: config.demoProject, assetFiles, files }));
 }
 
 /**
@@ -151,7 +148,7 @@ async function loadDemoUnlocked(): Promise<ProjectRef> {
  */
 async function loadNewProject(): Promise<ProjectRef> {
   const emptyProject = toStoredProject(makeNewProject());
-  return importAndLoadUnlocked({ data: emptyProject }, { name: config.newProject, newIdentity: true });
+  return addAndLoad(() => addNewProject(emptyProject, { name: config.newProject }));
 }
 
 /**
@@ -192,10 +189,7 @@ async function initialise(): Promise<ProjectStartup> {
   const entry = store.get(lastLoaded.projectId);
   if (entry) {
     try {
-      const loaded = await loadProjectUnlocked(entry.id, {
-        rundownId: lastLoaded.rundownId,
-        initialLoad: true,
-      });
+      const loaded = await loadProjectUnlocked(entry.id, lastLoaded.rundownId);
       return { reason: 'resumed', project: loaded.name };
     } catch (error) {
       logger.warning(LogOrigin.Server, 'Project load failed', {
@@ -216,109 +210,118 @@ async function initialise(): Promise<ProjectStartup> {
 }
 
 /**
- * Imports a project file which was just uploaded and loads it
- * An upload which fails to load is removed, so it does not stay in the project list
- * @throws
- * @param uploadPath path of the upload
- * @param fileName file name of the upload, including the extension
+ * Brings back a project exported by exportProject() and loads it
+ * The project is stored as it was exported: only an id or a name which is taken is replaced
+ * What is damaged in it is repaired by the load, as for any project in the store
+ * @param archive the exported file
+ * @param fileName its name, for a project which has none
+ * @throws {InvalidProjectArchive} the archive cannot be read, and nothing is stored
+ * @throws {InvalidProjectFile} nor can the project in it
+ * @throws {LegacyProject} v3 and v4 did not export archives, so this is one of their files packed by hand
  */
-export async function loadUploadedProject(uploadPath: string, fileName: string): Promise<ProjectRef> {
+export async function importProject(archive: Buffer, fileName: string): Promise<ProjectRef> {
+  const { files, skipped } = await unpackProject(archive);
+  const { file: dataPath, name: namePath } = layout('');
+  const project = readArchivedProject(files.get(dataPath)!);
+  const name = files.get(namePath)?.toString('utf-8').trim() || removeFileExtension(fileName);
+  const projectId = isProjectId(project.projectId) ? project.projectId : makeProjectId();
+  const imported = await exclusive(() => addAndLoad(() => store.add({ ...project, projectId }, { name, files })));
+  reportSkippedFiles(imported.name, skipped);
+  return imported;
+}
+
+/**
+ * Reads the data of a project which moves as an archive, without repairing it
+ * The export and the import share it, so what exports can be imported
+ * @throws {LegacyProject}
+ * @throws {InvalidProjectFile}
+ */
+function readArchivedProject(content: Buffer): Partial<DatabaseModel> {
   try {
-    return await importAndLoad({ file: uploadPath }, { name: removeFileExtension(fileName), newIdentity: false });
-  } finally {
-    await deleteFile(uploadPath);
+    const project = parseProjectJson(content.toString('utf-8'));
+    if (isLegacyProject(project)) throw new LegacyProject();
+    // the one section without which a file is not a project
+    parseSettings(project);
+    return project;
+  } catch (error) {
+    throw error instanceof LegacyProject ? error : new InvalidProjectFile({ cause: error });
   }
 }
 
-/** a damaged project cannot stand in for a seed which is the same project */
-async function isLoadable(id: string): Promise<boolean> {
-  return readProjectFile(id).then(
-    () => true,
-    () => false,
-  );
-}
-
 /**
- * Loads the project placed in the import folder, if any, so a server can start with its project
- * A project already in the store is not imported again, so a seed which stays mounted does not undo later edits
- * It returns null then, and the project resumes as after any restart
- * @throws {InvalidProjectSeed} the seed cannot be used, and the server must not start without it
+ * Packs a project with everything it owns into one file, which importProject() brings back
+ * @throws {ProjectNotFound}
+ * @throws {ProjectTooLarge}
+ * @throws {LegacyProject}
+ * @throws {InvalidProjectFile}
  */
-export async function loadSeedProject(): Promise<ProjectStartup | null> {
-  const seedFiles = await listSeedFiles(publicDir.importDir);
-  if (seedFiles.length === 0) return null;
-  if (seedFiles.length > 1) {
-    throw new InvalidProjectSeed(`Expected one project in the import folder, found ${seedFiles.length}`);
-  }
-
-  const seedPath = join(publicDir.importDir, seedFiles[0]);
-  const seed = await parseJsonFile(seedPath).catch((error) => {
-    throw new InvalidProjectSeed(`Project to import ${seedFiles[0]} cannot be read`, { cause: error });
+export async function exportProject(id: string): Promise<{ name: string; archive: Buffer }> {
+  // queued, so the project is not deleted while its files are read
+  const { name, files, skipped } = await exclusive(async () => {
+    // saves the pending changes of the loaded project first
+    const { name } = await getProjectFileToRead(id);
+    return { name, ...(await readProjectFolder(store.paths(id).folder)) };
   });
-  // without an id the seed would be imported again, as a new project, at every start
-  if (!isProjectId(seed.projectId)) {
-    throw new InvalidProjectSeed(`Project to import ${seedFiles[0]} has no valid projectId`);
-  }
+  readArchivedProject(files.get(layout('').file)!);
+  reportSkippedFiles(name, skipped);
+  return { name, archive: await packProject(files) };
+}
 
-  // a seed already in the store is skipped, and the server resumes the project with the rundown it was left at
-  // the file stays: it may hold edits the stored project does not have
-  const stored = store.get(seed.projectId);
-  if (stored && (await isLoadable(stored.id))) {
-    logger.warning(LogOrigin.Server, 'Project to import skipped', { project: stored.name, reason: 'already-imported' });
-    return null;
-  }
-
-  const { name } = await importAndLoad(
-    { file: seedPath },
-    { name: removeFileExtension(seedFiles[0]), newIdentity: false },
-    { initialLoad: true },
-  );
-  // the next start would find it in the store, so a seed we cannot remove is only worth a warning
-  await deleteFile(seedPath);
-  return { reason: 'resumed', project: name };
+/** files in a project's folder which Ontime does not know do not move with it, which nothing on screen says */
+function reportSkippedFiles(project: string, count: number) {
+  if (count === 0) return;
+  logger.warning(LogOrigin.Server, 'Project files skipped', { project, reason: 'unknown-file', count });
 }
 
 /**
- * Loads a data from a file into the runtime
+ * Starts a new project from the data in a project file, which may be from v3 or v4, and loads it
+ * What is damaged in it is left out: the project is named as recovered, and its backups have the file as it was
+ * @param content the project file
+ * @param fileName its name, which the project takes without the extension
+ * @throws {InvalidProjectFile} and nothing is stored
+ */
+export async function createProjectFromFile(content: string, fileName: string): Promise<ProjectRef> {
+  let project: Partial<DatabaseModel>;
+  try {
+    const raw = parseProjectJson(content);
+    project = isLegacyProject(raw) ? migrateLegacyProject(raw) : raw;
+  } catch (error) {
+    throw new InvalidProjectFile({ cause: error });
+  }
+  return exclusive(() =>
+    addAndLoad(() => addNewProject(project, { name: removeFileExtension(fileName), original: content })),
+  );
+}
+
+/**
+ * Loads a project of the store into the runtime
  * @throws {ProjectNotFound} no project has this id, or its file is gone
  * @param id id of the project in the store
  * @returns the id and the name of the project
  */
-export function loadProjectFile(
-  id: string,
-  options?: { rundownId?: string; initialLoad?: boolean },
-): Promise<ProjectRef> {
-  return exclusive(() => loadProjectUnlocked(id, options));
+export function loadProject(id: string): Promise<ProjectRef> {
+  return exclusive(() => loadProjectUnlocked(id));
 }
 
-async function loadProjectUnlocked(
-  id: string,
-  options?: { rundownId?: string; initialLoad?: boolean },
-): Promise<ProjectRef> {
+async function loadProjectUnlocked(id: string, rundownId?: string): Promise<ProjectRef> {
   const { filePath } = await getProjectFileToRead(id);
   let entry = requireEntry(id);
 
-  // when loading a project file, we allow parsing to fail and interrupt the process
-  const fileData = await readStoredFile(id, filePath);
-  const result = parseStoredProject(fileData, options?.initialLoad);
+  // when loading a project, we allow parsing to fail and interrupt the process
+  const { data, errors } = parseStoredProject(await readStoredFile(id, filePath));
 
   // loading writes the project as it is now, so the original goes to its backups folder first
-  if (result.migrated) {
-    // v4 cannot open the converted file, so without a copy the project does not load and its file stays as it is
-    await store.backUp(id);
-  } else if (result.errors.length > 0) {
+  if (errors.length > 0) {
     await store.backUp(id).catch((error) => {
       logger.warning(LogOrigin.Server, 'Project backup failed', { project: entry.name, error: getErrorMessage(error) });
     });
-  }
-  if (result.errors.length > 0) {
     logger.warning(LogOrigin.Server, 'Project loaded with errors', { project: entry.name });
     entry = await markAsRecovered(entry);
   }
 
-  // the store owns the id, a migration or an edit between scan and load may have dropped it from the file
-  result.data.projectId = entry.id;
-  await loadProject(result.data, entry, options?.rundownId);
+  // the store owns the id, an edit between scan and load may have dropped it from the file
+  data.projectId = entry.id;
+  await applyProject(data, entry, rundownId);
   return { id: entry.id, name: entry.name };
 }
 
@@ -333,7 +336,7 @@ export async function scanProjects(): Promise<void> {
  * Gathers data related to the project list, files unchanged since the last scan are not parsed again
  * The loaded project is edited in memory, so its title and revision come from there
  */
-export async function getProjectList(): Promise<ProjectFileListResponse> {
+export async function getProjectList(): Promise<ProjectListResponse> {
   await store.scan();
   const loadedId = getLoadedProjectId();
 
@@ -401,25 +404,28 @@ async function readStoredFile(id: string, filePath: string): Promise<Partial<Dat
   }
 }
 
-/** @throws {InvalidProjectFile} the file has no settings we know, so it is not a project */
-function parseStoredProject(...args: Parameters<typeof parseDatabaseModel>): ReturnType<typeof parseDatabaseModel> {
+/**
+ * @throws {LegacyProject} only starting a new project converts a file from v3 or v4
+ * @throws {InvalidProjectFile} the file has no settings we know, so it is not a project
+ */
+function parseStoredProject(raw: Partial<DatabaseModel>): ReturnType<typeof parseDatabaseModel> {
+  if (isLegacyProject(raw)) throw new LegacyProject();
   try {
-    return parseDatabaseModel(...args);
+    return parseDatabaseModel(raw);
   } catch (error) {
     throw new InvalidProjectFile({ cause: error });
   }
 }
 
 /**
- * Reads a project file through the migrations, without loading it or writing to it
- * Used to merge parts of another project, which may have been saved by an older version
+ * Reads a project through the parser, without loading it or writing to it
+ * Used to merge parts of another project
  * @throws {ProjectNotFound}
  */
-export async function readProjectFile(id: string): Promise<DatabaseModel> {
+export async function readProject(id: string): Promise<DatabaseModel> {
   const { name, filePath } = await getProjectFileToRead(id);
 
-  const raw = await readStoredFile(id, filePath);
-  const { data, errors } = parseStoredProject(raw);
+  const { data, errors } = parseStoredProject(await readStoredFile(id, filePath));
   if (errors.length > 0) {
     logger.warning(LogOrigin.Server, 'Project read with errors', { project: name, errors: errors.length });
   }
@@ -428,11 +434,11 @@ export async function readProjectFile(id: string): Promise<DatabaseModel> {
 
 /**
  * Duplicates an existing project, with a copy of its folder
- * The file is copied as it is, unparsed: loading the duplicate converts or repairs it as it would the original
+ * The file is copied as it is, unparsed: loading the duplicate repairs it as it would the original
  * @throws {ProjectNotFound}
  * @throws {ProjectExists} a project has the name of the duplicate
  */
-export async function duplicateProjectFile(id: string, name: string): Promise<ProjectRef> {
+export async function duplicateProject(id: string, name: string): Promise<ProjectRef> {
   const { filePath } = await getProjectFileToRead(id);
   const projectFile = await readStoredFile(id, filePath);
   // the store refuses a taken name, in its queue, so two duplicates to one name cannot both succeed
@@ -449,7 +455,7 @@ export async function duplicateProjectFile(id: string, name: string): Promise<Pr
  * @throws {ProjectNotFound}
  * @throws {ProjectExists} a project has the new name
  */
-export function renameProjectFile(id: string, newName: string): Promise<string> {
+export function renameProject(id: string, newName: string): Promise<string> {
   return exclusive(async () => {
     requireEntry(id);
     const renamed = await store.rename(id, newName);
@@ -460,25 +466,13 @@ export function renameProjectFile(id: string, newName: string): Promise<string> 
 }
 
 /**
- * Imports a project and loads it
+ * Adds a project to the store and loads it, inside the switch queue
  * A project which fails before it is loaded is removed again, one which is loaded stays
  */
-function importAndLoad(
-  source: ImportSource,
-  options: ImportOptions,
-  loadOptions?: { rundownId?: string; initialLoad?: boolean },
-): Promise<ProjectRef> {
-  return exclusive(() => importAndLoadUnlocked(source, options, loadOptions));
-}
-
-async function importAndLoadUnlocked(
-  source: ImportSource,
-  options: ImportOptions,
-  loadOptions?: { rundownId?: string; initialLoad?: boolean },
-): Promise<ProjectRef> {
-  const entry = await importProject(source, options);
+async function addAndLoad(add: () => Promise<ProjectEntry>): Promise<ProjectRef> {
+  const entry = await add();
   try {
-    const loaded = await loadProjectUnlocked(entry.id, loadOptions);
+    const loaded = await loadProjectUnlocked(entry.id);
     notifyChange(RefetchKey.ProjectList);
     return loaded;
   } catch (error) {
@@ -489,56 +483,26 @@ async function importAndLoadUnlocked(
 }
 
 /**
- * The way a project from outside enters the store: uploads, the import folder, the demo and new projects
- * The project is stored as the parser returns it: a file from an older version is converted here, and only here
- * Loading is up to the caller
- * @throws {InvalidProjectFile} the source is not a project, and nothing is stored
+ * Adds a new project made from data, with an id of its own and at revision 0
+ * @throws {InvalidProjectFile} the data is not a project, and nothing is stored
  */
-export async function importProject(source: ImportSource, { name, newIdentity }: ImportOptions): Promise<ProjectEntry> {
-  const raw = 'file' in source ? await readImportFile(source.file) : source.data;
-
-  // the parser converts a project from an older version, the source is never written
-  const { data, errors, migrated } = parseProject(raw);
-  const projectId = !newIdentity && isProjectId(raw.projectId) ? raw.projectId : makeProjectId();
-  const revision = newIdentity ? 0 : data.revision;
-  // a logo the new project does not carry would show a broken image
+async function addNewProject(
+  source: Partial<DatabaseModel>,
+  { name, assetFiles, files, original }: NewProjectOptions,
+): Promise<ProjectEntry> {
+  const { data, errors } = parseStoredProject(source);
+  if (original !== undefined && errors.length > 0) {
+    // the project is stored repaired, so its load finds no errors to back up and to mark
+    name = appendToNameOnce(name, '(recovered)');
+    files = new Map(files).set(join(layout('').backups, 'project.json'), Buffer.from(original));
+  }
+  // the data may be from a project which had a logo and CSS, the new one only has the files it starts with
   const { logo } = data.project;
-  if (logo && !source.assetFiles?.some((file) => basename(file) === logo)) {
+  if (logo && !assetFiles?.some((file) => basename(file) === logo)) {
     data.project.logo = null;
   }
-  // nor does a file bring the CSS its views were styled with, the default one would restyle them
   data.viewSettings.overrideStyles = false;
-  // the store gives a new id to one which is already taken
-  return store.add(
-    { ...toStoredProject(data), projectId, revision },
-    {
-      name,
-      assetFiles: source.assetFiles,
-      original: 'file' in source && (migrated || errors.length > 0) ? source.file : undefined,
-      views: source.views,
-    },
-  );
-}
-
-async function readImportFile(filePath: string): Promise<ProjectFileData> {
-  try {
-    return (await parseJsonFile(filePath)) as ProjectFileData;
-  } catch (error) {
-    throw new InvalidProjectFile({ cause: error });
-  }
-}
-
-/** a project which the parser cannot read is refused before anything is stored */
-function parseProject(raw: unknown): ReturnType<typeof parseDatabaseModel> {
-  try {
-    const result = parseDatabaseModel(raw as Partial<DatabaseModel>);
-    // the parser goes on with an empty rundown, which is not the project the user gave us
-    const failedMigration = result.errors.find((error) => error.context === 'v3 migration');
-    if (failedMigration) throw new Error(failedMigration.message);
-    return result;
-  } catch (error) {
-    throw new InvalidProjectFile({ cause: error });
-  }
+  return store.add({ ...toStoredProject(data), projectId: makeProjectId(), revision: 0 }, { name, assetFiles, files });
 }
 
 /**
@@ -549,7 +513,7 @@ function parseProject(raw: unknown): ReturnType<typeof parseDatabaseModel> {
 export async function createProjectWithPatch(name: string, initialData: Partial<DatabaseModel>): Promise<ProjectRef> {
   const newProject = makeNewProject();
   const sanitisedData = toStoredProject(safeMerge(newProject, initialData));
-  return importAndLoad({ data: sanitisedData }, { name, newIdentity: true });
+  return exclusive(() => addAndLoad(() => addNewProject(sanitisedData, { name })));
 }
 
 /**
@@ -558,7 +522,7 @@ export async function createProjectWithPatch(name: string, initialData: Partial<
  * @throws {ProjectNotFound}
  * @throws {ProjectInUse} the project is the loaded one
  */
-export async function deleteProjectFile(id: string): Promise<void> {
+export async function deleteProject(id: string): Promise<void> {
   // after a switch in progress, so the project which is being loaded is known as loaded
   await exclusive(async () => {
     const entry = requireEntry(id);

@@ -70,24 +70,19 @@ describe('scan()', () => {
     expect(store.list()).toEqual([expect.objectContaining({ id, name: 'show', revision: 3 })]);
   });
 
-  it('counts loose json files at the root as skipped, does not list them and writes nothing', async () => {
+  it('ignores loose files at the root, and writes nothing', async () => {
     const id = writeProject({ project: { title: 'Good' } }, { name: 'good', mtimeSeconds: 1000 });
     writeFileSync(join(root, 'alpha.json'), JSON.stringify({ projectId: makeProjectId() }));
     writeFileSync(join(root, 'Other.JSON'), '{}');
     writeFileSync(join(root, '._hidden.json'), '{}');
     writeFileSync(join(root, 'notes.txt'), 'notes');
-    const warn = vi.spyOn(logger, 'warning');
     const before = snapshot();
     const store = createProjectStore(root);
 
     await store.scan();
 
     expect(store.list().map((entry) => entry.id)).toEqual([id]);
-    expect(store.skipped()).toBe(2);
-    expect(warn).toHaveBeenCalledWith(expect.anything(), 'Project skipped', {
-      project: 'alpha.json',
-      reason: 'loose-file',
-    });
+    expect(store.skipped()).toBe(0);
     expect(snapshot()).toEqual(before);
     expect(readdirSync(root).sort()).toEqual(['._hidden.json', 'Other.JSON', 'alpha.json', 'notes.txt', id].sort());
   });

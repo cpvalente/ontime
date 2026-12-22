@@ -1,8 +1,8 @@
-import { ProjectFile } from 'ontime-types';
+import { ProjectSummary } from 'ontime-types';
 
 import { orderProjects } from '../useProjectList';
 
-const makeFile = (id: string, name: string, updatedAt: string): ProjectFile => ({
+const makeFile = (id: string, name: string, updatedAt: string): ProjectSummary => ({
   id,
   name,
   updatedAt,

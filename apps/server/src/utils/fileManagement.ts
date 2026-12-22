@@ -25,13 +25,6 @@ export function ensureDirectory(directory: string): void {
 }
 
 /**
- * Lists all files in a directory
- */
-export async function getFilesFromFolder(folderPath: string): Promise<string[]> {
-  return readdir(folderPath);
-}
-
-/**
  * @description Takes a filename and removes the extension
  * @param {string} filename - filename with extension
  */

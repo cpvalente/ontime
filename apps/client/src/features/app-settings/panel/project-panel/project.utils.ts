@@ -1,4 +1,4 @@
-import { DatabaseModel, ProjectFileListResponse, isKeyOfType } from 'ontime-types';
+import { DatabaseModel, ProjectListResponse, isKeyOfType } from 'ontime-types';
 
 export async function makeProjectPatch(data: DatabaseModel, mergeKeys: Record<string, boolean>) {
   const patchObject: Partial<DatabaseModel> = {};
@@ -17,11 +17,11 @@ export async function makeProjectPatch(data: DatabaseModel, mergeKeys: Record<st
 }
 
 /**
- * Explains that project files are not listed, which are mostly loose files from an older version
+ * Explains that projects are missing from the list, since their folder could not be read
  */
-export function getSkippedMessage(skipped: ProjectFileListResponse['skipped']): string | null {
+export function getSkippedMessage(skipped: ProjectListResponse['skipped']): string | null {
   if (skipped <= 0) return null;
   return skipped === 1
-    ? '1 project file could not be listed. Use Import project to add it.'
-    : `${skipped} project files could not be listed. Use Import project to add them.`;
+    ? '1 project could not be read, so it is not in this list.'
+    : `${skipped} projects could not be read, so they are not in this list.`;
 }

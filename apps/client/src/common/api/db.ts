@@ -3,7 +3,7 @@ import {
   DatabaseModel,
   MessageResponse,
   ProjectData,
-  ProjectFileListResponse,
+  ProjectListResponse,
   ProjectRef,
   QuickStartData,
 } from 'ontime-types';
@@ -11,43 +11,63 @@ import {
 import { apiEntryUrl } from './constants';
 import type { RequestOptions } from './requestOptions';
 import { axiosConfig } from './requestTimeouts';
-import { createBlob, downloadBlob } from './utils';
+import { downloadBlob } from './utils';
 
 const dbPath = `${apiEntryUrl}/db`;
 
 /**
- * HTTP request to get the file of a project
- */
-export function getDb(id: string): Promise<AxiosResponse<DatabaseModel>> {
-  return axios.get(`${dbPath}/${id}/download`, { timeout: axiosConfig.longTimeout });
-}
-
-/**
  * HTTP request to read a project in the current format, without loading it
- * Files saved by older versions are migrated, the file itself is left as it is
  */
 export function readProject(id: string): Promise<AxiosResponse<DatabaseModel>> {
   return axios.get(`${dbPath}/${id}`, { timeout: axiosConfig.longTimeout });
 }
 
 /**
- * Request download of a project file
- * @param id id of the project
+ * Downloads a project as one file with everything it owns, which importProject() brings back
  * @param name name of the project, without the extension
  */
-export async function downloadProject(id: string, name: string) {
-  const { data } = await getDb(id);
-  const blob = createBlob(JSON.stringify(data, null, 2), 'application/json;charset=utf-8;');
-  downloadBlob(blob, `${name}.json`);
+export async function exportProject(id: string, name: string) {
+  try {
+    const { data } = await axios.get<Blob>(`${dbPath}/${id}/export`, {
+      responseType: 'blob',
+      timeout: axiosConfig.longTimeout,
+    });
+    downloadBlob(data, `${name}.ontime`);
+  } catch (error) {
+    // the message of the server arrives as a blob too
+    if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+      throw new Error(getServerMessage(await error.response.data.text()) ?? error.message, { cause: error });
+    }
+    throw error;
+  }
+}
+
+function getServerMessage(body: string): string | null {
+  try {
+    return JSON.parse(body).message ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * HTTP request to upload project file
+ * HTTP request to bring back an exported project
  */
-export async function uploadProjectFile(file: File): Promise<ProjectRef> {
+export function importProject(file: File): Promise<ProjectRef> {
+  return sendProject('import', file);
+}
+
+/**
+ * HTTP request to start a new project from the data in a project file
+ */
+export function createProjectFromFile(file: File): Promise<ProjectRef> {
+  return sendProject('upload', file);
+}
+
+async function sendProject(path: string, file: File): Promise<ProjectRef> {
   const formData = new FormData();
   formData.append('project', file);
-  const response = await axios.post(`${dbPath}/upload`, formData, {
+  const response = await axios.post(`${dbPath}/${path}`, formData, {
     timeout: axiosConfig.longTimeout,
     headers: {
       'Content-Type': 'multipart/form-data',
@@ -88,7 +108,7 @@ export async function quickProject(data: QuickStartData): Promise<ProjectRef> {
 /**
  * HTTP request to get the list of available project files
  */
-export async function getProjects(options?: RequestOptions): Promise<ProjectFileListResponse> {
+export async function getProjects(options?: RequestOptions): Promise<ProjectListResponse> {
   const res = await axios.get(`${dbPath}/all`, {
     signal: options?.signal,
     timeout: options?.timeout,

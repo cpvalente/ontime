@@ -1,16 +1,8 @@
-import { extname } from 'node:path';
-
 import type { RequestHandler } from 'express';
 
 import { serveLoadedProjectFolder } from '../../middleware/serveLoadedProjectFolder.js';
 import { getLoadedProjectPaths } from '../../services/project-service/project.service.js';
-
-/** the image types a logo can be, and the only files served as a logo */
-const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg']);
-
-export function isImageFileName(filename: string): boolean {
-  return imageExtensions.has(extname(filename).toLowerCase());
-}
+import { isImageFileName } from './projectData.parser.js';
 
 /** an SVG can carry script, the sandbox stops it running when someone opens the file on our origin */
 const logoSecurityHeaders = {

@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { type ProjectFileListResponse, type ProjectRef, RefetchKey } from 'ontime-types';
+import { type ProjectListResponse, type ProjectRef, RefetchKey } from 'ontime-types';
 
 import { makeNewProject, makeProjectId } from '../models/dataModel.js';
 import { type TestServer, appDataDir, createDataDir, loadedProject, startTestServer } from './testServer.js';
@@ -13,7 +13,7 @@ async function startWithDataDir() {
   return { server, dataDir, projectsDir: join(appDataDir(dataDir), 'projects') };
 }
 
-const list = async (server: TestServer): Promise<ProjectFileListResponse> => (await server.get('/data/db/all')).json();
+const list = async (server: TestServer): Promise<ProjectListResponse> => (await server.get('/data/db/all')).json();
 
 /** collects what the server tells a connected client to refetch */
 async function connectClient(server: TestServer) {
