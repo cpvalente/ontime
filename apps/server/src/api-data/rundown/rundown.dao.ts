@@ -294,7 +294,7 @@ function removeAll(rundown: Rundown): Rundown {
  * Reorders an entry in the rundown
  * Handle moving across order lists
  * @param order - 'before' | 'after' | 'insert' - where to add the entry, insert serves to add the entry into an empty group
- * @throws if we insert a group inside another
+ * @throws if the move would put a group inside a group
  */
 function reorder(rundown: Rundown, eventFrom: OntimeEntry, eventTo: OntimeEntry, order: 'before' | 'after' | 'insert') {
   // handle moving across parents
@@ -306,16 +306,17 @@ function reorder(rundown: Rundown, eventFrom: OntimeEntry, eventTo: OntimeEntry,
         return null;
       }
       if (order === 'insert') {
-        // prevent groups from being inserted into other groups
-        if (isOntimeGroup(eventFrom)) {
-          throw new InvalidEntryOperationError('Cannot insert a group into another group');
-        }
         return eventTo.id;
       }
       return null;
     }
     return eventTo.parent ?? null;
   })();
+
+  // groups cannot be nested, wherever the move places them
+  if (toParent !== null && isOntimeGroup(eventFrom)) {
+    throw new InvalidEntryOperationError('Cannot move a group into a group');
+  }
 
   // always update the parent when moving entries
   if ('parent' in eventFrom) {
