@@ -21,6 +21,7 @@ import {
   CustomViewNameError,
   CustomViewNotFoundError,
 } from './customViews.errors.js';
+import { customViewIndexFilename, isValidCustomViewSlug } from './customViews.utils.js';
 
 /**
  * Patterns that indicate external resource loading.
@@ -51,15 +52,6 @@ export function validateHtmlContent(content: string): void {
   }
 }
 
-const allowedSlugChars = /^[a-z0-9-]+$/;
-export function isValidCustomViewSlug(slug: string): boolean {
-  if (typeof slug !== 'string') return false;
-  if (slug.length < 1 || slug.length > 63) return false;
-  if (!allowedSlugChars.test(slug)) return false;
-  if (slug.startsWith('-') || slug.endsWith('-')) return false;
-  return true;
-}
-
 /** the folder of the views of the loaded project */
 function getViewsFolder(): string {
   return getLoadedProjectPaths().views;
@@ -85,7 +77,6 @@ export interface CustomViewUploadFile {
 }
 
 export const customViewMaxFileSize = 4_000_000; // 4MB
-export const customViewIndexFilename = 'index.html';
 export function validateCustomViewUpload(file: CustomViewUploadFile | undefined): CustomViewUploadFile {
   if (!file) {
     throw new CustomViewFileError('File not found');

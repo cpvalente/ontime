@@ -1,6 +1,6 @@
 import type { Stats } from 'fs';
-import { copyFile, readdir, stat } from 'fs/promises';
-import { basename, join } from 'path';
+import { copyFile, readdir, stat, writeFile } from 'fs/promises';
+import { basename, dirname, join } from 'path';
 
 import { LogOrigin } from 'ontime-types';
 import { getErrorMessage } from 'ontime-utils';
@@ -22,7 +22,7 @@ import {
   writeTextFile,
 } from '../../utils/fileManagement.js';
 import { ProjectExists, ProjectNotFound } from './project.errors.js';
-import { isLooseProjectFile, isNameTaken, normaliseName, parseJsonFile, uniqueName } from './project.utils.js';
+import { isNameTaken, normaliseName, parseJsonFile, uniqueName } from './project.utils.js';
 
 export type ProjectEntry = {
   id: string;
@@ -40,16 +40,17 @@ type ProjectRecord = ProjectEntry & { mtimeMs: number; size: number };
 type StoredProject = ProjectFields & { projectId: string; [field: string]: unknown };
 type ProjectFields = { projectId: string; project?: { title?: unknown }; revision?: unknown };
 
+/** the content of a project's files by their path in its folder, with forward slashes */
+export type ProjectFiles = Map<string, Buffer>;
+
 /** what a new project's folder starts with */
 type FolderSource = {
   /** absolute path of a folder which is copied, resolved by the caller */
   folderFrom?: string;
   /** files copied into the assets folder, under their own names */
   assetFiles?: string[];
-  /** the file the project was read from, kept as a backup when it was converted or repaired */
-  original?: string;
-  /** the index.html of custom views the folder starts with, by slug */
-  views?: Record<string, string>;
+  /** files the folder starts with, only paths of the project layout: the caller checks those from outside */
+  files?: ProjectFiles;
 };
 
 type AddOptions = FolderSource & {
@@ -71,7 +72,7 @@ type RenameOptions = {
  */
 export function createProjectStore(root: string) {
   const index = new Map<string, ProjectRecord>();
-  /** loose files and folders which cannot be read, which the last scan did not list */
+  /** projects which cannot be read, which the last scan did not list */
   let skippedCount = 0;
   /** what was reported is not reported again on every scan */
   const warned = new Set<string>();
@@ -120,7 +121,7 @@ export function createProjectStore(root: string) {
     return record && toEntry(record);
   }
 
-  /** how many entries the last scan did not list */
+  /** how many projects the last scan did not list */
   function skipped(): number {
     return skippedCount;
   }
@@ -149,7 +150,7 @@ export function createProjectStore(root: string) {
     }
   }
 
-  async function fillFolder(partial: string, { folderFrom, assetFiles = [], original, views = {} }: FolderSource) {
+  async function fillFolder(partial: string, { folderFrom, assetFiles = [], files = new Map() }: FolderSource) {
     if (folderFrom && (await statIfExists(folderFrom)) !== null) {
       // the backups belong to the project they were made for, dotfiles are temp files of a save in progress
       const { backups } = layout(folderFrom);
@@ -159,18 +160,15 @@ export function createProjectStore(root: string) {
         (path) => path === folderFrom || (path !== backups && !basename(path).startsWith('.')),
       );
     }
-    const build = layout(partial);
     if (assetFiles.length > 0) {
-      const assets = build.assets;
+      const { assets } = layout(partial);
       ensureDirectory(assets);
       for (const file of assetFiles) await copyFile(file, join(assets, basename(file)));
     }
-    if (original) {
-      ensureDirectory(build.backups);
-      await copyFile(original, join(build.backups, 'project.json'));
-    }
-    for (const [slug, html] of Object.entries(views)) {
-      await writeTextFile(join(build.views, slug, 'index.html'), html);
+    for (const [path, content] of files) {
+      const target = join(partial, path);
+      ensureDirectory(dirname(target));
+      await writeFile(target, content);
     }
   }
 
@@ -239,10 +237,7 @@ export function createProjectStore(root: string) {
     let skippedEntries = 0;
     const entries = await readdir(root, { withFileTypes: true });
     for (const entry of entries) {
-      if (entry.isFile() && isLooseProjectFile(entry.name)) {
-        skippedEntries++;
-        warnOnce('Project skipped', { project: entry.name, reason: 'loose-file' });
-      } else if (entry.isDirectory() && entry.name.endsWith('.tmp') && isProjectId(entry.name.slice(0, -4))) {
+      if (entry.isDirectory() && entry.name.endsWith('.tmp') && isProjectId(entry.name.slice(0, -4))) {
         // left by a crash while building or removing a project, it holds nothing the project folder does not
         await discard(join(root, entry.name));
       } else if (entry.isDirectory() && isProjectId(entry.name)) {
@@ -375,7 +370,7 @@ export function layout(folder: string) {
     views: join(folder, 'views'),
     css: join(folder, 'override.css'),
     translations: join(folder, 'translations.json'),
-    /** copies of the project's file from before the app converted or repaired it */
+    /** copies of the project's file from before the app repaired it */
     backups: join(folder, 'backups'),
   };
 }

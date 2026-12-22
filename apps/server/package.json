@@ -25,6 +25,8 @@
     "sanitize-filename": "^1.6.3",
     "ws": "^8.23.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -35,6 +37,8 @@
     "@types/multer": "2.1.0",
     "@types/node": "catalog:",
     "@types/ws": "^8.18.2",
+    "@types/yauzl": "2.10.3",
+    "@types/yazl": "2.4.6",
     "esbuild": "^0.28.0",
     "ontime-types": "workspace:*",
     "server-timing": "^3.3.3",

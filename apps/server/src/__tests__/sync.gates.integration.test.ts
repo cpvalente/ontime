@@ -1,10 +1,4 @@
-import {
-  type OntimeEntry,
-  type ProjectFileListResponse,
-  type Rundown,
-  type RuntimeStore,
-  Playback,
-} from 'ontime-types';
+import { type OntimeEntry, type ProjectListResponse, type Rundown, type RuntimeStore, Playback } from 'ontime-types';
 
 import { splits } from './fixtures/splits/index.js';
 import type { Edit, Split } from './fixtures/splits/split.js';
@@ -97,7 +91,7 @@ describe('sync gates', { timeout: 60_000 }, () => {
 
     await link({ reference, follower });
 
-    const projects: ProjectFileListResponse = await (await follower.get('/data/db/all')).json();
+    const projects: ProjectListResponse = await (await follower.get('/data/db/all')).json();
     expect(projects.files.find((file) => file.id === projects.loadedProjectId)?.name).toMatch(/\(linked\)/);
     expect(JSON.stringify(projects.files)).toContain('threeEvents');
     expect(await sharedRundown(follower)).toEqual(await sharedRundown(reference));

@@ -131,7 +131,7 @@ describe('test parseDatabaseModel() edge cases', () => {
   });
 });
 
-it('migrates preset aliases without losing collisions or changing preset settings', () => {
+it('lowercases preset aliases without losing collisions or changing preset settings', () => {
   const project = makeNewProject();
   project.urlPresets = ['Stage', 'stage', 'stage-2', 'STAGE'].map((alias, index) => ({
     alias,
@@ -143,14 +143,12 @@ it('migrates preset aliases without losing collisions or changing preset setting
   }));
   const original = structuredClone(project);
 
-  const { data, migrated } = parseDatabaseModel(project);
+  const { data } = parseDatabaseModel(project);
 
-  expect(migrated).toBe(true);
   expect(data.urlPresets).toEqual(
     ['stage', 'stage-3', 'stage-2', 'stage-4'].map((alias, index) => ({ ...original.urlPresets[index], alias })),
   );
   expect(project).toEqual(original);
   const reloaded = parseDatabaseModel(JSON.parse(stringifyProjectFile(data)));
-  expect(reloaded.migrated).toBe(false);
   expect(reloaded.data.urlPresets).toEqual(data.urlPresets);
 });

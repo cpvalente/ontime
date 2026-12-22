@@ -4,7 +4,8 @@ import type { ErrorResponse } from 'ontime-types';
 
 import { serveLoadedProjectFolder } from '../../middleware/serveLoadedProjectFolder.js';
 import { getLoadedProjectPaths } from '../../services/project-service/project.service.js';
-import { customViewIndexFilename, customViewMaxFileSize } from './customViews.service.js';
+import { customViewMaxFileSize } from './customViews.service.js';
+import { customViewIndexFilename } from './customViews.utils.js';
 
 const allowedMimeTypes = new Set(['text/html', 'application/xhtml+xml', 'application/octet-stream']);
 

@@ -6,7 +6,6 @@ import * as logger from '../../api-data/logs/logs.service.js';
 import * as appState from '../../services/app-state-service/appState.service.js';
 import { config } from '../../setup/config.js';
 import { envPort, isDocker, isOntimeCloud } from '../../setup/environment.js';
-import { shouldCrashDev } from '../../utils/development.js';
 import { PortChangeInDockerError } from './PortManager.errors.js';
 import { isAddressInfo, isPortInUseError } from './PortManager.utils.js';
 
@@ -34,14 +33,6 @@ class PortManager {
     if (PortManager.port === newPort) return;
     PortManager.newPort = newPort;
     PortManager.pendingRestart = true;
-  }
-
-  public migratePortFromProjectFile(port: number) {
-    shouldCrashDev(
-      PortManager.port !== undefined,
-      'this function should not be called after `PortManager.port` has been initialized',
-    );
-    appState.setServerPort(port);
   }
 
   public async shutdown() {

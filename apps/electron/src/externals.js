@@ -43,8 +43,8 @@ const getClientUrl = (port) =>
  */
 const getServerUrl = (port) => `http://localhost:${port}`;
 
-/** Resolves URL path to download resources */
-const downloadPath = '/data/db/';
+/** Resolves URL path to export the loaded project, with everything it owns */
+const exportPath = '/data/db/export';
 
 const appDataPath = getAppDataPath();
 const projectsPath = path.join(appDataPath, 'projects');
@@ -75,7 +75,7 @@ module.exports = {
   projectsPath,
   legacyProjectsPath,
   crashLogPath,
-  downloadPath,
+  exportPath,
   trayIcon,
   appIcon,
 };

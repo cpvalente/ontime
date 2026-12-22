@@ -67,7 +67,6 @@ export default function ProjectMergeForm({ onClose, projectId, name }: ProjectMe
     try {
       setError(null);
 
-      // the server migrates files saved by older versions
       const { data } = await readProject(projectId);
       const patch = await makeProjectPatch(data, values);
 

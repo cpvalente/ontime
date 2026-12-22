@@ -40,7 +40,7 @@ import { endSession, getShowWelcomeDialog, startSession } from './services/app-s
 import { auxTimerService } from './services/aux-timer-service/auxTimer.service.js';
 import * as messageService from './services/message-service/message.service.js';
 import { hasLegacyProjects } from './services/project-service/legacyProjects.js';
-import { initialiseProject, loadSeedProject, scanProjects } from './services/project-service/project.service.js';
+import { initialiseProject, scanProjects } from './services/project-service/project.service.js';
 import { projectStore } from './services/project-service/project.store.js';
 import { restoreService } from './services/restore-service/restore.service.js';
 import type { RestorePoint } from './services/restore-service/restore.types.js';
@@ -223,8 +223,7 @@ export const initAssets = async (escalateErrorFn?: (error: string, unrecoverable
 
   await clearUploadfolder();
   await scanProjects();
-  // a project placed in the import folder is the one to start with, a bad one stops the start
-  projectStartup = (await loadSeedProject()) ?? (await initialiseProject());
+  projectStartup = await initialiseProject();
   showLegacyHint = await hasLegacyProjects({
     legacyDataDir,
     projectCount: projectStore.list().length,

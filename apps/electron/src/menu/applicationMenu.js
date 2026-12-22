@@ -10,7 +10,7 @@ const {
   projectsPath,
   legacyProjectsPath,
   crashLogPath,
-  downloadPath,
+  exportPath,
 } = require('../externals.js');
 
 /**
@@ -98,7 +98,7 @@ function makeEditMenu() {
 function makeFileMenu(askToQuit, serverUrl, redirectWindow, showDialog, download) {
   const downloadProject = () => {
     try {
-      download(serverUrl + downloadPath);
+      download(serverUrl + exportPath);
     } catch (_error) {
       /** unhandled error */
     }

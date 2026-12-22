@@ -14,6 +14,14 @@ export class ConflictError extends Error {
   }
 }
 
+/** The payload is larger than the domain accepts */
+export class PayloadTooLargeError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = new.target.name;
+  }
+}
+
 /** The domain rejects a payload which request validation cannot check */
 export class InvalidInputError extends Error {
   constructor(message: string, options?: ErrorOptions) {

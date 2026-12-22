@@ -36,7 +36,7 @@ export interface GetUrl {
 }
 
 /** a project in the projects folder, which is its own folder `<id>/` */
-export type ProjectFile = {
+export type ProjectSummary = {
   /** the name the user gave the project, unique whatever the case, never a path */
   name: string;
   updatedAt: string;
@@ -45,13 +45,11 @@ export type ProjectFile = {
   revision: number;
 };
 
-export type ProjectFileList = ProjectFile[];
-
-export type ProjectFileListResponse = {
-  files: ProjectFileList;
+export type ProjectListResponse = {
+  files: ProjectSummary[];
   /** id of the loaded project, empty before one is loaded */
   loadedProjectId: string;
-  /** how many entries in the projects folder the last scan did not list: loose .json files, eg: from an older version, and project files which cannot be read */
+  /** how many projects the last scan did not list, since the disk refused to read them */
   skipped: number;
 };
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { CustomViewFileError, CustomViewNameError } from '../customViews.errors.js';
-import { isValidCustomViewSlug, resolveCustomViewDirectory, validateHtmlContent } from '../customViews.service.js';
+import { resolveCustomViewDirectory, validateHtmlContent } from '../customViews.service.js';
+import { isValidCustomViewSlug } from '../customViews.utils.js';
 
 describe('isValidCustomViewSlug()', () => {
   it('accepts valid slugs', () => {
