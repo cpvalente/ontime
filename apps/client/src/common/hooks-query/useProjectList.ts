@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { ProjectFile, ProjectFileList, ProjectFileListResponse } from 'ontime-types';
+import { ProjectListResponse, ProjectSummary } from 'ontime-types';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { queryRefetchIntervalSlow } from '../../ontimeConfig';
 import { PROJECT_LIST } from '../api/constants';
 import { getProjects } from '../api/db';
 
-const placeholderProjectList: ProjectFileListResponse = {
+const placeholderProjectList: ProjectListResponse = {
   files: [],
   loadedProjectId: '',
   skipped: 0,
@@ -15,7 +15,7 @@ const placeholderProjectList: ProjectFileListResponse = {
 const projectListQuery = {
   queryKey: PROJECT_LIST,
   queryFn: ({ signal }: { signal: AbortSignal }) => getProjects({ signal }),
-  placeholderData: (previousData: ProjectFileListResponse | undefined) => previousData,
+  placeholderData: (previousData: ProjectListResponse | undefined) => previousData,
   refetchInterval: queryRefetchIntervalSlow,
 };
 
@@ -25,7 +25,7 @@ function useProjectList() {
 }
 
 export type ProjectSortMode = 'alphabetical-asc' | 'alphabetical-desc' | 'modified-asc' | 'modified-desc';
-type SortComparator = (a: ProjectFile, b: ProjectFile) => number;
+type SortComparator = (a: ProjectSummary, b: ProjectSummary) => number;
 const sortComparators: Record<ProjectSortMode, SortComparator> = {
   'alphabetical-asc': (a, b) => a.name.localeCompare(b.name),
   'alphabetical-desc': (a, b) => b.name.localeCompare(a.name),
@@ -36,7 +36,11 @@ const sortComparators: Record<ProjectSortMode, SortComparator> = {
 /**
  * Sorts the projects, keeping the loaded project, found by its id, on top
  */
-export function orderProjects(files: ProjectFileList, loadedProjectId: string, sort: ProjectSortMode): ProjectFileList {
+export function orderProjects(
+  files: ProjectSummary[],
+  loadedProjectId: string,
+  sort: ProjectSortMode,
+): ProjectSummary[] {
   const sorted = [...files].sort(sortComparators[sort]);
 
   const currentlyLoadedIndex = sorted.findIndex((project) => project.id === loadedProjectId);

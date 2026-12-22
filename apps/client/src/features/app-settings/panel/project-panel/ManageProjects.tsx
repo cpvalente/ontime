@@ -10,7 +10,9 @@ import ProjectList from './ProjectList';
 export default function ManageProjects() {
   const { setLocation } = useAppSettingsNavigation();
   const [error, setError] = useState('');
-  const { inputProps, selectFile, isImporting } = useProjectImport({ onError: setError });
+  const { inputProps, selectFile, isImporting } = useProjectImport({
+    onError: setError,
+  });
 
   const handleImport = () => {
     setError('');

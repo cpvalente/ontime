@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { DatabaseModel, ProjectFileListResponse } from 'ontime-types';
+import type { DatabaseModel, ProjectListResponse } from 'ontime-types';
 
 import { makeProjectId } from '../models/dataModel.js';
 import { hashPassword } from '../utils/hash.js';
@@ -15,7 +15,7 @@ async function startWithDataDir() {
   return { server, dataDir, projectsDir: join(appDataDir(dataDir), 'projects') };
 }
 
-async function listProjects(server: TestServer): Promise<ProjectFileListResponse> {
+async function listProjects(server: TestServer): Promise<ProjectListResponse> {
   return (await server.get('/data/db/all')).json();
 }
 

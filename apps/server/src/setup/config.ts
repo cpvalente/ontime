@@ -18,7 +18,6 @@ export const config = {
     filename: 'db.json',
   },
   projects: 'projects',
-  import: 'import',
   sheets: {
     directory: 'sheets',
   },

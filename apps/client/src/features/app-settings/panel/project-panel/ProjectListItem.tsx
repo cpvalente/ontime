@@ -1,21 +1,15 @@
 import { useState } from 'react';
 import {
   IoCopyOutline,
-  IoDocumentOutline,
   IoDownloadOutline,
   IoEllipsisHorizontal,
   IoFolderOpenOutline,
   IoPencilOutline,
+  IoShareOutline,
   IoTrash,
 } from 'react-icons/io5';
 
-import {
-  deleteProject,
-  downloadProject,
-  duplicateProject,
-  loadProject,
-  renameProject,
-} from '../../../../common/api/db';
+import { deleteProject, duplicateProject, exportProject, loadProject, renameProject } from '../../../../common/api/db';
 import { invalidateAllCaches, maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
@@ -115,10 +109,10 @@ export default function ProjectListItem({
     setDeleteOpen(false);
   };
 
-  const handleDownload = async () => {
+  const handleExport = async () => {
     setSubmitError(null);
     try {
-      await downloadProject(id, name);
+      await exportProject(id, name);
     } catch (error) {
       setSubmitError(maybeAxiosError(error));
     }
@@ -171,7 +165,7 @@ export default function ProjectListItem({
                 id={id}
                 onChangeEditMode={handleToggleEditMode}
                 onDelete={() => setDeleteOpen(true)}
-                onDownload={handleDownload}
+                onExport={handleExport}
                 onShowFolder={() => sendToElectron('reveal-project-folder', id)}
                 onLoad={handleLoad}
                 isDisabled={loading || showMergeForm}
@@ -214,13 +208,13 @@ interface ActionMenuProps {
   isDisabled: boolean;
   onChangeEditMode: (editMode: EditMode, id: string) => void;
   onDelete: () => void;
-  onDownload: () => Promise<void>;
+  onExport: () => Promise<void>;
   onLoad: () => Promise<void>;
   onMerge: () => void;
   onShowFolder: () => void;
 }
 function ActionMenu(props: ActionMenuProps) {
-  const { current, id, isDisabled, onChangeEditMode, onDelete, onDownload, onLoad, onMerge, onShowFolder } = props;
+  const { current, id, isDisabled, onChangeEditMode, onDelete, onExport, onLoad, onMerge, onShowFolder } = props;
   const { isElectron } = useElectronEvent();
 
   const handleRename = () => {
@@ -252,7 +246,7 @@ function ActionMenu(props: ActionMenuProps) {
         },
         { type: 'item', icon: IoPencilOutline, label: 'Rename', onClick: handleRename },
         { type: 'item', icon: IoCopyOutline, label: 'Duplicate', onClick: handleDuplicate },
-        { type: 'item', icon: IoDocumentOutline, label: 'Download project file', onClick: onDownload },
+        { type: 'item', icon: IoShareOutline, label: 'Export project', onClick: onExport },
         // the folder is on the machine running Ontime, the desktop app can open it
         ...(isElectron
           ? [{ type: 'item' as const, icon: IoFolderOpenOutline, label: 'Show project folder', onClick: onShowFolder }]

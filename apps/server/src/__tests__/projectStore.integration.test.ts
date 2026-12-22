@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { DatabaseModel, ProjectFileListResponse } from 'ontime-types';
+import { DatabaseModel, ProjectListResponse } from 'ontime-types';
 
 import { makeProjectId } from '../models/dataModel.js';
 import { type TestServer, appDataDir, createDataDir, editorWelcome, startTestServer } from './testServer.js';
@@ -13,7 +13,7 @@ async function startWithDataDir() {
   return { server, dataDir, projectsDir: join(appDataDir(dataDir), 'projects') };
 }
 
-async function listProjects(server: TestServer): Promise<ProjectFileListResponse> {
+async function listProjects(server: TestServer): Promise<ProjectListResponse> {
   return (await server.get('/data/db/all')).json();
 }
 
@@ -67,7 +67,7 @@ describe('project store', { timeout: 15_000 }, () => {
     expect(unloaded!.revision).toBeGreaterThan(original.revision);
   });
 
-  test('the list has the projects added to the folder outside the app, whatever id their file holds, and counts what it skips', async () => {
+  test('the list has the projects added to the folder outside the app, whatever id their file holds', async () => {
     const { server, projectsDir } = await startWithDataDir();
     const [demo] = (await listProjects(server)).files;
     const copy = await readFile(join(projectsDir, demo.id, 'project.json'), 'utf-8');
@@ -76,14 +76,14 @@ describe('project store', { timeout: 15_000 }, () => {
     await mkdir(join(projectsDir, copied));
     await writeFile(join(projectsDir, copied, 'project.json'), copy);
     await writeFile(join(projectsDir, copied, 'name.txt'), 'demo project copy');
-    // a file left by an alpha build is not a project
+    // a file next to the project folders is not a project
     await writeFile(join(projectsDir, 'alpha.json'), copy);
 
     const list = await listProjects(server);
 
     expect(list.files.map((file) => file.name).sort()).toEqual(['demo project', 'demo project copy']);
     expect(list.files.find((file) => file.name === 'demo project copy')?.id).toBe(copied);
-    expect(list.skipped).toBe(1);
+    expect(list.skipped).toBe(0);
     expect(await readFile(join(projectsDir, 'alpha.json'), 'utf-8')).toBe(copy);
   });
 

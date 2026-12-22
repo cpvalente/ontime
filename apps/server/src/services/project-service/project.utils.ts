@@ -4,7 +4,7 @@ import { extname, join } from 'path';
 import { DatabaseModel } from 'ontime-types';
 import { generateId } from 'ontime-utils';
 
-import { dockerSafeRename, ensureDirectory, getFilesFromFolder, isNodeError } from '../../utils/fileManagement.js';
+import { dockerSafeRename, ensureDirectory } from '../../utils/fileManagement.js';
 
 /**
  * Moves an uploaded image into the assets folder of a project
@@ -19,27 +19,6 @@ export async function handleImageUpload(filePath: string, name: string, assetsDi
   const filename = `${generateId()}${extname(name).toLowerCase()}`;
   await dockerSafeRename(filePath, join(assetsDir, filename));
   return filename;
-}
-
-/**
- * Lists the project files in the folder a project to start with is placed in
- * A folder which does not exist has none
- */
-export async function listSeedFiles(directory: string): Promise<string[]> {
-  try {
-    return (await getFilesFromFolder(directory)).filter(isLooseProjectFile);
-  } catch (error) {
-    if (isNodeError(error) && error.code === 'ENOENT') return [];
-    throw error;
-  }
-}
-
-/**
- * Whether a file name is a project file, which is a `.json` file
- * Dotfiles never are (eg: the temp files of a save)
- */
-export function isLooseProjectFile(file: string): boolean {
-  return !file.startsWith('.') && extname(file).toLowerCase() === '.json';
 }
 
 const maxNameLength = 100;
@@ -100,15 +79,16 @@ export function appendToNameOnce(name: string, suffix: string): string {
 }
 
 /**
- * Parses a project file and returns the JSON object
+ * Reads a project file and returns the JSON object
  * @throws It will throw an error if it cannot read or parse the file
  */
 export async function parseJsonFile(filePath: string): Promise<Partial<DatabaseModel>> {
-  if (extname(filePath).toLowerCase() !== '.json') {
-    throw new Error('Invalid file type');
-  }
+  return parseProjectJson(await readFile(filePath, 'utf-8'));
+}
 
-  const data = JSON.parse(await readFile(filePath, 'utf-8'));
+/** @throws the text is not a JSON object */
+export function parseProjectJson(text: string): Partial<DatabaseModel> {
+  const data = JSON.parse(text);
   if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new Error('Not a project');
   return data;
 }

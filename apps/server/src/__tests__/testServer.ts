@@ -1,7 +1,7 @@
 import { mkdtemp } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { type DatabaseModel, MessageTag, type ProjectFileListResponse, type Rundown } from 'ontime-types';
+import { type DatabaseModel, MessageTag, type ProjectListResponse, type Rundown } from 'ontime-types';
 
 import { getAppDataPath } from '../setup/dataPaths.js';
 import { type FixtureProjectName, fixtureProjects } from './fixtures/projects/index.js';
@@ -115,7 +115,7 @@ export async function editorWelcome(server: TestServer): Promise<unknown> {
 
 /** the project the server has loaded, by its id and its name */
 export async function loadedProject(server: TestServer): Promise<{ id: string; name: string }> {
-  const { files, loadedProjectId }: ProjectFileListResponse = await (await server.get('/data/db/all')).json();
+  const { files, loadedProjectId }: ProjectListResponse = await (await server.get('/data/db/all')).json();
   const loaded = files.find((file) => file.id === loadedProjectId);
   if (!loaded) throw new Error('No project is loaded');
   return { id: loaded.id, name: loaded.name };

@@ -4,18 +4,17 @@ import { RefetchKey } from 'ontime-types';
 
 import { initRundown } from '../../../api-data/rundown/rundown.service.js';
 import { getDataProvider, getLoadedProjectId } from '../../../classes/data-provider/DataProvider.js';
-import { makeNewProject } from '../../../models/dataModel.js';
+import { makeNewProject, makeProjectId } from '../../../models/dataModel.js';
 import { auxTimerService } from '../../aux-timer-service/auxTimer.service.js';
 import { notifyChange } from '../../change-service/change.service.js';
 import { ProjectInUse } from '../project.errors.js';
 import {
-  deleteProjectFile,
+  deleteProject,
   getCurrentProject,
   getLoadedProjectPaths,
-  importProject,
-  loadProjectFile,
+  loadProject,
   patchCurrentProject,
-  renameProjectFile,
+  renameProject,
 } from '../project.service.js';
 import { projectStore } from '../project.store.js';
 
@@ -26,7 +25,7 @@ vi.mock('../../../api-data/rundown/rundown.service.js', () => ({
 }));
 
 async function addProject(name: string) {
-  return importProject({ data: makeNewProject() }, { name, newIdentity: true });
+  return projectStore.add({ ...makeNewProject(), projectId: makeProjectId() }, { name });
 }
 
 /** holds the rundown of a load, so a second request can arrive while the first is switching */
@@ -47,7 +46,7 @@ beforeEach(() => {
 describe('merging view settings', () => {
   it('turns the CSS override on only for a project which has CSS of its own', async () => {
     const project = await addProject('merge styles');
-    await loadProjectFile(project.id);
+    await loadProject(project.id);
 
     await patchCurrentProject({ viewSettings: { overrideStyles: true } });
     expect(getDataProvider().getViewSettings().overrideStyles).toBe(false);
@@ -64,8 +63,8 @@ describe('switching projects', () => {
     const second = await addProject('overlap second');
     const release = holdNextRundown();
 
-    const loadFirst = loadProjectFile(first.id);
-    const loadSecond = loadProjectFile(second.id);
+    const loadFirst = loadProject(first.id);
+    const loadSecond = loadProject(second.id);
     // the second load waits for the first, which is still starting its rundown but already answers for its files
     await vi.waitFor(() => expect(initRundown).toHaveBeenCalledTimes(1));
     expect(getLoadedProjectId()).toBe(first.id);
@@ -82,9 +81,9 @@ describe('switching projects', () => {
     const incoming = await addProject('incoming');
     const release = holdNextRundown();
 
-    const loading = loadProjectFile(incoming.id);
+    const loading = loadProject(incoming.id);
     await vi.waitFor(() => expect(initRundown).toHaveBeenCalledTimes(1));
-    const deleting = deleteProjectFile(incoming.id);
+    const deleting = deleteProject(incoming.id);
     const refused = expect(deleting).rejects.toThrow(ProjectInUse);
     release();
     await loading;
@@ -97,11 +96,11 @@ describe('switching projects', () => {
   it('deletes a project which a load in progress is leaving', async () => {
     const outgoing = await addProject('outgoing');
     const incoming = await addProject('replacement');
-    await loadProjectFile(outgoing.id);
+    await loadProject(outgoing.id);
     const release = holdNextRundown();
 
-    const loading = loadProjectFile(incoming.id);
-    const deleting = deleteProjectFile(outgoing.id);
+    const loading = loadProject(incoming.id);
+    const deleting = deleteProject(outgoing.id);
     await vi.waitFor(() => expect(initRundown).toHaveBeenCalledTimes(1));
     release();
     await Promise.all([loading, deleting]);
@@ -114,9 +113,9 @@ describe('switching projects', () => {
     const first = await addProject('rename during');
     const release = holdNextRundown();
 
-    const loading = loadProjectFile(first.id);
+    const loading = loadProject(first.id);
     await vi.waitFor(() => expect(initRundown).toHaveBeenCalledTimes(1));
-    const renaming = renameProjectFile(first.id, 'renamed during');
+    const renaming = renameProject(first.id, 'renamed during');
     release();
     await Promise.all([loading, renaming]);
 
@@ -128,7 +127,7 @@ describe('switching projects', () => {
     const target = await addProject('rundown fails');
     vi.mocked(initRundown).mockRejectedValueOnce(new Error('Rundown cannot start'));
 
-    await expect(loadProjectFile(target.id)).rejects.toThrow('Rundown cannot start');
+    await expect(loadProject(target.id)).rejects.toThrow('Rundown cannot start');
 
     expect(notifyChange).toHaveBeenCalledWith(RefetchKey.All);
     expect(getLoadedProjectId()).toBe(target.id);
@@ -140,12 +139,12 @@ describe('switching projects', () => {
       throw new Error('Names fail');
     });
 
-    await expect(loadProjectFile(target.id)).rejects.toThrow('Names fail');
+    await expect(loadProject(target.id)).rejects.toThrow('Names fail');
     expect(vi.mocked(notifyChange).mock.calls.filter(([key]) => key === RefetchKey.All)).toHaveLength(1);
     expect(getLoadedProjectId()).toBe(target.id);
 
     vi.mocked(notifyChange).mockClear();
-    await loadProjectFile(target.id);
+    await loadProject(target.id);
     expect(notifyChange).not.toHaveBeenCalledWith(RefetchKey.All);
     loadNames.mockRestore();
   });
@@ -154,7 +153,7 @@ describe('switching projects', () => {
     const target = await addProject('patch during');
     const release = holdNextRundown();
 
-    const loading = loadProjectFile(target.id);
+    const loading = loadProject(target.id);
     await vi.waitFor(() => expect(initRundown).toHaveBeenCalledTimes(1));
     vi.mocked(notifyChange).mockClear();
     const patching = patchCurrentProject({});
@@ -172,8 +171,8 @@ describe('switching projects', () => {
     const next = await addProject('queue next');
     vi.mocked(initRundown).mockRejectedValueOnce(new Error('Rundown cannot start'));
 
-    const failing = loadProjectFile(broken.id);
-    const following = loadProjectFile(next.id);
+    const failing = loadProject(broken.id);
+    const following = loadProject(next.id);
 
     await expect(failing).rejects.toThrow('Rundown cannot start');
     await expect(following).resolves.toEqual({ id: next.id, name: 'queue next' });

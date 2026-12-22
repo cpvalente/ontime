@@ -1,15 +1,11 @@
 import { getSkippedMessage } from '../project.utils';
 
 describe('getSkippedMessage()', () => {
-  it('says nothing when every file is listed', () => {
-    expect(getSkippedMessage(0)).toBeNull();
-  });
-
-  it('says what to do about a single unlisted file', () => {
-    expect(getSkippedMessage(1)).toBe('1 project file could not be listed. Use Import project to add it.');
-  });
-
-  it('pluralises the count of unlisted files', () => {
-    expect(getSkippedMessage(3)).toBe('3 project files could not be listed. Use Import project to add them.');
+  it.each([
+    [0, null],
+    [1, '1 project could not be read, so it is not in this list.'],
+    [3, '3 projects could not be read, so they are not in this list.'],
+  ])('with %i projects which could not be read, says %j', (count, message) => {
+    expect(getSkippedMessage(count)).toBe(message);
   });
 });
