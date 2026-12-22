@@ -22,6 +22,15 @@ function EntryEditModal() {
     if (entryId !== null && selectedScopeId === scopeId && !isOpen) closeModal();
   }, [entryId, selectedScopeId, scopeId, isOpen, closeModal]);
 
+  // the split can close under the modal, an entry left behind would keep the rundown shortcuts off
+  useEffect(
+    () => () => {
+      const { selectedScopeId, clearSelection } = useEditModal.getState();
+      if (selectedScopeId === scopeId) clearSelection();
+    },
+    [scopeId],
+  );
+
   if (!isOpen) {
     return null;
   }

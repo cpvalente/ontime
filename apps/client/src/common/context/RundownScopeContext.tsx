@@ -55,6 +55,7 @@ export function RundownScopeProvider({ children, rundownId }: RundownScopeProvid
   } = useProjectRundowns();
 
   const targetId = rundownId ?? loaded;
+  const followsLoaded = rundownId === null;
 
   // the store reads the rundown lazily, the ref keeps it pointing at the current target
   const targetIdRef = useRef(targetId);
@@ -72,9 +73,9 @@ export function RundownScopeProvider({ children, rundownId }: RundownScopeProvid
   // the scope is on screen, it may own the keyboard
   useEffect(() => {
     const { register, unregister } = useActiveRundownScopeStore.getState();
-    register(scopeId);
+    register(scopeId, followsLoaded);
     return () => unregister(scopeId);
-  }, [scopeId]);
+  }, [scopeId, followsLoaded]);
 
   // the rundown can be replaced under the same id, eg: loading a project from the settings
   const { data: rundown } = useRundownById(targetId);
@@ -100,10 +101,10 @@ export function RundownScopeProvider({ children, rundownId }: RundownScopeProvid
       rundownId: targetId,
       // an unresolved target is not the loaded rundown, it is not yet any rundown
       isLoaded: Boolean(loaded) && targetId === loaded,
-      followsLoaded: rundownId === null,
+      followsLoaded,
       selectionStore,
     }),
-    [scopeId, targetId, loaded, rundownId, selectionStore],
+    [scopeId, targetId, loaded, followsLoaded, selectionStore],
   );
 
   const actions = useEntryActions(targetId);
