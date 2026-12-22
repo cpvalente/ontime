@@ -1435,6 +1435,30 @@ describe('rundownMutation.reorder()', () => {
 
     expect(rundown.order).toStrictEqual(['2', '1']);
   });
+
+  it.each([
+    { destination: 'an entry of another group', id: '22', order: 'before' },
+    { destination: 'an entry of another group', id: '22', order: 'after' },
+    { destination: 'an entry of its own', id: '11', order: 'before' },
+    { destination: 'another group', id: '2', order: 'insert' },
+  ] as const)('refuses to move a group inside a group ($order $destination)', ({ id, order }) => {
+    const rundown = makeRundown({
+      order: ['1', '2'],
+      flatOrder: ['1', '11', '2', '22'],
+      entries: {
+        '1': makeOntimeGroup({ id: '1', entries: ['11'] }),
+        '11': makeOntimeEvent({ id: '11', parent: '1' }),
+        '2': makeOntimeGroup({ id: '2', entries: ['22'] }),
+        '22': makeOntimeEvent({ id: '22', parent: '2' }),
+      },
+    });
+    const before = structuredClone(rundown);
+
+    expect(() => rundownMutation.reorder(rundown, rundown.entries['1'], rundown.entries[id], order)).toThrow(
+      'Cannot move a group into a group',
+    );
+    expect(rundown).toStrictEqual(before);
+  });
 });
 
 describe('rundownMutation.applyDelay()', () => {
