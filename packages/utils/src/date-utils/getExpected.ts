@@ -5,9 +5,10 @@ import { dayInMs } from './conversionUtils.js';
 /**
  * Delays are an announced change to the plan, see docs/agent-guides/domain-invariants.md#delays
  * The delayed times are the ones the crew was told, and the runtime offset is measured from them
+ * A negative delay may move an event to the day before, the start is then negative
  */
 export function getDelayedStart(event: Pick<OntimeEvent, 'timeStart' | 'delay'>): number {
-  return Math.max(0, event.timeStart + event.delay);
+  return event.timeStart + event.delay;
 }
 
 /** A delay moves the end of an event, but never the deadline of a count to end event */
@@ -51,13 +52,11 @@ export function getExpectedStart(
   // a reset moves the schedule to where playback was
   const scheduledStartTime = normalisedTimeStart + scheduleShift;
 
-  if (isLinkedToLoaded) {
-    //if we are directly linked back to the loaded event we just follow the offset
-    return scheduledStartTime + offset;
-  }
+  // only events linked back to the loaded one start ahead of their schedule, the others wait for the overlaps before them
+  const earliest = isLinkedToLoaded ? Math.min(offset, 0) : overlapPush;
 
-  // gaps consume as much of the offset as possible, but an event never starts before the overlaps ahead of it are played
-  return scheduledStartTime + Math.max(offset - totalGap, overlapPush);
+  // gaps consume as much of the offset as possible
+  return scheduledStartTime + Math.max(offset - totalGap, earliest);
 }
 
 export function getExpectedEnd(
