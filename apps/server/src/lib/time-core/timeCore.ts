@@ -32,6 +32,15 @@ export function instantOnDay(dayOf: Instant, days: Day, clock: TimeOfDay): Insta
   const date = new Date(dayOf);
   date.setDate(date.getDate() + days);
   date.setHours(0, 0, 0, clock);
+  // a time the clock skips is the moment it springs forward, not the same distance past it
+  const skipped = toTimeOfDay(date.getTime() as Instant) - (((clock % dayInMs) + dayInMs) % dayInMs);
+  if (skipped > 0 && skipped < dayInMs / 2) {
+    let jump = date.getTime() - (date.getTime() % MILLIS_PER_MINUTE);
+    while (new Date(jump - MILLIS_PER_MINUTE).getTimezoneOffset() === date.getTimezoneOffset()) {
+      jump -= MILLIS_PER_MINUTE;
+    }
+    return jump as Instant;
+  }
   return date.getTime() as Instant;
 }
 

@@ -155,6 +155,12 @@ export function scheduledStart(event: PlayableEvent, dayZero: Instant): Instant 
   return timeCore.instantOnDay(dayZero, event.dayOffset, getDelayedStart(event) as TimeOfDay);
 }
 
+/** the part of an event's time the clock skips when it starts as the clock springs forward */
+export function skippedTime(event: PlayableEvent, dayZero: Instant): number {
+  const planned = event.dayOffset * dayInMs + getDelayedStart(event);
+  return timeCore.wallTimeSince(scheduledStart(event, dayZero), dayZero) - planned;
+}
+
 /**
  * When roll starts an event: at its delayed start, or once the event before it ended if that is later
  * Running ahead never starts an event early
@@ -173,7 +179,7 @@ function hasEnded(event: PlayableEvent, dayZero: Instant, at: Instant, startsAt 
   if (event.countToEnd) {
     return timeCore.wallTimeSince(at, dayZero) >= event.dayOffset * dayInMs + event.timeStart + event.duration;
   }
-  return timeCore.wallTimeSince(at, startsAt) >= event.duration;
+  return timeCore.wallTimeSince(at, startsAt) >= event.duration - skippedTime(event, dayZero);
 }
 
 /**

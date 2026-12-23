@@ -32,7 +32,13 @@ import { RundownMetadata } from '../api-data/rundown/rundown.types.js';
 import { getPlayableIndexFromTimedIndex } from '../api-data/rundown/rundown.utils.js';
 import * as timeCore from '../lib/time-core/timeCore.js';
 import type { RuntimeRestore } from '../services/restore-service/restore.types.js';
-import { type RollInput, type RollStep, nextRollStep, scheduledStart } from '../services/runtime-service/roll.utils.js';
+import {
+  type RollInput,
+  type RollStep,
+  nextRollStep,
+  scheduledStart,
+  skippedTime,
+} from '../services/runtime-service/roll.utils.js';
 import {
   type CurrentInput,
   type ElapsedInput,
@@ -529,6 +535,8 @@ export function start(
   const startedAt = rollStart?.startsAt ?? at;
   if (state._timer.startedAt === null) {
     setStartedAt(state, startedAt);
+    if (rollStart && !state.eventNow.countToEnd)
+      state.timer.addedTime -= skippedTime(state.eventNow, rollStart.dayZero);
   }
 
   if (state._startEpoch === null) {

@@ -78,6 +78,18 @@ describe('instantOnDay() places a time of day on the local calendar', () => {
   });
 });
 
+describe('instantOnDay() places a time the clock skips when it springs forward', () => {
+  // Europe/Copenhagen springs forward from 02:00 to 03:00 on 2026-03-29
+  it.each([
+    ['02:00', 2 * MILLIS_PER_HOUR],
+    ['02:30', 2.5 * MILLIS_PER_HOUR],
+    ['02:59:30', 3 * MILLIS_PER_HOUR - 30_000],
+  ])('%s', (_, clock) => {
+    const dayOf = new Date(2026, 2, 29).getTime() as Instant;
+    expect(timeCore.instantOnDay(dayOf, 0 as Day, clock as TimeOfDay)).toBe(new Date(2026, 2, 29, 3, 0).getTime());
+  });
+});
+
 describe('wallTimeSince() measures on the local wall clock', () => {
   it('is the real time between instants without a DST change', () => {
     const since = new Date(2026, 0, 1, 23, 50).getTime() as Instant;
