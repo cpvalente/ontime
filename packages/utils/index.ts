@@ -97,6 +97,7 @@ export {
   getDelayedStart,
   getExpectedStart,
   getExpectedEnd,
+  getExpectedScheduleTimes,
   getScheduleShift,
 } from './src/date-utils/getExpected.js';
 export { getLinksToLoaded, type LinkToLoaded } from './src/date-utils/getLinksToLoaded.js';
