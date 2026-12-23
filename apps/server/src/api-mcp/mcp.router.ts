@@ -17,7 +17,8 @@ mcpRouter.post('/', async (req, res) => {
     sessionIdGenerator: undefined, // stateless: no session tracking
     enableJsonResponse: true,
   });
-  const server = createMcpServer(res.locals.scope ?? Access.read);
+  // without a session the client only gives its name on initialize, the user agent comes with every request
+  const server = createMcpServer(res.locals.scope ?? Access.read, req.headers['user-agent']);
 
   let cleanedUp = false;
   const cleanup = async () => {
