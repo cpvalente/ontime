@@ -81,7 +81,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
   const { selectionStore } = useRundownScope();
   const isActiveScope = useIsActiveRundownScope();
   const isEditingInModal = useEditModal((state) => state.selectedEntryId !== null);
-  const setEntryCopyId = useSetEntryCopy();
+  const setEntryCopyIds = useSetEntryCopy();
 
   // cursor
   const { editorMode } = useEditorFollowMode();
@@ -187,7 +187,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
     cursor,
     commands,
     clearSelectedEvents,
-    setEntryCopyId,
+    setEntryCopyIds,
     jumpToCurrent,
     followMove,
   });

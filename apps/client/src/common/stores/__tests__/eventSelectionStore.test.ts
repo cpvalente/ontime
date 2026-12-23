@@ -155,3 +155,24 @@ describe('createEventSelectionStore', () => {
     expect(store.getState().selectedEvents).toEqual(new Set());
   });
 });
+
+describe('getCopyIds()', () => {
+  const select = (ids: string[], cursor: string | null) => {
+    const store = createEventSelectionStore(makeMixedRundown);
+    store.setState({ selectedEvents: new Set(ids), cursor });
+    return store.getState().getCopyIds();
+  };
+
+  it('gives several selected entries in rundown order', () => {
+    expect(select(['e4', 'e1', 'e3'], 'e3')).toStrictEqual(['e1', 'e3', 'e4']);
+  });
+
+  it('leaves out the entries a selected group brings', () => {
+    expect(select(['e3', 'e1', 'group'], 'group')).toStrictEqual(['group', 'e3']);
+  });
+
+  it('gives the cursor entry when there is no multi selection', () => {
+    expect(select(['milestone'], 'milestone')).toStrictEqual(['milestone']);
+    expect(select([], null)).toStrictEqual([]);
+  });
+});
