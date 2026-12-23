@@ -336,10 +336,6 @@ export function updateRundownData(metadata: RundownMetadata) {
  * Loads a given event into state
  */
 export function load(event: PlayableEvent, rundown: Rundown, metadata: RundownMetadata, at: Instant): boolean {
-  // each rundown day starts measured from the plan
-  if (runtimeState.eventNow !== null && runtimeState.eventNow.dayOffset !== event.dayOffset) {
-    runtimeState._offsetBaseline = null;
-  }
   clearEventData(at);
 
   const { timedEventOrder } = metadata;

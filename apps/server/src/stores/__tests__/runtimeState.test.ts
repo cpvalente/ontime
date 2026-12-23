@@ -971,7 +971,7 @@ describe('mutation on runtimeState', () => {
       expect(state.offset.relative).toBe(0);
     });
 
-    test('a new rundown day is measured from the plan again', async () => {
+    test('a new rundown day is still measured from the reset', async () => {
       const { rundown, metadata } = await initThreeDays();
       load(rundown.entries.day0 as PlayableEvent, rundown, metadata, timeCore.now());
       start(at('jan 1 09:05'));
@@ -980,7 +980,9 @@ describe('mutation on runtimeState', () => {
       load(rundown.entries.day1 as PlayableEvent, rundown, metadata, timeCore.now());
       start(at('jan 2 09:05'));
       const state = getState();
-      expect(state.offset.relative).toBe(state.offset.absolute);
+      // both days started five minutes late
+      expect(state.offset.absolute).toBe(5 * MILLIS_PER_MINUTE);
+      expect(state.offset.relative).toBe(0);
     });
   });
 
