@@ -22,6 +22,7 @@ type ScheduleItemProps = Pick<
   | 'dayOffset'
   | 'delay'
   | 'totalGap'
+  | 'overlapPush'
   | 'isLinkedToLoaded'
   | 'isLoaded'
   | 'countToEnd'
@@ -38,6 +39,7 @@ export default function ScheduleItem({
   dayOffset,
   delay,
   totalGap,
+  overlapPush,
   isLinkedToLoaded,
   isLoaded,
   countToEnd,
@@ -59,6 +61,7 @@ export default function ScheduleItem({
             dayOffset={dayOffset}
             delay={delay}
             totalGap={totalGap}
+            overlapPush={overlapPush}
             isLinkedToLoaded={isLinkedToLoaded}
             isLoaded={isLoaded}
             countToEnd={countToEnd}
@@ -134,6 +137,7 @@ function ExpectedScheduleItem({
   dayOffset,
   delay,
   totalGap,
+  overlapPush,
   isLinkedToLoaded,
   isLoaded,
   countToEnd,
@@ -147,6 +151,7 @@ function ExpectedScheduleItem({
       dayOffset,
       delay,
       totalGap,
+      overlapPush,
       isLinkedToLoaded,
       isLoaded,
       countToEnd,

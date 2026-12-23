@@ -28,6 +28,8 @@ export function getExpectedStart(
   state: {
     currentDay: number; // the current day from the rundown
     totalGap: number;
+    /** how late overlaps push the event, even when the loaded event is on time */
+    overlapPush: number;
     isLinkedToLoaded: boolean;
     /** the offset since the last reset, or from the plan when there is none */
     offset: number;
@@ -36,7 +38,7 @@ export function getExpectedStart(
   },
 ): number {
   const { dayOffset } = event;
-  const { currentDay, totalGap, isLinkedToLoaded, offset, scheduleShift } = state;
+  const { currentDay, totalGap, overlapPush, isLinkedToLoaded, offset, scheduleShift } = state;
 
   //How many days from the currently running event to this one
   const relativeDayOffset = dayOffset - currentDay;
@@ -49,22 +51,13 @@ export function getExpectedStart(
   // a reset moves the schedule to where playback was
   const scheduledStartTime = normalisedTimeStart + scheduleShift;
 
-  const offsetStartTime = scheduledStartTime + offset;
-
   if (isLinkedToLoaded) {
     //if we are directly linked back to the loaded event we just follow the offset
-    return offsetStartTime;
+    return scheduledStartTime + offset;
   }
 
-  const gapsCanCompensateForOffset = totalGap > offset;
-  if (gapsCanCompensateForOffset) {
-    // if we are ahead of schedule or the gap can compensate for the amount we are behind then expect to start at the scheduled time
-    return scheduledStartTime;
-  }
-
-  // otherwise consume as much of the offset as possible with the gap
-  const offsetStartTimeBufferedByGaps = offsetStartTime - totalGap;
-  return offsetStartTimeBufferedByGaps;
+  // gaps consume as much of the offset as possible, but an event never starts before the overlaps ahead of it are played
+  return scheduledStartTime + Math.max(offset - totalGap, overlapPush);
 }
 
 export function getExpectedEnd(
