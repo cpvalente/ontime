@@ -31,6 +31,14 @@ export async function postServerPort(serverPort: number): Promise<AxiosResponse<
   return axios.post(`${sessionPath}/port`, { serverPort });
 }
 
+/**
+ * HTTP request to get the message Ontime Cloud wants the people running the show to see, if any
+ */
+export async function getCloudWarning(options?: RequestOptions): Promise<string | null> {
+  const res = await axios.get<{ warning: string | null }>(`${sessionPath}/cloud-warning`, { signal: options?.signal });
+  return res.data.warning;
+}
+
 export async function getShowWelcomeDialog(options?: RequestOptions): Promise<boolean> {
   const res = await axios.get<{ show: boolean }>(`${sessionPath}/welcome-dialog`, { signal: options?.signal });
   return res.data.show;
