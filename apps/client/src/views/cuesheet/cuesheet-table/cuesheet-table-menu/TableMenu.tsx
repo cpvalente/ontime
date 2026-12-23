@@ -5,6 +5,7 @@ import { IoAdd, IoArrowDown, IoArrowUp, IoDuplicateOutline, IoOptions, IoTrash }
 import { PositionedDropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
 import { useRundownScope } from '../../../../common/context/RundownScopeContext';
+import { clipboardOptions } from '../../../../features/rundown/rundownClipboard';
 import { useEditModal } from '../../cuesheet-edit-modal/useEditModal';
 import { useCuesheetPermissions } from '../../useTablePermissions';
 import { useCuesheetTableMenu } from './useCuesheetTableMenu';
@@ -22,9 +23,10 @@ function TableMenu() {
     scopeId: menuScopeId,
     closeMenu,
   } = useCuesheetTableMenu();
-  const { addEntry, clone, deleteEntry, move, updateEntry } = useEntryActionsContext();
+  const entryActions = useEntryActionsContext();
+  const { addEntry, clone, deleteEntry, move, updateEntry } = entryActions;
   const showModal = useEditModal((state) => state.setEditableEntry);
-  const { rundownId, scopeId } = useRundownScope();
+  const { rundownId, scopeId, selectionStore } = useRundownScope();
   const permissions = useCuesheetPermissions();
 
   if (!isOpen || menuScopeId !== scopeId) {
@@ -73,6 +75,13 @@ function TableMenu() {
           icon: IoDuplicateOutline,
           disabled: !permissions.canCreateEntries,
         },
+        // the shortcuts belong to the rundown list, the table has none
+        ...(permissions.canCreateEntries
+          ? clipboardOptions(entryId, { rundownId, selectionStore }, entryActions).map((option) => ({
+              ...option,
+              shortcut: undefined,
+            }))
+          : []),
         { type: 'divider' },
         {
           type: 'item',
