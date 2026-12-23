@@ -461,7 +461,11 @@ export async function pasteEntries(
 }
 
 /** Groups do not nest, a group anchored on a nested entry lands beside that entry's group */
-function resolveCloneAnchor(rundown: Rundown, entry: OntimeEntry, anchor: InsertOptions): InsertOptions {
+export function resolveCloneAnchor(
+  rundown: Readonly<Rundown>,
+  entry: OntimeEntry,
+  anchor: InsertOptions,
+): InsertOptions {
   if (!isOntimeGroup(entry)) return anchor;
 
   const key = typeof anchor.after === 'string' ? 'after' : 'before';
