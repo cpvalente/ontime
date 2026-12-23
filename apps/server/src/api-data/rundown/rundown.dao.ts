@@ -673,6 +673,18 @@ export function getProcessedRundown(rundownId: string): Readonly<Rundown> {
 }
 
 /**
+ * The loaded rundown as it would be processed with the patches saved, without saving them
+ * The patches go to the copy a transaction makes, which is never committed
+ */
+export function previewEdits(patches: PatchWithId[]): { rundown: Rundown; metadata: RundownMetadata } {
+  const { rundown, customFields } = createTransaction({ mutableRundown: true });
+  for (const patch of patches) {
+    edit(rundown, patch);
+  }
+  return { rundown, metadata: processRundown(rundown, customFields, { mutate: true }) };
+}
+
+/**
  * Adds a new custom field at the end of the list
  */
 function customFieldAdd(customFields: CustomFields, newCustomField: CustomField) {

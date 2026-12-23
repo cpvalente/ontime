@@ -20,6 +20,7 @@ import {
 import {
   type LinkToLoaded,
   calculateDuration,
+  dayInMs,
   defaultPhaseThresholds,
   getDelayedStart,
   getLastEventNormal,
@@ -41,6 +42,7 @@ import {
   type RuntimeOffsetInput,
   type TimerPhaseInput,
   findDayOffset,
+  getOverdueStart,
   getCurrent,
   getElapsed,
   getExpectedFinish,
@@ -1040,6 +1042,28 @@ function runtimeOffsetInput(state: RuntimeState): RuntimeOffsetInput {
     startDayOffset: startedAtDay(state),
     offsetBaseline: state._offsetBaseline,
   };
+}
+
+/**
+ * The offset there would be now if the loaded event was edited into the given one, the state stays as it is
+ * The runtime has no offset for an armed event, here one past its start counts as starting now
+ */
+export function getOffsetWithEvent(
+  event: PlayableEvent,
+): Pick<Offset, 'absolute' | 'relative'> & { startedLate: number } {
+  const startDay = startedAtDay(runtimeState);
+  if (runtimeState.timer.startedAt === null || startDay === null) {
+    const startedLate = runtimeState.timer.playback === Playback.Armed ? getOverdueStart(event, runtimeState.clock) : 0;
+    // a count to end event holds its deadline for as long as there is time left
+    const late = event.countToEnd ? Math.max(0, startedLate + event.delay - event.duration) : startedLate;
+    return { absolute: late, relative: late, startedLate };
+  }
+
+  const duration = calculateDuration(event.timeStart, event.timeEnd);
+  const state: RuntimeState = { ...runtimeState, eventNow: event, timer: { ...runtimeState.timer, duration } };
+  state.timer.current = getCurrent(currentInput(state));
+  const startedLate = runtimeState.timer.startedAt - getDelayedStart(event) + (startDay - event.dayOffset) * dayInMs;
+  return { ...getRuntimeOffset(runtimeOffsetInput(state)), startedLate };
 }
 
 /** The rundown day the current event started on */
