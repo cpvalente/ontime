@@ -26,6 +26,7 @@ import {
   customFieldMutation,
   getProcessedRundown,
   getProjectCustomFields,
+  previewEdits,
   processRundown,
   rundownCache,
   rundownMutation,
@@ -83,6 +84,43 @@ describe('createTransaction', () => {
 
     expect(setRundownMock).toHaveBeenCalledOnce();
     expect(setCustomFieldsMock).toHaveBeenCalledExactlyOnceWith(updated.customFields);
+  });
+});
+
+describe('previewEdits()', () => {
+  it('processes the edits as a save would, and leaves the loaded rundown as it was', () => {
+    rundownCache.init(
+      makeRundown({
+        order: ['group'],
+        entries: {
+          group: makeOntimeGroup({ id: 'group', entries: ['1', '2'] }),
+          '1': makeOntimeEvent({ id: '1', timeStart: 0, timeEnd: 10, duration: 10, custom: {}, triggers: [] }),
+          '2': makeOntimeEvent({
+            id: '2',
+            timeStart: 10,
+            timeEnd: 20,
+            duration: 10,
+            linkStart: true,
+            timeStrategy: TimeStrategy.LockDuration,
+            custom: {},
+            triggers: [],
+          }),
+        },
+      }),
+      [],
+    );
+    const { rundown, metadata } = rundownCache.get();
+    const before = structuredClone({ rundown, metadata });
+    setRundownMock.mockClear();
+
+    const preview = previewEdits([{ id: '1', duration: 30 }]);
+
+    expect(preview.rundown.entries['2']).toMatchObject({ timeStart: 30, timeEnd: 40 });
+    expect(preview.rundown.entries.group).toMatchObject({ timeEnd: 40 });
+    expect(preview.metadata.totalDuration).toBe(40);
+    expect(rundownCache.get().metadata).toBe(metadata);
+    expect({ rundown, metadata }).toStrictEqual(before);
+    expect(setRundownMock).not.toHaveBeenCalled();
   });
 });
 
