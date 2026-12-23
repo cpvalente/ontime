@@ -230,6 +230,12 @@ export function getTimerPhase(input: TimerPhaseInput): TimerPhase {
   return TimerPhase.Default;
 }
 
+/** How long ago an event which has not started was due, 0 when it still has time. Counts to the closest day, as starting it does */
+export function getOverdueStart(event: Pick<OntimeEvent, 'timeStart' | 'delay'>, clock: number): number {
+  const delayedStart = getDelayedStart(event);
+  return Math.max(0, clock + findDayOffset(delayedStart, clock) * dayInMs - delayedStart);
+}
+
 /** An event after the loaded one, with what is needed to calculate when it is expected */
 export type ExpectedMetadata = {
   event: OntimeEvent;

@@ -119,6 +119,14 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     expect(delay.error).toBeUndefined();
   });
 
+  test('answers from the running show', async () => {
+    await server.get(`${prefix}/api/start/index/1`);
+    const live = await callTool('ontime_get_timer_state');
+    expect(live.offset).toMatchObject({ current: expect.any(Number) });
+    expect(live.summary).toContain('is live');
+    await server.get(`${prefix}/api/stop`);
+  });
+
   test('manages projects by id', async () => {
     const call = async (id: number, name: string, args: Record<string, unknown> = {}) => {
       const result = await request(id, 'tools/call', { name, arguments: args });
