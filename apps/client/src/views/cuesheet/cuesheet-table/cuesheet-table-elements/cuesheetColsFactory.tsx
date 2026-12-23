@@ -11,7 +11,7 @@ import { getDelayedEnd, millisToString } from 'ontime-utils';
 import { useCallback } from 'react';
 
 import DelayIndicator from '../../../../common/components/delay-indicator/DelayIndicator';
-import { formatDuration, formatTime } from '../../../../common/utils/time';
+import { formatDuration, formatTime, normaliseWallClock } from '../../../../common/utils/time';
 import { AppMode } from '../../../../ontimeConfig';
 import { getCuesheetColumnAccessPolicy } from '../../cuesheet.policies';
 import type { CuesheetCellContext, CuesheetColumnDef } from '../cuesheetTable.features';
@@ -46,7 +46,7 @@ function MakeStart({ getValue, row, table, column }: CuesheetCellContext) {
 
   const startTime = getValue() as number;
   const isStartLocked = !event.linkStart;
-  const displayTime = showDelayedTimes ? startTime + event.delay : startTime;
+  const displayTime = showDelayedTimes ? normaliseWallClock(startTime + event.delay) : startTime;
   const formattedTime = formatTime(displayTime, formatOpts);
 
   const canWrite = column.columnDef.meta?.canWrite;
@@ -83,7 +83,7 @@ function MakeEnd({ getValue, row, table, column }: CuesheetCellContext) {
 
   const endTime = getValue() as number;
   const isEndLocked = event.timeStrategy === TimeStrategy.LockEnd;
-  const displayTime = showDelayedTimes ? getDelayedEnd({ ...event, timeEnd: endTime }) : endTime;
+  const displayTime = showDelayedTimes ? normaliseWallClock(getDelayedEnd({ ...event, timeEnd: endTime })) : endTime;
   const formattedTime = formatTime(displayTime, formatOpts);
   // a delay never moves a count to end deadline, so the end has nothing to flag
   const endDelay = event.countToEnd ? 0 : event.delay;
