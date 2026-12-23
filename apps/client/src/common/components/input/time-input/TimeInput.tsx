@@ -1,3 +1,4 @@
+import { MaybeNumber } from 'ontime-types';
 import { millisToString, parseUserTime } from 'ontime-utils';
 import { FocusEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -11,7 +12,8 @@ interface TimeInputProps<T extends string> {
   id?: T;
   name: T;
   submitHandler: (field: T, value: string) => void;
-  time?: number;
+  /** null leaves the input empty, with its placeholder */
+  time?: MaybeNumber;
   placeholder?: string;
   disabled?: boolean;
   align?: 'left' | 'center';
@@ -41,7 +43,9 @@ export default function TimeInput<T extends string>({
    * @description Resets input value to given
    */
   const resetValue = useCallback(() => {
-    if (typeof time !== 'number' || isNaN(time)) {
+    if (time === null) {
+      setValue('');
+    } else if (typeof time !== 'number' || isNaN(time)) {
       setValue('00:00:00');
     } else if (shouldFormat) {
       setValue(formatTime(time));
