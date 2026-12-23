@@ -6,6 +6,7 @@ export const APP_SETTINGS = ['appSettings'];
 export const APP_SERVER_PORT = ['appServerPort'];
 export const APP_VERSION = ['appVersion'];
 export const AUTOMATION = ['automation'];
+export const CLOUD_WARNING = ['cloudWarning'];
 export const CUSTOM_FIELDS = ['customFields'];
 export const CUSTOM_VIEWS = ['customViews'];
 export const PROJECT_DATA = ['project'];

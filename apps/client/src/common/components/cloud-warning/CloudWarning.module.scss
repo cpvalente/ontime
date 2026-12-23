@@ -1,0 +1,20 @@
+.warning {
+  position: fixed;
+  inset: auto 0 0;
+  width: fit-content;
+  margin-inline: auto;
+  z-index: $zindex-sudo;
+  /* it cannot be dismissed, so it never blocks what is under it */
+  pointer-events: none;
+
+  padding: 0.125rem 0.75rem;
+  padding-bottom: calc(0.125rem + var(--pwa-safe-area-bottom));
+
+  border-radius: $component-border-radius-sm $component-border-radius-sm 0 0;
+  background-color: $warning-orange;
+  color: $ui-black;
+  font-size: $text-caption-size;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-align: center;
+}

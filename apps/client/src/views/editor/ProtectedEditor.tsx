@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react';
 import { IoApps, IoClose, IoSettingsOutline } from 'react-icons/io5';
 
 import IconButton from '../../common/components/buttons/IconButton';
+import CloudWarning from '../../common/components/cloud-warning/CloudWarning';
 import NavigationMenu from '../../common/components/navigation-menu/NavigationMenu';
 import ProtectRoute from '../../common/components/protect-route/ProtectRoute';
 import { RundownScopeProvider } from '../../common/context/RundownScopeContext';
@@ -46,6 +47,7 @@ export default function ProtectedEditor() {
 
   return (
     <ProtectRoute permission='editor'>
+      <CloudWarning />
       <div className={styles.mainContainer} data-testid='event-editor'>
         <WelcomePlacement />
         <NavigationMenu isOpen={isOpen} onClose={handler.close} />

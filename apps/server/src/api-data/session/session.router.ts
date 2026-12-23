@@ -44,6 +44,15 @@ router.post(
   },
 );
 
+router.get('/cloud-warning', (_req: Request, res: Response<{ warning: string | null }>) => {
+  res.status(200).json({ warning: sessionService.getCloudWarning() });
+});
+
+router.delete('/cloud-warning', (_req: Request, res: Response) => {
+  sessionService.clearCloudWarning();
+  res.status(204).send();
+});
+
 router.get('/welcome-dialog', async (_req: Request, res: Response<{ show: boolean }>) => {
   const show = await appState.getShowWelcomeDialog();
   res.status(200).json({ show });
