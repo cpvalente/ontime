@@ -5,8 +5,16 @@ import { buffer } from 'node:stream/consumers';
 
 import { ZipFile } from 'yazl';
 
-import { isProjectPath, maxProjectSize, packProject, readProjectFolder, unpackProject } from '../project.archive.js';
-import { InvalidProjectArchive, ProjectTooLarge } from '../project.errors.js';
+import {
+  assertFileFits,
+  isProjectPath,
+  maxProjectFiles,
+  maxProjectSize,
+  packProject,
+  readProjectFolder,
+  unpackProject,
+} from '../project.archive.js';
+import { InvalidProjectArchive, ProjectTooLarge, TooManyProjectFiles } from '../project.errors.js';
 
 const everyFile = {
   'project.json': '{"settings":{}}',
@@ -15,6 +23,7 @@ const everyFile = {
   'translations.json': '{}',
   'assets/logo.png': 'logo',
   'views/stage-left/index.html': '<p>left</p>',
+  'views/stage-left/fonts/Brand.woff2': 'font',
 };
 
 const toFiles = (files: Record<string, string>) =>
@@ -83,6 +92,21 @@ describe('packProject() and unpackProject()', () => {
     await expect(unpackProject(archive)).rejects.toThrow(ProjectTooLarge);
   });
 
+  it('take an archive with as many files as a project can have, and refuse one with more', async () => {
+    const files = Object.fromEntries(Array.from({ length: maxProjectFiles - 1 }, (_, i) => [`views/a/${i}`, '']));
+    const most = { 'project.json': '{}', ...files };
+    expect((await unpackProject(await zipOf(most))).files.size).toBe(maxProjectFiles);
+
+    // files which do not belong to a project cost memory too
+    await expect(unpackProject(await zipOf({ ...most, 'notes.txt': '' }))).rejects.toThrow(TooManyProjectFiles);
+  });
+
+  it('keep one of the files which would overwrite each other where case is ignored', async () => {
+    const archive = await zipOf({ ...everyFile, 'views/stage-left/INDEX.html': 'other' });
+
+    await expect(unpackProject(archive)).resolves.toEqual({ files: toFiles(everyFile), skipped: 1 });
+  });
+
   it('refuse an archive which declares less than it unpacks to', async () => {
     const archive = await zipOf({ 'project.json': '{}'.padEnd(5000) });
     const size = Buffer.alloc(4);
@@ -109,13 +133,23 @@ describe('isProjectPath()', () => {
     'assets/../project.png',
     'assets/a\\b.png',
     'assets/C:logo.png',
+    'views/stage/C:page.js',
     'assets/a\0.png',
     `assets/${'é'.repeat(130)}.png`,
     'views/index.html',
     'views/../index.html',
     'views/Stage/index.html',
-    'views/stage/script.js',
-    'views/stage/index.html/x',
+    'views/script.js',
+    'views/stage',
+    'views/stage/',
+    'views/stage/.env',
+    'views/stage/.git/config',
+    'views/stage/../../project.json',
+    'views/stage/a//b.js',
+    'views/stage/a\\b.js',
+    'views/stage/a\n.js',
+    'views/stage/nul.txt',
+    `views/stage/${'a/'.repeat(130)}b.js`,
     'backups/project.json',
     '/project.json',
     './project.json',
@@ -125,16 +159,16 @@ describe('isProjectPath()', () => {
   });
 });
 
-describe('readProjectFolder()', () => {
-  function writeFolder(files: Record<string, string>): string {
-    const folder = mkdtempSync(join(tmpdir(), 'archive-'));
-    for (const [path, content] of Object.entries(files)) {
-      mkdirSync(dirname(join(folder, path)), { recursive: true });
-      writeFileSync(join(folder, path), content);
-    }
-    return folder;
+function writeFolder(files: Record<string, string>): string {
+  const folder = mkdtempSync(join(tmpdir(), 'archive-'));
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), content);
   }
+  return folder;
+}
 
+describe('readProjectFolder()', () => {
   it('reads what moves with the project, and counts only what the user may miss', async () => {
     const folder = writeFolder({
       ...everyFile,
@@ -151,5 +185,32 @@ describe('readProjectFolder()', () => {
     const folder = writeFolder({ ...everyFile, 'assets/large.png': 'a'.repeat(maxProjectSize) });
 
     await expect(readProjectFolder(folder)).rejects.toThrow(ProjectTooLarge);
+  });
+});
+
+describe('unpackProject() with a path which is a file and a folder', () => {
+  it('refuses the archive', async () => {
+    const archive = await zipOf({ ...everyFile, 'views/demo/a': '1', 'views/demo/A/b': '2' });
+
+    await expect(unpackProject(archive)).rejects.toThrow(InvalidProjectArchive);
+  });
+});
+
+describe('assertFileFits()', () => {
+  const view = 'views/stage/index.html';
+
+  it('counts what is there, without the file which is replaced', async () => {
+    const folder = writeFolder({ 'project.json': '{}', [view]: 'a'.repeat(6_000_000) });
+
+    await expect(assertFileFits(folder, maxProjectSize - 6_000_002)).resolves.toBeUndefined();
+    await expect(assertFileFits(folder, maxProjectSize - 6_000_001)).rejects.toThrow(ProjectTooLarge);
+    await expect(assertFileFits(folder, 9_000_000, view)).resolves.toBeUndefined();
+  });
+
+  it('lets a project which is already too large get smaller', async () => {
+    const folder = writeFolder({ 'project.json': 'a'.repeat(maxProjectSize), [view]: 'a'.repeat(100) });
+
+    await expect(assertFileFits(folder, 50, view)).resolves.toBeUndefined();
+    await expect(assertFileFits(folder, 101, view)).rejects.toThrow(ProjectTooLarge);
   });
 });

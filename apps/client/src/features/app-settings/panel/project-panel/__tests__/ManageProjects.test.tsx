@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import * as db from '../../../../../common/api/projects';
 import { ontimeQueryClient } from '../../../../../common/queryClient';
+import { useDialogStore } from '../../../../../common/stores/dialogStore';
+import IncompleteProject from '../../../../../views/editor/incomplete-project/IncompleteProject';
 import ManageProjects from '../ManageProjects';
 
 const loaded = { id: 'a', name: 'show' };
@@ -18,7 +20,7 @@ beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.spyOn(db, 'getProjects').mockResolvedValue({ files: [], loadedProjectId: '', skipped: 0 });
   importProject = vi.spyOn(db, 'importProject').mockResolvedValue(loaded);
-  createProjectFromJson = vi.spyOn(db, 'createProjectFromJson').mockResolvedValue(loaded);
+  createProjectFromJson = vi.spyOn(db, 'createProjectFromJson').mockResolvedValue({ ...loaded, leftOut: [] });
   const container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -27,6 +29,7 @@ beforeEach(async () => {
       <QueryClientProvider client={ontimeQueryClient}>
         <MemoryRouter>
           <ManageProjects />
+          <IncompleteProject />
         </MemoryRouter>
       </QueryClientProvider>,
     ),
@@ -36,6 +39,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   document.body.innerHTML = '';
+  useDialogStore.getState().setIncompleteProject(null);
   ontimeQueryClient.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -74,4 +78,12 @@ it('shows why a project was not imported', async () => {
 
   await pick(new File(['text'], 'notes.txt'));
   expect(document.body.textContent).toContain('Use a project exported by Ontime (.ontime)');
+});
+
+it('says what a project from JSON started without', async () => {
+  createProjectFromJson.mockResolvedValueOnce({ ...loaded, leftOut: ['logo', 'css'] });
+
+  await pick(new File(['{}'], 'show.json'));
+
+  expect(document.body.textContent).toContain('"show" was started without the logo and the CSS override.');
 });

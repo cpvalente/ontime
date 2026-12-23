@@ -2,6 +2,7 @@ import { ChangeEvent, useRef, useState } from 'react';
 
 import { createProjectFromJson, importProject } from '../api/projects';
 import { invalidateAllCaches, maybeAxiosError } from '../api/utils';
+import { useDialogStore } from '../stores/dialogStore';
 import { isJsonFile, validateExportedProject, validateProjectJson } from '../utils/uploadUtils';
 
 interface ProjectImportOptions {
@@ -12,6 +13,11 @@ interface ProjectImportOptions {
 
 function getFileError(file: File, error: unknown): string {
   return `Could not open "${file.name}": ${maybeAxiosError(error)}`;
+}
+
+async function startFromJson(file: File) {
+  const project = await createProjectFromJson(file);
+  if (project.leftOut.length > 0) useDialogStore.getState().setIncompleteProject(project);
 }
 
 /**
@@ -84,7 +90,7 @@ export function useProjectImport(options: ProjectImportOptions) {
 
   const { inputProps, selectFile } = useFileInput('.ontime,.json', (file) =>
     isJsonFile(file)
-      ? upload(file, validateProjectJson, createProjectFromJson)
+      ? upload(file, validateProjectJson, startFromJson)
       : upload(file, validateExportedProject, importProject),
   );
 

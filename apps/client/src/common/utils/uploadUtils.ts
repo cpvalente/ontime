@@ -50,7 +50,7 @@ function validateProjectSize(file: File) {
     throw new Error('File is empty');
   }
 
-  if (file.size > 10_100_000) {
+  if (file.size > 11_000_000) {
     throw new Error('File size limit (10MB) exceeded');
   }
 }
