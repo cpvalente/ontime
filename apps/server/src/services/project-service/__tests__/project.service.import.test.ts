@@ -5,9 +5,17 @@ import { readProjectData } from '../../../__tests__/projectFolders.js';
 import { stringifyProjectFile } from '../../../classes/data-provider/DataProvider.utils.js';
 import { makeNewProject, makeProjectId } from '../../../models/dataModel.js';
 import { publicDir } from '../../../setup/index.js';
+import { setLastLoaded } from '../../app-state-service/appState.service.js';
 import { packProject } from '../project.archive.js';
-import { InvalidProjectFile, LegacyProject, ProjectNotFound } from '../project.errors.js';
-import { createProjectFromJson, deleteProject, exportProject, importProject } from '../project.service.js';
+import { InvalidProjectFile, LegacyProject, NewerProject, ProjectNotFound } from '../project.errors.js';
+import {
+  createProjectFromJson,
+  deleteProject,
+  exportProject,
+  importProject,
+  initialiseProject,
+  loadProject,
+} from '../project.service.js';
 import { projectStore } from '../project.store.js';
 
 const readStored = (id: string) => readProjectData(publicDir.projectsDir, id);
@@ -22,6 +30,8 @@ function makeArchive(project: unknown, files: Record<string, string> = {}): Prom
 const snapshot = () => ({ listed: projectStore.list(), folders: readdirSync(publicDir.projectsDir).sort() });
 
 const v4Project = { ...makeNewProject(), settings: { app: 'ontime', version: '4.15.0' }, customFields: {} };
+/** the shape of its custom fields looks like v4, which must not decide what it is */
+const newerProject = { ...makeNewProject(), settings: { version: '99.0.0' }, customFields: {} };
 
 describe('importProject()', () => {
   it('stores the project as it was exported: id, revision, name, logo and CSS override', async () => {
@@ -92,6 +102,7 @@ describe('importProject()', () => {
     ['is not an object', '[]', InvalidProjectFile],
     ['has no settings', { rundowns: {} }, InvalidProjectFile],
     ['is from v4', v4Project, LegacyProject],
+    ['is from a newer version', newerProject, NewerProject],
   ])('refuses an archive whose project %s, and leaves nothing behind', async (_case, project, error) => {
     const before = snapshot();
 
@@ -135,6 +146,7 @@ describe('createProjectFromJson()', () => {
     const first = await createProjectFromJson(file, 'reused.json');
     const second = await createProjectFromJson(file, 'reused.json');
 
+    expect(first.leftOut).toEqual([]);
     expect([first.name, second.name]).toEqual(['reused', 'reused (1)']);
     expect(new Set([project.projectId, first.id, second.id]).size).toBe(3);
     expect(readStored(first.id)).toMatchObject({ projectId: first.id, revision: 0, project: { title: 'Gala night' } });
@@ -155,20 +167,22 @@ describe('createProjectFromJson()', () => {
     project.project.custom = [{ title: 5 }, { title: 'kept', value: 'x', url: '' }];
     const file = JSON.stringify(project);
 
-    const { id, name } = await createProjectFromJson(file, 'lossy.json');
+    const { id, name, leftOut } = await createProjectFromJson(file, 'lossy.json');
 
     expect(name).toBe('lossy (recovered)');
+    expect(leftOut).toEqual(['unreadable']);
     expect(readStored(id).project.custom).toEqual([{ title: 'kept', value: 'x', url: '' }]);
     expect(readFileSync(join(projectStore.paths(id).backups, 'project.json'), 'utf-8')).toBe(file);
   });
 
-  it('starts without the logo and the CSS override, since the file does not bring them', async () => {
+  it('starts without the logo and the CSS override, since the file does not bring them, and says so', async () => {
     const project = makeNewProject();
     project.project.logo = 'logo.png';
     project.viewSettings.overrideStyles = true;
 
-    const { id } = await createProjectFromJson(JSON.stringify(project), 'styled.json');
+    const { id, leftOut } = await createProjectFromJson(JSON.stringify(project), 'styled.json');
 
+    expect(leftOut).toEqual(['logo', 'css']);
     expect(readStored(id).project.logo).toBeNull();
     expect(readStored(id).viewSettings.overrideStyles).toBe(false);
   });
@@ -194,5 +208,30 @@ describe('createProjectFromJson()', () => {
     await expect(createProjectFromJson(content, 'refused.json')).rejects.toThrow(InvalidProjectFile);
 
     expect(snapshot()).toEqual(before);
+  });
+
+  it('refuses a file from a newer version, and leaves nothing behind', async () => {
+    const before = snapshot();
+
+    await expect(createProjectFromJson(JSON.stringify(newerProject), 'newer.json')).rejects.toThrow(NewerProject);
+
+    expect(snapshot()).toEqual(before);
+  });
+});
+
+describe('a stored project from a newer version', () => {
+  it('is refused when it is loaded and when Ontime starts, and stays as it was', async () => {
+    const projectId = makeProjectId();
+    const { id, name } = await projectStore.add({ ...newerProject, projectId }, { name: 'from the future' });
+    const { file, backups } = projectStore.paths(id);
+    const before = readFileSync(file, 'utf-8');
+
+    await expect(loadProject(id)).rejects.toThrow(NewerProject);
+    await setLastLoaded(id);
+    await expect(initialiseProject()).resolves.toMatchObject({ reason: 'recovered', failedProject: name });
+
+    expect(readFileSync(file, 'utf-8')).toBe(before);
+    expect(projectStore.get(id)?.name).toBe(name);
+    expect(existsSync(backups)).toBe(false);
   });
 });

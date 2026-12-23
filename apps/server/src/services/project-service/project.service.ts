@@ -3,6 +3,7 @@ import { basename, join } from 'path';
 import {
   DatabaseModel,
   LogOrigin,
+  ProjectFromJson,
   ProjectListResponse,
   ProjectRef,
   ProjectStartup,
@@ -14,7 +15,11 @@ import { getErrorMessage, getFirstRundown, isObjectEmpty, withoutUndefinedValues
 import { parseCustomFields } from '../../api-data/custom-fields/customFields.parser.js';
 import { customViewIndexFilename } from '../../api-data/custom-views/customViews.utils.js';
 import * as logger from '../../api-data/logs/logs.service.js';
-import { isLegacyProject, migrateLegacyProject } from '../../api-data/projects/migration/db.migration.js';
+import {
+  isLegacyProject,
+  isNewerProject,
+  migrateLegacyProject,
+} from '../../api-data/projects/migration/db.migration.js';
 import { parseDatabaseModel } from '../../api-data/projects/projects.parser.js';
 import { getCurrentRundown, replaceStoredRundown } from '../../api-data/rundown/rundown.dao.js';
 import { parseRundowns } from '../../api-data/rundown/rundown.parser.js';
@@ -41,7 +46,7 @@ import { notifyChange } from '../change-service/change.service.js';
 import { runtimeService } from '../runtime-service/runtime.service.js';
 import { applyTeleprompterSettings } from '../teleprompter-service/teleprompter.service.js';
 import { packProject, readProjectFolder, unpackProject } from './project.archive.js';
-import { InvalidProjectFile, LegacyProject, ProjectInUse, ProjectNotFound } from './project.errors.js';
+import { InvalidProjectFile, LegacyProject, NewerProject, ProjectInUse, ProjectNotFound } from './project.errors.js';
 import { type ProjectEntry, type ProjectFiles, layout, projectStore as store } from './project.store.js';
 import { appendToNameOnce, parseJsonFile, parseProjectJson } from './project.utils.js';
 
@@ -53,8 +58,6 @@ type NewProjectOptions = {
   assetFiles?: string[];
   /** other files the new project starts with, by their path in its folder */
   files?: ProjectFiles;
-  /** the file the data was read from, kept as a backup when parts of it could not be read */
-  original?: string;
 };
 
 /** project switches and deletes run one at a time, so the service never sees half a switch */
@@ -133,7 +136,7 @@ export function loadDemoProject(): Promise<ProjectRef> {
 }
 
 async function loadDemoUnlocked(): Promise<ProjectRef> {
-  const demo = toStoredProject(demoDb);
+  const { data: demo } = parseStoredProject(toStoredProject(demoDb));
   // the demo shows the Ontime logo, which it carries in its own assets folder
   // a build without the bundled file gets a demo without a logo, rather than no demo
   const assetFiles = (await statIfExists(srcFiles.logo)) ? [srcFiles.logo] : [];
@@ -147,7 +150,7 @@ async function loadDemoUnlocked(): Promise<ProjectRef> {
  * to be composed in the loading functions
  */
 async function loadNewProject(): Promise<ProjectRef> {
-  const emptyProject = toStoredProject(makeNewProject());
+  const { data: emptyProject } = parseStoredProject(toStoredProject(makeNewProject()));
   return addAndLoad(() => addNewProject(emptyProject, { name: config.newProject }));
 }
 
@@ -217,6 +220,7 @@ async function initialise(): Promise<ProjectStartup> {
  * @param fileName its name, for a project which has none
  * @throws {InvalidProjectArchive} the archive cannot be read, and nothing is stored
  * @throws {InvalidProjectFile} nor can the project in it
+ * @throws {NewerProject}
  * @throws {LegacyProject} v3 and v4 did not export archives, so this is one of their files packed by hand
  */
 export async function importProject(archive: Buffer, fileName: string): Promise<ProjectRef> {
@@ -233,25 +237,36 @@ export async function importProject(archive: Buffer, fileName: string): Promise<
 /**
  * Reads the data of a project which moves as an archive, without repairing it
  * The export and the import share it, so what exports can be imported
+ * @throws {NewerProject}
  * @throws {LegacyProject}
  * @throws {InvalidProjectFile}
  */
 function readArchivedProject(content: Buffer): Partial<DatabaseModel> {
+  const project = parseUploadedJson(content.toString('utf-8'));
+  assertCurrentFormat(project);
   try {
-    const project = parseProjectJson(content.toString('utf-8'));
-    if (isLegacyProject(project)) throw new LegacyProject();
     // the one section without which a file is not a project
     parseSettings(project);
-    return project;
   } catch (error) {
-    throw error instanceof LegacyProject ? error : new InvalidProjectFile({ cause: error });
+    throw new InvalidProjectFile({ cause: error });
+  }
+  return project;
+}
+
+/** @throws {InvalidProjectFile} */
+function parseUploadedJson(text: string): Partial<DatabaseModel> {
+  try {
+    return parseProjectJson(text);
+  } catch (error) {
+    throw new InvalidProjectFile({ cause: error });
   }
 }
 
 /**
  * Packs a project with everything it owns into one file, which importProject() brings back
  * @throws {ProjectNotFound}
- * @throws {ProjectTooLarge}
+ * @throws {ProjectTooLarge | TooManyProjectFiles}
+ * @throws {NewerProject}
  * @throws {LegacyProject}
  * @throws {InvalidProjectFile}
  */
@@ -278,24 +293,46 @@ function reportSkippedFiles(project: string, count: number) {
  * What is damaged in it is left out: the project is named as recovered, and its backups have the file as it was
  * @param content the JSON of a project
  * @param fileName its name, which the project takes without the extension
+ * @returns the project, and what the user had which it starts without
  * @throws {InvalidProjectFile} and nothing is stored
+ * @throws {NewerProject} nor is it here
  */
-export async function createProjectFromJson(content: string, fileName: string): Promise<ProjectRef> {
-  let project: Partial<DatabaseModel>;
+export async function createProjectFromJson(content: string, fileName: string): Promise<ProjectFromJson> {
+  const { data, errors } = parseStoredProject(convertLegacyProject(parseUploadedJson(content)));
+  const leftOut: ProjectFromJson['leftOut'] = [];
+  // files next to the project, which its JSON only refers to
+  if (data.project.logo) leftOut.push('logo');
+  if (data.viewSettings.overrideStyles) leftOut.push('css');
+  if (data.settings.language === 'custom') leftOut.push('translations');
+
+  let name = removeFileExtension(fileName);
+  const files: ProjectFiles = new Map();
+  if (errors.length > 0) {
+    leftOut.push('unreadable');
+    // the project is stored repaired, so its load finds no errors to back up and to mark
+    name = appendToNameOnce(name, '(recovered)');
+    files.set(join(layout('').backups, 'project.json'), Buffer.from(content));
+  }
+
+  const created = await exclusive(() => addAndLoad(() => addNewProject(data, { name, files })));
+  return { ...created, leftOut };
+}
+
+/** @throws {InvalidProjectFile} the project is from v3 or v4 and cannot be converted */
+function convertLegacyProject(project: Partial<DatabaseModel>): Partial<DatabaseModel> {
+  // the shape of a newer project may look like a legacy one, it is left for the parser to refuse
+  if (isNewerProject(project) || !isLegacyProject(project)) return project;
   try {
-    const raw = parseProjectJson(content);
-    project = isLegacyProject(raw) ? migrateLegacyProject(raw) : raw;
+    return migrateLegacyProject(project);
   } catch (error) {
     throw new InvalidProjectFile({ cause: error });
   }
-  return exclusive(() =>
-    addAndLoad(() => addNewProject(project, { name: removeFileExtension(fileName), original: content })),
-  );
 }
 
 /**
  * Loads a project of the store into the runtime
  * @throws {ProjectNotFound} no project has this id, or its file is gone
+ * @throws {NewerProject} its folder is left as it is, for the version which wrote it
  * @param id id of the project in the store
  * @returns the id and the name of the project
  */
@@ -405,11 +442,22 @@ async function readStoredFile(id: string, filePath: string): Promise<Partial<Dat
 }
 
 /**
+ * @throws {NewerProject} reading it would drop what this version does not know
  * @throws {LegacyProject} only starting a new project converts a file from v3 or v4
+ */
+function assertCurrentFormat(project: Partial<DatabaseModel>) {
+  // first, since the shape of a newer project may look like a legacy one
+  if (isNewerProject(project)) throw new NewerProject();
+  if (isLegacyProject(project)) throw new LegacyProject();
+}
+
+/**
+ * @throws {NewerProject}
+ * @throws {LegacyProject}
  * @throws {InvalidProjectFile} the file has no settings we know, so it is not a project
  */
 function parseStoredProject(raw: Partial<DatabaseModel>): ReturnType<typeof parseDatabaseModel> {
-  if (isLegacyProject(raw)) throw new LegacyProject();
+  assertCurrentFormat(raw);
   try {
     return parseDatabaseModel(raw);
   } catch (error) {
@@ -484,18 +532,12 @@ async function addAndLoad(add: () => Promise<ProjectEntry>): Promise<ProjectRef>
 
 /**
  * Adds a new project made from data, with an id of its own and at revision 0
- * @throws {InvalidProjectFile} the data is not a project, and nothing is stored
+ * @param data as the parser returned it, which is changed here
  */
 async function addNewProject(
-  source: Partial<DatabaseModel>,
-  { name, assetFiles, files, original }: NewProjectOptions,
+  data: DatabaseModel,
+  { name, assetFiles, files }: NewProjectOptions,
 ): Promise<ProjectEntry> {
-  const { data, errors } = parseStoredProject(source);
-  if (original !== undefined && errors.length > 0) {
-    // the project is stored repaired, so its load finds no errors to back up and to mark
-    name = appendToNameOnce(name, '(recovered)');
-    files = new Map(files).set(join(layout('').backups, 'project.json'), Buffer.from(original));
-  }
   // the data may be from a project which had a logo and CSS, the new one only has the files it starts with
   const { logo } = data.project;
   if (logo && !assetFiles?.some((file) => basename(file) === logo)) {
@@ -512,8 +554,8 @@ async function addNewProject(
  */
 export async function createProjectWithPatch(name: string, initialData: Partial<DatabaseModel>): Promise<ProjectRef> {
   const newProject = makeNewProject();
-  const sanitisedData = toStoredProject(safeMerge(newProject, initialData));
-  return exclusive(() => addAndLoad(() => addNewProject(sanitisedData, { name })));
+  const { data } = parseStoredProject(toStoredProject(safeMerge(newProject, initialData)));
+  return exclusive(() => addAndLoad(() => addNewProject(data, { name })));
 }
 
 /**
@@ -551,6 +593,10 @@ async function patchCurrentProjectUnlocked(data: Partial<DatabaseModel>) {
   // the logo is a file of the project's folder, a merge from another project cannot point it elsewhere
   if (rest.project) {
     rest.project = { ...rest.project, logo: getDataProvider().getProjectData().logo };
+  }
+  // the version says what wrote the file, a patched one could lock the project out as too new
+  if (rest.settings) {
+    rest.settings = { ...rest.settings, version: getDataProvider().getSettings().version };
   }
   // nor does it bring the CSS, turning the override on without one would show the default CSS
   if (rest.viewSettings?.overrideStyles && (await statIfExists(getLoadedProjectPaths().css)) === null) {

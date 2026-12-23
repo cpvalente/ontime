@@ -104,11 +104,11 @@ describe('moving a project between servers', { timeout: 20_000 }, () => {
   test('a project which is too large is refused with 413, on the way in and on the way out', async () => {
     const { server, projectsDir } = await startWithDataDir();
     const { id } = await loadedProject(server);
-    const large = Buffer.alloc(11_000_000, 'a');
+    const large = Buffer.alloc(12_000_000, 'a');
 
     const imported = await sendProject(server, '/data/projects/import', large, 'large.ontime');
     expect(imported.status).toBe(413);
-    expect((await imported.json()).message).toBe('A project can be up to 10MB, with its logo and custom views');
+    expect((await imported.json()).message).toBe('A project can be up to 10MB, with its logo, CSS and custom views');
     expect((await sendProject(server, '/data/projects/from-json', large, 'large.json')).status).toBe(413);
 
     await mkdir(join(projectsDir, id, 'assets'), { recursive: true });
@@ -116,6 +116,35 @@ describe('moving a project between servers', { timeout: 20_000 }, () => {
     const exported = await server.get(`/data/projects/${id}/export`);
     expect(exported.status).toBe(413);
     expect(exported.headers.get('content-disposition')).toBeNull();
+  });
+
+  test('what would make a project too large to export is refused with 413, and the project still exports', async () => {
+    const { server, projectsDir } = await startWithDataDir();
+    const { id } = await loadedProject(server);
+    const upload = (path: string, field: string, content: string, name: string, type: string) => {
+      const body = new FormData();
+      body.append(field, new Blob([content], { type }), name);
+      return server.request(path, { method: 'POST', body });
+    };
+    const uploadView = (slug: string) => {
+      const page = '<!doctype html>'.padEnd(3_500_000);
+      return upload(`/data/custom-views/${slug}/upload`, 'indexHtml', page, 'index.html', 'text/html');
+    };
+    expect((await uploadView('one')).status).toBe(201);
+    expect((await uploadView('two')).status).toBe(201);
+
+    const refused = await uploadView('three');
+    expect(refused.status).toBe(413);
+    expect((await refused.json()).message).toBe('A project can be up to 10MB, with its logo, CSS and custom views');
+    const logo = 'a'.repeat(2_990_000);
+    expect((await upload('/data/project-data/upload', 'image', logo, 'logo.png', 'image/png')).status).toBe(413);
+    await writeFile(join(projectsDir, id, 'views', 'two', 'photo.jpg'), 'a'.repeat(2_500_000));
+    const css = 'a'.repeat(900_000);
+    expect((await server.send('POST', '/data/assets/css', { css, enabled: true })).status).toBe(413);
+
+    expect(existsSync(join(projectsDir, id, 'views', 'three'))).toBe(false);
+    expect(existsSync(join(projectsDir, id, 'override.css'))).toBe(false);
+    expect((await server.get('/data/projects/current/export')).status).toBe(200);
   });
 
   test('a read token can export a project, and cannot import one', async () => {

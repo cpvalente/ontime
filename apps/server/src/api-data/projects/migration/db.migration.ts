@@ -5,14 +5,29 @@ import { is } from '../../../utils/is.js';
 import * as v3 from './db.migration.v3.js';
 import * as v5 from './db.migration.v5.js';
 
-function getMajorVersion(jsonData: Partial<DatabaseModel>): number {
-  const version: unknown = is.object(jsonData.settings) ? (jsonData.settings as { version?: unknown }).version : null;
-  return typeof version === 'string' ? Number.parseInt(version, 10) : NaN;
+/** a version which cannot be read is NaN, which compares as neither older nor newer */
+function parseVersion(version: unknown): { major: number; minor: number } {
+  const [major, minor] = typeof version === 'string' ? version.split('.') : [];
+  return { major: Number.parseInt(major, 10), minor: Number.parseInt(minor, 10) };
+}
+
+function getVersion(jsonData: Partial<DatabaseModel>) {
+  return parseVersion(is.object(jsonData.settings) ? (jsonData.settings as { version?: unknown }).version : null);
+}
+
+/**
+ * Whether a project file is from a newer Ontime, whose data this one would drop without knowing
+ * A patch release does not change what a project stores
+ */
+export function isNewerProject(jsonData: Partial<DatabaseModel>): boolean {
+  const file = getVersion(jsonData);
+  const app = parseVersion(ONTIME_VERSION);
+  return file.major > app.major || (file.major === app.major && file.minor > app.minor);
 }
 
 /** Whether a project file is from before v5, which only starting a new project from it can read */
 export function isLegacyProject(jsonData: Partial<DatabaseModel>): boolean {
-  return getMajorVersion(jsonData) < 5 || v5.shouldMigrateToV5(jsonData);
+  return getVersion(jsonData).major < 5 || v5.shouldMigrateToV5(jsonData);
 }
 
 /**
@@ -20,7 +35,7 @@ export function isLegacyProject(jsonData: Partial<DatabaseModel>): boolean {
  * @throws the file cannot be converted
  */
 export function migrateLegacyProject(jsonData: Partial<DatabaseModel>): Partial<DatabaseModel> {
-  if (getMajorVersion(jsonData) < 3) throw new Error('Projects from before v3 cannot be converted');
+  if (getVersion(jsonData).major < 3) throw new Error('Projects from before v3 cannot be converted');
   const v4Data = v3.shouldUseThisMigration(jsonData) ? v3.migrateAllData(jsonData) : jsonData;
   const v5Data = v5.shouldMigrateToV5(v4Data) ? v5.migrateToV5(v4Data) : v4Data;
   // the version says which format a file is in, a file without settings is refused by the parser

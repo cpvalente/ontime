@@ -70,4 +70,6 @@ The roll spec is kept outside this repo. Read it from your Home Repo's `specs/ro
 - Treat project files, spreadsheets, custom fields, migrated data as untrusted.
 - Preserve fields the import/migration does not own.
 - Validate/parse into the current model before runtime logic.
+- Never parse or write a project from a newer minor or major version: the parser drops what it does not know.
+- What exports must import: a write which adds a file to a project goes through `assertFileFits()`.
 - Avoid source mutation; test round trips and non-mutation when preservation matters.

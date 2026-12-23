@@ -53,6 +53,6 @@ describe('validateExportedProject() and validateProjectJson()', () => {
 
   it('refuse a file which is empty or too large', () => {
     expect(() => validateExportedProject(file('show.ontime', 0))).toThrow('File is empty');
-    expect(() => validateProjectJson(file('show.json', 11_000_000))).toThrow('10MB');
+    expect(() => validateProjectJson(file('show.json', 12_000_000))).toThrow('10MB');
   });
 });
