@@ -26,6 +26,24 @@
   gap: 1.5rem;
 }
 
+.editTarget {
+  padding: 0 0.5rem 1rem;
+  font-size: $text-caption-size;
+  color: $label-gray;
+}
+
+.singleOnly {
+  display: contents;
+
+  &:disabled {
+    pointer-events: none;
+  }
+}
+
+.labelNote {
+  margin-left: 0.5rem;
+}
+
 .timeSettings {
   display: flex;
   flex-direction: column;

@@ -8,6 +8,7 @@ import * as Editor from '../../../../common/components/editor-utils/EditorUtils'
 import TimeInput from '../../../../common/components/input/time-input/TimeInput';
 import Tooltip from '../../../../common/components/tooltip/Tooltip';
 import TimeInputGroup from '../../time-input-flow/TimeInputGroup';
+import { multipleLabel } from '../entryEditor.utils';
 
 import style from '../EntryEditor.module.scss';
 
@@ -16,15 +17,16 @@ export type PhaseField = 'timeWarning' | 'timeDanger';
 interface PhaseOverrideInputProps {
   field: PhaseField;
   label: string;
-  value: MaybeNumber;
-  resolved: number;
+  /** null inherits; undefined, as for resolved, when the edited events differ */
+  value: MaybeNumber | undefined;
+  resolved: number | undefined;
   submitHandler: (field: PhaseField, value: MaybeNumber) => void;
 }
 
 export default function PhaseOverrideInput({ field, label, value, resolved, submitHandler }: PhaseOverrideInputProps) {
   const isOwn = value !== null;
   // the input shows whole seconds, so we compare and keep values at that precision
-  const shown = parseUserTime(millisToString(resolved));
+  const shown = resolved === undefined ? undefined : parseUserTime(millisToString(resolved));
 
   // remounting brings back the shown value after text which is not a time
   const [rejected, setRejected] = useState(0);
@@ -47,7 +49,8 @@ export default function PhaseOverrideInput({ field, label, value, resolved, subm
           key={rejected}
           id={field}
           name={field}
-          time={resolved}
+          time={resolved ?? null}
+          placeholder={resolved === undefined ? multipleLabel : undefined}
           submitHandler={handleSubmit}
           className={isOwn ? undefined : style.inactive}
         />
