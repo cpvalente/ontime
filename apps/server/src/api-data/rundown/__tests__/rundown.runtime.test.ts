@@ -323,7 +323,11 @@ describe('pasting from another rundown', () => {
       }),
     );
 
-    const rundown = await pasteEntries('loaded', { fromRundownId: 'source', ids: ['late', 'copied'], after: 'a' });
+    const { rundown, pastedIds } = await pasteEntries('loaded', {
+      fromRundownId: 'source',
+      ids: ['late', 'copied'],
+      after: 'a',
+    });
 
     const [groupId, pastedGroupId] = rundown.order;
     expect(rundown.order).toHaveLength(2);
@@ -333,13 +337,14 @@ describe('pasting from another rundown', () => {
     expect(cuesIn(groupId)).toStrictEqual(['a', 'late']);
     expect(rundown.entries[pastedGroupId]).toMatchObject({ title: 'copied' });
     expect(cuesIn(pastedGroupId)).toStrictEqual(['inside']);
+    expect(pastedIds).toStrictEqual([(rundown.entries[groupId] as OntimeGroup).entries[1], pastedGroupId]);
     expect(stored.rundowns.source.order).toStrictEqual(['late', 'copied']);
   });
 
   it('without an anchor goes to the end, so the running event stays on its day', async () => {
     await playRundown(makeRundown({ id: 'loaded', entries: { a: makeOntimeEvent(eventA) }, order: ['a'] }));
 
-    const rundown = await pasteEntries('loaded', { fromRundownId: 'source', ids: ['late'] });
+    const { rundown } = await pasteEntries('loaded', { fromRundownId: 'source', ids: ['late'] });
 
     expect(rundown.order[0]).toBe('a');
     expect(rundown.entries[rundown.order[1]]).toMatchObject({ cue: 'late' });

@@ -237,30 +237,34 @@ export function useEntryActions(scopedRundownId: string) {
   );
 
   /**
-   * Calls mutation to copy entries from another rundown
+   * Calls mutation to paste copies of entries
    * @private
    */
   const { mutateAsync: pasteEntriesMutation } = useMutation({
     mutationFn: ([rundownId, payload]: Parameters<typeof postPasteEntries>) => postPasteEntries(rundownId, payload),
     onMutate: ([rundownId]) => queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
+    onSuccess: ({ data }, [rundownId]) => applyRundownResponse(getRundownCacheKey(rundownId), data.rundown),
     onSettled: (_data, _error, [rundownId]) =>
       queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) }),
   });
 
   /**
-   * Copies entries from another rundown into this one
+   * Pastes copies of entries of any rundown into this one
+   * Resolves to the pasted ids once the rundown in the cache has them, or to none if the paste failed
    */
   const pasteEntries = useCallback(
-    async (payload: PasteEntries) => {
+    async (payload: PasteEntries): Promise<EntryId[]> => {
       try {
         const rundownId = getCurrentRundownData()?.id;
         if (!rundownId) {
           throw new Error('Rundown not initialised');
         }
 
-        await pasteEntriesMutation([rundownId, payload]);
+        const { data } = await pasteEntriesMutation([rundownId, payload]);
+        return data.pastedIds;
       } catch (error) {
         logAxiosError('Error pasting entries', error);
+        return [];
       }
     },
     [pasteEntriesMutation, getCurrentRundownData],

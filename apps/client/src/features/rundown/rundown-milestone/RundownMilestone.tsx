@@ -12,6 +12,7 @@ import { useContextMenu } from '../../../common/hooks/useContextMenu';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { deviceAlt } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
+import { clipboardOptions } from '../rundownClipboard';
 import { EditInModalContext, editInModalOptions } from '../split/EditInModalContext';
 import { useEventSelection } from '../useEventSelection';
 
@@ -28,7 +29,8 @@ interface RundownMilestoneProps {
 export default function RundownMilestone({ colour, cue, entryId, hasCursor, title }: RundownMilestoneProps) {
   'use memo';
 
-  const { updateEntry, deleteEntry } = useEntryActionsContext();
+  const entryActions = useEntryActionsContext();
+  const { updateEntry, deleteEntry } = entryActions;
 
   const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
   const isCopyTarget = useIsEntryCopyTarget(entryId);
@@ -37,6 +39,8 @@ export default function RundownMilestone({ colour, cue, entryId, hasCursor, titl
 
   const [onContextMenu] = useContextMenu<HTMLDivElement>(() => [
     ...editInModalOptions(isEditInModal, entryId, scope),
+    ...clipboardOptions(entryId, scope, entryActions),
+    { type: 'divider' },
     {
       type: 'item',
       label: 'Delete',

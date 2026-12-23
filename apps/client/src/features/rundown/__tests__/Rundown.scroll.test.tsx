@@ -5,10 +5,13 @@ import { act, type ComponentProps, type Ref, useImperativeHandle } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { VirtuosoHandle } from 'react-virtuoso';
 
-import { type RundownScopeValue } from '../../../common/context/RundownScopeContext';
+import * as entryActions from '../../../common/context/EntryActionsContext';
+import * as rundownScope from '../../../common/context/RundownScopeContext';
+import type { EntryActions } from '../../../common/hooks/useEntryAction';
 import { createEventSelectionStore } from '../../../common/stores/eventSelectionStore';
 import { AppMode } from '../../../ontimeConfig';
 import Rundown from '../Rundown';
+import * as followMode from '../useEditorFollowMode';
 import { useSelectAndRevealEntry } from '../useSelectAndRevealEntry';
 
 const { scrollToIndex, scrollIntoView, move } = vi.hoisted(() => ({
@@ -41,17 +44,11 @@ vi.mock('react-virtuoso', () => ({
     );
   },
 }));
-vi.mock('../../../common/context/RundownScopeContext', () => ({
-  useRundownScope: () => scope,
-  useIsActiveRundownScope: () => true,
-}));
-vi.mock('../../../common/context/EntryActionsContext', () => ({ useEntryActionsContext: () => ({ move }) }));
 vi.mock('../../../common/hooks-query/useAutomationSettings', () => ({
   default: () => ({ data: { enabledAutomations: false }, status: 'success' }),
 }));
-vi.mock('../useEditorFollowMode', () => ({ useEditorFollowMode: () => ({ editorMode: mode }) }));
 
-let scope: RundownScopeValue;
+let scope: rundownScope.RundownScopeValue;
 let mode: AppMode;
 let props: ComponentProps<typeof Rundown>;
 let root: Root;
@@ -85,6 +82,13 @@ beforeEach(() => {
   sessionStorage.clear();
   vi.clearAllMocks();
   mode = AppMode.Run;
+  // spies rather than module mocks, client test files share their modules
+  vi.spyOn(rundownScope, 'useRundownScope').mockImplementation(() => scope);
+  vi.spyOn(rundownScope, 'useIsActiveRundownScope').mockReturnValue(true);
+  vi.spyOn(entryActions, 'useEntryActionsContext').mockReturnValue({ move } as unknown as EntryActions);
+  vi.spyOn(followMode, 'useEditorFollowMode').mockImplementation(
+    () => ({ editorMode: mode }) as ReturnType<typeof followMode.useEditorFollowMode>,
+  );
   scope = {
     scopeId: 'scope',
     rundownId: 'test',
@@ -108,6 +112,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   sessionStorage.clear();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
