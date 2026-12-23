@@ -12,7 +12,7 @@ import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from 'ontime-utils';
 
 import { stringifyProjectFile } from '../../../classes/data-provider/DataProvider.utils.js';
 import { demoDb } from '../../../models/demoProject.js';
-import { parseDatabaseModel } from '../../db/db.parser.js';
+import { parseDatabaseModel } from '../../projects/projects.parser.js';
 import {
   makeCustomField,
   makeOntimeDelay,

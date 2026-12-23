@@ -5,20 +5,20 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import * as db from '../../../../../common/api/db';
+import * as db from '../../../../../common/api/projects';
 import { ontimeQueryClient } from '../../../../../common/queryClient';
 import ManageProjects from '../ManageProjects';
 
 const loaded = { id: 'a', name: 'show' };
 let root: ReturnType<typeof createRoot>;
 let importProject: ReturnType<typeof vi.spyOn>;
-let createProjectFromFile: ReturnType<typeof vi.spyOn>;
+let createProjectFromJson: ReturnType<typeof vi.spyOn>;
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.spyOn(db, 'getProjects').mockResolvedValue({ files: [], loadedProjectId: '', skipped: 0 });
   importProject = vi.spyOn(db, 'importProject').mockResolvedValue(loaded);
-  createProjectFromFile = vi.spyOn(db, 'createProjectFromFile').mockResolvedValue(loaded);
+  createProjectFromJson = vi.spyOn(db, 'createProjectFromJson').mockResolvedValue(loaded);
   const container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -55,15 +55,15 @@ it('imports an exported project as soon as it is picked', async () => {
   await pick(file);
 
   expect(importProject).toHaveBeenCalledExactlyOnceWith(file);
-  expect(createProjectFromFile).not.toHaveBeenCalled();
+  expect(createProjectFromJson).not.toHaveBeenCalled();
 });
 
-it('starts a new project from a project file as soon as it is picked', async () => {
+it('starts a new project from a JSON file as soon as it is picked', async () => {
   const file = new File(['{}'], 'show.json');
 
   await pick(file);
 
-  expect(createProjectFromFile).toHaveBeenCalledExactlyOnceWith(file);
+  expect(createProjectFromJson).toHaveBeenCalledExactlyOnceWith(file);
   expect(importProject).not.toHaveBeenCalled();
 });
 

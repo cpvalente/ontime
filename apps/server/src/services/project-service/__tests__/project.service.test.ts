@@ -1,7 +1,7 @@
 import { OntimeView, type TeleprompterSettings } from 'ontime-types';
 import { Mock } from 'vitest';
 
-import { parseDatabaseModel } from '../../../api-data/db/db.parser.js';
+import { parseDatabaseModel } from '../../../api-data/projects/projects.parser.js';
 import { makeOntimeDelay, makeOntimeEvent, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { rundownCache } from '../../../api-data/rundown/rundown.dao.js';
 import { initRundown } from '../../../api-data/rundown/rundown.service.js';
@@ -67,7 +67,7 @@ const showEntry = {
   updatedAt: '',
 };
 
-vi.mock('../../../api-data/db/db.parser.js', () => ({
+vi.mock('../../../api-data/projects/projects.parser.js', () => ({
   parseDatabaseModel: vi.fn(),
 }));
 

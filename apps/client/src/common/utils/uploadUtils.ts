@@ -30,17 +30,17 @@ export function validateExportedProject(file: File) {
 }
 
 /**
- * Collection of rules for pre-validating a project file
+ * Collection of rules for pre-validating the JSON of a project
  * @param file
  */
-export function validateProjectFile(file: File) {
-  if (!isProjectFile(file)) {
-    throw new Error('Use a project file (.json)');
+export function validateProjectJson(file: File) {
+  if (!isJsonFile(file)) {
+    throw new Error('Use a JSON file (.json)');
   }
   validateProjectSize(file);
 }
 
-export function isProjectFile(file: File): boolean {
+export function isJsonFile(file: File): boolean {
   return file.name.toLowerCase().endsWith('.json');
 }
 
@@ -88,7 +88,6 @@ export function validateLogo(file: File) {
     throw new Error('File is empty');
   }
 
-  // Limit file size of a project file to around 1.5MB
   if (file.size > 1_500_000) {
     throw new Error('File size limit (1.5MB) exceeded');
   }

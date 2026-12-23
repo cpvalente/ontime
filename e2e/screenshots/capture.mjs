@@ -104,8 +104,8 @@ try {
       { timeout: 30000, message: 'Screenshot server did not start' },
     )
     .toBe(true);
-  await request('/data/db/demo', 'POST');
-  const demo = await request('/data/db');
+  await request('/data/projects/demo', 'POST');
+  const demo = await request('/data/projects/current');
   const { order, entries } = demo.rundowns.default;
   const events = order
     .map((id) => entries[id])
@@ -411,7 +411,7 @@ try {
   const after = await poll();
   assert.deepEqual(after, before, 'Runtime changed across screenshots');
   assert.deepEqual(errors, [], 'Uncaught browser errors');
-  assert.deepEqual(await request('/data/db'), demo, 'Capture changed the demo project');
+  assert.deepEqual(await request('/data/projects/current'), demo, 'Capture changed the demo project');
   await writeFile(
     join(output, 'capture-report.json'),
     JSON.stringify(

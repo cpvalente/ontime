@@ -7,7 +7,7 @@ import { makeNewProject, makeProjectId } from '../../../models/dataModel.js';
 import { publicDir } from '../../../setup/index.js';
 import { packProject } from '../project.archive.js';
 import { InvalidProjectFile, LegacyProject, ProjectNotFound } from '../project.errors.js';
-import { createProjectFromFile, deleteProject, exportProject, importProject } from '../project.service.js';
+import { createProjectFromJson, deleteProject, exportProject, importProject } from '../project.service.js';
 import { projectStore } from '../project.store.js';
 
 const readStored = (id: string) => readProjectData(publicDir.projectsDir, id);
@@ -126,14 +126,14 @@ describe('exportProject()', () => {
   });
 });
 
-describe('createProjectFromFile()', () => {
+describe('createProjectFromJson()', () => {
   it('starts a new project at revision 0 with its own id, however often the file is used', async () => {
     const project = { ...makeNewProject(), projectId: makeProjectId(), revision: 7 };
     project.project.title = 'Gala night';
     const file = JSON.stringify(project);
 
-    const first = await createProjectFromFile(file, 'reused.json');
-    const second = await createProjectFromFile(file, 'reused.json');
+    const first = await createProjectFromJson(file, 'reused.json');
+    const second = await createProjectFromJson(file, 'reused.json');
 
     expect([first.name, second.name]).toEqual(['reused', 'reused (1)']);
     expect(new Set([project.projectId, first.id, second.id]).size).toBe(3);
@@ -144,7 +144,7 @@ describe('createProjectFromFile()', () => {
     const field = { type: 'text', label: 'Song', colour: '#fff' };
     const file = JSON.stringify({ ...v4Project, customFields: { Song: field } });
 
-    const { id } = await createProjectFromFile(file, 'old.json');
+    const { id } = await createProjectFromJson(file, 'old.json');
 
     expect(readStored(id).customFields).toEqual([{ ...field, key: 'Song' }]);
     expect(existsSync(projectStore.paths(id).backups)).toBe(false);
@@ -155,7 +155,7 @@ describe('createProjectFromFile()', () => {
     project.project.custom = [{ title: 5 }, { title: 'kept', value: 'x', url: '' }];
     const file = JSON.stringify(project);
 
-    const { id, name } = await createProjectFromFile(file, 'lossy.json');
+    const { id, name } = await createProjectFromJson(file, 'lossy.json');
 
     expect(name).toBe('lossy (recovered)');
     expect(readStored(id).project.custom).toEqual([{ title: 'kept', value: 'x', url: '' }]);
@@ -167,7 +167,7 @@ describe('createProjectFromFile()', () => {
     project.project.logo = 'logo.png';
     project.viewSettings.overrideStyles = true;
 
-    const { id } = await createProjectFromFile(JSON.stringify(project), 'styled.json');
+    const { id } = await createProjectFromJson(JSON.stringify(project), 'styled.json');
 
     expect(readStored(id).project.logo).toBeNull();
     expect(readStored(id).viewSettings.overrideStyles).toBe(false);
@@ -191,7 +191,7 @@ describe('createProjectFromFile()', () => {
   ])('refuses a file which %s, and leaves nothing behind', async (_case, content) => {
     const before = snapshot();
 
-    await expect(createProjectFromFile(content, 'refused.json')).rejects.toThrow(InvalidProjectFile);
+    await expect(createProjectFromJson(content, 'refused.json')).rejects.toThrow(InvalidProjectFile);
 
     expect(snapshot()).toEqual(before);
   });

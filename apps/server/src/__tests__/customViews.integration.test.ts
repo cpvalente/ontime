@@ -128,7 +128,7 @@ describe('custom views of the loaded project', { timeout: 20_000 }, () => {
     // the first answer is the one a cache could hold on to
     const etag = (await server.get('/external/my-view/')).headers.get('etag')!;
 
-    expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+    expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
 
     expect((await server.get('/external/my-view/')).status).toBe(404);
     expect(await listViews(server)).toEqual([]);
@@ -138,7 +138,7 @@ describe('custom views of the loaded project', { timeout: 20_000 }, () => {
     expect(other.status).toBe(200);
     expect(await other.text()).toBe(html('other'));
 
-    expect((await server.send('POST', '/data/db/load', { id: demoId })).status).toBe(201);
+    expect((await server.send('POST', `/data/projects/${demoId}/load`)).status).toBe(201);
     expect(await (await server.get('/external/my-view/')).text()).toBe(html('first'));
   });
 
@@ -203,10 +203,10 @@ describe('custom views of the loaded project', { timeout: 20_000 }, () => {
     const { server } = await startWithDataDir();
     const { id } = await loadedProject(server);
     await uploadView(server, 'my-view', html('first'));
-    expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+    expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
     expect((await server.get('/external/my-view/')).status).toBe(404);
 
-    expect((await server.send('POST', '/data/db/load', { id })).status).toBe(201);
+    expect((await server.send('POST', `/data/projects/${id}/load`)).status).toBe(201);
 
     expect(await (await server.get('/external/my-view/')).text()).toBe(html('first'));
   });
@@ -239,12 +239,12 @@ describe('custom views of the loaded project', { timeout: 20_000 }, () => {
     const { server } = await startWithDataDir();
     const { id: demoId } = await loadedProject(server);
     expect((await server.send('DELETE', '/data/custom-views/demo')).status).toBe(204);
-    expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+    expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
 
     expect((await server.send('POST', '/data/custom-views/restore-demo')).status).toBe(201);
 
     expect(await listViews(server)).toEqual(['demo']);
-    expect((await server.send('POST', '/data/db/load', { id: demoId })).status).toBe(201);
+    expect((await server.send('POST', `/data/projects/${demoId}/load`)).status).toBe(201);
     expect(await listViews(server)).toEqual([]);
   });
 });
