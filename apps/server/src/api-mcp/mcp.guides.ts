@@ -4,7 +4,7 @@ import { defaultDemoHtml } from '../bundle/bundledDemoHtml.js';
 /**
  * Agent-facing Ontime guidance documents.
  *
- * These markdown resources teach agents rundown craft (ontime://style-guide),
+ * These markdown resources teach agents rundown craft (ontime://style-guide), timing (ontime://guide/timing),
  * Ontime's view ecosystem (ontime://views) and how to customise views (ontime://views/customise).
  * Guidance should be concise and clear — verbosity distracts agents and users alike. Keep each document short.
  */
@@ -18,9 +18,9 @@ Conventions for tidy, scannable rundowns. Read before creating or restyling a ru
 ## Structure
 
 - Group events into blocks matching the show's segments; 10+ ungrouped events is a wall — propose groups.
-- Set \`targetDuration\` on groups so operators can track time to block completion.
+- Set \`targetDuration\` on a group whose segment has an agreed length: the editor shows the group over or under it, and the runtime report measures the group against it. It does not change playback.
 - Use \`milestone\` for non-timed markers (doors open, broadcast start), not zero-duration events.
-- Use \`delay\` only to model schedule drift, never as padding.
+- A \`delay\` entry is an announced change to the plan, never padding and not a record of running late (see \`ontime://guide/timing\`).
 - Schedule changeovers and buffers as real events (grey; orange when technical), not invisible gaps — 5–10 min between major segments stops one overrun cascading through the day.
 - Model contingency segments as \`skip: true\` events: visible in the rundown, excluded from playback, one edit to activate.
 - Before show day, duplicate the rundown for rehearsal so the show copy stays clean.
@@ -58,8 +58,8 @@ Prefer Ontime's default palette — the editor's swatches — so colours look na
 ## Timing
 
 - \`linkStart\` events inside a block so schedule edits propagate.
-- \`flag\` sparingly — it marks critical moments and dilutes with overuse.
-- Warning and danger thresholds come from the project settings, as a time before the end of each event. Set \`timeWarning\` / \`timeDanger\` on an event only when it needs its own values, eg: where a moderator would signal the speaker to wrap; \`null\` returns it to the inherited thresholds.
+- \`flag\` sparingly — it marks critical moments and dilutes with overuse. Flags show in the editor and cuesheet, not on the operator or display views.
+- Warning and danger thresholds come from the project settings, as a time remaining or a percentage of each event's duration. Set \`timeWarning\` / \`timeDanger\` (ms remaining) on an event only when it needs its own values, eg: where a moderator would signal the speaker to wrap; \`null\` returns it to the inherited thresholds.
 - Hard out? Backtime: build the closing items from the end with \`timeEnd\` + \`duration\` (Ontime calculates \`timeStart\`), protect their ends with \`timeStrategy: lock-end\`, and use \`countToEnd\` for true curfew items.
 
 After tidying, read \`ontime://views\` and suggest views that use the new structure.
@@ -67,7 +67,7 @@ After tidying, read \`ontime://views\` and suggest views that use the new struct
 
 export const ONTIME_VIEWS_MARKDOWN = `# Ontime views and sharing guide
 
-Ontime renders the rundown into role-specific views at \`http://<host>:<port>/<view>\`. Recommend the right view when the user mentions a role, device, or sharing need. Prefer sharing live view links over exporting static documents — everyone sees the current version, ending the conflicting-copies problem of circulated spreadsheets. The agent cannot create views or presets — give exact URLs and point to the editor settings.
+Ontime renders the rundown into role-specific views at \`http://<host>:<port>/<view>\`. Recommend the right view when the user mentions a role, device, or sharing need. Paths are relative to the address the user opens Ontime at. Prefer sharing live view links over exporting static documents — everyone sees the current version, ending the conflicting-copies problem of circulated spreadsheets.
 
 | View | Path | For |
 | --- | --- | --- |
@@ -77,6 +77,7 @@ Ontime renders the rundown into role-specific views at \`http://<host>:<port>/<v
 | Cuesheet | \`/cuesheet\` | cross-department table editing |
 | Timeline | \`/timeline\` | producers, whole-show overview |
 | Countdown | \`/countdown\` | following selected events or a group |
+| Teleprompter | \`/teleprompter\` | presenters reading a script |
 | Studio clock | \`/studio\` | on-air studio environments |
 | Project info | \`/info\` | sharing event logistics widely |
 
@@ -106,14 +107,59 @@ Example for a branded stage screen without the clock:
 
 ## URL presets
 
-Presets bundle a configured view under a short alias (e.g. \`/camera-op\`), optionally shown in the nav menu. Managed in **Editor → Sharing and reporting → URL Presets**. When recommending a configured view, spell out the view and query string and suggest saving it as a preset.
+Presets save a configured view under a short alias, optionally shown in the nav menu:
+- \`/<alias>\` opens the view with the preset's options.
+- \`/preset/<alias>\` opens it with the options hidden, so the screen cannot reconfigure it. Cuesheet presets always open this way.
+
+Offer to save a configured view as a preset. After the user agrees, use \`ontime_create_url_preset\` (also \`ontime_list_url_presets\`, \`ontime_update_url_preset\`), or they can manage presets in **Editor → Settings → Sharing and access → URL presets**.
 Docs: https://docs.getontime.no/features/url-presets/
 
 ## Custom views
 
-For branding or layouts beyond the built-in options: users upload a single \`index.html\` in **Editor → Settings → Custom views**, which Ontime serves at \`/external/<name>/\`; it can use Ontime's APIs for live data. Recommend for sponsor branding, unusual layouts, or LED wall graphics.
+For branding or layouts beyond the built-in options: a single \`index.html\`, uploaded with \`ontime_upload_custom_view\` or in **Editor → Settings → Views → Custom views**, which Ontime serves at \`/external/<name>/\`; it can use Ontime's APIs for live data. Recommend for sponsor branding, unusual layouts, or LED wall graphics.
 To restyle views or write a custom view, read \`ontime://views/customise\`.
 Docs: https://docs.getontime.no/features/custom-views/
+`;
+
+export const ONTIME_TIMING_MARKDOWN = `# Ontime timing
+
+## Three times
+
+- **Planned**: \`timeStart\`, \`timeEnd\` and \`duration\` in the rundown.
+- **Delayed**: planned plus the delay entries before the event (\`delay\` on the event). These are the times the crew was told.
+- **Expected**: when it will happen now, the delayed times moved by the offset. Gaps before an event can absorb lateness.
+
+## Offset
+
+Positive is behind schedule (late, over). Negative is ahead (early, under). It is measured from the delayed times, and is \`offset.current\` in \`ontime_get_timer_state\`. It is only known while an event runs: with nothing started it is 0, which does not mean the show is on time.
+
+- **Reset offset** (editor playback controls): accept where the show is and measure from now. The expected times of what follows keep the shift and the rundown is not edited. How late the show is against the plan is then the expected minus the delayed times, from \`ontime_get_schedule_projection\`.
+- **Plan** (shown after a reset): measure from the plan again.
+
+## Delay or offset
+
+A delay entry is an announced change to the plan. It moves the entries after it until a gap or a count to end event absorbs it (gaps only absorb a positive delay). Applying a delay writes the new times into the plan: expected times and offset do not change, except that a negative delay is only applied up to the first gap. Running late is offset, not a delay entry: do not add one unless the user is announcing new times.
+
+## Count to end
+
+A hard deadline: the event ends at its planned \`timeEnd\`. Delays never move it, and starting late leaves less time.
+
+## Flags and group targets
+
+- A flag marks a critical event. The editor and cuesheet overview count down to the planned and expected start of the next one; automations can read it.
+- A group's \`targetDuration\` is the agreed length of a segment. The editor shows the scheduled duration over or under it, and the report compares the actual time with it. It changes nothing on air.
+
+## Units
+
+- Times of day (\`timeStart\`, \`timeEnd\`, clock): ms from midnight.
+- Durations, delays and offsets: ms, offsets and delays can be negative.
+- \`expectedGroupEnd\`, \`expectedFlagStart\`, \`expectedRundownEnd\`: ms from midnight of the show's current day, past 24 h (86400000) for a later day.
+
+## Which tool
+
+- Where are we now, how late, what is live and next: \`ontime_get_timer_state\`.
+- When will something happen, will we land on time, what if we cut or extend something: \`ontime_get_schedule_projection\`, with \`whatIf\` to try a change without editing. A cut also shortens the plan: compare its expected end with the planned end from before the cut.
+- What actually happened: \`ontime_get_report\`.
 `;
 
 /**
@@ -132,7 +178,7 @@ ${userCss.trim()}
 Users ask to change how their screens look; they rarely know how Ontime does it. Pick the narrowest tool for the request:
 
 1. **One screen**: use the view's URL options (see \`ontime://views\`), eg: \`/timer?keyColour=0b1f3a&timerColour=ff7a1a\`. Give the link; it changes only the screens that open it and is undone by dropping the options. Paths are relative to the address the user opens Ontime at.
-2. **Every screen of a view, or every screen**: apply CSS with \`ontime_set_css_override\`. It changes the display views, the operator view and URL presets of them at once, not the editor, cuesheet or custom views. Timer colours for every screen can also be set in **Editor → Settings → View settings**.
+2. **Every screen of a view, or every screen**: apply CSS with \`ontime_set_css_override\`. It changes the display views, the operator view and URL presets of them at once, not the editor, cuesheet or custom views.
 3. **A layout the views cannot give**: build a custom view from \`ontime://views/custom-view-template\`.
 
 Talk about the result, not the code: say what will look different and on which screens. Do not show CSS unless the user asks for it.
@@ -143,7 +189,7 @@ Talk about the result, not the code: say what will look different and on which s
 2. To change one view only, scope rules under its root class: \`.stage-timer\` (timer), \`.backstage\`, \`.countdown\`, \`.studio\` and \`.project\` (project info). If you can browse, open the view (eg: \`/timer\`) and inspect its DOM for the elements to change.
 3. Before your first change, note the user's CSS and on/off state below: that is the original. Build on it rather than replacing it, unless they ask to start over. If it is off, it may be old: ask whether to bring it back or start with only the new rules. Re-read this resource before each change, as the user may have edited the CSS since.
 4. Apply it with \`ontime_set_css_override\`. Open screens update without a reload. While a show is running or loaded the tool refuses: ask the user whether to change the screens on air before retrying with \`force\`. Undoing on air needs \`force\` too.
-5. Ask the user to look at their screens and say whether to keep the change. To undo, apply the original CSS and on/off state, unless the user asks to undo only the latest change. If you no longer have the original, eg: in a new conversation, say so and offer \`enabled: false\` for Ontime's default look. The user can also turn the override off or edit it in **Editor → Settings → View settings**.
+5. Ask the user to look at their screens and say whether to keep the change. To undo, apply the original CSS and on/off state, unless the user asks to undo only the latest change. If you no longer have the original, eg: in a new conversation, say so and offer \`enabled: false\` for Ontime's default look. The user can also turn the override off or edit it in **Editor → Settings → Views → View settings**.
 
 Global classes, element nesting and \`--*-override\` variables of the display views are stable within a major version. Other selectors, and the timeline, cuesheet, operator and editor views, may change in any release.
 
@@ -170,7 +216,7 @@ export function makeCustomViewTemplateMarkdown(customViewMaxSizeMb: number): str
 For layouts the built-in views cannot give. Start from the template below, which reads live data from Ontime's websocket.
 - One \`index.html\` file, at most ${customViewMaxSizeMb} MB, with only inline \`<script>\` and \`<style>\`: no external scripts, stylesheets or iframes.
 - Screens may have no internet access: remove the template's remote logo and links, and keep images inline.
-- Tell the user to upload it in **Editor → Settings → Custom views** under a name of lowercase letters, numbers and dashes. It is served at \`/external/<name>/\` and belongs to the loaded project.
+- Upload it with \`ontime_upload_custom_view\`, or the user can in **Editor → Settings → Views → Custom views**, under a name of lowercase letters, numbers and dashes. It is served at \`/external/<name>/\` and belongs to the loaded project.
 - A view is sandboxed and cannot read the cookie: it must connect with the \`?token=\` of its own link (the template does), and the link needs the token when Ontime has a password.
 - Another project may have its own view under the same name: reload the page on a \`refetch\` message whose target is \`all\` (the template does).
 

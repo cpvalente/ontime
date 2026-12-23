@@ -182,10 +182,10 @@ There are four entry types discriminated by \`type\`:
   linkStart: boolean         // chain start to previous event's end
   countToEnd: boolean        // advanced mode: counts to scheduled timeEnd instead of duration; confirm before enabling
   skip: boolean              // event is skipped during playback
-  flag: boolean              // critical operational marker, highlighted to operators
+  flag: boolean              // critical operational marker, shown in the editor and cuesheet
   timeStrategy: 'lock-duration' | 'lock-end'
-  timeWarning: number | null // ms before end to trigger 'warning' state, null inherits the project threshold
-  timeDanger: number | null  // ms before end to trigger 'danger' state, null inherits the project threshold
+  timeWarning: number | null // ms remaining to enter 'warning', null inherits the project threshold (time or % of duration)
+  timeDanger: number | null  // ms remaining to enter 'danger', null inherits the project threshold (time or % of duration)
   custom: { [key: string]: string }   // custom field values
   triggers: Trigger[]        // automation trigger references
   parent: EntryId | null     // parent group, when nested
@@ -193,10 +193,11 @@ There are four entry types discriminated by \`type\`:
 }
 \`\`\`
 
-### \`delay\` — OntimeDelay (schedule shift applied to following events)
+### \`delay\` — OntimeDelay (an announced change to the plan)
 \`\`\`
 { type: 'delay', id, duration: number, parent: EntryId | null }
 \`\`\`
+It moves the entries after it until a gap or a count to end event absorbs it. It does not record running late, which is the runtime offset (\`ontime://guide/timing\`).
 
 ### \`group\` — OntimeGroup (nested container of entries)
 \`\`\`
@@ -274,6 +275,7 @@ A connection with read access only lists the tools which change nothing.
 ## Available resources
 - \`ontime://schema\` — this document
 - \`ontime://style-guide\` — rundown design best practices: grouping, colour palette, cue naming, custom field usage. Read before creating or restyling a rundown.
+- \`ontime://guide/timing\` — planned, delayed and expected times, offset, delays, count to end and units. Read for questions about running late or landing on time.
 - \`ontime://views\` — Ontime's role-specific views, URL parameters, URL presets, and custom views. Read when recommending how a team member should follow or edit the show.
 - \`ontime://rundown/current\` — the currently loaded rundown (JSON)
 - \`ontime://rundowns\` — all rundowns in the project (JSON)
