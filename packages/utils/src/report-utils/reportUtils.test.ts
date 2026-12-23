@@ -1,7 +1,7 @@
 import type { OntimeEventReport } from 'ontime-types';
 import { dayInMs, MILLIS_PER_MINUTE } from 'ontime-utils';
 
-import { getEventVariance } from '../report';
+import { getEventVariance } from './reportUtils.js';
 
 it('uses captured days when measuring an event across midnight', () => {
   const report: OntimeEventReport = {

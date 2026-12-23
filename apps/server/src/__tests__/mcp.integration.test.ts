@@ -92,6 +92,21 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     await server.get(`${prefix}/api/stop`);
   });
 
+  test('answers from the running show', async () => {
+    const call = async (id: number, name: string) =>
+      JSON.parse((await request(id, 'tools/call', { name })).content[0].text);
+    await server.get(`${prefix}/api/start/index/1`);
+
+    const live = await call(40, 'ontime_get_timer_state');
+    expect(live.offset).toMatchObject({ current: expect.any(Number) });
+    expect(live.summary).toContain('is live');
+
+    await server.get(`${prefix}/api/stop`);
+
+    const { events } = await call(41, 'ontime_get_report');
+    expect(events).toContainEqual(expect.objectContaining({ id: live.eventNow.id, overran: expect.any(Number) }));
+  });
+
   test('refuses what would damage the rundown, or would do nothing', async () => {
     const { rundowns } = await callTool('ontime_create_rundown', { title: 'limits' });
     const rundownId = rundowns.findLast((rundown: { title: string }) => rundown.title === 'limits').id;
@@ -117,14 +132,6 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
 
     const delay = await callTool('ontime_create_entry', { rundownId, type: 'delay', duration: -60_000 });
     expect(delay.error).toBeUndefined();
-  });
-
-  test('answers from the running show', async () => {
-    await server.get(`${prefix}/api/start/index/1`);
-    const live = await callTool('ontime_get_timer_state');
-    expect(live.offset).toMatchObject({ current: expect.any(Number) });
-    expect(live.summary).toContain('is live');
-    await server.get(`${prefix}/api/stop`);
   });
 
   test('manages projects by id', async () => {
