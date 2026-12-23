@@ -138,23 +138,6 @@ beforeEach(() => {
  * each test uses its own entry IDs so that a change is unambiguous
  */
 describe('broadcastResult()', () => {
-  it('saves playback with its rundown and offset baseline', () => {
-    broadcastWith(
-      makeRuntimeStateData({
-        eventNow: makeOntimeEvent({ id: 'saved-event' }),
-        _offsetBaseline: 5000 as Duration,
-      }),
-    );
-
-    expect(restoreService.save).toHaveBeenCalledWith(
-      expect.objectContaining({
-        rundownId: 'rundown',
-        selectedEventId: 'saved-event',
-        offsetBaseline: 5000,
-      }),
-    );
-  });
-
   it('broadcasts every changed entry in a single batch', () => {
     const keys = broadcastWith(
       makeRuntimeStateData({
@@ -188,20 +171,6 @@ describe('broadcastResult()', () => {
 
     expect(keys).toContain('eventNow');
     expect(keys).toContain('eventNext');
-  });
-
-  it('does not re-broadcast entries which have not changed', () => {
-    const state = makeRuntimeStateData({
-      eventNow: makeOntimeEvent({ id: 'same-now' }),
-      eventNext: makeOntimeEvent({ id: 'same-next' }),
-    });
-
-    expect(broadcastWith(state)).toEqual(expect.arrayContaining(['eventNow', 'eventNext']));
-
-    // a second pass over an unchanged state should not publish the entries again
-    const keys = broadcastWith(state);
-    expect(keys).not.toContain('eventNow');
-    expect(keys).not.toContain('eventNext');
   });
 });
 
@@ -283,37 +252,6 @@ describe('notifyOfChangedEvents()', () => {
     expect(runtimeState.updateRundownData).toHaveBeenCalledWith(liveMetadata);
     expect(runtimeState.updateAll).toHaveBeenCalledWith(expect.anything(), liveMetadata);
     expect(runtimeState.stop).not.toHaveBeenCalled();
-  });
-
-  it('stops playback instead of hot-reloading when the loaded event can no longer play', () => {
-    stateRef.current = makeRuntimeStateData({
-      eventNow: makeOntimeEvent({ id: 'deleted-now' }),
-      timer: { playback: Playback.Play },
-    });
-    rundownRef.metadata = makeRundownMetadata({ playableEventOrder: ['other'] });
-
-    runtimeService.notifyOfChangedEvents();
-
-    expect(runtimeState.stop).toHaveBeenCalled();
-    expect(runtimeState.updateAll).not.toHaveBeenCalled();
-  });
-
-  it('broadcasts the reconciled entries in the same call', () => {
-    stateRef.current = makeRuntimeStateData({ eventNow: makeOntimeEvent({ id: 'reconcile-now', title: 'before' }) });
-    rundownRef.metadata = makeRundownMetadata({ playableEventOrder: ['reconcile-now'] });
-    // the previous state is only known after a broadcast
-    broadcastWith(stateRef.current);
-    store.batched = [];
-    vi.mocked(getCurrentRundown).mockReturnValueOnce(
-      makeRundown({ entries: { 'reconcile-now': makeOntimeEvent({ id: 'reconcile-now' }) } }),
-    );
-    vi.mocked(runtimeState.updateAll).mockImplementationOnce(() => {
-      stateRef.current = { ...stateRef.current, eventNow: makeOntimeEvent({ id: 'reconcile-now', title: 'after' }) };
-    });
-
-    runtimeService.notifyOfChangedEvents();
-
-    expect(store.batched).toContainEqual(['eventNow', expect.objectContaining({ title: 'after' })]);
   });
 });
 

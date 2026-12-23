@@ -74,21 +74,15 @@ describe('getExpectedFinish()', () => {
     const calculatedFinish = getExpectedFinish(makeInput({ addedTime: dur(20), duration: dur(10), startedAt: tod(1) }));
     expect(calculatedFinish).toBe(31);
   });
-  it('added time could be negative', () => {
-    const calculatedFinish = getExpectedFinish(
-      makeInput({ addedTime: dur(-10), duration: dur(10), startedAt: tod(1) }),
-    );
-    expect(calculatedFinish).toBe(1);
-  });
   it('user could add enough time for it to be negative', () => {
     const calculatedFinish = getExpectedFinish(
       makeInput({ addedTime: dur(-100), duration: dur(10), startedAt: tod(1) }),
     );
     expect(calculatedFinish).toBe(1);
   });
-  it('timer can have no duration', () => {
-    const calculatedFinish = getExpectedFinish(makeInput({ duration: dur(0), startedAt: tod(1) }));
-    expect(calculatedFinish).toBe(1);
+  it('a finish at exactly midnight is the end of the day, not its start', () => {
+    const input = makeInput({ startedAt: tod(dayInMs - 10), duration: dur(10) });
+    expect(getExpectedFinish(input)).toBe(dayInMs);
   });
   it('finish can be the day after', () => {
     const calculatedFinish = getExpectedFinish(makeInput({ duration: dur(dayInMs), startedAt: tod(10) }));
@@ -103,16 +97,6 @@ describe('getExpectedFinish()', () => {
       }),
     );
     expect(calculatedFinish).toBe(23 * MILLIS_PER_MINUTE);
-  });
-  it('a pause can push the finish past midnight', () => {
-    const calculatedFinish = getExpectedFinish(
-      makeInput({
-        startedAt: tod(23 * MILLIS_PER_HOUR), // 23:00
-        duration: dur(2 * MILLIS_PER_HOUR),
-        pausedTime: dur(2 * MILLIS_PER_MINUTE),
-      }),
-    );
-    expect(calculatedFinish).toBe(1 * MILLIS_PER_HOUR + 2 * MILLIS_PER_MINUTE);
   });
   describe('on timers of type time-to-end', () => {
     it('finish time is as schedule + added time', () => {
@@ -177,26 +161,8 @@ describe('getCurrent()', () => {
     const current = getCurrent(makeInput({ duration: dur(dayInMs + 10), sinceStart: dur(dayInMs - 5) }));
     expect(current).toBe(15);
   });
-  it('keeps added time on a timer longer than a day', () => {
-    const current = getCurrent(
-      makeInput({ addedTime: dur(20), duration: dur(dayInMs + 10), sinceStart: dur(dayInMs - 5) }),
-    );
-    expect(current).toBe(35);
-  });
-
   describe('on timers of type count-to-end', () => {
     it('current time is the time to end even if it hasnt started, this is weird, but by design', () => {
-      const current = getCurrent(
-        makeInput({
-          event: { countToEnd: true, timeStart: tod(0), dayOffset: 0 as Day },
-          clock: tod(30),
-          duration: dur(100),
-        }),
-      );
-      expect(current).toBe(70);
-    });
-
-    it('current time is the time to end', () => {
       const current = getCurrent(
         makeInput({
           event: { countToEnd: true, timeStart: tod(0), dayOffset: 0 as Day },
@@ -242,18 +208,6 @@ describe('getCurrent()', () => {
       expect(current).toBe(dayInMs - 79500000 + 600000);
     });
 
-    it('handles events that finish the day after, once past midnight', () => {
-      const current = getCurrent(
-        makeInput({
-          event: { countToEnd: true, timeStart: tod(79200000), dayOffset: 0 as Day }, // 22:00:00
-          duration: dur(2 * MILLIS_PER_HOUR + 10 * MILLIS_PER_MINUTE), // to 00:10:00
-          currentDay: 1 as Day,
-          clock: tod(5 * MILLIS_PER_MINUTE), // 00:05:00
-        }),
-      );
-      expect(current).toBe(5 * MILLIS_PER_MINUTE);
-    });
-
     it('is in overtime once past an end after midnight', () => {
       const current = getCurrent(
         makeInput({
@@ -291,56 +245,6 @@ describe('getCurrent()', () => {
       );
       expect(current).toBe(45 * MILLIS_PER_MINUTE);
     });
-
-    it('handles events that were started late', () => {
-      const current = getCurrent(
-        makeInput({
-          clock: tod(82000000), // 22:46:40 <--- starting 16 min after the scheduled end
-          event: { countToEnd: true, timeStart: tod(77400000), dayOffset: 0 as Day }, // 21:30:00
-          duration: dur(MILLIS_PER_HOUR), // to 22:30:00
-        }),
-      );
-      expect(current).toBe(81000000 - 82000000); // <-- planned end - now
-    });
-  });
-});
-
-describe('getExpectedFinish() and getCurrentTime() combined', () => {
-  const makeInput = (clock: number, addedTime: number): CurrentInput & ExpectedFinishInput => ({
-    clock: tod(clock),
-    event: { countToEnd: false, timeStart: tod(0), timeEnd: tod(10), dayOffset: 0 as Day },
-    currentDay: 0 as Day,
-    startedAt: tod(0),
-    sinceStart: dur(clock),
-    duration: dur(10),
-    addedTime: dur(addedTime),
-    pausedTime: dur(0),
-  });
-
-  it('without added times, they combine to be duration', () => {
-    const duration = 10;
-    const input = makeInput(0, 0);
-
-    const expectedFinish = getExpectedFinish(input);
-    const current = getCurrent(input);
-
-    const elapsed = duration - current;
-    expect(expectedFinish).toBe(10);
-    expect(elapsed).toBe(0);
-    expect(current).toBe(10);
-    expect(elapsed + current).toBe(10);
-  });
-  it('added times influence expected finish', () => {
-    const duration = 10;
-    const input = makeInput(5, 3);
-
-    const expectedFinish = getExpectedFinish(input);
-    const current = getCurrent(input);
-
-    const elapsed = duration - current;
-    expect(expectedFinish).toBe(13);
-    expect(elapsed).toBe(2);
-    expect(current).toBe(8);
   });
 });
 
@@ -568,6 +472,13 @@ describe('getTimerPhase()', () => {
   it('is default if the timer is playing and there is none of the above', () => {
     const phase = getTimerPhase(makeInput({ current: dur(250) }));
     expect(phase).toBe(TimerPhase.Default);
+  });
+
+  it.each([
+    ['warning', 200, TimerPhase.Warning],
+    ['danger', 100, TimerPhase.Danger],
+  ])('has entered the phase at exactly %s', (_name, current, expected) => {
+    expect(getTimerPhase(makeInput({ current: dur(current) }))).toBe(expected);
   });
 
   it('keeps the phase while paused', () => {

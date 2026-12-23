@@ -11,8 +11,10 @@ import {
   load,
   pause,
   resetOffset,
+  resumeRoll,
   roll,
   rollNext,
+  snapshotPlayback,
   start,
   update,
   updateAll,
@@ -538,5 +540,31 @@ describe('roll carrying a runtime delay', () => {
 
     expect(getState().timer.current).toBe(55 * minute);
     expect(getState().offset.absolute).toBe(5 * minute);
+  });
+});
+
+describe('roll restarting inside a group', () => {
+  test('keeps the group start from before the restart', () => {
+    const { rundown, metadata } = prepare(
+      [
+        makeOntimeGroup({ id: 'group', entries: ['first', 'second'] }),
+        { ...event('first', 9 * hour, 10 * hour), parent: 'group' },
+        { ...event('second', 11 * hour, 12 * hour), parent: 'group' },
+      ],
+      ['group'],
+    );
+    at(9 * hour);
+    roll(rundown, metadata, timeCore.now());
+    const finished = at(10 * hour);
+    update(finished);
+    rollNext(rundown, metadata, finished, finished);
+    const snapshot = snapshotPlayback(getState(), rundown.id);
+    expect(snapshot.groupStartedAt).not.toBeNull();
+
+    // the event roll waited for is under way by the time the server is back
+    clearState(timeCore.now());
+    resumeRoll(snapshot, rundown, metadata, at(11 * hour + 30 * minute));
+
+    expect(getState()).toMatchObject({ eventNow: { id: 'second' }, rundown: { actualGroupStart: 9 * hour } });
   });
 });
