@@ -25,6 +25,7 @@ export default function Schedule({ className }: ScheduleProps) {
             dayOffset={event.dayOffset}
             delay={event.delay}
             totalGap={event.totalGap}
+            overlapPush={event.overlapPush}
             isLinkedToLoaded={event.isLinkedToLoaded}
             isLoaded={event.isLoaded}
             countToEnd={event.countToEnd}

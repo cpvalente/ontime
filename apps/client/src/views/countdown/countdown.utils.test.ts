@@ -41,6 +41,7 @@ function makeEvent(patch: Partial<ExtendedEntry<OntimeEvent>>): ExtendedEntry<On
     note: '',
     // metadata
     totalGap: 0,
+    overlapPush: 0,
     isLinkedToLoaded: false,
     isLoaded: false,
     isPast: false,

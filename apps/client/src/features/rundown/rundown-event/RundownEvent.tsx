@@ -67,6 +67,7 @@ interface RundownEventProps {
   isNextDay: boolean;
   dayOffset: Day;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
   hasTriggers: boolean;
 }
@@ -102,6 +103,7 @@ export default function RundownEvent({
   isNextDay,
   dayOffset,
   totalGap,
+  overlapPush,
   isLinkedToLoaded,
   hasTriggers,
 }: RundownEventProps) {
@@ -350,6 +352,7 @@ export default function RundownEvent({
         dayOffset={dayOffset}
         isPast={isPast}
         totalGap={totalGap}
+        overlapPush={overlapPush}
         isLinkedToLoaded={isLinkedToLoaded}
         hasTriggers={hasTriggers}
       />

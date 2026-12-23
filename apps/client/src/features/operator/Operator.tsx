@@ -156,7 +156,7 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
           {rundown.order.map((entryId) => {
             const entry = rundown.entries[entryId];
             if (isOntimeEvent(entry)) {
-              const { isPast, isLinkedToLoaded, isLoaded, totalGap } = rundownMetadata[entryId];
+              const { isPast, isLinkedToLoaded, isLoaded, totalGap, overlapPush } = rundownMetadata[entryId];
               // hide past events (if setting) and skipped events
               if ((hidePast && isPast) || entry.skip) {
                 return null;
@@ -188,6 +188,7 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
                   showStart={showStart}
                   subscribed={subscribedData}
                   totalGap={totalGap}
+                  overlapPush={overlapPush}
                   onLongPress={canEdit ? handleEdit : () => undefined}
                 />
               );
@@ -217,7 +218,8 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
                       return null;
                     }
 
-                    const { isPast, isLoaded, isLinkedToLoaded, totalGap } = rundownMetadata[nestedEntryId];
+                    const { isPast, isLoaded, isLinkedToLoaded, totalGap, overlapPush } =
+                      rundownMetadata[nestedEntryId];
 
                     // hide past events (if setting) and skipped events
                     if ((hidePast && isPast) || nestedEntry.skip) {
@@ -251,6 +253,7 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
                         showStart={showStart}
                         subscribed={subscribedData}
                         totalGap={totalGap}
+                        overlapPush={overlapPush}
                         onLongPress={canEdit ? handleEdit : () => undefined}
                       />
                     );
