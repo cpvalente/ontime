@@ -1,4 +1,5 @@
 import type { EntryId, OntimeEntry } from '../../definitions/core/OntimeEntry.js';
+import type { Rundown } from '../../definitions/core/Rundown.type.js';
 import type { MaybeNumber } from '../../utils/utils.type.js';
 
 export type PatchWithId<T extends OntimeEntry = OntimeEntry> = Partial<T> & { id: EntryId };
@@ -14,6 +15,12 @@ export type PasteEntries = {
   ids: EntryId[];
   after?: EntryId;
   before?: EntryId;
+};
+
+export type PasteResult = {
+  rundown: Rundown;
+  /** the pasted entries in order, without the entries nested in a pasted group */
+  pastedIds: EntryId[];
 };
 
 export type EventPostPayload = Partial<OntimeEntry> & InsertOptions;

@@ -2,9 +2,8 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
+import * as eventSelection from '../../useEventSelection';
 import { useRundownKeyboard } from '../useRundownKeyboard';
-
-vi.mock('../../useEventSelection', () => ({ useEventSelection: () => vi.fn() }));
 
 const cloneEntry = vi.fn();
 
@@ -24,7 +23,7 @@ function Panel({ enabled }: { enabled: boolean }) {
       insertCopyAtId: vi.fn(),
     },
     clearSelectedEvents: vi.fn(),
-    setEntryCopyId: vi.fn(),
+    setEntryCopyIds: vi.fn(),
     jumpToCurrent: vi.fn(),
     followMove: vi.fn(),
   });
@@ -36,11 +35,15 @@ let root: Root;
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   cloneEntry.mockClear();
+  // a spy rather than a module mock, client test files share their modules
+  vi.spyOn(eventSelection, 'useEventSelection').mockReturnValue(vi.fn());
   root = createRoot(document.createElement('div'));
 });
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function pressClone() {
