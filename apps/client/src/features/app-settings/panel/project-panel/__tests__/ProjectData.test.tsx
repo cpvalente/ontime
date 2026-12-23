@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PROJECT_DATA, PROJECT_LIST } from '../../../../../common/api/constants';
 import ProjectData from '../ProjectData';
 
-vi.mock('../../../../../common/api/db', () => ({ getProjects: vi.fn() }));
+vi.mock('../../../../../common/api/projects', () => ({ getProjects: vi.fn() }));
 
 const project = { title: 'First', description: '', url: '', info: '', logo: null, custom: [] };
 let queryClient: QueryClient;

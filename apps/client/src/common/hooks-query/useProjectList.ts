@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import { queryRefetchIntervalSlow } from '../../ontimeConfig';
 import { PROJECT_LIST } from '../api/constants';
-import { getProjects } from '../api/db';
+import { getProjects } from '../api/projects';
 
 const placeholderProjectList: ProjectListResponse = {
   files: [],

@@ -5,9 +5,9 @@ import { router as assetsRouter } from './assets/assets.router.js';
 import { router as automationsRouter } from './automation/automation.router.js';
 import { router as customFieldsRouter } from './custom-fields/customFields.router.js';
 import { router as customViewsRouter } from './custom-views/customViews.router.js';
-import { router as dbRouter } from './db/db.router.js';
 import { router as logsRouter } from './logs/logs.router.js';
-import { router as projectRouter } from './project-data/projectData.router.js';
+import { router as projectDataRouter } from './project-data/projectData.router.js';
+import { router as projectsRouter } from './projects/projects.router.js';
 import { router as reportRouter } from './report/report.router.js';
 import { router as rundownsRouter } from './rundown/rundown.router.js';
 import { router as sessionRouter } from './session/session.router.js';
@@ -36,8 +36,8 @@ export function loadLazyDataRoutes(): Promise<unknown> {
 appRouter.use('/automations', automationsRouter);
 appRouter.use('/custom-fields', customFieldsRouter);
 appRouter.use('/custom-views', customViewsRouter);
-appRouter.use('/db', dbRouter);
-appRouter.use('/project', projectRouter);
+appRouter.use('/project-data', projectDataRouter);
+appRouter.use('/projects', projectsRouter);
 appRouter.use('/rundowns', rundownsRouter);
 appRouter.use('/settings', settingsRouter);
 appRouter.use('/sheets', async (req, res, next) => {

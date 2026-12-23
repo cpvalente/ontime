@@ -1,8 +1,8 @@
 import { ChangeEvent, useRef, useState } from 'react';
 
-import { createProjectFromFile, importProject } from '../api/db';
+import { createProjectFromJson, importProject } from '../api/projects';
 import { invalidateAllCaches, maybeAxiosError } from '../api/utils';
-import { isProjectFile, validateExportedProject, validateProjectFile } from '../utils/uploadUtils';
+import { isJsonFile, validateExportedProject, validateProjectJson } from '../utils/uploadUtils';
 
 interface ProjectImportOptions {
   /** called once the project is loaded */
@@ -77,14 +77,14 @@ function useFileInput(accept: string, onSelect: (file: File) => void) {
 
 /**
  * Imports an exported project
- * Older versions only exported project files, so one can be picked too, and starts a new project
+ * Older versions only exported JSON, so it can be picked too, and starts a new project
  */
 export function useProjectImport(options: ProjectImportOptions) {
   const { upload, isImporting } = useProjectUpload(options);
 
   const { inputProps, selectFile } = useFileInput('.ontime,.json', (file) =>
-    isProjectFile(file)
-      ? upload(file, validateProjectFile, createProjectFromFile)
+    isJsonFile(file)
+      ? upload(file, validateProjectJson, createProjectFromJson)
       : upload(file, validateExportedProject, importProject),
   );
 

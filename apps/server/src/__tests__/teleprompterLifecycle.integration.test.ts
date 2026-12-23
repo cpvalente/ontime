@@ -27,11 +27,11 @@ describe('teleprompter project lifecycle', { timeout: 15_000 }, () => {
     expect(await settings(secondRun)).toEqual(saved);
     expect(await script(secondRun)).toMatchObject({ charsPerLine: saved.charsPerLine, events: before.events });
 
-    expect((await secondRun.send('POST', '/data/db/new', { name: 'Empty prompt project' })).ok).toBe(true);
+    expect((await secondRun.send('POST', '/data/projects', { name: 'Empty prompt project' })).ok).toBe(true);
     expect(await settings(secondRun)).toEqual(defaultTeleprompterSettings);
     expect((await script(secondRun)).events).toEqual([]);
 
-    expect((await secondRun.send('POST', '/data/db/load', { id: firstProjectId })).ok).toBe(true);
+    expect((await secondRun.send('POST', `/data/projects/${firstProjectId}/load`)).ok).toBe(true);
     expect(await settings(secondRun)).toEqual(saved);
     expect((await script(secondRun)).events).toEqual(before.events);
   });
@@ -77,7 +77,7 @@ describe('teleprompter project lifecycle', { timeout: 15_000 }, () => {
     expect((await server.get('/api/teleprompter/play')).ok).toBe(true);
     expect(await teleprompter()).toMatchObject({ playback: 'play' });
 
-    expect((await server.send('POST', '/data/db/demo')).ok).toBe(true);
+    expect((await server.send('POST', '/data/projects/demo')).ok).toBe(true);
     await vi.waitFor(async () => expect(await teleprompter()).toMatchObject({ playback: 'pause' }), { timeout: 3000 });
   });
 });

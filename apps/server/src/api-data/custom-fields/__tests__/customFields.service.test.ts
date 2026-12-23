@@ -6,7 +6,7 @@ import { NewCustomField, OntimeEvent, OntimeGroup } from 'ontime-types';
 
 import { flushPendingWrites, getDataProvider, initPersistence } from '../../../classes/data-provider/DataProvider.js';
 import { makeNewProject } from '../../../models/dataModel.js';
-import { parseDatabaseModel } from '../../db/db.parser.js';
+import { parseDatabaseModel } from '../../projects/projects.parser.js';
 import {
   makeCustomField,
   makeOntimeEvent,

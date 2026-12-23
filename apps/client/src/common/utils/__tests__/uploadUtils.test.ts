@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { removeFileExtension, validateExportedProject, validateLogo, validateProjectFile } from '../uploadUtils';
+import { removeFileExtension, validateExportedProject, validateLogo, validateProjectJson } from '../uploadUtils';
 
 describe('removeFileExtension()', () => {
   it('removes a trailing extension', () => {
@@ -36,23 +36,23 @@ describe('validateLogo()', () => {
   });
 });
 
-describe('validateExportedProject() and validateProjectFile()', () => {
+describe('validateExportedProject() and validateProjectJson()', () => {
   const file = (name: string, size = 10) => new File([new Uint8Array(size)], name);
 
   it('take the file each is for, whatever the case of its extension', () => {
     expect(() => validateExportedProject(file('show.ontime'))).not.toThrow();
     expect(() => validateExportedProject(file('Show.ONTIME'))).not.toThrow();
-    expect(() => validateProjectFile(file('show.json'))).not.toThrow();
-    expect(() => validateProjectFile(file('Show.JSON'))).not.toThrow();
+    expect(() => validateProjectJson(file('show.json'))).not.toThrow();
+    expect(() => validateProjectJson(file('Show.JSON'))).not.toThrow();
   });
 
   it('say which file to use instead of another kind', () => {
     expect(() => validateExportedProject(file('show.zip'))).toThrow('(.ontime)');
-    expect(() => validateProjectFile(file('show.ontime'))).toThrow('Use a project file (.json)');
+    expect(() => validateProjectJson(file('show.ontime'))).toThrow('Use a JSON file (.json)');
   });
 
   it('refuse a file which is empty or too large', () => {
     expect(() => validateExportedProject(file('show.ontime', 0))).toThrow('File is empty');
-    expect(() => validateProjectFile(file('show.json', 11_000_000))).toThrow('10MB');
+    expect(() => validateProjectJson(file('show.json', 11_000_000))).toThrow('10MB');
   });
 });

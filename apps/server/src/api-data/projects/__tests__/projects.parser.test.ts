@@ -5,19 +5,7 @@ import { OntimeView, SupportedEntry } from 'ontime-types';
 import { stringifyProjectFile } from '../../../classes/data-provider/DataProvider.utils.js';
 import { makeNewProject } from '../../../models/dataModel.js';
 import { demoDb } from '../../../models/demoProject.js';
-import { parseDatabaseModel } from '../db.parser.js';
-
-// mock data provider
-vi.mock('../../classes/data-provider/DataProvider.js', () => {
-  return {
-    getDataProvider: vi.fn().mockImplementation(() => {
-      return {
-        setRundown: vi.fn().mockImplementation((newData) => newData),
-        setCustomFields: vi.fn().mockImplementation((newData) => newData),
-      };
-    }),
-  };
-});
+import { parseDatabaseModel } from '../projects.parser.js';
 
 describe('test parseDatabaseModel() with demo project (valid)', () => {
   const filteredDemoProject = structuredClone(demoDb);

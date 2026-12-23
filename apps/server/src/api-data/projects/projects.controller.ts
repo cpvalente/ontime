@@ -10,11 +10,12 @@ import {
 } from 'ontime-types';
 import sanitize from 'sanitize-filename';
 
+import { toStoredProject } from '../../classes/data-provider/DataProvider.utils.js';
 import { getPartialProject } from '../../models/dataModel.js';
 import * as projectService from '../../services/project-service/project.service.js';
 import { handleImageUpload } from '../../services/project-service/project.utils.js';
 
-export async function patchPartialProject(
+export async function patchCurrentProject(
   req: Request<unknown, unknown, Partial<DatabaseModel>>,
   res: Response<DatabaseModel>,
 ) {
@@ -33,9 +34,6 @@ export async function createProject(req: Request, res: Response<ProjectRef>) {
   res.status(200).send(created);
 }
 
-/**
- * Creates and loads a new project with partial DataBase data
- */
 export async function quickProject(req: Request, res: Response<ProjectRef>) {
   const maybeProjectTitle: string | undefined = req.body.project?.title;
   const maybeTimeFormat: TimeFormat | undefined = req.body.settings?.timeFormat;
@@ -54,26 +52,6 @@ export async function quickProject(req: Request, res: Response<ProjectRef>) {
   res.status(200).send(created);
 }
 
-/**
- * Allows downloading of current project file
- */
-export async function currentProjectDownload(_req: Request, res: Response) {
-  const { id } = await projectService.getCurrentProject();
-  await sendProjectFile(res, id);
-}
-
-/**
- * Allows downloading of a project file by id
- */
-export async function projectDownload(req: Request, res: Response) {
-  await sendProjectFile(res, req.params.id as string);
-}
-
-async function sendProjectFile(res: Response, id: string) {
-  const { name, filePath } = await projectService.getProjectFileToRead(id);
-  res.download(filePath, `${toFileName(name)}.json`, { dotfiles: 'allow' });
-}
-
 /** a name may hold characters a file name cannot, eg: a slash would cut it to what follows */
 function toFileName(name: string): string {
   return sanitize(name, { replacement: '-' }).trim() || 'project';
@@ -86,9 +64,6 @@ export async function exportProject(req: Request, res: Response) {
   await sendProjectArchive(res, req.params.id as string);
 }
 
-/**
- * Answers the export of the loaded project
- */
 export async function exportCurrentProject(_req: Request, res: Response) {
   const { id } = await projectService.getCurrentProject();
   await sendProjectArchive(res, id);
@@ -106,13 +81,23 @@ async function sendProjectArchive(res: Response, id: string) {
  * Reads a project in the current format
  * The file on disk is left as it is and the project is not loaded
  */
-export async function readProject(req: Request, res: Response<DatabaseModel>) {
-  res.status(200).send(await projectService.readProject(req.params.id as string));
+export async function readProject(req: Request, res: Response) {
+  await sendProjectData(res, req.params.id as string);
 }
 
 /**
- * Brings back an exported project as it was, and loads it
+ * Reads the loaded project, with its pending changes
  */
+export async function readCurrentProject(_req: Request, res: Response) {
+  const { id } = await projectService.getCurrentProject();
+  await sendProjectData(res, id);
+}
+
+/** without what processing derives: unprocessed it would read as real values, eg: a gap of 0 */
+async function sendProjectData(res: Response, id: string) {
+  res.status(200).send(toStoredProject(await projectService.readProject(id)));
+}
+
 export async function importProject(req: Request, res: Response<ProjectRef | ErrorResponse>) {
   if (!req.file) {
     res.status(400).send({ message: 'File not found' });
@@ -124,16 +109,16 @@ export async function importProject(req: Request, res: Response<ProjectRef | Err
 }
 
 /**
- * Starts a new project from the data in a project file, and loads it
+ * Starts a new project from the data in a JSON file, and loads it
  */
-export async function createProjectFromFile(req: Request, res: Response<ProjectRef | ErrorResponse>) {
+export async function createProjectFromJson(req: Request, res: Response<ProjectRef | ErrorResponse>) {
   if (!req.file) {
     res.status(400).send({ message: 'File not found' });
     return;
   }
 
   const { originalname, buffer } = req.file;
-  res.status(201).send(await projectService.createProjectFromFile(buffer.toString('utf-8'), originalname));
+  res.status(201).send(await projectService.createProjectFromJson(buffer.toString('utf-8'), originalname));
 }
 
 /**
@@ -159,24 +144,14 @@ export async function listProjects(_req: Request, res: Response<ProjectListRespo
   res.status(200).send(await projectService.getProjectList());
 }
 
-/**
- * Receives the `id` of a project in the request body and loads it
- */
 export async function loadProject(req: Request, res: Response<ProjectRef>) {
-  res.status(201).send(await projectService.loadProject(req.body.id));
+  res.status(201).send(await projectService.loadProject(req.params.id as string));
 }
 
-/**
- * Loads the demo project
- */
 export async function loadDemo(_req: Request, res: Response<ProjectRef>) {
   res.status(201).send(await projectService.loadDemoProject());
 }
 
-/**
- * Duplicates a project, with its folder
- * Receives the id of the original in the request parameters and the name of the duplicate in the body
- */
 export async function duplicateProject(req: Request, res: Response<ProjectRef>) {
   const { name } = req.body;
   const duplicate = await projectService.duplicateProject(req.params.id as string, name);
@@ -184,10 +159,6 @@ export async function duplicateProject(req: Request, res: Response<ProjectRef>) 
   res.status(201).send(duplicate);
 }
 
-/**
- * Renames a project
- * Receives the id of the project in the request parameters and its new name in the body
- */
 export async function renameProject(req: Request, res: Response<MessageResponse>) {
   const { name } = req.body;
   await projectService.renameProject(req.params.id as string, name);
@@ -195,10 +166,6 @@ export async function renameProject(req: Request, res: Response<MessageResponse>
   res.status(201).send({ message: `Renamed project to ${name}` });
 }
 
-/**
- * Deletes a project and its folder
- * Receives the id of the project in the request parameters
- */
 export async function deleteProject(req: Request, res: Response<MessageResponse>) {
   const id = req.params.id as string;
   await projectService.deleteProject(id);

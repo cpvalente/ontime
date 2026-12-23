@@ -1,8 +1,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { CustomFieldPatch, EntryId, NewCustomField, ProjectData } from 'ontime-types';
 
-import { projectNameSchema } from '../api-data/db/db.validation.js';
 import { editCurrentProjectData, getProjectData } from '../api-data/project-data/projectData.dao.js';
+import { projectNameSchema } from '../api-data/projects/projects.validation.js';
 import { getProjectCustomFields, getRundownMetadata } from '../api-data/rundown/rundown.dao.js';
 import {
   createNewRundown,
@@ -514,7 +514,7 @@ export const TOOL_DEFINITIONS = [
     },
     annotations: WRITE_IDEM,
   },
-  // --- Project file management ---
+  // --- Project management ---
   {
     name: 'ontime_list_projects',
     description:

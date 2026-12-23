@@ -9,7 +9,13 @@ import {
   IoTrash,
 } from 'react-icons/io5';
 
-import { deleteProject, duplicateProject, exportProject, loadProject, renameProject } from '../../../../common/api/db';
+import {
+  deleteProject,
+  duplicateProject,
+  exportProject,
+  loadProject,
+  renameProject,
+} from '../../../../common/api/projects';
 import { invalidateAllCaches, maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';

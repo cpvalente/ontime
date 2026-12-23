@@ -72,13 +72,12 @@ export function createDataDir(): Promise<string> {
 }
 
 /**
- * Uploads a project file and loads it, as importing a project file in the app does
- * A file with the name of an existing project replaces it
+ * Starts a new project from the JSON of one and loads it, as picking a JSON file in the app does
  */
 export async function uploadProject(server: TestServer, project: DatabaseModel, fileName: string): Promise<void> {
   const body = new FormData();
   body.append('project', new Blob([JSON.stringify(project)], { type: 'application/json' }), `${fileName}.json`);
-  const response = await server.request('/data/db/upload', { method: 'POST', body });
+  const response = await server.request('/data/projects/from-json', { method: 'POST', body });
   if (response.status !== 201) {
     throw new Error(`Project ${fileName} did not load: ${response.status} ${await response.text()}`);
   }
@@ -115,7 +114,7 @@ export async function editorWelcome(server: TestServer): Promise<unknown> {
 
 /** the project the server has loaded, by its id and its name */
 export async function loadedProject(server: TestServer): Promise<{ id: string; name: string }> {
-  const { files, loadedProjectId }: ProjectListResponse = await (await server.get('/data/db/all')).json();
+  const { files, loadedProjectId }: ProjectListResponse = await (await server.get('/data/projects')).json();
   const loaded = files.find((file) => file.id === loadedProjectId);
   if (!loaded) throw new Error('No project is loaded');
   return { id: loaded.id, name: loaded.name };

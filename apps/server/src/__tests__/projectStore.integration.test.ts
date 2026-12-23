@@ -14,11 +14,11 @@ async function startWithDataDir() {
 }
 
 async function listProjects(server: TestServer): Promise<ProjectListResponse> {
-  return (await server.get('/data/db/all')).json();
+  return (await server.get('/data/projects')).json();
 }
 
 const patchProject = (server: TestServer, project: { title?: string; description?: string }) =>
-  server.send('PATCH', '/data/db', { project });
+  server.send('PATCH', '/data/projects/current', { project });
 const setTitle = (server: TestServer, title: string) => patchProject(server, { title });
 
 describe('project store', { timeout: 15_000 }, () => {
@@ -28,7 +28,7 @@ describe('project store', { timeout: 15_000 }, () => {
 
     // the first edit is still waiting for the delayed save when the project moves
     await patchProject(server, { description: 'Edited before rename' });
-    const renamed = await server.send('PUT', `/data/db/${id}/rename`, { name: 'renamed' });
+    const renamed = await server.send('PUT', `/data/projects/${id}/rename`, { name: 'renamed' });
     expect(renamed.status).toBe(201);
     await setTitle(server, 'Edited after rename');
     await server.stop();
@@ -60,7 +60,7 @@ describe('project store', { timeout: 15_000 }, () => {
     const loaded = (await listProjects(server)).files.find((file) => file.id === original.id);
     expect(loaded?.title).toBe('Edited in session');
 
-    const quick = await server.send('POST', '/data/db/quick', { project: { title: 'Other' } });
+    const quick = await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } });
     expect(quick.status).toBe(200);
     const unloaded = (await listProjects(server)).files.find((file) => file.id === original.id);
     expect(unloaded).toMatchObject({ title: 'Edited in session' });

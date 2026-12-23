@@ -36,7 +36,7 @@ export const RESOURCE_DEFINITIONS: ListResourcesResult['resources'] = [
     uri: 'ontime://rundowns',
     name: 'project-rundowns',
     title: 'All rundowns in the project',
-    description: 'List of every rundown stored in the current project file, plus the ID of the one currently loaded.',
+    description: 'List of every rundown stored in the current project, plus the ID of the one currently loaded.',
     mimeType: 'application/json',
   },
   {
