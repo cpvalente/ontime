@@ -10,6 +10,7 @@ interface CountedTextAreaProps {
   field: EventEditorUpdateFields;
   label: string;
   initialValue: string;
+  placeholder?: string;
   style?: CSSProperties;
   submitHandler: (field: EventEditorUpdateFields, value: string) => void;
 }
@@ -19,6 +20,7 @@ export default function EventTextArea({
   field,
   label,
   initialValue,
+  placeholder,
   style: givenStyles,
   submitHandler,
 }: CountedTextAreaProps) {
@@ -41,6 +43,7 @@ export default function EventTextArea({
         data-testid='input-textarea'
         fluid
         value={value}
+        placeholder={placeholder}
         onChange={onChange}
         onBlur={onBlur}
         onKeyDown={onKeyDown}

@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import useRundown from '../../../common/hooks-query/useRundown';
 import { useEventSelection } from '../useEventSelection';
 import EventEditorFooter from './composite/EventEditorFooter';
-import { getEditTarget } from './entryEditor.utils';
+import { getEditTarget, getSelectedEvents } from './entryEditor.utils';
 import EventEditor from './EventEditor';
 import EventEditorEmpty from './EventEditorEmpty';
 import GroupEditor from './GroupEditor';
@@ -25,6 +25,8 @@ export default function RundownEntryEditor() {
     return getEditTarget(selectedEvents, cursor, data.entries);
   }, [data.order.length, data.entries, selectedEvents, cursor]);
 
+  const events = useMemo(() => getSelectedEvents(selectedEvents, data.entries), [selectedEvents, data.entries]);
+
   if (!entry) {
     return <EventEditorEmpty />;
   }
@@ -32,8 +34,11 @@ export default function RundownEntryEditor() {
   if (isOntimeEvent(entry)) {
     return (
       <div className={style.rundownEditor} data-testid='editor-container'>
-        <EventEditor event={entry} />
-        <EventEditorFooter id={entry.id} cue={entry.cue} />
+        <div className={style.editTarget}>
+          {events.length > 1 ? `Editing ${events.length} events` : `Editing event ${entry.id}`}
+        </div>
+        <EventEditor events={events} />
+        <EventEditorFooter events={events} />
       </div>
     );
   }

@@ -23,6 +23,7 @@ export default function EntryEditorTextInput({
   submitHandler,
   maxLength,
   placeholder,
+  disabled,
 }: EntryEditorTextInputProps) {
   const ref = useRef<HTMLInputElement | null>(null);
   const submitCallback = useCallback((newValue: string) => submitHandler(field, newValue), [field, submitHandler]);
@@ -44,6 +45,7 @@ export default function EntryEditorTextInput({
         data-testid='input-textfield'
         value={value}
         placeholder={placeholder}
+        disabled={disabled}
         onChange={onChange}
         onBlur={onBlur}
         onKeyDown={onKeyDown}

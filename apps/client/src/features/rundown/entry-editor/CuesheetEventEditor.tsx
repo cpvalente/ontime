@@ -25,7 +25,7 @@ export default function CuesheetEntryEditor({ entryId, rundown }: CuesheetEntryE
   if (isOntimeEvent(entry)) {
     return (
       <div className={style.entryEditor} data-testid='editor-container'>
-        <EventEditor event={entry} />
+        <EventEditor events={[entry]} />
       </div>
     );
   }
