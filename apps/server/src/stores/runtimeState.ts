@@ -1020,6 +1020,14 @@ function runtimeOffsetInput(state: RuntimeState): RuntimeOffsetInput {
   };
 }
 
+/** The offset there would be now if the loaded event was edited into the given one, the state stays as it is */
+export function getOffsetWithEvent(event: PlayableEvent): Pick<Offset, 'absolute' | 'relative'> {
+  const duration = calculateDuration(event.timeStart, event.timeEnd);
+  const state: RuntimeState = { ...runtimeState, eventNow: event, timer: { ...runtimeState.timer, duration } };
+  state.timer.current = getCurrent(currentInput(state));
+  return getRuntimeOffset(runtimeOffsetInput(state));
+}
+
 /** The rundown day the current event started on */
 function startedAtDay(state: RuntimeState): Maybe<Day> {
   const { startedAt } = state._timer;

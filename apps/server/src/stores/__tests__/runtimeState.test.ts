@@ -28,6 +28,7 @@ import {
   addTime,
   clearOffsetReset,
   clearState,
+  getOffsetWithEvent,
   getState,
   load,
   loadGroupFlagAndEnd,
@@ -107,6 +108,50 @@ vi.mock('../../classes/data-provider/DataProvider.js', () => {
       };
     }),
   };
+});
+
+describe('getOffsetWithEvent()', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime('jan 1 10:00');
+  });
+  afterEach(() => {
+    clearState(timeCore.now());
+    vi.useRealTimers();
+  });
+
+  test.each([
+    { edit: 'gives an event in overtime more time', minutes: 25, isPaused: false },
+    { edit: 'cuts the event short of the time it has played', minutes: 5, isPaused: false },
+    { edit: 'cuts a paused event short', minutes: 5, isPaused: true },
+  ])('foresees the offset once an edit $edit', async ({ minutes, isPaused }) => {
+    clearState(timeCore.now());
+    const event = makeOntimeEvent({
+      id: 'live',
+      timeStart: 10 * MILLIS_PER_HOUR,
+      timeEnd: 10 * MILLIS_PER_HOUR + 10 * MILLIS_PER_MINUTE,
+      duration: 10 * MILLIS_PER_MINUTE,
+    });
+    await initTestRundown(makeRundown({ entries: { live: event }, order: ['live'] }));
+    const { rundown, metadata } = rundownCache.get();
+    load(rundown.entries.live as PlayableEvent, rundown, metadata, timeCore.now());
+    start(timeCore.now());
+    vi.setSystemTime('jan 1 10:12');
+    if (isPaused) pause(timeCore.now());
+    vi.setSystemTime('jan 1 10:15');
+    update(timeCore.now());
+    const { offset: before, timer } = getState();
+
+    const duration = minutes * MILLIS_PER_MINUTE;
+    const live = { ...rundown.entries.live, duration, timeEnd: 10 * MILLIS_PER_HOUR + duration } as PlayableEvent;
+    const foreseen = getOffsetWithEvent(live);
+    expect(getState()).toMatchObject({ offset: before, timer });
+
+    updateAll({ ...rundown, entries: { live } }, metadata);
+    update(timeCore.now());
+    expect(foreseen.absolute).not.toBe(before.absolute);
+    expect(getState().offset).toMatchObject(foreseen);
+  });
 });
 
 describe('mutation on runtimeState', () => {
