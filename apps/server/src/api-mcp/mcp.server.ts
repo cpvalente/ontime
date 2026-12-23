@@ -1,11 +1,12 @@
 import { Server } from '@modelcontextprotocol/server';
 import type { CallToolResult, ListToolsResult } from '@modelcontextprotocol/server';
+import type { AccessScope } from 'ontime-types';
 
 import { PROMPT_DEFINITIONS, handleGetPrompt } from './mcp.prompts.js';
 import { RESOURCE_DEFINITIONS, handleReadResource } from './mcp.resources.js';
-import { TOOL_DEFINITIONS, handleToolCall } from './mcp.tools.js';
+import { getToolDefinitions, handleToolCall } from './mcp.tools.js';
 
-export function createMcpServer(): Server {
+export function createMcpServer(scope: AccessScope): Server {
   const server = new Server(
     { name: 'ontime-mcp-server', version: '1.0.0' },
     {
@@ -16,12 +17,12 @@ export function createMcpServer(): Server {
   );
 
   server.setRequestHandler('tools/list', async (): Promise<ListToolsResult> => ({
-    tools: TOOL_DEFINITIONS as unknown as ListToolsResult['tools'],
+    tools: getToolDefinitions(scope) as unknown as ListToolsResult['tools'],
   }));
 
   server.setRequestHandler('tools/call', async (request): Promise<CallToolResult> => {
     const { name, arguments: args = {} } = request.params;
-    return handleToolCall(name, args as Record<string, unknown>);
+    return handleToolCall(name, args as Record<string, unknown>, scope);
   });
 
   server.setRequestHandler('prompts/list', async () => ({ prompts: PROMPT_DEFINITIONS }));

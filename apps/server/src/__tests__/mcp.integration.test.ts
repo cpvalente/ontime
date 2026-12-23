@@ -1,3 +1,4 @@
+import { hashPassword } from '../utils/hash.js';
 import { type TestServer, startTestServer } from './testServer.js';
 
 describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
@@ -116,4 +117,61 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     const notAnId = await request(16, 'tools/call', { name: 'ontime_delete_project', arguments: { id: 'show.json' } });
     expect(notAnId.isError).toBe(true);
   });
+});
+
+describe('MCP access', () => {
+  test('a read token gets the tools which change nothing, and is refused the others', async () => {
+    vi.stubEnv('SESSION_PASSWORD', 'write secret');
+    vi.stubEnv('SESSION_READ_PASSWORD', 'read secret');
+    const server = await startTestServer();
+    onTestFinished(async () => {
+      await server.stop();
+      vi.unstubAllEnvs();
+    });
+
+    const post = (token: string | null, method: string, params: Record<string, unknown> = {}) =>
+      server.request('/mcp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          'MCP-Protocol-Version': '2025-06-18',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      });
+    const readToken = hashPassword('read secret');
+
+    expect((await post(null, 'tools/list')).status).toBe(401);
+
+    const { result: listed } = await (await post(readToken, 'tools/list')).json();
+    expect(listed.tools.map((tool: { name: string }) => tool.name)).toContain('ontime_get_rundown');
+    expect(
+      listed.tools.every((tool: { annotations: { readOnlyHint: boolean } }) => tool.annotations.readOnlyHint),
+    ).toBe(true);
+
+    const update = { name: 'ontime_update_project_info', arguments: { title: 'Changed' } };
+    const { result: refused } = await (await post(readToken, 'tools/call', update)).json();
+    expect(JSON.parse(refused.content[0].text).code).toBe('read_only');
+
+    const { result: read } = await (await post(readToken, 'tools/call', { name: 'ontime_get_project_info' })).json();
+    expect(JSON.parse(read.content[0].text).title).not.toBe('Changed');
+
+    const { result: allowed } = await (await post(hashPassword('write secret'), 'tools/call', update)).json();
+    expect(JSON.parse(allowed.content[0].text).title).toBe('Changed');
+
+    const link = await server.request('/data/session/url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hashPassword('write secret')}` },
+      body: JSON.stringify({
+        baseUrl: server.baseUrl,
+        path: 'mcp',
+        authenticate: true,
+        access: 'read',
+        lockConfig: false,
+        lockNav: false,
+      }),
+    });
+    expect(new URL((await link.json()).url).searchParams.get('token')).toBe(readToken);
+  }, 15_000);
 });
