@@ -10,7 +10,7 @@ const firstScriptLine = 'Welcome to Ontime.';
 
 /** Restores the demo project and a paused transport at the top, event by event, which the transport outlives */
 async function resetTeleprompter(request: APIRequestContext) {
-  expect((await request.post('data/db/demo')).ok()).toBe(true);
+  expect((await request.post('data/projects/demo')).ok()).toBe(true);
   for (const command of ['pause', `speed/${startSpeed}`, 'mode/event', 'top', 'blackout/off']) {
     expect((await request.get(`api/teleprompter/${command}`)).ok()).toBe(true);
   }

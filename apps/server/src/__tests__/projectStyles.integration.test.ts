@@ -53,7 +53,7 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
     test('a save is stored in the folder of the loaded project and read back', async () => {
       const { server, projectsDir } = await startWithDataDir();
       const { id } = await loadedProject(server);
-      expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+      expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
       const { id: otherId } = await loadedProject(server);
       expect(existsSync(join(projectsDir, otherId, 'override.css'))).toBe(false);
 
@@ -69,11 +69,11 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
       const { id: demoId } = await loadedProject(server);
       await postCss(server, 'body { color: red; }');
 
-      expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+      expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
       expect(await getText(server, '/data/assets/css')).toBe(defaultCss);
       await postCss(server, 'body { color: blue; }');
 
-      expect((await server.send('POST', '/data/db/load', { id: demoId })).status).toBe(201);
+      expect((await server.send('POST', `/data/projects/${demoId}/load`)).status).toBe(201);
       expect(await getText(server, '/data/assets/css')).toBe('body { color: red; }');
     });
 
@@ -81,7 +81,7 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
       const { server, projectsDir } = await startWithDataDir();
       const { id: demoId } = await loadedProject(server);
       await postCss(server, 'body { color: red; }');
-      expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+      expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
       const { id: otherId } = await loadedProject(server);
       await postCss(server, 'body { color: blue; }');
 
@@ -108,7 +108,7 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
 
     test('a save is stored in the folder of the loaded project and read back', async () => {
       const { server, projectsDir } = await startWithDataDir();
-      expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+      expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
       const { id } = await loadedProject(server);
 
       expect((await postTranslation(server, customTranslation)).status).toBe(204);
@@ -124,10 +124,10 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
       const { id: demoId } = await loadedProject(server);
       await postTranslation(server, customTranslation);
 
-      expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+      expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
       expect(await (await server.get('/data/assets/translations')).json()).toEqual(JSON.parse(defaultTranslation));
 
-      expect((await server.send('POST', '/data/db/load', { id: demoId })).status).toBe(201);
+      expect((await server.send('POST', `/data/projects/${demoId}/load`)).status).toBe(201);
       expect(await (await server.get('/data/assets/translations')).json()).toEqual(customTranslation);
     });
 
@@ -169,7 +169,7 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
       const { server } = await startWithDataDir();
       const { id: demoId } = await loadedProject(server);
       await postCss(server, 'body { color: red; }');
-      expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+      expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
       await postCss(server, 'body { color: blue; }');
 
       const answers: string[] = [];
@@ -187,7 +187,7 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
       });
       onTestFinished(() => socket.close());
 
-      expect((await server.send('POST', '/data/db/load', { id: demoId })).status).toBe(201);
+      expect((await server.send('POST', `/data/projects/${demoId}/load`)).status).toBe(201);
 
       await vi.waitFor(() => expect(answers).toEqual(['requested', 'body { color: red; }']));
     });
@@ -196,10 +196,10 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
     test('loading a project tells clients to refetch everything', async () => {
       const { server } = await startWithDataDir();
       const { id } = await loadedProject(server);
-      expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+      expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
       const received = await connectClient(server);
 
-      expect((await server.send('POST', '/data/db/load', { id })).status).toBe(201);
+      expect((await server.send('POST', `/data/projects/${id}/load`)).status).toBe(201);
 
       await vi.waitFor(() => expect(received).toContainEqual(expect.objectContaining({ target: RefetchKey.All })));
     });

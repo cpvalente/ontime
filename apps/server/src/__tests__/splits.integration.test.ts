@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { type DatabaseModel, type EntryId, type OntimeEntry, type Rundown, isOntimeGroup } from 'ontime-types';
 
-import { parseDatabaseModel } from '../api-data/db/db.parser.js';
+import { parseDatabaseModel } from '../api-data/projects/projects.parser.js';
 import { fixtureProjects } from './fixtures/projects/index.js';
 import { splits } from './fixtures/splits/index.js';
 import { type Conflict, type Edit, type SectionName, type Side, type Unit, nodeIds } from './fixtures/splits/split.js';
@@ -87,7 +87,8 @@ function changesSince(base: DatabaseModel, side: DatabaseModel): SideChanges {
   return changes;
 }
 
-const servedProject = async (): Promise<DatabaseModel> => parse(await (await server.get('/data/db')).json());
+const servedProject = async (): Promise<DatabaseModel> =>
+  parse(await (await server.get('/data/projects/current')).json());
 
 /** each unit in the changes, with the value held for it */
 function unitsOf<Value>(changes: { [Kind in keyof SideChanges]: Record<string, Value> }): [Unit, Value][] {

@@ -5,10 +5,9 @@ import {
   validateNameBody,
   validateNewProject,
   validatePatchProject,
-  validateProjectIdBody,
   validateProjectIdParam,
   validateQuickProject,
-} from '../db.validation.js';
+} from '../projects.validation.js';
 
 /** the parsed value, or the message of the 422 */
 function validate(middleware: typeof validateNameBody, value: unknown, source: 'body' | 'params' = 'body') {
@@ -97,14 +96,12 @@ describe('validateNameBody', () => {
 });
 
 describe('project ids', () => {
-  it('are accepted from the params and the body', () => {
+  it('are accepted from the params', () => {
     const id = makeProjectId();
     expect(validate(validateProjectIdParam, { id }, 'params')).toEqual({ id });
-    expect(validate(validateProjectIdBody, { id })).toEqual({ id });
   });
 
   it.each([undefined, 'demo project.json', '../x', makeProjectId().toUpperCase()])('refuse %j', (id) => {
     expect(validate(validateProjectIdParam, { id }, 'params')).toBe('Not a project id');
-    expect(validate(validateProjectIdBody, { id })).toBe('Not a project id');
   });
 });

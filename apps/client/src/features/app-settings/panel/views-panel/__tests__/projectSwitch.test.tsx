@@ -39,7 +39,7 @@ vi.mock('../../../../../common/api/customViews', () => ({
   downloadCustomView: vi.fn(),
   uploadCustomView: vi.fn(),
 }));
-vi.mock('../../../../../common/api/db', () => ({ getProjects: vi.fn() }));
+vi.mock('../../../../../common/api/projects', () => ({ getProjects: vi.fn() }));
 vi.mock('../../../../../common/hooks-query/useViewSettings', () => ({
   default: () => ({ data: viewSettings, status: 'success' }),
   useUpdateViewSettings: () => ({ updateViewSettings: vi.fn() }),

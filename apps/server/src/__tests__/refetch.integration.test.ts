@@ -74,7 +74,7 @@ describe('clients are told to refetch after every write', { timeout: 15_000 }, (
     );
 
     await client.expectRefetch(
-      () => server.send('PATCH', '/data/db', { project: { title: 'Patched' }, urlPresets: [] }),
+      () => server.send('PATCH', '/data/projects/current', { project: { title: 'Patched' }, urlPresets: [] }),
       [{ target: RefetchKey.All }],
     );
   });
@@ -90,7 +90,10 @@ describe('clients are told to refetch after every write', { timeout: 15_000 }, (
     const rundown: Rundown = await (await server.get(`/data/rundowns/${background!.id}`)).json();
 
     await client.expectRefetch(
-      () => server.send('PATCH', '/data/db', { rundowns: { [rundown.id]: { ...rundown, title: 'Patched' } } }),
+      () =>
+        server.send('PATCH', '/data/projects/current', {
+          rundowns: { [rundown.id]: { ...rundown, title: 'Patched' } },
+        }),
       [{ target: RefetchKey.All }],
     );
   });

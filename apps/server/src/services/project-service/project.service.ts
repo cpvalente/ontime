@@ -13,9 +13,9 @@ import { getErrorMessage, getFirstRundown, isObjectEmpty, withoutUndefinedValues
 
 import { parseCustomFields } from '../../api-data/custom-fields/customFields.parser.js';
 import { customViewIndexFilename } from '../../api-data/custom-views/customViews.utils.js';
-import { parseDatabaseModel } from '../../api-data/db/db.parser.js';
-import { isLegacyProject, migrateLegacyProject } from '../../api-data/db/migration/db.migration.js';
 import * as logger from '../../api-data/logs/logs.service.js';
+import { isLegacyProject, migrateLegacyProject } from '../../api-data/projects/migration/db.migration.js';
+import { parseDatabaseModel } from '../../api-data/projects/projects.parser.js';
 import { getCurrentRundown, replaceStoredRundown } from '../../api-data/rundown/rundown.dao.js';
 import { parseRundowns } from '../../api-data/rundown/rundown.parser.js';
 import { initRundown, mergeCustomFields } from '../../api-data/rundown/rundown.service.js';
@@ -274,13 +274,13 @@ function reportSkippedFiles(project: string, count: number) {
 }
 
 /**
- * Starts a new project from the data in a project file, which may be from v3 or v4, and loads it
+ * Starts a new project from the data in a JSON file, which may be from v3 or v4, and loads it
  * What is damaged in it is left out: the project is named as recovered, and its backups have the file as it was
- * @param content the project file
+ * @param content the JSON of a project
  * @param fileName its name, which the project takes without the extension
  * @throws {InvalidProjectFile} and nothing is stored
  */
-export async function createProjectFromFile(content: string, fileName: string): Promise<ProjectRef> {
+export async function createProjectFromJson(content: string, fileName: string): Promise<ProjectRef> {
   let project: Partial<DatabaseModel>;
   try {
     const raw = parseProjectJson(content);

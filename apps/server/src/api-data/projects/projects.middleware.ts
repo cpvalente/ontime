@@ -38,7 +38,7 @@ function uploadProject(maxSize: number): RequestHandler {
 export const uploadProjectArchive = uploadProject(maxArchiveSize);
 
 /** for the JSON file of a project */
-export const uploadProjectFile = uploadProject(maxProjectSize);
+export const uploadProjectJson = uploadProject(maxProjectSize);
 
 // Build multer uploader for a single image file
 export const uploadImageFile = multer({

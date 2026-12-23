@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { type Instant, runtimeStorePlaceholder } from 'ontime-types';
 
-import { parseDatabaseModel } from '../../api-data/db/db.parser.js';
+import { parseDatabaseModel } from '../../api-data/projects/projects.parser.js';
 import { rundownCache } from '../../api-data/rundown/rundown.dao.js';
 import { getFileToRead, initPersistence } from '../../classes/data-provider/DataProvider.js';
 import * as timeCore from '../../lib/time-core/timeCore.js';

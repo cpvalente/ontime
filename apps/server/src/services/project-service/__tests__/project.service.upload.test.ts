@@ -5,7 +5,7 @@ import { getDataProvider, initPersistence } from '../../../classes/data-provider
 import { makeNewProject, makeProjectId } from '../../../models/dataModel.js';
 import { publicDir } from '../../../setup/index.js';
 import { setLastLoaded } from '../../app-state-service/appState.service.js';
-import { createProjectFromFile, getCurrentProject, initialiseProject, loadDemoProject } from '../project.service.js';
+import { createProjectFromJson, getCurrentProject, initialiseProject, loadDemoProject } from '../project.service.js';
 import { projectStore } from '../project.store.js';
 
 vi.mock('../../../classes/data-provider/DataProvider.js', async (importOriginal) => {
@@ -19,7 +19,7 @@ vi.mock('../../../api-data/rundown/rundown.service.js', () => ({
 
 const projectFile = JSON.stringify(makeNewProject());
 
-describe('createProjectFromFile()', () => {
+describe('createProjectFromJson()', () => {
   it('removes a project which fails before the switch, and stays on the loaded project', async () => {
     vi.mocked(initRundown).mockResolvedValueOnce(undefined);
     const loaded = await loadDemoProject();
@@ -27,7 +27,7 @@ describe('createProjectFromFile()', () => {
     // the switch saves the loaded project first, which is what fails
     vi.mocked(initPersistence).mockRejectedValueOnce(new Error('disk full'));
 
-    await expect(createProjectFromFile(projectFile, 'fails early.json')).rejects.toThrow('disk full');
+    await expect(createProjectFromJson(projectFile, 'fails early.json')).rejects.toThrow('disk full');
 
     expect(projectStore.list()).toEqual(before);
     expect(readdirSync(publicDir.projectsDir)).toEqual(before.map((entry) => entry.id));
@@ -35,7 +35,7 @@ describe('createProjectFromFile()', () => {
   });
 
   it('keeps a project which fails after the switch, on one project in the store, the data provider and the state', async () => {
-    await expect(createProjectFromFile(projectFile, 'fails to load.json')).rejects.toThrow('Rundown cannot start');
+    await expect(createProjectFromJson(projectFile, 'fails to load.json')).rejects.toThrow('Rundown cannot start');
 
     // the data provider points at the file, so the project and its entry stay
     const entry = projectStore.list().find((entry) => entry.name === 'fails to load');
@@ -48,7 +48,7 @@ describe('createProjectFromFile()', () => {
 
 describe('initialiseProject()', () => {
   it('falls back to a new project when the resumed project fails after the switch, and leaves its file in place', async () => {
-    await expect(createProjectFromFile(projectFile, 'fails on start.json')).rejects.toThrow('Rundown cannot start');
+    await expect(createProjectFromJson(projectFile, 'fails on start.json')).rejects.toThrow('Rundown cannot start');
     const failed = projectStore.list().find((entry) => entry.name === 'fails on start')!;
     await setLastLoaded(failed.id);
 

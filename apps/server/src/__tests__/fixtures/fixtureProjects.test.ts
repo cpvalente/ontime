@@ -1,6 +1,6 @@
 import { type DatabaseModel, type Rundown, isOntimeDelay, isOntimeEvent, isOntimeGroup } from 'ontime-types';
 
-import { parseDatabaseModel } from '../../api-data/db/db.parser.js';
+import { parseDatabaseModel } from '../../api-data/projects/projects.parser.js';
 import { processRundown } from '../../api-data/rundown/rundown.dao.js';
 import { fixtureProjects } from './projects/index.js';
 import { makeLargeProject } from './projects/largeProject.js';

@@ -17,7 +17,7 @@ export class InvalidProjectArchive extends InvalidInputError {
 /** The project is in a format from before v5, which is only read to start a new project from it */
 export class LegacyProject extends InvalidInputError {
   constructor() {
-    super('This project is from an older version of Ontime. Create a new project from its project file');
+    super('This project is from an older version of Ontime. Create a new project from its JSON file');
   }
 }
 

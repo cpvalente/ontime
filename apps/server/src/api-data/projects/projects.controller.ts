@@ -10,11 +10,12 @@ import {
 } from 'ontime-types';
 import sanitize from 'sanitize-filename';
 
+import { toStoredProject } from '../../classes/data-provider/DataProvider.utils.js';
 import { getPartialProject } from '../../models/dataModel.js';
 import * as projectService from '../../services/project-service/project.service.js';
 import { handleImageUpload } from '../../services/project-service/project.utils.js';
 
-export async function patchPartialProject(
+export async function patchCurrentProject(
   req: Request<unknown, unknown, Partial<DatabaseModel>>,
   res: Response<DatabaseModel>,
 ) {
@@ -54,26 +55,6 @@ export async function quickProject(req: Request, res: Response<ProjectRef>) {
   res.status(200).send(created);
 }
 
-/**
- * Allows downloading of current project file
- */
-export async function currentProjectDownload(_req: Request, res: Response) {
-  const { id } = await projectService.getCurrentProject();
-  await sendProjectFile(res, id);
-}
-
-/**
- * Allows downloading of a project file by id
- */
-export async function projectDownload(req: Request, res: Response) {
-  await sendProjectFile(res, req.params.id as string);
-}
-
-async function sendProjectFile(res: Response, id: string) {
-  const { name, filePath } = await projectService.getProjectFileToRead(id);
-  res.download(filePath, `${toFileName(name)}.json`, { dotfiles: 'allow' });
-}
-
 /** a name may hold characters a file name cannot, eg: a slash would cut it to what follows */
 function toFileName(name: string): string {
   return sanitize(name, { replacement: '-' }).trim() || 'project';
@@ -106,8 +87,21 @@ async function sendProjectArchive(res: Response, id: string) {
  * Reads a project in the current format
  * The file on disk is left as it is and the project is not loaded
  */
-export async function readProject(req: Request, res: Response<DatabaseModel>) {
-  res.status(200).send(await projectService.readProject(req.params.id as string));
+export async function readProject(req: Request, res: Response) {
+  await sendProjectData(res, req.params.id as string);
+}
+
+/**
+ * Reads the loaded project, with its pending changes
+ */
+export async function readCurrentProject(_req: Request, res: Response) {
+  const { id } = await projectService.getCurrentProject();
+  await sendProjectData(res, id);
+}
+
+/** without what processing derives: unprocessed it would read as real values, eg: a gap of 0 */
+async function sendProjectData(res: Response, id: string) {
+  res.status(200).send(toStoredProject(await projectService.readProject(id)));
 }
 
 /**
@@ -124,16 +118,16 @@ export async function importProject(req: Request, res: Response<ProjectRef | Err
 }
 
 /**
- * Starts a new project from the data in a project file, and loads it
+ * Starts a new project from the data in a JSON file, and loads it
  */
-export async function createProjectFromFile(req: Request, res: Response<ProjectRef | ErrorResponse>) {
+export async function createProjectFromJson(req: Request, res: Response<ProjectRef | ErrorResponse>) {
   if (!req.file) {
     res.status(400).send({ message: 'File not found' });
     return;
   }
 
   const { originalname, buffer } = req.file;
-  res.status(201).send(await projectService.createProjectFromFile(buffer.toString('utf-8'), originalname));
+  res.status(201).send(await projectService.createProjectFromJson(buffer.toString('utf-8'), originalname));
 }
 
 /**
@@ -160,10 +154,10 @@ export async function listProjects(_req: Request, res: Response<ProjectListRespo
 }
 
 /**
- * Receives the `id` of a project in the request body and loads it
+ * Loads the project with the `id` of the request parameters
  */
 export async function loadProject(req: Request, res: Response<ProjectRef>) {
-  res.status(201).send(await projectService.loadProject(req.body.id));
+  res.status(201).send(await projectService.loadProject(req.params.id as string));
 }
 
 /**

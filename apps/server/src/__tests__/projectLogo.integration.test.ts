@@ -23,7 +23,7 @@ async function writeAsset(projectsDir: string, id: string, name: string, content
 async function uploadLogo(server: TestServer, name = 'logo.png', type = 'image/png', content: BlobPart = png) {
   const body = new FormData();
   body.append('image', new Blob([content], { type }), name);
-  return server.request('/data/project/upload', { method: 'POST', body });
+  return server.request('/data/project-data/upload', { method: 'POST', body });
 }
 
 /** uploads an image and sets it as the logo of the loaded project */
@@ -31,7 +31,7 @@ async function setLogo(server: TestServer, name = 'logo.png', type = 'image/png'
   const response = await uploadLogo(server, name, type, content);
   expect(response.status).toBe(201);
   const { logoFilename } = await response.json();
-  expect((await server.send('POST', '/data/project', { logo: logoFilename })).status).toBe(200);
+  expect((await server.send('POST', '/data/project-data', { logo: logoFilename })).status).toBe(200);
   return logoFilename as string;
 }
 
@@ -62,11 +62,11 @@ describe('project logo', { timeout: 20_000 }, () => {
     // the first answer is the one a cache could hold on to
     expect((await server.get(`/user/logo/${logo}`)).status).toBe(200);
 
-    expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+    expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
 
     expect((await server.get(`/user/logo/${logo}`)).status).toBe(404);
     // and the file is there again when its project is loaded
-    expect((await server.send('POST', '/data/db/load', { id: demoId })).status).toBe(201);
+    expect((await server.send('POST', `/data/projects/${demoId}/load`)).status).toBe(201);
     expect((await server.get(`/user/logo/${logo}`)).status).toBe(200);
   });
 
@@ -74,12 +74,12 @@ describe('project logo', { timeout: 20_000 }, () => {
     const { server, projectsDir } = await startWithDataDir();
     const { id: demoId } = await loadedProject(server);
     await writeAsset(projectsDir, demoId, 'same.png', 'demo');
-    expect((await server.send('POST', '/data/db/quick', { project: { title: 'Other' } })).status).toBe(200);
+    expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
     const { id: otherId } = await loadedProject(server);
     await writeAsset(projectsDir, otherId, 'same.png', 'other');
     expect(await (await server.get('/user/logo/same.png')).text()).toBe('other');
 
-    expect((await server.send('POST', '/data/db/load', { id: demoId })).status).toBe(201);
+    expect((await server.send('POST', `/data/projects/${demoId}/load`)).status).toBe(201);
 
     expect(await (await server.get('/user/logo/same.png')).text()).toBe('demo');
   });
@@ -141,10 +141,10 @@ describe('project logo', { timeout: 20_000 }, () => {
     expect(existsSync(join(assets, first))).toBe(false);
     expect(await readFile(join(assets, second))).toBeTruthy();
 
-    expect((await server.send('POST', '/data/project', { logo: null })).status).toBe(200);
+    expect((await server.send('POST', '/data/project-data', { logo: null })).status).toBe(200);
     expect(existsSync(join(assets, second))).toBe(false);
     // the replaced Ontime logo of the demo goes too, and removing a logo which is gone is fine
-    expect((await server.send('POST', '/data/project', { logo: null })).status).toBe(200);
+    expect((await server.send('POST', '/data/project-data', { logo: null })).status).toBe(200);
   });
 
   test('a logo which is a path is refused and deletes nothing', async () => {
@@ -152,7 +152,7 @@ describe('project logo', { timeout: 20_000 }, () => {
     const { id } = await loadedProject(server);
     await setLogo(server);
 
-    const response = await server.send('POST', '/data/project', { logo: '../project.json' });
+    const response = await server.send('POST', '/data/project-data', { logo: '../project.json' });
 
     expect(response.status).toBe(422);
     expect(existsSync(join(projectsDir, id, 'project.json'))).toBe(true);
@@ -160,13 +160,13 @@ describe('project logo', { timeout: 20_000 }, () => {
 
   test('uploading a project whose logo is not in its folder clears the logo', async () => {
     const { server } = await startWithDataDir();
-    const demo = await (await server.get('/data/db')).json();
+    const demo = await (await server.get('/data/projects/current')).json();
     const body = new FormData();
     const project = { ...demo, projectId: makeProjectId(), project: { ...demo.project, logo: 'v4-logo.png' } };
     body.append('project', new Blob([JSON.stringify(project)], { type: 'application/json' }), 'from v4.json');
 
-    expect((await server.request('/data/db/upload', { method: 'POST', body })).status).toBe(201);
+    expect((await server.request('/data/projects/from-json', { method: 'POST', body })).status).toBe(201);
 
-    expect((await (await server.get('/data/project')).json()).logo).toBeNull();
+    expect((await (await server.get('/data/project-data')).json()).logo).toBeNull();
   });
 });

@@ -13,13 +13,13 @@ import type { RequestOptions } from './requestOptions';
 import { axiosConfig } from './requestTimeouts';
 import { downloadBlob } from './utils';
 
-const dbPath = `${apiEntryUrl}/db`;
+const projectsPath = `${apiEntryUrl}/projects`;
 
 /**
  * HTTP request to read a project in the current format, without loading it
  */
 export function readProject(id: string): Promise<AxiosResponse<DatabaseModel>> {
-  return axios.get(`${dbPath}/${id}`, { timeout: axiosConfig.longTimeout });
+  return axios.get(`${projectsPath}/${id}`, { timeout: axiosConfig.longTimeout });
 }
 
 /**
@@ -28,7 +28,7 @@ export function readProject(id: string): Promise<AxiosResponse<DatabaseModel>> {
  */
 export async function exportProject(id: string, name: string) {
   try {
-    const { data } = await axios.get<Blob>(`${dbPath}/${id}/export`, {
+    const { data } = await axios.get<Blob>(`${projectsPath}/${id}/export`, {
       responseType: 'blob',
       timeout: axiosConfig.longTimeout,
     });
@@ -58,16 +58,16 @@ export function importProject(file: File): Promise<ProjectRef> {
 }
 
 /**
- * HTTP request to start a new project from the data in a project file
+ * HTTP request to start a new project from the data in a JSON file
  */
-export function createProjectFromFile(file: File): Promise<ProjectRef> {
-  return sendProject('upload', file);
+export function createProjectFromJson(file: File): Promise<ProjectRef> {
+  return sendProject('from-json', file);
 }
 
 async function sendProject(path: string, file: File): Promise<ProjectRef> {
   const formData = new FormData();
   formData.append('project', file);
-  const response = await axios.post(`${dbPath}/${path}`, formData, {
+  const response = await axios.post(`${projectsPath}/${path}`, formData, {
     timeout: axiosConfig.longTimeout,
     headers: {
       'Content-Type': 'multipart/form-data',
@@ -77,14 +77,14 @@ async function sendProject(path: string, file: File): Promise<ProjectRef> {
 }
 
 /**
- * Make patch changes to the objects in the db
+ * Merges data into the loaded project
  */
 export async function patchData(patchDb: Partial<DatabaseModel>): Promise<AxiosResponse<DatabaseModel>> {
-  return await axios.patch(dbPath, patchDb);
+  return await axios.patch(`${projectsPath}/current`, patchDb);
 }
 
 /**
- * HTTP request to create a project file
+ * HTTP request to create a project
  */
 export async function createProject(
   project: Partial<
@@ -93,23 +93,23 @@ export async function createProject(
     }
   >,
 ): Promise<ProjectRef> {
-  const res = await axios.post(`${dbPath}/new`, project);
+  const res = await axios.post(projectsPath, project);
   return res.data;
 }
 
 /**
- * HTTP request to create a project file
+ * HTTP request to create a project
  */
 export async function quickProject(data: QuickStartData): Promise<ProjectRef> {
-  const res = await axios.post(`${dbPath}/quick`, data);
+  const res = await axios.post(`${projectsPath}/quick`, data);
   return res.data;
 }
 
 /**
- * HTTP request to get the list of available project files
+ * HTTP request to get the list of projects
  */
 export async function getProjects(options?: RequestOptions): Promise<ProjectListResponse> {
-  const res = await axios.get(`${dbPath}/all`, {
+  const res = await axios.get(projectsPath, {
     signal: options?.signal,
     timeout: options?.timeout,
   });
@@ -120,15 +120,15 @@ export async function getProjects(options?: RequestOptions): Promise<ProjectList
  * HTTP request to load a project by id
  */
 export async function loadProject(id: string): Promise<ProjectRef> {
-  const res = await axios.post(`${dbPath}/load`, { id });
+  const res = await axios.post(`${projectsPath}/${id}/load`);
   return res.data;
 }
 
 /**
- * HTTP request to load the demo project file
+ * HTTP request to load the demo project
  */
 export async function loadDemo(): Promise<ProjectRef> {
-  const res = await axios.post(`${dbPath}/demo`);
+  const res = await axios.post(`${projectsPath}/demo`);
   return res.data;
 }
 
@@ -136,22 +136,22 @@ export async function loadDemo(): Promise<ProjectRef> {
  * HTTP request to duplicate a project
  */
 export async function duplicateProject(id: string, name: string): Promise<ProjectRef> {
-  const res = await axios.post(`${dbPath}/${id}/duplicate`, { name });
+  const res = await axios.post(`${projectsPath}/${id}/duplicate`, { name });
   return res.data;
 }
 
 /**
- * HTTP request to rename a project file
+ * HTTP request to rename a project
  */
 export async function renameProject(id: string, name: string): Promise<MessageResponse> {
-  const res = await axios.put(`${dbPath}/${id}/rename`, { name });
+  const res = await axios.put(`${projectsPath}/${id}/rename`, { name });
   return res.data;
 }
 
 /**
- * HTTP request to delete a project, its file and its folder
+ * HTTP request to delete a project and its folder
  */
 export async function deleteProject(id: string): Promise<MessageResponse> {
-  const res = await axios.delete(`${dbPath}/${id}`);
+  const res = await axios.delete(`${projectsPath}/${id}`);
   return res.data;
 }
