@@ -1,23 +1,27 @@
-import { memo } from 'react';
+import { OntimeEvent } from 'ontime-types';
 
 import CopyTag from '../../../../common/components/copy-tag/CopyTag';
 
 import style from './EventEditorFooter.module.scss';
 
 interface EventEditorFooterProps {
-  id: string;
-  cue: string;
+  events: OntimeEvent[];
 }
 
-export default memo(EventEditorFooter);
-function EventEditorFooter({ id, cue }: EventEditorFooterProps) {
-  const loadById = `/ontime/load/id "${id}"`;
-  const loadByCue = `/ontime/load/cue "${cue}"`;
+export default function EventEditorFooter({ events }: EventEditorFooterProps) {
+  // the commands load one event
+  const event = events.length === 1 ? events[0] : null;
+  const loadById = event ? `/ontime/load/id "${event.id}"` : '/ontime/load/id';
+  const loadByCue = event ? `/ontime/load/cue "${event.cue}"` : '/ontime/load/cue';
 
   return (
     <div className={style.footer}>
-      <CopyTag copyValue={loadById}>{loadById}</CopyTag>
-      <CopyTag copyValue={loadByCue}>{loadByCue}</CopyTag>
+      <CopyTag copyValue={loadById} disabled={!event}>
+        {loadById}
+      </CopyTag>
+      <CopyTag copyValue={loadByCue} disabled={!event}>
+        {loadByCue}
+      </CopyTag>
     </div>
   );
 }

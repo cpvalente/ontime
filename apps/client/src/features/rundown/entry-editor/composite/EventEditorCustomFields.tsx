@@ -6,6 +6,7 @@ import ImageUrlField from '../../../../common/components/image-url/ImageUrlField
 import Select from '../../../../common/components/select/Select';
 import { getOptionTint, makeOptionSelectItems } from '../../../../common/utils/customFieldOptions';
 import { getAccessibleColour } from '../../../../common/utils/styleUtils';
+import { getEntriesKey, getSharedValue, multipleLabel } from '../entryEditor.utils';
 import { EventEditorUpdateFields } from '../EventEditor';
 import EventTextArea from './EventTextArea';
 import EntryEditorTextInput from './EventTextInput';
@@ -14,17 +15,21 @@ import style from '../EntryEditor.module.scss';
 
 interface EntryEditorCustomFieldsProps {
   customFields: CustomFields;
-  entry: OntimeEvent | OntimeGroup | OntimeMilestone;
+  entries: (OntimeEvent | OntimeGroup | OntimeMilestone)[];
   handleSubmit: (field: EventEditorUpdateFields, value: string) => void;
 }
 
-export default function EntryEditorCustomFields({ customFields, handleSubmit, entry }: EntryEditorCustomFieldsProps) {
+export default function EntryEditorCustomFields({ customFields, handleSubmit, entries }: EntryEditorCustomFieldsProps) {
+  const entriesKey = getEntriesKey(entries);
+
   return (
     <Fragment>
       {customFields.map((field) => {
-        const key = `${entry.id}-${field.key}`;
+        const key = `${entriesKey}-${field.key}`;
         const fieldName = `custom-${field.key}`;
-        const initialValue = entry.custom[field.key] ?? '';
+        const sharedValue = getSharedValue(entries, (entry) => entry.custom[field.key] ?? '');
+        const initialValue = sharedValue ?? '';
+        const placeholder = sharedValue === undefined ? multipleLabel : undefined;
         const { backgroundColor, color } = getAccessibleColour(field.colour);
         const labelText = field.label;
 
@@ -36,6 +41,7 @@ export default function EntryEditorCustomFields({ customFields, handleSubmit, en
                 field={fieldName}
                 label={labelText}
                 initialValue={initialValue}
+                placeholder={placeholder}
                 submitHandler={handleSubmit}
                 className={style.decorated}
                 style={{ '--decorator-bg': backgroundColor, '--decorator-color': color } as CSSProperties}
@@ -49,7 +55,7 @@ export default function EntryEditorCustomFields({ customFields, handleSubmit, en
                   field={fieldName}
                   label={labelText}
                   initialValue={initialValue}
-                  placeholder='Paste image URL'
+                  placeholder={placeholder ?? 'Paste image URL'}
                   submitHandler={handleSubmit}
                   className={style.decorated}
                   maxLength={255}
@@ -71,10 +77,10 @@ export default function EntryEditorCustomFields({ customFields, handleSubmit, en
                   id={fieldName}
                   options={makeOptionSelectItems(field, initialValue)}
                   value={initialValue || null}
-                  placeholder='Select an option'
+                  placeholder={placeholder ?? 'Select an option'}
                   triggerStyle={getOptionTint(field, initialValue)}
                   onValueChange={(value) => {
-                    if (value !== null && value !== initialValue) handleSubmit(fieldName, value);
+                    if (value !== null && value !== sharedValue) handleSubmit(fieldName, value);
                   }}
                   fluid
                 />

@@ -69,7 +69,7 @@ export default function MilestoneEditor({ milestone }: MilestoneEditorProps) {
           Custom Fields
           {isEditor && <AppLink search='settings=rundown__custom'>Manage Custom Fields</AppLink>}
         </Editor.Title>
-        <EntryEditorCustomFields customFields={customFields} handleSubmit={handleSubmit} entry={milestone} />
+        <EntryEditorCustomFields customFields={customFields} handleSubmit={handleSubmit} entries={[milestone]} />
       </div>
     </div>
   );
