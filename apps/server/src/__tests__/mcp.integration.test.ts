@@ -32,6 +32,11 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     return body.result;
   }
 
+  async function callTool(name: string, args: Record<string, unknown> = {}) {
+    const result = await request(100, 'tools/call', { name, arguments: args });
+    return { isError: result.isError === true, ...JSON.parse(result.content[0].text) };
+  }
+
   test('initializes and handles independent concurrent tool, prompt and resource requests', async () => {
     const initialized = await request(1, 'initialize', {
       protocolVersion: '2025-06-18',
@@ -69,6 +74,49 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
 
     await request(9, 'tools/call', { name: 'ontime_set_css_override', arguments: { css, enabled: false } });
     expect(await (await server.get(`${prefix}/data/view-settings`)).json()).toMatchObject({ overrideStyles: false });
+  });
+
+  test('refuses to change the live event until it is told to', async () => {
+    const rundown = await (await server.get(`${prefix}/data/rundowns/current`)).json();
+    const liveId = rundown.flatOrder.find((id: string) => rundown.entries[id].type === 'event');
+    await server.get(`${prefix}/api/start/id/${liveId}`);
+
+    const update = (id: number, force?: boolean) =>
+      request(id, 'tools/call', { name: 'ontime_update_entry', arguments: { id: liveId, title: 'On air', force } });
+
+    const refused = await update(30);
+    expect(JSON.parse(refused.content[0].text).code).toBe('show_running');
+    const forced = await update(31, true);
+    expect(JSON.parse(forced.content[0].text).entry).toMatchObject({ id: liveId, title: 'On air' });
+
+    await server.get(`${prefix}/api/stop`);
+  });
+
+  test('refuses what would damage the rundown, or would do nothing', async () => {
+    const { rundowns } = await callTool('ontime_create_rundown', { title: 'limits' });
+    const rundownId = rundowns.findLast((rundown: { title: string }) => rundown.title === 'limits').id;
+    const { created } = await callTool('ontime_batch_create_entries', {
+      rundownId,
+      entries: [{ title: 'first', timeStart: 3_600_000, duration: 600_000 }],
+    });
+    const [{ id }] = created;
+
+    const refused = [
+      await callTool('ontime_update_entry', { rundownId, id, duration: -600_000 }),
+      await callTool('ontime_update_entry', { rundownId, id, timeStart: 90_000_000 }),
+      await callTool('ontime_group_entries', { rundownId, ids: [id, id] }),
+      await callTool('ontime_create_entry', { rundownId, title: 'second', before: false }),
+    ];
+    expect(refused.map(({ code }) => code)).toEqual(Array(4).fill('invalid_input'));
+
+    const missing = [
+      await callTool('ontime_delete_entries', { rundownId, ids: [id, 'gone'] }),
+      await callTool('ontime_batch_update_entries', { rundownId, ids: [id, 'gone'], data: { skip: true } }),
+    ];
+    expect(missing.map(({ code }) => code)).toEqual(['not_found', 'not_found']);
+
+    const delay = await callTool('ontime_create_entry', { rundownId, type: 'delay', duration: -60_000 });
+    expect(delay.error).toBeUndefined();
   });
 
   test('manages projects by id', async () => {
@@ -120,6 +168,34 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
 });
 
 describe('MCP access', () => {
+  test.each([undefined, 'write secret'])(
+    'there is no read link when the read password is %s',
+    async (readPassword) => {
+      vi.stubEnv('SESSION_PASSWORD', 'write secret');
+      vi.stubEnv('SESSION_READ_PASSWORD', readPassword);
+      const server = await startTestServer();
+      onTestFinished(async () => {
+        await server.stop();
+        vi.unstubAllEnvs();
+      });
+
+      const link = await server.request('/data/session/url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hashPassword('write secret')}` },
+        body: JSON.stringify({
+          baseUrl: server.baseUrl,
+          path: 'mcp',
+          authenticate: true,
+          access: 'read',
+          lockConfig: false,
+          lockNav: false,
+        }),
+      });
+      expect(link.status).toBe(409);
+    },
+    15_000,
+  );
+
   test('a read token gets the tools which change nothing, and is refused the others', async () => {
     vi.stubEnv('SESSION_PASSWORD', 'write secret');
     vi.stubEnv('SESSION_READ_PASSWORD', 'read secret');

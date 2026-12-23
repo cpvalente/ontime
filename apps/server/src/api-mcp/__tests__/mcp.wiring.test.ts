@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../api-data/project-data/projectData.dao.js', () => ({
   getProjectData: vi.fn(() => ({ title: 'Test project' })),
+  editCurrentProjectData: vi.fn(),
 }));
 
 vi.mock('../../api-data/rundown/rundown.dao.js', () => ({
@@ -14,7 +15,10 @@ vi.mock('../../api-data/rundown/rundown.dao.js', () => ({
     entries: {},
     revision: 0,
   })),
+  getCurrentRundownId: vi.fn(() => 'rundown-1'),
+  getProcessedRundown: vi.fn(),
   getProjectCustomFields: vi.fn(() => []),
+  getRundownMetadata: vi.fn(),
 }));
 
 vi.mock('../../api-data/assets/assets.service.js', () => ({
@@ -31,7 +35,9 @@ const playbackState = vi.hoisted(() => ({ playback: 'stop' }));
 vi.mock('../../stores/runtimeState.js', () => ({ getState: vi.fn(() => ({ timer: playbackState })) }));
 
 vi.mock('../../classes/data-provider/DataProvider.js', () => ({
-  getDataProvider: vi.fn(() => ({ getProjectRundowns: () => ({}) })),
+  getDataProvider: vi.fn(() => ({
+    getProjectRundowns: () => ({}),
+  })),
 }));
 
 vi.mock('../../api-data/rundown/rundown.service.js', async (importOriginal) => ({
@@ -42,11 +48,15 @@ vi.mock('../../api-data/rundown/rundown.service.js', async (importOriginal) => (
 const { editCustomField } = await import('../../api-data/rundown/rundown.service.js');
 const { readCssFile, writeCssFile } = await import('../../api-data/assets/assets.service.js');
 const { setOverrideStyles } = await import('../../api-data/view-settings/viewSettings.dao.js');
-const { handleToolCall: callTool } = await import('../mcp.tools.js');
+const { getToolDefinitions, handleToolCall: callTool } = await import('../mcp.tools.js');
 const { PROMPT_DEFINITIONS, handleGetPrompt } = await import('../mcp.prompts.js');
 const { RESOURCE_DEFINITIONS, handleReadResource } = await import('../mcp.resources.js');
 
 const handleToolCall = (name: string, args: Record<string, unknown>) => callTool(name, args, Access.write);
+
+beforeEach(() => {
+  playbackState.playback = 'stop';
+});
 
 describe('MCP resource wiring', () => {
   it('serves non-empty content for every listed resource', async () => {
@@ -111,10 +121,20 @@ describe('MCP prompt wiring', () => {
   });
 });
 
+describe('MCP tool arguments', () => {
+  it('refuses a field which is not declared and says which', async () => {
+    const result = await handleToolCall('ontime_update_entry', { id: 'a', entries: ['b'], parent: 'c' });
+
+    expect(result.isError).toBe(true);
+    const { error, code } = JSON.parse((result.content[0] as { text: string }).text);
+    expect(code).toBe('invalid_input');
+    expect(error).toContain('Unrecognized keys: "entries", "parent"');
+  });
+});
+
 describe('MCP css override tool', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    playbackState.playback = 'stop';
   });
 
   it('writes the css and turns the override on', async () => {
@@ -172,6 +192,30 @@ describe('MCP css override tool', () => {
   });
 });
 
+describe('MCP tools during a show', () => {
+  it.each<[string, Record<string, unknown>]>([
+    ['ontime_load_rundown', { id: 'other' }],
+    ['ontime_load_project', { id: 'other' }],
+    ['ontime_create_project', { name: 'other' }],
+    ['ontime_update_custom_field', { key: 'Camera', label: 'Cam' }],
+    ['ontime_delete_entries', { ids: ['a'] }],
+  ])('%s is refused until the user agrees', async (tool, args) => {
+    playbackState.playback = 'play';
+    const result = await handleToolCall(tool, args);
+    expect(JSON.parse((result.content[0] as { text: string }).text).code).toBe('show_running');
+  });
+
+  it('only offers force where a change can show on air', () => {
+    const tools = getToolDefinitions(Access.write);
+    const offersForce = (name: string) => {
+      const tool = tools.find((definition) => definition.name === name);
+      return 'force' in (tool?.inputSchema as { properties: object }).properties;
+    };
+    expect(offersForce('ontime_update_entry')).toBe(true);
+    expect(offersForce('ontime_create_rundown')).toBe(false);
+  });
+});
+
 describe('MCP custom field wiring', () => {
   it('passes the options an edit started from, so a stale edit is refused', async () => {
     const options = [{ label: 'Go', colour: '' }];
@@ -182,8 +226,6 @@ describe('MCP custom field wiring', () => {
       previousOptions: ['Ready'],
     });
     expect(editCustomField).toHaveBeenCalledWith('Status', {
-      label: undefined,
-      colour: undefined,
       options,
       renamedOptions: { Ready: 'Go' },
       previousOptions: ['Ready'],
