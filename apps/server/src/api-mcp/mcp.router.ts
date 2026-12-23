@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import express from 'express';
 import type { Request, Response, Router } from 'express';
-import { LogOrigin } from 'ontime-types';
+import { Access, LogOrigin } from 'ontime-types';
 
 import * as logger from '../api-data/logs/logs.service.js';
 import { createMcpServer } from './mcp.server.js';
@@ -17,7 +17,7 @@ mcpRouter.post('/', async (req, res) => {
     sessionIdGenerator: undefined, // stateless: no session tracking
     enableJsonResponse: true,
   });
-  const server = createMcpServer();
+  const server = createMcpServer(res.locals.scope ?? Access.read);
 
   let cleanedUp = false;
   const cleanup = async () => {

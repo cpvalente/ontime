@@ -1,5 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { CustomFieldPatch, EntryId, NewCustomField, ProjectData } from 'ontime-types';
+import { Access, type AccessScope, CustomFieldPatch, EntryId, NewCustomField, ProjectData } from 'ontime-types';
 
 import { editCurrentProjectData, getProjectData } from '../api-data/project-data/projectData.dao.js';
 import { projectNameSchema } from '../api-data/projects/projects.validation.js';
@@ -596,8 +596,8 @@ const text = (data: unknown): string => JSON.stringify(data);
 
 export const ok = (data: unknown): CallToolResult => ({ content: [{ type: 'text', text: text(data) }] });
 
-export const err = (e: unknown): CallToolResult => ({
-  content: [{ type: 'text', text: text({ error: e instanceof Error ? e.message : String(e) }) }],
+export const err = (e: unknown, code?: string): CallToolResult => ({
+  content: [{ type: 'text', text: text({ error: e instanceof Error ? e.message : String(e), code }) }],
   isError: true,
 });
 
@@ -793,14 +793,26 @@ function assertName(name: unknown) {
   if (!result.success) throw new InvalidInputError(result.error.issues[0].message);
 }
 
+/** The tools a session can call: read access only gets those which change nothing */
+export function getToolDefinitions(scope: AccessScope) {
+  return scope === Access.write ? TOOL_DEFINITIONS : TOOL_DEFINITIONS.filter((tool) => tool.annotations.readOnlyHint);
+}
+
 // ---- Tool call dispatcher ----
-export async function handleToolCall(name: string, args: Record<string, unknown>): Promise<CallToolResult> {
-  const handler = TOOL_HANDLERS[name as ToolName];
-  if (!handler) {
+export async function handleToolCall(
+  name: string,
+  args: Record<string, unknown>,
+  scope: AccessScope,
+): Promise<CallToolResult> {
+  const tool = TOOL_DEFINITIONS.find((definition) => definition.name === name);
+  if (!tool) {
     return err(`Unknown tool: ${name}`);
   }
+  if (scope !== Access.write && !tool.annotations.readOnlyHint) {
+    return err(`${name} changes Ontime, and this connection can only read.`, 'read_only');
+  }
   try {
-    return await handler(args);
+    return await TOOL_HANDLERS[tool.name](args);
   } catch (error) {
     return err(error);
   }
