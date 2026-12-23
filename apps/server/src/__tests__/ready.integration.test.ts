@@ -39,7 +39,7 @@ describe('/ready', { timeout: 15_000 }, () => {
     const { projectId } = await started.json();
     expect(projectId).toMatch(/^[0-9a-f-]{36}$/);
 
-    const quick = await fetch(`http://localhost:${serverPort}/data/db/quick`, {
+    const quick = await fetch(`http://localhost:${serverPort}/data/projects/quick`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ project: { title: 'Other' } }),
@@ -47,7 +47,7 @@ describe('/ready', { timeout: 15_000 }, () => {
     expect(quick.status).toBe(200);
     const loaded = await (await ready()).json();
     expect(loaded.projectId).not.toBe(projectId);
-    const current = await (await fetch(`http://localhost:${serverPort}/data/db`)).json();
+    const current = await (await fetch(`http://localhost:${serverPort}/data/projects/current`)).json();
     expect(loaded.projectId).toBe(current.projectId);
   });
 });

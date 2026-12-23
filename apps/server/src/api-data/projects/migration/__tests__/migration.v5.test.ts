@@ -6,7 +6,7 @@ import type { AutomationSettings, DatabaseModel } from 'ontime-types';
 
 import { stringifyProjectFile } from '../../../../classes/data-provider/DataProvider.utils.js';
 import { ONTIME_VERSION } from '../../../../ONTIME_VERSION.js';
-import { parseDatabaseModel } from '../../db.parser.js';
+import { parseDatabaseModel } from '../../projects.parser.js';
 import { isLegacyProject, migrateLegacyProject } from '../db.migration.js';
 import * as v5 from '../db.migration.v5.js';
 

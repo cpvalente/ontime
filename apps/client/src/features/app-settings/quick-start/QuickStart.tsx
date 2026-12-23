@@ -1,7 +1,7 @@
 import { QuickStartData } from 'ontime-types';
 import { useForm } from 'react-hook-form';
 
-import { quickProject } from '../../../common/api/db';
+import { quickProject } from '../../../common/api/projects';
 import { invalidateAllCaches, maybeAxiosError } from '../../../common/api/utils';
 import Button from '../../../common/components/buttons/Button';
 import Input from '../../../common/components/input/input/Input';

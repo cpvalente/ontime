@@ -1,6 +1,6 @@
 import type { DatabaseModel } from 'ontime-types';
 
-import { parseDatabaseModel } from '../api-data/db/db.parser.js';
+import { parseDatabaseModel } from '../api-data/projects/projects.parser.js';
 import { fixtureProjects } from './fixtures/projects/index.js';
 import { makeLargeProject } from './fixtures/projects/largeProject.js';
 import { type TestServer, startTestServer, uploadProject } from './testServer.js';
@@ -20,7 +20,7 @@ const projects: [string, DatabaseModel][] = [...Object.entries(fixtureProjects),
 // the fixtures share an id, and an upload whose id is in use gets a new one
 test.each(projects)('the %s fixture loads and is served back as the same project', async (name, project) => {
   await uploadProject(server, project, name);
-  const served: DatabaseModel = await (await server.get('/data/db')).json();
+  const served: DatabaseModel = await (await server.get('/data/projects/current')).json();
   expect(parseDatabaseModel(served).data).toEqual({
     ...parseDatabaseModel(structuredClone(project)).data,
     projectId: expect.any(String),

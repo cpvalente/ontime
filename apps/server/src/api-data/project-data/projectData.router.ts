@@ -2,8 +2,8 @@ import express from 'express';
 import type { Request, Response, Router } from 'express';
 import type { ProjectData } from 'ontime-types';
 
-import { postProjectLogo } from '../db/db.controller.js';
-import { uploadImageFile } from '../db/db.middleware.js';
+import { postProjectLogo } from '../projects/projects.controller.js';
+import { uploadImageFile } from '../projects/projects.middleware.js';
 import * as projectDao from './projectData.dao.js';
 import { validateProjectData } from './projectData.validation.js';
 

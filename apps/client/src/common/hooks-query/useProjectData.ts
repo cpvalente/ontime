@@ -2,7 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 
 import { queryRefetchIntervalSlow } from '../../ontimeConfig';
 import { PROJECT_DATA } from '../api/constants';
-import { getProjectData, postProjectData } from '../api/project';
+import { getProjectData, postProjectData } from '../api/projectData';
 import { projectDataPlaceholder } from '../models/ProjectData';
 
 export const projectDataQuery = queryOptions({

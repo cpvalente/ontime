@@ -8,7 +8,9 @@ import { DatabaseModel, Rundown, SupportedEntry } from 'ontime-types';
 import { makeProjectId } from '../models/dataModel.js';
 import { type TestServer, appDataDir, createDataDir, loadedProject, startTestServer } from './testServer.js';
 
-const v4Fixture = fileURLToPath(new URL('../api-data/db/migration/__tests__/fixtures/v4.15.json', import.meta.url));
+const v4Fixture = fileURLToPath(
+  new URL('../api-data/projects/migration/__tests__/fixtures/v4.15.json', import.meta.url),
+);
 const loadedName = async (server: TestServer) => (await loadedProject(server)).name;
 const projectsDir = (dataDir?: string) => join(appDataDir(dataDir), 'projects');
 const projectFile = (id: string, dataDir?: string) => join(projectsDir(dataDir), id, 'project.json');
@@ -68,7 +70,7 @@ describe('project persistence', { timeout: 15_000 }, () => {
 
     expect(await loadedName(secondRun)).not.toBe(project);
     expect(await readFile(projectFile(id), 'utf-8')).toBe('{ not json');
-    const { files } = await (await secondRun.get('/data/db/all')).json();
+    const { files } = await (await secondRun.get('/data/projects')).json();
     expect(files).toContainEqual(expect.objectContaining({ id, name: project }));
   });
 
@@ -120,7 +122,7 @@ describe('project persistence', { timeout: 15_000 }, () => {
     const body = new FormData();
     body.append('project', new Blob(['{ not json'], { type: 'application/json' }), 'broken import.json');
 
-    const response = await server.request('/data/db/upload', { method: 'POST', body });
+    const response = await server.request('/data/projects/from-json', { method: 'POST', body });
 
     expect(response.status).toBe(422);
     expect((await readdir(projectsDir())).sort()).toEqual(before);
@@ -136,7 +138,7 @@ describe('project persistence', { timeout: 15_000 }, () => {
     const body = new FormData();
     body.append('project', new Blob([JSON.stringify(data)], { type: 'application/json' }), 'repaired import.json');
 
-    const response = await server.request('/data/db/upload', { method: 'POST', body });
+    const response = await server.request('/data/projects/from-json', { method: 'POST', body });
 
     expect(response.status).toBe(201);
     expect(await loadedName(server)).toBe('repaired import (recovered)');
@@ -155,7 +157,7 @@ describe('project persistence', { timeout: 15_000 }, () => {
     const body = new FormData();
     body.append('project', new Blob([v4], { type: 'application/json' }), 'from v4.json');
 
-    const response = await server.request('/data/db/upload', { method: 'POST', body });
+    const response = await server.request('/data/projects/from-json', { method: 'POST', body });
 
     expect(response.status).toBe(201);
     expect(await loadedName(server)).toBe('from v4');
@@ -175,9 +177,9 @@ describe('project persistence', { timeout: 15_000 }, () => {
     await mkdir(join(projectsDir(), id));
     await writeFile(projectFile(id), v4);
     // the list finds what was put in the folder
-    await server.get('/data/db/all');
+    await server.get('/data/projects');
 
-    const response = await server.send('POST', '/data/db/load', { id });
+    const response = await server.send('POST', `/data/projects/${id}/load`);
 
     expect(response.status).toBe(422);
     expect((await response.json()).message).toContain('older version of Ontime');

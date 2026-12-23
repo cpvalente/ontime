@@ -61,6 +61,3 @@ export const validateNameBody = validateBody(nameSchema);
 
 /** Validates request with a project id in the params */
 export const validateProjectIdParam = validateParams(projectIdSchema);
-
-/** Validates request with a project id in the body */
-export const validateProjectIdBody = validateBody(projectIdSchema);

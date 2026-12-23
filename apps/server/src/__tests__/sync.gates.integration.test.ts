@@ -91,7 +91,7 @@ describe('sync gates', { timeout: 60_000 }, () => {
 
     await link({ reference, follower });
 
-    const projects: ProjectListResponse = await (await follower.get('/data/db/all')).json();
+    const projects: ProjectListResponse = await (await follower.get('/data/projects')).json();
     expect(projects.files.find((file) => file.id === projects.loadedProjectId)?.name).toMatch(/\(linked\)/);
     expect(JSON.stringify(projects.files)).toContain('threeEvents');
     expect(await sharedRundown(follower)).toEqual(await sharedRundown(reference));

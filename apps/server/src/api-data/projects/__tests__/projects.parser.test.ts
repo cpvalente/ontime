@@ -5,7 +5,7 @@ import { OntimeView, SupportedEntry } from 'ontime-types';
 import { stringifyProjectFile } from '../../../classes/data-provider/DataProvider.utils.js';
 import { makeNewProject } from '../../../models/dataModel.js';
 import { demoDb } from '../../../models/demoProject.js';
-import { parseDatabaseModel } from '../db.parser.js';
+import { parseDatabaseModel } from '../projects.parser.js';
 
 // mock data provider
 vi.mock('../../classes/data-provider/DataProvider.js', () => {
