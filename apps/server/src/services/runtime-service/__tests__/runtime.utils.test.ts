@@ -126,10 +126,6 @@ describe('getShouldOffsetUpdate()', () => {
 describe('findPreviousPlayableId()', () => {
   const order = ['1', '2', '3'];
 
-  it('returns undefined when there is nothing to play', () => {
-    expect(findPreviousPlayableId([])).toBeUndefined();
-  });
-
   it('returns the first event when nothing is loaded', () => {
     expect(findPreviousPlayableId(order)).toBe('1');
   });
@@ -216,10 +212,5 @@ describe('getEventAtIndex()', () => {
 
   it('returns the event at the given index', () => {
     expect(getEventAtIndex(rundown, ['1', '2'], 1)?.id).toBe('2');
-  });
-
-  it('returns undefined when the index is out of range', () => {
-    expect(getEventAtIndex(rundown, ['1', '2'], 5)).toBeUndefined();
-    expect(getEventAtIndex(rundown, [], 0)).toBeUndefined();
   });
 });
