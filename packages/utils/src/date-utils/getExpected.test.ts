@@ -338,6 +338,7 @@ describe('getExpectedEnd()', () => {
   const baseState = {
     currentDay: 0,
     totalGap: 0,
+    overlapPush: 0,
     scheduleShift: 0 as Duration,
     isLinkedToLoaded: true,
   };
@@ -525,7 +526,36 @@ describe('delayed times', () => {
     expect(getDelayedEnd({ timeEnd: 200, delay: 10, countToEnd: true })).toBe(200);
   });
 
-  test('a negative delay does not start an event before midnight', () => {
-    expect(getDelayedStart({ timeStart: 5, delay: -10 })).toBe(0);
+  test('a negative delay can start an event before midnight', () => {
+    expect(getDelayedStart({ timeStart: 5, delay: -10 })).toBe(-5);
+  });
+});
+
+describe('a delay before a linked event uses up lateness', () => {
+  // planned to follow the loaded event at 100, delayed to 110
+  const event = { timeStart: 100, delay: 10, dayOffset: 0 as Day };
+  const state = {
+    currentDay: 0,
+    totalGap: 10,
+    overlapPush: 0,
+    scheduleShift: 0 as Duration,
+    isLinkedToLoaded: true,
+  };
+
+  test.each([
+    ['ahead, it starts earlier too', -5, 105],
+    ['on time, it starts on its delayed time', 0, 110],
+    ['as late as the delay, it starts on its delayed time', 10, 110],
+    ['later than the delay, it is late by the rest', 15, 115],
+  ])('%s', (_when, offset, expected) => {
+    expect(getExpectedStart(event, { ...state, offset })).toBe(expected);
+  });
+
+  test.each([
+    ['ahead', -5, 95],
+    ['on time', 0, 100],
+    ['late', 5, 105],
+  ])('a negative delay does not start it before the loaded event ends, %s', (_when, offset, expected) => {
+    expect(getExpectedStart({ ...event, delay: -10 }, { ...state, totalGap: -10, offset })).toBe(expected);
   });
 });
