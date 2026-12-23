@@ -185,40 +185,14 @@ describe('calculateDayOffset()', () => {
     expect(calculateDayOffset({ timeStart: 10, duration: 1 }, { timeStart: 10, duration: 2 })).toBe(1);
   });
 
-  it('should account for an event that crossed midnight and there is a overlap', () => {
-    expect(
-      calculateDayOffset(
-        { timeStart: MILLIS_PER_HOUR, duration: 1 }, // starts at 01:00:00
-        { timeStart: 20 * MILLIS_PER_HOUR, duration: 6 * MILLIS_PER_HOUR }, // ends at 02:00:00
-      ),
-    ).toBe(1);
-  });
-
-  it('should account for an event that crossed midnight and there is a gap', () => {
-    expect(
-      calculateDayOffset(
-        { timeStart: 2 * MILLIS_PER_HOUR, duration: 1 }, // starts at 02:00:00
-        { timeStart: 23 * MILLIS_PER_HOUR, duration: 2 * MILLIS_PER_HOUR }, // ends at 01:00:00
-      ),
-    ).toBe(1);
-  });
-
-  it('should account for an event that crossed midnight with no overlaps or gaps', () => {
-    expect(
-      calculateDayOffset(
-        { timeStart: 2 * MILLIS_PER_HOUR, duration: 1 }, // starts at 02:00:00
-        { timeStart: 20 * MILLIS_PER_HOUR, duration: 6 * MILLIS_PER_HOUR }, // ends at 02:00:00
-      ),
-    ).toBe(1);
-  });
-
-  it('should account for an event that finishes exactly at midnight', () => {
-    expect(
-      calculateDayOffset(
-        { timeStart: 2 * MILLIS_PER_HOUR, duration: 1 }, // starts at 02:00:00
-        { timeStart: 23 * MILLIS_PER_HOUR, duration: 6 * MILLIS_PER_HOUR }, // ends at 24:00:00
-      ),
-    ).toBe(1);
+  it.each([
+    ['23:00 to 00:00, then 23:55', 23, 1, 23 + 55 / 60, 0],
+    ['20:00 to 02:00, then 21:00', 20, 6, 21, 0],
+    ['20:00 to 02:00, then 01:00', 20, 6, 1, 1],
+    ['20:00 to 02:00, then 09:00', 20, 6, 9, 1],
+  ])('an event is on the day it starts, wherever the one before it ends: %s', (_, start, duration, next, days) => {
+    const previous = { timeStart: start * MILLIS_PER_HOUR, duration: duration * MILLIS_PER_HOUR };
+    expect(calculateDayOffset({ timeStart: next * MILLIS_PER_HOUR, duration: 1 }, previous)).toBe(days);
   });
 });
 
