@@ -14,12 +14,13 @@ import style from './TimeInputFlow.module.scss';
 
 interface TimeInputFlowProps {
   eventId: string;
-  timeStart: number;
-  timeEnd: number;
-  duration: number;
-  timeStrategy: TimeStrategy;
-  linkStart: boolean;
-  delay: number;
+  /** values are undefined when they stand for several events which differ */
+  timeStart: number | undefined;
+  timeEnd: number | undefined;
+  duration: number | undefined;
+  timeStrategy: TimeStrategy | undefined;
+  linkStart: boolean | undefined;
+  delay: number | undefined;
   showLabels?: boolean;
   showWarnings?: boolean;
 }
@@ -52,11 +53,11 @@ function TimeInputFlow({
   };
 
   const warnings = [];
-  if (timeStart + duration > dayInMs) {
+  if (timeStart !== undefined && duration !== undefined && timeStart + duration > dayInMs) {
     warnings.push('Over midnight');
   }
 
-  const hasDelay = delay !== 0;
+  const hasDelay = Boolean(delay);
   const isLockedEnd = timeStrategy === TimeStrategy.LockEnd;
   const isLockedDuration = timeStrategy === TimeStrategy.LockDuration;
 
@@ -69,7 +70,7 @@ function TimeInputFlow({
           <TimeInput
             name='timeStart'
             submitHandler={handleSubmit}
-            time={timeStart}
+            time={timeStart ?? null}
             placeholder='Start'
             align='left'
             disabled={linkStart}
@@ -92,7 +93,7 @@ function TimeInputFlow({
           <TimeInput
             name='timeEnd'
             submitHandler={handleSubmit}
-            time={timeEnd}
+            time={timeEnd ?? null}
             placeholder='End'
             align='left'
             disabled={isLockedDuration}
@@ -116,7 +117,7 @@ function TimeInputFlow({
           <TimeInput
             name='duration'
             submitHandler={handleSubmit}
-            time={duration}
+            time={duration ?? null}
             placeholder='Duration'
             align='left'
             disabled={isLockedEnd}

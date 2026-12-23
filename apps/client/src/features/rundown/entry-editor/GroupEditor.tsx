@@ -112,7 +112,7 @@ export default function GroupEditor({ group }: GroupEditorProps) {
           Custom Fields
           {isEditor && <AppLink search='settings=rundown__custom'>Manage Custom Fields</AppLink>}
         </Editor.Title>
-        <EntryEditorCustomFields customFields={customFields} handleSubmit={handleSubmit} entry={group} />
+        <EntryEditorCustomFields customFields={customFields} handleSubmit={handleSubmit} entries={[group]} />
       </div>
     </div>
   );
