@@ -198,6 +198,42 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     expect((await callTool('ontime_list_custom_views')).views).toContainEqual({ slug, path: `external/${slug}/` });
   });
 
+  test('applies a delay, then clones and renumbers the events', async () => {
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const result = await request(40, 'tools/call', { name, arguments: args });
+      expect(result.isError).not.toBe(true);
+      return JSON.parse(result.content[0].text);
+    };
+
+    const { rundowns } = await call('ontime_create_rundown', { title: 'operations' });
+    const rundownId = rundowns.findLast((rundown: { title: string }) => rundown.title === 'operations').id;
+    const { created } = await call('ontime_batch_create_entries', {
+      rundownId,
+      entries: [
+        { type: 'delay', duration: 60_000 },
+        { title: 'first', timeStart: 3_600_000, duration: 600_000 },
+      ],
+    });
+    const [delay, event] = created;
+
+    await call('ontime_apply_delay', { rundownId, id: delay.id });
+    const cloned = await call('ontime_clone_entry', { rundownId, id: event.id });
+    const [copyId] = cloned.created;
+    expect(cloned.order).toStrictEqual([event.id, copyId]);
+    await call('ontime_renumber_entries', {
+      rundownId,
+      ids: [copyId, event.id],
+      prefix: 'A',
+      start: '1',
+      increment: '0.5',
+    });
+
+    const rundown = await (await server.get(`${prefix}/data/rundowns/${rundownId}`)).json();
+    expect(rundown.entries[delay.id]).toBeUndefined();
+    expect(rundown.entries[event.id]).toMatchObject({ timeStart: 3_660_000, timeEnd: 4_260_000, cue: 'A 1.5' });
+    expect(rundown.entries[copyId]).toMatchObject({ title: 'first', cue: 'A 1.0' });
+  });
+
   test('refuses what would damage the rundown, or would do nothing', async () => {
     const { rundowns } = await callTool('ontime_create_rundown', { title: 'limits' });
     const rundownId = rundowns.findLast((rundown: { title: string }) => rundown.title === 'limits').id;
