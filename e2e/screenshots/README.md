@@ -28,6 +28,7 @@ leaves those unchanged. Only runtime controls and supported view options are con
 - Auxiliary timers use short names: Q&A, Break and Reset. Only Q&A runs; Break and Reset are ready but stopped.
 - Planning and Tracking use Table view; Control uses List view.
 - Each editor capture reveals the current event through the app's navigation and checks it sits near the top.
+  Planning also scrolls the table, since navigation leaves an event which is already in view where it is.
 - Operator shows notes and the Video Notes custom field; Countdown subscribes to the upcoming demo events, and the single-event capture only to Lunch.
 - Every table hides the Script custom field, whose presenter scripts would stretch its rows; the teleprompter reads it.
 - The shared teleprompter script is built while staging, so its reading position sits at the loaded event before the runtime baseline is taken. Teleprompter uses the default local role, paused on the Session 1 script.

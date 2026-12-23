@@ -106,8 +106,10 @@ try {
     .toBe(true);
   await request('/data/db/demo', 'POST');
   const demo = await request('/data/db');
-  const events = demo.rundowns.default.flatOrder
-    .map((id) => demo.rundowns.default.entries[id])
+  const { order, entries } = demo.rundowns.default;
+  const events = order
+    .map((id) => entries[id])
+    .flatMap((entry) => (entry.type === 'group' ? entry.entries.map((id) => entries[id]) : entry))
     .filter((entry) => entry.type === 'event');
   const current = events.find((event) => event.cue === '1.2');
   assert.ok(current, 'Demo must include the Session 1 event at cue 1.2');
@@ -301,6 +303,12 @@ try {
       const currentRow = path.includes('control')
         ? page.getByTestId('rundown-event').filter({ has: page.locator(`input[value="${current.title}"]`) })
         : page.locator(`[data-testid="cuesheet-event"][data-entry-id="${current.id}"]`);
+      if (path.includes('planning')) {
+        // navigation leaves a row which is already in view where it is, so the table is scrolled to bring it near the top
+        const { y } = await currentRow.boundingBox();
+        await currentRow.hover();
+        await page.mouse.wheel(0, y - 250);
+      }
       await expect.poll(async () => (await currentRow.boundingBox())?.y ?? Infinity).toBeLessThan(320);
       // The scroll is animated: wait until the row stops moving, not just until it passes the threshold
       let previousY;
