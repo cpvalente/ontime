@@ -22,6 +22,7 @@ import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
+import { clipboardOptions } from '../rundownClipboard';
 import { EditInModalContext, editInModalOptions } from '../split/EditInModalContext';
 import { selectSwapEventId, useEventIdSwapping } from '../useEventIdSwapping';
 import { getSelectionMode, useEventSelection } from '../useEventSelection';
@@ -115,8 +116,9 @@ export default function RundownEvent({
   const clearSelectedEventId = useEventIdSwapping((state) => state.clearSelectedEventId);
   const openRenumberDialog = useRenumberCuesDialogStore((state) => state.onOpen);
 
+  const entryActions = useEntryActionsContext();
   const { updateEntry, batchUpdateEvents, clone, deleteEntry, groupEntries, swapEvents, matchGroupDuration } =
-    useEntryActionsContext();
+    entryActions;
 
   const isSelected = useEventSelection((state) => state.selectedEvents.has(eventId));
   const unselect = useEventSelection((state) => state.unselect);
@@ -129,7 +131,7 @@ export default function RundownEvent({
   const handleRef = useRef<null | HTMLDivElement>(null);
 
   const [onContextMenu] = useContextMenu<HTMLDivElement>(() => {
-    const { selectedEvents } = selectionStore.getState();
+    const { selectedEvents, getCopyIds } = selectionStore.getState();
     return selectedEvents.size > 1
       ? [
           { type: 'header', label: `${selectedEvents.size} events selected` },
@@ -167,6 +169,8 @@ export default function RundownEvent({
             icon: TbListNumbers,
             onClick: () => openRenumberDialog(scopeId),
           },
+          { type: 'divider' },
+          ...clipboardOptions(eventId, { rundownId, selectionStore }, entryActions, getCopyIds()),
           { type: 'divider' },
           {
             type: 'item',
@@ -224,6 +228,7 @@ export default function RundownEvent({
             shortcut: `${deviceMod}+D`,
             onClick: () => clone(eventId, { after: eventId }),
           },
+          ...clipboardOptions(eventId, { rundownId, selectionStore }, entryActions),
           { type: 'divider' },
           {
             type: 'item',

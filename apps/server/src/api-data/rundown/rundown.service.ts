@@ -13,6 +13,7 @@ import {
   OntimeEntry,
   OntimeGroup,
   PasteEntries,
+  PasteResult,
   PatchWithId,
   ProjectRundowns,
   RefetchKey,
@@ -427,7 +428,7 @@ export async function cloneEntry(rundownId: string, entryId: EntryId, options: I
 export async function pasteEntries(
   rundownId: string,
   { fromRundownId, ids, after, before }: PasteEntries,
-): Promise<Rundown> {
+): Promise<PasteResult> {
   const { rundown, commit } = createTransaction({ rundownId, mutableRundown: true });
   assertInsertAnchorExists(rundown, { after, before });
   const source =
@@ -442,19 +443,21 @@ export async function pasteEntries(
     anchor = lastId === undefined ? { before: true } : { after: lastId };
   }
 
+  const pastedIds: EntryId[] = [];
   for (const id of ids) {
     const entry = source.entries[id];
     if (!entry) {
       throw new EntryNotFoundError(`Could not find entry ${id} to paste`);
     }
     const pasted = rundownMutation.clone(rundown, entry, resolvePasteAnchor(rundown, entry, anchor), source);
+    pastedIds.push(pasted.id);
     anchor = { after: pasted.id };
   }
 
   const { rundown: rundownResult, revision } = await commit();
   notifyChange(RefetchKey.Rundown, revision, rundown.id);
 
-  return rundownResult;
+  return { rundown: rundownResult, pastedIds };
 }
 
 /** Groups do not nest, a group anchored on a nested entry lands beside that entry's group */

@@ -25,6 +25,7 @@ import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { formatDuration, formatTime } from '../../../common/utils/time';
 import TitleEditor from '../common/TitleEditor';
+import { clipboardOptions } from '../rundownClipboard';
 import { EditInModalContext, editInModalOptions } from '../split/EditInModalContext';
 import { useEventSelection } from '../useEventSelection';
 
@@ -41,7 +42,8 @@ interface RundownGroupProps {
 export default function RundownGroup({ data, hasCursor, collapsed, onCollapse }: RundownGroupProps) {
   'use memo';
 
-  const { clone, ungroup, deleteEntry, updateEntry } = useEntryActionsContext();
+  const entryActions = useEntryActionsContext();
+  const { clone, ungroup, deleteEntry, updateEntry } = entryActions;
 
   const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
   const isCopyTarget = useIsEntryCopyTarget(data.id);
@@ -76,6 +78,7 @@ export default function RundownGroup({ data, hasCursor, collapsed, onCollapse }:
       shortcut: `${deviceMod}+D`,
       onClick: () => clone(data.id),
     },
+    ...clipboardOptions(data.id, scope, entryActions),
     {
       type: 'item',
       label: 'Ungroup',

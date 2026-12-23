@@ -229,7 +229,7 @@ describe('rundown editing', { timeout: 15_000 }, () => {
 
     const { status, body } = await rundown.send('POST', '/paste', payload);
     expect(status).toBe(200);
-    expect(titles(body)).toStrictEqual(['a', 'x', 'y', 'b']);
+    expect(titles(body.rundown)).toStrictEqual(['a', 'x', 'y', 'b']);
 
     const refused = await rundown.send('POST', '/paste', { ...payload, before: ids[1] });
     expect(refused.status).toBe(422);
