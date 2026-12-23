@@ -143,7 +143,7 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
                           ))}
                           {eventCount > 0 && <Tag>{`From ${eventCount} ${eventCount === 1 ? 'event' : 'events'}`}</Tag>}
                           {automation.triggers.length === 0 && eventCount === 0 && (
-                            <Tag variant='warning'>Never runs</Tag>
+                            <Tag variant='warning'>Never runs in loaded rundown</Tag>
                           )}
                         </div>
                       </td>
