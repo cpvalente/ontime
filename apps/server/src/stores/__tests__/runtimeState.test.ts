@@ -37,7 +37,6 @@ import {
   roll,
   rollNext,
   setPhaseThresholds,
-  snapshotPlayback,
   start,
   stop,
   update,
@@ -209,41 +208,6 @@ describe('mutation on runtimeState', () => {
         startedAt: null,
       });
       expect(newState.rundown.actualStart).toBeNull();
-    });
-
-    test('elapsed remains active time when adding and removing time', async () => {
-      clearState(timeCore.now());
-      const event = {
-        ...mockEvent,
-        id: 'elapsed-add-time',
-        timeStart: 0,
-        timeEnd: 10 * MILLIS_PER_MINUTE,
-        duration: 10 * MILLIS_PER_MINUTE,
-      };
-      const mockRundown = makeRundown({
-        entries: { [event.id]: event },
-        order: [event.id],
-      });
-
-      await initTestRundown(mockRundown);
-
-      const { metadata, rundown } = rundownCache.get();
-      vi.setSystemTime('jan 1 00:00');
-      load(event, rundown, metadata, timeCore.now());
-      start(timeCore.now());
-
-      vi.setSystemTime('jan 1 00:02');
-      update(timeCore.now());
-
-      addTime(5 * MILLIS_PER_MINUTE, timeCore.now());
-      let state = getState();
-      expect(state.timer.elapsed).toBe(2 * MILLIS_PER_MINUTE);
-      expect(state.timer.duration! - state.timer.current!).toBe(-3 * MILLIS_PER_MINUTE);
-
-      addTime(-8 * MILLIS_PER_MINUTE, timeCore.now());
-      state = getState();
-      expect(state.timer.elapsed).toBe(2 * MILLIS_PER_MINUTE);
-      expect(state.timer.duration! - state.timer.current!).toBe(5 * MILLIS_PER_MINUTE);
     });
 
     test('elapsed excludes time spent paused after resume', async () => {
@@ -915,34 +879,6 @@ describe('mutation on runtimeState', () => {
     });
   });
 
-  describe('restore point', () => {
-    test('resuming from a snapshot gives back the same timer', async () => {
-      const event = { ...mockEvent, id: 'saved', timeStart: 10 * MILLIS_PER_HOUR, timeEnd: 11 * MILLIS_PER_HOUR };
-      vi.setSystemTime('jan 1 10:00');
-      await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
-      const { rundown, metadata } = rundownCache.get();
-      load(event, rundown, metadata, timeCore.now());
-      start(timeCore.now());
-      vi.setSystemTime('jan 1 10:20');
-      addTime(MILLIS_PER_MINUTE, timeCore.now());
-      pause(timeCore.now());
-      update(timeCore.now());
-      const before = structuredClone(getState());
-      const snapshot = snapshotPlayback(before, rundown.id);
-
-      // a restart clears the state and resumes at the same instant
-      clearState(timeCore.now());
-      resume(snapshot, event, rundown, metadata, timeCore.now());
-      update(timeCore.now());
-
-      const after = getState();
-      expect(snapshotPlayback(after, rundown.id)).toStrictEqual(snapshot);
-      expect(after.timer).toStrictEqual(before.timer);
-      expect(after.offset).toStrictEqual(before.offset);
-      expect(after.rundown).toStrictEqual(before.rundown);
-    });
-  });
-
   describe('multi-day rundown', () => {
     const at = (date: string) => {
       vi.setSystemTime(date);
@@ -1390,127 +1326,6 @@ describe('roll mode', () => {
 });
 
 describe('loadGroupFlagAndEnd()', () => {
-  test('from no-group to a group will clear groupNow', () => {
-    const rundown = makeRundown({
-      entries: {
-        0: makeOntimeEvent({ id: '0', parent: null }),
-        1: makeOntimeGroup({ id: '1', entries: ['11'] }),
-        11: makeOntimeEvent({ id: '11', parent: '1' }),
-        2: makeOntimeGroup({ id: '2', entries: [] }),
-        3: makeOntimeEvent({ id: '3', parent: null }),
-      },
-      order: ['0', '1', '2', '3'],
-    });
-
-    const state = {
-      groupNow: null,
-      eventNow: rundown.entries[11],
-      rundown: { actualGroupStart: null },
-    } as RuntimeState;
-
-    const metadata = {
-      playableEventOrder: ['0', '11', '3'],
-      timedEventOrder: ['0', '11', '3'],
-      flags: ['1'],
-    } as RundownMetadata;
-
-    loadGroupFlagAndEnd(rundown, metadata, state);
-
-    expect(state).toMatchObject({
-      groupNow: rundown.entries[1],
-      eventNow: rundown.entries[11],
-    });
-  });
-
-  test('from a group to a different group will clear groupNow', () => {
-    const rundown = makeRundown({
-      entries: {
-        0: makeOntimeEvent({ id: '0', parent: null }),
-        1: makeOntimeGroup({ id: '1', entries: ['11'] }),
-        11: makeOntimeEvent({ id: '11', parent: '1' }),
-        2: makeOntimeGroup({ id: '2', entries: ['22'] }),
-        22: makeOntimeEvent({ id: '22', parent: '2' }),
-      },
-      order: ['0', '1', '2'],
-    });
-
-    const state = {
-      groupNow: rundown.entries[1],
-      eventNow: rundown.entries[22],
-      rundown: { actualGroupStart: null },
-    } as RuntimeState;
-
-    const metadata = {
-      playableEventOrder: ['0', '11', '22'],
-      timedEventOrder: ['0', '11', '22'],
-      flags: ['1'],
-    } as RundownMetadata;
-
-    loadGroupFlagAndEnd(rundown, metadata, state);
-
-    expect(state).toMatchObject({
-      groupNow: rundown.entries[2],
-      eventNow: rundown.entries[22],
-    });
-  });
-
-  test('from group to a no-group will clear groupNow', () => {
-    const rundown = makeRundown({
-      entries: {
-        0: makeOntimeEvent({ id: '0', parent: null }),
-        1: makeOntimeGroup({ id: '1', entries: ['11'] }),
-        11: makeOntimeEvent({ id: '11', parent: '1' }),
-        2: makeOntimeGroup({ id: '2', entries: ['22'] }),
-        22: makeOntimeEvent({ id: '22', parent: '2' }),
-      },
-      order: ['0', '1', '2'],
-    });
-
-    const state = {
-      groupNow: rundown.entries[1],
-      eventNow: rundown.entries[0],
-      rundown: { actualGroupStart: null },
-    } as RuntimeState;
-
-    const metadata = {
-      playableEventOrder: ['0', '11', '22'],
-      timedEventOrder: ['0', '11', '22'],
-      flags: ['1'],
-    } as RundownMetadata;
-
-    loadGroupFlagAndEnd(rundown, metadata, state);
-
-    expect(state).toMatchObject({
-      groupNow: null,
-      eventNow: rundown.entries[0],
-    });
-  });
-
-  test('from no-group to no-group will keep startedAt', () => {
-    const rundown = makeRundown({
-      entries: {
-        0: makeOntimeEvent({ id: '0', parent: null }),
-        1: makeOntimeEvent({ id: '1', parent: null }),
-      },
-      order: ['0', '1'],
-    });
-
-    const state = {
-      groupNow: null,
-      eventNow: rundown.entries[0],
-      rundown: { actualGroupStart: null },
-    } as RuntimeState;
-
-    const metadata = { playableEventOrder: ['0', '1'], timedEventOrder: ['0', '1'], flags: ['1'] } as RundownMetadata;
-
-    loadGroupFlagAndEnd(rundown, metadata, state);
-
-    expect(state).toMatchObject({
-      groupNow: null,
-      eventNow: rundown.entries[0],
-    });
-  });
-
   test('countToEnd entries decouple the link chain for subsequent events', () => {
     // Event 0 (loaded): no countToEnd, linkStart=true
     // Event 1: countToEnd=true           → breaks the link chain

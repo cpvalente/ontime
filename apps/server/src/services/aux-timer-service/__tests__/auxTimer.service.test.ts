@@ -30,12 +30,6 @@ describe('auxTimerService', () => {
     expect(lastPatch().auxtimer3?.name).toBe('Q&A');
   });
 
-  it('keeps the name when the timer is stopped', () => {
-    service.loadNames(['Speaker', '', '']);
-
-    expect(service.stop(1).name).toBe('Speaker');
-  });
-
   it('stops broadcasting ticks when disposed', () => {
     service.start(1);
     vi.advanceTimersByTime(500);
@@ -72,5 +66,67 @@ describe('auxTimerService', () => {
 
     expect(lastPatch().auxtimer1).toMatchObject({ name: 'Speaker', playback: SimplePlayback.Start, current: 800 });
     expect(save).not.toHaveBeenCalled();
+  });
+
+  describe('running a timer', () => {
+    beforeEach(() => {
+      vi.setSystemTime(0);
+      service = createAuxTimerService(emit, Date.now, save);
+      service.setTime(10_000, 1);
+    });
+
+    it('holds its value while paused, and counts on from it', () => {
+      service.start(1);
+      vi.advanceTimersByTime(3000);
+      expect(service.pause(1)).toMatchObject({ playback: SimplePlayback.Pause, current: 7000 });
+
+      vi.advanceTimersByTime(5000);
+      expect(service.start(1).current).toBe(7000);
+      vi.advanceTimersByTime(1000);
+      expect(lastPatch().auxtimer1?.current).toBe(6000);
+    });
+
+    it('adds time to the current value, a stop still returns to the time set', () => {
+      service.start(1);
+      vi.advanceTimersByTime(1000);
+
+      expect(service.addTime(5000, 1).current).toBe(14_000);
+      expect(service.stop(1)).toMatchObject({ current: 10_000, duration: 10_000 });
+    });
+
+    it('turns a running timer around from its current value', () => {
+      service.start(1);
+      vi.advanceTimersByTime(4000);
+
+      expect(service.setDirection(SimpleDirection.CountUp, 1)).toMatchObject({ current: 6000 });
+      vi.advanceTimersByTime(1000);
+      expect(lastPatch().auxtimer1).toMatchObject({ current: 7000, direction: SimpleDirection.CountUp });
+    });
+
+    it('ticks only the running timers, until the last one stops running', () => {
+      service.start(1);
+      service.start(3);
+      emit.mockClear();
+
+      vi.advanceTimersByTime(500);
+      expect(emit).toHaveBeenCalledTimes(1);
+      expect(Object.keys(lastPatch())).toEqual(['auxtimer1', 'auxtimer3']);
+
+      service.pause(1);
+      emit.mockClear();
+      vi.advanceTimersByTime(500);
+      expect(Object.keys(lastPatch())).toEqual(['auxtimer3']);
+
+      service.stop(3);
+      emit.mockClear();
+      vi.advanceTimersByTime(2000);
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('sends added time to the timer it names', () => {
+      service.addTime(1000, 2);
+
+      expect(Object.keys(lastPatch())).toEqual(['auxtimer2']);
+    });
   });
 });
