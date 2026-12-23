@@ -42,7 +42,7 @@ const sessionTwoScript = [
   '',
   'Run it by hand, or from Companion, next to the rest of your show.',
   '',
-  'Call the cue. The words follow.',
+  'Ontime keeps everyone in sync.',
 ].join('\n');
 
 const wrapUpScript = [
