@@ -338,6 +338,7 @@ describe('getExpectedEnd()', () => {
   const baseState = {
     currentDay: 0,
     totalGap: 0,
+    overlapPush: 0,
     scheduleShift: 0 as Duration,
     isLinkedToLoaded: true,
   };
@@ -525,7 +526,29 @@ describe('delayed times', () => {
     expect(getDelayedEnd({ timeEnd: 200, delay: 10, countToEnd: true })).toBe(200);
   });
 
-  test('a negative delay does not start an event before midnight', () => {
-    expect(getDelayedStart({ timeStart: 5, delay: -10 })).toBe(0);
+  test('a negative delay can start an event before midnight', () => {
+    expect(getDelayedStart({ timeStart: 5, delay: -10 })).toBe(-5);
+  });
+});
+
+describe('a delay uses up lateness', () => {
+  const minute = 60 * 1000;
+  const hour = 60 * minute;
+  /** a linked event after a delay, planned for 10:00 and told to start at 10:10 */
+  const linked = { timeStart: 10 * hour, dayOffset: 0 as Day, delay: 10 * minute };
+  const state = { currentDay: 0, overlapPush: 0, isLinkedToLoaded: true, scheduleShift: 0 as Duration };
+  // the delay opens a gap to the event before it, which is not delayed
+  const getStart = (offset: number) => getExpectedStart(linked, { ...state, totalGap: 10 * minute, offset });
+
+  test('a linked event starts on its delayed time when we are as late as the delay', () => {
+    expect(getStart(10 * minute)).toBe(10 * hour + 10 * minute);
+  });
+
+  test('a linked event is late only by what the delay does not use up', () => {
+    expect(getStart(15 * minute)).toBe(10 * hour + 15 * minute);
+  });
+
+  test('a linked event still moves ahead of its schedule with the event before it', () => {
+    expect(getStart(-5 * minute)).toBe(10 * hour + 5 * minute);
   });
 });

@@ -240,11 +240,11 @@ describe('a show plays the same in the morning and across midnight', () => {
     expect(findShows({ delays: 'positive' }, changesAcrossMidnight)).toEqual([]);
   });
 
-  it.fails('with delays which move events before midnight', () => {
+  it('with delays which move events before midnight', () => {
     expect(findShows({ delays: 'any' }, changesAcrossMidnight)).toEqual([]);
   });
 
-  it.fails('with offset resets', () => {
+  it('with offset resets', () => {
     expect(findShows({ resets: true }, changesAcrossMidnight)).toEqual([]);
   });
 
