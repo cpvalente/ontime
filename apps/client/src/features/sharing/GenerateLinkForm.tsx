@@ -1,5 +1,5 @@
 import { OntimeView, URLPreset } from 'ontime-types';
-import { generateId } from 'ontime-utils';
+import { generateId, regex } from 'ontime-utils';
 import { FormEvent, useCallback, useRef, useState } from 'react';
 import { FieldErrors, useForm } from 'react-hook-form';
 import { IoCheckmark, IoCopy, IoQrCodeOutline } from 'react-icons/io5';
@@ -16,7 +16,6 @@ import { useUpdateUrlPreset } from '../../common/hooks-query/useUrlPresets';
 import { useCopiedFlag } from '../../common/hooks/useCopiedFlag';
 import { canCopyToClipboard, copyToClipboard, safeCopyPendingToClipboard } from '../../common/utils/copyToClipboard';
 import { isLoopbackAddress } from '../../common/utils/linkUtils';
-import { isUrlSafe } from '../../common/utils/regex';
 import { cx } from '../../common/utils/styleUtils';
 import { capabilities, serverURL } from '../../externals';
 import * as Panel from '../app-settings/panel-utils/PanelUtils';
@@ -278,7 +277,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
                       setValueAs: (value: string) => value.toLowerCase(),
                       required: 'Alias cannot be empty and must be unique',
                       pattern: {
-                        value: isUrlSafe,
+                        value: regex.isUrlSafe,
                         message: 'Field can only contain URL safe characters (a-z, 0-9, _ and -)',
                       },
                     })}

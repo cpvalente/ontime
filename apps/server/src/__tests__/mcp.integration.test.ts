@@ -155,6 +155,33 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     await server.get(`${prefix}/api/stop`);
   });
 
+  test('keeps url presets without tokens, and changes only what it is told to', async () => {
+    const alias = 'mcp-crew';
+    const created = await callTool('ontime_create_url_preset', {
+      alias: ' MCP-Crew ',
+      target: 'timer',
+      search: 'http://localhost:4001/timer?hideclock=true',
+    });
+    const fields = { alias, target: 'timer', search: 'hideclock=true', enabled: true };
+    expect(created).toMatchObject({ ...fields, displayInNav: false, path: `preset/${alias}` });
+
+    for (const search of ['hideclock=true&token=secret', 'timer?token=secret']) {
+      const refused = await callTool('ontime_update_url_preset', { alias, search });
+      expect(refused).toMatchObject({ code: 'invalid_input', error: expect.stringContaining('token') });
+    }
+
+    await callTool('ontime_update_url_preset', { alias, displayInNav: true });
+    const stored = await (await server.get(`${prefix}/data/url-presets`)).json();
+    expect(stored).toContainEqual({ ...fields, displayInNav: true });
+
+    // a question mark in a value is not the start of the address
+    const question = await callTool('ontime_update_url_preset', { alias, search: 'main=Ready?&hideclock=true' });
+    expect(question.search).toBe('main=Ready?&hideclock=true');
+
+    expect((await callTool('ontime_update_url_preset', { alias: 'gone', enabled: false })).code).toBe('not_found');
+    await server.request(`${prefix}/data/url-presets/${alias}`, { method: 'DELETE' });
+  });
+
   test('refuses what would damage the rundown, or would do nothing', async () => {
     const { rundowns } = await callTool('ontime_create_rundown', { title: 'limits' });
     const rundownId = rundowns.findLast((rundown: { title: string }) => rundown.title === 'limits').id;
