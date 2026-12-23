@@ -29,7 +29,6 @@ import {
   loadProject,
   renameProject,
 } from '../services/project-service/project.service.js';
-import { getState } from '../stores/runtimeState.js';
 import { getEditEffect, getStructureEffect, includesLive } from './mcp.guard.js';
 import { anchorFields, batchEntrySchema, entrySchema, groupFields, rundownIdField, typeField } from './mcp.schema.js';
 import {
@@ -57,6 +56,7 @@ import {
   err,
   type Tool,
 } from './mcp.toolkit.js';
+import { liveStatusTools } from './tools/liveStatus.tools.js';
 
 const fieldOptions = z
   .array(z.strictObject({ label: z.string(), colour: z.string().default('') }))
@@ -270,17 +270,6 @@ const tools: readonly Tool[] = [
   }),
   // --- Project ---
   defineTool({
-    name: 'ontime_get_timer_state',
-    description:
-      'Get the current timer/playback state. Returns: clock (time of day), timer ({ playback, current, elapsed, phase, expectedFinish, addedTime, startedAt, timeWarning, timeDanger: the resolved warning and danger thresholds of the loaded event }), eventNow (full event object or null), eventNext (full event object or null), offset.',
-    annotations: READ,
-    input: {},
-    run: () => {
-      const { clock, timer, eventNow, eventNext, offset } = getState();
-      return { clock, timer, eventNow, eventNext, offset };
-    },
-  }),
-  defineTool({
     name: 'ontime_get_project_info',
     description:
       'Get current project metadata: title, description, url, info, logo, and custom header fields (array of { title, value, url }).',
@@ -473,6 +462,7 @@ const tools: readonly Tool[] = [
       return getProjectList();
     },
   }),
+  ...liveStatusTools,
 ];
 
 /** The tools a session can call: read access only gets those which change nothing */
