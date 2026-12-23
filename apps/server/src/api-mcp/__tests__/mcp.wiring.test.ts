@@ -116,6 +116,10 @@ describe('MCP prompt wiring', () => {
     }
   });
 
+  it('rejects a prompt without its required argument', () => {
+    expect(() => handleGetPrompt('reconcile_agenda', {})).toThrow('Missing prompt argument: agenda');
+  });
+
   it('rejects unknown prompts', () => {
     expect(() => handleGetPrompt('nope', {})).toThrow('Unknown prompt: nope');
   });
