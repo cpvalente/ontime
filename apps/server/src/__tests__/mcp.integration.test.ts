@@ -108,6 +108,53 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     expect((await callTool('ontime_get_report', { skip: events.length })).events).toEqual([]);
   });
 
+  test('projects the show end the runtime publishes, and the one an edit would lead to', async () => {
+    const json = async (pending: Promise<Response>) => (await pending).json();
+    const project = async (args: Record<string, unknown> = {}) => {
+      const result = await request(40, 'tools/call', { name: 'ontime_get_schedule_projection', arguments: args });
+      return { isError: result.isError, ...JSON.parse(result.content[0].text) };
+    };
+    const publishedOffset = async () => (await json(server.get(`${prefix}/api/poll`))).payload.offset;
+
+    const { rundowns } = await json(server.send('POST', `${prefix}/data/rundowns`, { title: 'Projection' }));
+    const { id: rundownId } = rundowns.find((rundown: { title: string }) => rundown.title === 'Projection');
+    const entryPath = `${prefix}/data/rundowns/${rundownId}/entry`;
+    const ids: string[] = [];
+    for (const cue of ['live', 'interview', 'closing']) {
+      const timing = { timeStart: 36_000_000, duration: 3_600_000, linkStart: ids.length > 0 };
+      // eslint-disable-next-line no-await-in-loop -- the order of creation is the order of the rundown
+      const { id } = await json(server.send('POST', entryPath, { type: 'event', cue, ...timing, after: ids.at(-1) }));
+      ids.push(id);
+    }
+    const [live, interview, closing] = ids;
+    await server.send('POST', `${prefix}/data/rundowns/${rundownId}/load`);
+
+    await server.get(`${prefix}/api/start/id/${live}`);
+    await server.get(`${prefix}/api/addtime/add/60000`);
+    const stored = await json(server.get(`${prefix}/data/rundowns/current`));
+
+    const edits = [
+      { id: live, duration: 1_800_000 },
+      { id: interview, skip: true },
+    ];
+    const { current, whatIf } = await project({ whatIf: edits });
+    expect(current.events.map((event: { id: string }) => event.id)).toEqual(ids);
+    expect(current.showEnd.expected).toBe((await publishedOffset()).expectedRundownEnd);
+    expect(whatIf.noLongerPlayed).toEqual([interview]);
+    expect(whatIf.events.map((event: { id: string }) => event.id)).toEqual([live, closing]);
+    expect(await json(server.get(`${prefix}/data/rundowns/current`))).toEqual(stored);
+
+    expect((await project({ whatIf: [{ id: live, skip: true }] })).code).toBe('invalid_input');
+
+    for (const edit of edits) {
+      // eslint-disable-next-line no-await-in-loop -- saved one after the other
+      expect((await server.send('PUT', entryPath, edit)).status).toBe(200);
+    }
+    expect((await publishedOffset()).expectedRundownEnd).toBe(whatIf.showEnd.expected);
+
+    await server.get(`${prefix}/api/stop`);
+  });
+
   test('refuses what would damage the rundown, or would do nothing', async () => {
     const { rundowns } = await callTool('ontime_create_rundown', { title: 'limits' });
     const rundownId = rundowns.findLast((rundown: { title: string }) => rundown.title === 'limits').id;
