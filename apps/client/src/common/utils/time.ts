@@ -5,15 +5,14 @@ import {
   MILLIS_PER_SECOND,
   dayInMs,
   formatFromMillis,
-  getExpectedEnd,
+  getExpectedScheduleTimes,
   getExpectedStart,
 } from 'ontime-utils';
 
 import { FORMAT_12, FORMAT_24 } from '../../viewerConfig';
 import { APP_SETTINGS } from '../api/constants';
-import { useExpectedScheduleData, useExpectedStartData } from '../hooks/useSocket';
+import { useExpectedStartData } from '../hooks/useSocket';
 import { ontimeQueryClient } from '../queryClient';
-import { ExtendedEntry } from './rundownMetadata';
 
 /**
  * Returns current time in milliseconds from midnight
@@ -175,41 +174,4 @@ export function getExpectedTimesFromExtendedEvent(
 ) {
   const times = getExpectedScheduleTimes(event, state);
   return { ...times, timeToStart: event === null ? 0 : times.expectedStart - state.clock };
-}
-
-export function getExpectedScheduleTimes(
-  event: Pick<
-    ExtendedEntry<OntimeEvent>,
-    | 'timeStart'
-    | 'dayOffset'
-    | 'delay'
-    | 'totalGap'
-    | 'overlapPush'
-    | 'isLinkedToLoaded'
-    | 'isLoaded'
-    | 'countToEnd'
-    | 'duration'
-  > | null,
-  state: ReturnType<typeof useExpectedScheduleData>,
-) {
-  if (event === null) return { expectedStart: 0, expectedEnd: 0, plannedEnd: 0 };
-
-  const expectedStart = getExpectedStart(
-    { timeStart: event.timeStart, delay: event.delay, dayOffset: event.dayOffset },
-    {
-      totalGap: event.totalGap,
-      overlapPush: event.overlapPush,
-      isLinkedToLoaded: event.isLinkedToLoaded,
-      ...state,
-    },
-  );
-  const expectedEnd = getExpectedEnd(event, expectedStart, state.currentDay, event.isLoaded);
-  // a delay moves the end, but never a count to end deadline
-  const plannedEnd = event.timeStart + event.duration + (event.countToEnd ? 0 : event.delay);
-
-  return {
-    expectedStart,
-    expectedEnd,
-    plannedEnd,
-  };
 }
