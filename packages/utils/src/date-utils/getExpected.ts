@@ -1,6 +1,7 @@
 import type { Duration, Offset, OntimeEvent } from 'ontime-types';
 
 import { dayInMs } from './conversionUtils.js';
+import type { LinkToLoaded } from './getLinksToLoaded.js';
 
 /**
  * Delays are an announced change to the plan, see docs/agent-guides/domain-invariants.md#delays
@@ -88,4 +89,34 @@ export function getExpectedEnd(
 
   // for normal events, the expected end is when we would start + its duration
   return expectedStart + event.duration;
+}
+
+/** When an event is expected to start and end, and when it would end on the delayed plan */
+export function getExpectedScheduleTimes(
+  event:
+    | (Pick<OntimeEvent, 'timeStart' | 'dayOffset' | 'delay' | 'countToEnd' | 'duration'> &
+        LinkToLoaded & { isLoaded: boolean })
+    | null,
+  state: Pick<Parameters<typeof getExpectedStart>[1], 'currentDay' | 'offset' | 'scheduleShift'>,
+) {
+  if (event === null) return { expectedStart: 0, expectedEnd: 0, plannedEnd: 0 };
+
+  const expectedStart = getExpectedStart(
+    { timeStart: event.timeStart, delay: event.delay, dayOffset: event.dayOffset },
+    {
+      totalGap: event.totalGap,
+      overlapPush: event.overlapPush,
+      isLinkedToLoaded: event.isLinkedToLoaded,
+      ...state,
+    },
+  );
+  const expectedEnd = getExpectedEnd(event, expectedStart, state.currentDay, event.isLoaded);
+  // a delay moves the end, but never a count to end deadline
+  const plannedEnd = event.timeStart + event.duration + (event.countToEnd ? 0 : event.delay);
+
+  return {
+    expectedStart,
+    expectedEnd,
+    plannedEnd,
+  };
 }

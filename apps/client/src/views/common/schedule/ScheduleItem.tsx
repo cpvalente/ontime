@@ -1,11 +1,11 @@
 import { OntimeEvent } from 'ontime-types';
-import { getDelayedEnd } from 'ontime-utils';
+import { getDelayedEnd, getExpectedScheduleTimes } from 'ontime-utils';
 
 import { useExpectedScheduleData } from '../../../common/hooks/useSocket';
 import { getOffsetState } from '../../../common/utils/offset';
 import { ExtendedEntry } from '../../../common/utils/rundownMetadata';
 import { cx } from '../../../common/utils/styleUtils';
-import { formatTime, getExpectedScheduleTimes } from '../../../common/utils/time';
+import { formatTime } from '../../../common/utils/time';
 import SuperscriptPeriod from '../superscript-time/SuperscriptPeriod';
 import { useScheduleOptions } from './schedule.options';
 
