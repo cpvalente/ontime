@@ -1,5 +1,6 @@
 import type { MaybeNumber, OntimeEventReport } from 'ontime-types';
-import { dayInMs, MILLIS_PER_SECOND } from 'ontime-utils';
+
+import { dayInMs, MILLIS_PER_SECOND } from '../date-utils/conversionUtils.js';
 
 type EventVariance = {
   actualDuration: MaybeNumber;
