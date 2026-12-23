@@ -37,8 +37,11 @@ vi.mock('../../stores/runtimeState.js', () => ({ getState: vi.fn(() => ({ timer:
 vi.mock('../../classes/data-provider/DataProvider.js', () => ({
   getDataProvider: vi.fn(() => ({
     getProjectRundowns: () => ({}),
+    getAutomation: () => ({ enabledOscIn: false, oscPortIn: 8888, enabledAutomations: false }),
   })),
 }));
+
+vi.mock('../../api-data/session/session.service.js', () => ({ getSessionStats: vi.fn(async () => ({})) }));
 
 vi.mock('../../api-data/rundown/rundown.service.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api-data/rundown/rundown.service.js')>()),

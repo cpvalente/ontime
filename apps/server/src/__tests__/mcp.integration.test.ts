@@ -93,6 +93,12 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
   });
 
   test('answers from the running show', async () => {
+    const resource = await request(39, 'resources/read', { uri: 'ontime://server' });
+    expect(JSON.parse(resource.contents[0].text)).toMatchObject({
+      projectId: expect.any(String),
+      oscInput: { port: expect.any(Number) },
+    });
+
     const call = async (id: number, name: string) =>
       JSON.parse((await request(id, 'tools/call', { name })).content[0].text);
     await server.get(`${prefix}/api/start/index/1`);

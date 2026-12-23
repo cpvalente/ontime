@@ -5,8 +5,10 @@ import { customViewMaxFileSize } from '../api-data/custom-views/customViews.serv
 import { getProjectData } from '../api-data/project-data/projectData.dao.js';
 import { getCurrentRundown, getProjectCustomFields } from '../api-data/rundown/rundown.dao.js';
 import { normalisedToRundownArray } from '../api-data/rundown/rundown.utils.js';
+import { getSessionStats } from '../api-data/session/session.service.js';
 import { getViewSettings } from '../api-data/view-settings/viewSettings.dao.js';
 import { getDataProvider } from '../classes/data-provider/DataProvider.js';
+import { isOntimeCloud } from '../setup/environment.js';
 import {
   ONTIME_STYLE_GUIDE_MARKDOWN,
   ONTIME_VIEWS_MARKDOWN,
@@ -23,6 +25,14 @@ export const RESOURCE_DEFINITIONS: ListResourcesResult['resources'] = [
     description:
       'Markdown reference for rundown structure, event fields, time format, and entry types. Read once per session to ground tool calls in the correct data model.',
     mimeType: 'text/markdown',
+  },
+  {
+    uri: 'ontime://server',
+    name: 'ontime-server',
+    title: 'This server and project',
+    description:
+      'Read to know which server and project this is before answering about them: { version, projectId, projectName, isCloud, playback, oscInput: { enabled, port }, automationsEnabled }.',
+    mimeType: 'application/json',
   },
   {
     uri: 'ontime://rundown/current',
@@ -113,6 +123,7 @@ const RESOURCE_READERS: Record<string, { mimeType: string; read: () => string | 
     read: () => makeCustomViewTemplateMarkdown(customViewMaxFileSize / 1_000_000),
   },
   'ontime://docs': { mimeType: 'text/markdown', read: () => ONTIME_DOCS_MARKDOWN },
+  'ontime://server': { mimeType: 'application/json', read: readServer },
   'ontime://rundown/current': {
     mimeType: 'application/json',
     read: () => JSON.stringify(getCurrentRundown()),
@@ -134,6 +145,23 @@ const RESOURCE_READERS: Record<string, { mimeType: string; read: () => string | 
     read: () => JSON.stringify(getProjectCustomFields()),
   },
 };
+
+/** Fields are picked one by one, a read only connection must not be handed anything secret */
+async function readServer(): Promise<string> {
+  const { version, projectId, projectName, playback } = await getSessionStats();
+  const { enabledOscIn, oscPortIn, enabledAutomations } = getDataProvider().getAutomation();
+
+  return JSON.stringify({
+    version,
+    projectId,
+    projectName,
+    isCloud: isOntimeCloud,
+    playback,
+    // the cloud never binds the OSC socket, whatever the project says
+    oscInput: { enabled: enabledOscIn && !isOntimeCloud, port: oscPortIn },
+    automationsEnabled: enabledAutomations,
+  });
+}
 
 export async function handleReadResource(uri: string): Promise<ReadResourceResult> {
   const reader = RESOURCE_READERS[uri];
