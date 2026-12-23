@@ -1,4 +1,12 @@
-import type { OntimeEventReport, OntimeReport, PlayableEvent, ReportData, Rundown, ShowReport } from 'ontime-types';
+import type {
+  MaybeNumber,
+  OntimeEventReport,
+  OntimeReport,
+  PlayableEvent,
+  ReportData,
+  Rundown,
+  ShowReport,
+} from 'ontime-types';
 import { RefetchKey, TimerLifeCycle } from 'ontime-types';
 import type { DeepReadonly } from 'ts-essentials';
 
@@ -76,7 +84,7 @@ export function triggerReportEntry(
     report.set(eventId, {
       ...getScheduleSnapshot(state.eventNow),
       startedAt: state.timer.startedAt,
-      startedAtDay: state.rundown.currentDay ?? state.eventNow.dayOffset,
+      startedAtDay: getStartedAtDay(state) ?? state.eventNow.dayOffset,
       endedAt: null,
       endedAtDay: null,
     });
@@ -101,6 +109,12 @@ export function triggerReportEntry(
     formattedReport = null;
     notifyChange(RefetchKey.Report);
   }
+}
+
+/** roll may start an event backdated to before midnight, then it started the day before */
+function getStartedAtDay({ clock, timer, rundown }: DeepReadonly<RuntimeState>): MaybeNumber {
+  if (rundown.currentDay === null) return null;
+  return timer.startedAt !== null && timer.startedAt > clock ? rundown.currentDay - 1 : rundown.currentDay;
 }
 
 function getScheduleSnapshot(

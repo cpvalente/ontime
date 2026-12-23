@@ -1,6 +1,6 @@
 import type { PlayableEvent } from 'ontime-types';
 import { RefetchKey, TimerLifeCycle } from 'ontime-types';
-import { MILLIS_PER_MINUTE } from 'ontime-utils';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE } from 'ontime-utils';
 import { vi } from 'vitest';
 
 import { notifyChange } from '../../../services/change-service/change.service.js';
@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 it('records lifecycle times while keeping the schedule captured at start', () => {
-  const start = makeRuntimeStateData({ eventNow: eventA, timer: { startedAt: 500 }, _startEpoch: 1 });
+  const start = makeRuntimeStateData({ eventNow: eventA, clock: 500, timer: { startedAt: 500 }, _startEpoch: 1 });
   triggerReportEntry(TimerLifeCycle.onStart, start);
 
   const edited = { ...eventA, timeStart: 999, duration: 999 } as PlayableEvent;
@@ -49,6 +49,18 @@ it('records lifecycle times while keeping the schedule captured at start', () =>
   });
   expect(notifyChange).toHaveBeenCalledTimes(2);
   expect(notifyChange).toHaveBeenLastCalledWith(RefetchKey.Report);
+});
+
+it('records the day an event started on, when roll joins it after midnight', () => {
+  const start = makeRuntimeStateData({
+    eventNow: eventA,
+    clock: MILLIS_PER_MINUTE,
+    timer: { startedAt: 23 * MILLIS_PER_HOUR },
+    rundown: { currentDay: 1 },
+  });
+  triggerReportEntry(TimerLifeCycle.onStart, start);
+
+  expect(generate()[eventA.id]).toMatchObject({ startedAt: 23 * MILLIS_PER_HOUR, startedAtDay: 0 });
 });
 
 it('falls back to the current event when a stop arrives without a start', () => {

@@ -1,4 +1,4 @@
-import { MaybeNumber, TimerType } from 'ontime-types';
+import { MaybeNumber, OntimeGroup, RundownEntries, TimerType, isOntimeEvent, isPlayableEvent } from 'ontime-types';
 import { dayInMs, millisToString } from 'ontime-utils';
 
 import { timerPlaceholder, timerPlaceholderMin } from '../../common/utils/styleUtils';
@@ -40,4 +40,24 @@ export function calculateEndAndDaySpan(end: MaybeNumber): [MaybeNumber, number] 
   }
 
   return [end, 0];
+}
+
+/**
+ * When a group is planned to end, counted from midnight of the rundown's first day
+ * A group has no day of its own, it starts on the day of its first playable event
+ */
+export function getPlannedGroupEnd(group: OntimeGroup, entries: RundownEntries): MaybeNumber {
+  for (const id of group.entries) {
+    const entry = entries[id];
+    if (isOntimeEvent(entry) && isPlayableEvent(entry)) {
+      return entry.dayOffset * dayInMs + entry.timeStart + group.duration;
+    }
+  }
+  return null;
+}
+
+/** Time left of a group from when it actually started, which is a time of day and may be yesterday's */
+export function getTimeLeftInGroup(actualGroupStart: number, duration: number, clock: number): number {
+  const elapsed = clock - actualGroupStart;
+  return duration - (elapsed < 0 ? elapsed + dayInMs : elapsed);
 }
