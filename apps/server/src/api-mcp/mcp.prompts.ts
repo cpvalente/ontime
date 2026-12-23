@@ -49,6 +49,11 @@ export const PROMPT_DEFINITIONS: ListPromptsResult['prompts'] = [
     ],
   },
   {
+    name: 'reconcile_agenda',
+    description: 'Bring the rundown up to date with a revised agenda, changing only what differs',
+    arguments: [{ name: 'agenda', description: 'The revised agenda', required: true }],
+  },
+  {
     name: 'manage_custom_fields',
     description: 'List, create, rename, recolour, reorder, or delete project-level custom field definitions',
     arguments: [
@@ -280,6 +285,22 @@ Then:
 4. Present the findings as a short, scannable proposal (what changes, on which entries, and why) and WAIT for the user to approve before mutating anything. Be concise — a tight list beats prose.
 5. Apply approved changes with the cheapest calls: ontime_group_entries to group existing entries, ontime_batch_update_entries when several entries get the same values (e.g. recolouring), ontime_update_entry for per-entry changes, ontime_create_custom_field when moving data into a new field.
 6. Finish by reading ontime://views and suggesting views that put the improved structure to work — e.g. an operator view subscribed to a department custom field, or a cuesheet for cross-department editing.`,
+    );
+  }
+
+  if (name === 'reconcile_agenda') {
+    return userPrompt(
+      'Update the rundown from a revised agenda',
+      `Bring the Ontime rundown in line with the revised agenda below, changing only what differs.
+
+1. Find the target with ontime_list_rundowns. Keep a checkpoint with ontime_duplicate_rundown before editing.
+2. Read it with ontime_get_rundown and match agenda items to existing entries.
+3. While a show is loaded, changes up to and including the next event are refused until the user agrees, and stopping there leaves a half updated rundown on screens. Check with ontime_get_timer_state before editing. If a show is loaded, first list those changes and ask once, then use force only for the ones agreed.
+4. Apply only the differences. Update matched entries in place so their ids, cues, colours and custom values stay; never delete and recreate them. Ask before removing an entry the agenda no longer has.
+5. Return a change log in the client's words (session names and clock times, no ids or field names), and name the checkpoint copy.
+
+Revised agenda:
+${args.agenda}`,
     );
   }
 
