@@ -4,7 +4,13 @@ import { sendRefetch } from '../../../adapters/WebsocketAdapter.js';
 import { makeOntimeEvent, makeOntimeGroup, makeRundown } from '../__mocks__/rundown.mocks.js';
 import { getCurrentRundown, rundownCache } from '../rundown.dao.js';
 import { InvalidRundownTitleError } from '../rundown.errors.js';
-import { applyImportToRundown, createNewRundown, renameRundown, replaceRundown } from '../rundown.service.js';
+import {
+  applyImportToRundown,
+  cloneEntry,
+  createNewRundown,
+  renameRundown,
+  replaceRundown,
+} from '../rundown.service.js';
 
 const storedRundowns: Record<string, Rundown> = {};
 const stopMock = vi.hoisted(() => vi.fn<() => void>());
@@ -61,6 +67,29 @@ describe('rundown.service', () => {
     rundownCache.init(loaded, []);
 
     vi.clearAllMocks();
+  });
+
+  it('places a cloned group beside the group of a nested anchor, groups do not nest', async () => {
+    seedRundown(
+      makeRundown({
+        id: 'grouped',
+        entries: {
+          a: makeOntimeEvent({ id: 'a' }),
+          group: makeOntimeGroup({ id: 'group', entries: ['b'] }),
+          b: makeOntimeEvent({ id: 'b', parent: 'group' }),
+          other: makeOntimeGroup({ id: 'other', entries: [] }),
+        },
+        order: ['a', 'group', 'other'],
+        flatOrder: ['a', 'group', 'b', 'other'],
+      }),
+    );
+
+    const { order } = await cloneEntry('grouped', 'other', { after: 'b' });
+    await flushSideEffects();
+
+    expect(order).toHaveLength(4);
+    expect(order.slice(0, 2)).toStrictEqual(['a', 'group']);
+    expect(order[3]).toBe('other');
   });
 
   it('rejects symbol-only titles on direct create and rename without changing stored rundowns', async () => {

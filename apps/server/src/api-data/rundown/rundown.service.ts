@@ -413,7 +413,7 @@ export async function cloneEntry(rundownId: string, entryId: EntryId, options: I
     throw new EntryNotFoundError('Could not find entry to clone');
   }
 
-  rundownMutation.clone(rundown, originalEntry, options);
+  rundownMutation.clone(rundown, originalEntry, resolveCloneAnchor(rundown, originalEntry, options));
   const { rundown: rundownResult, revision } = await commit();
   notifyChange(RefetchKey.Rundown, revision, rundown.id);
 
@@ -449,7 +449,7 @@ export async function pasteEntries(
     if (!entry) {
       throw new EntryNotFoundError(`Could not find entry ${id} to paste`);
     }
-    const pasted = rundownMutation.clone(rundown, entry, resolvePasteAnchor(rundown, entry, anchor), source);
+    const pasted = rundownMutation.clone(rundown, entry, resolveCloneAnchor(rundown, entry, anchor), source);
     pastedIds.push(pasted.id);
     anchor = { after: pasted.id };
   }
@@ -461,7 +461,7 @@ export async function pasteEntries(
 }
 
 /** Groups do not nest, a group anchored on a nested entry lands beside that entry's group */
-function resolvePasteAnchor(rundown: Rundown, entry: OntimeEntry, anchor: InsertOptions): InsertOptions {
+function resolveCloneAnchor(rundown: Rundown, entry: OntimeEntry, anchor: InsertOptions): InsertOptions {
   if (!isOntimeGroup(entry)) return anchor;
 
   const key = typeof anchor.after === 'string' ? 'after' : 'before';
