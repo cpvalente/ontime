@@ -11,6 +11,7 @@ import { getDataProvider } from '../classes/data-provider/DataProvider.js';
 import { isOntimeCloud } from '../setup/environment.js';
 import {
   ONTIME_STYLE_GUIDE_MARKDOWN,
+  ONTIME_TIMING_MARKDOWN,
   ONTIME_VIEWS_MARKDOWN,
   makeCustomViewTemplateMarkdown,
   makeViewsCustomiseMarkdown,
@@ -73,6 +74,14 @@ export const RESOURCE_DEFINITIONS: ListResourcesResult['resources'] = [
     mimeType: 'text/markdown',
   },
   {
+    uri: 'ontime://guide/timing',
+    name: 'ontime-timing-guide',
+    title: 'Timing guide',
+    description:
+      'Planned, delayed and expected times, what the offset means, delays, count to end, flags, group targets and units. Read before answering questions about running late or landing on time.',
+    mimeType: 'text/markdown',
+  },
+  {
     uri: 'ontime://views',
     name: 'ontime-views',
     title: 'Views and sharing guide',
@@ -109,6 +118,7 @@ export const RESOURCE_DEFINITIONS: ListResourcesResult['resources'] = [
 const RESOURCE_READERS: Record<string, { mimeType: string; read: () => string | Promise<string> }> = {
   'ontime://schema': { mimeType: 'text/markdown', read: () => ONTIME_SCHEMA_MARKDOWN },
   'ontime://style-guide': { mimeType: 'text/markdown', read: () => ONTIME_STYLE_GUIDE_MARKDOWN },
+  'ontime://guide/timing': { mimeType: 'text/markdown', read: () => ONTIME_TIMING_MARKDOWN },
   'ontime://views': { mimeType: 'text/markdown', read: () => ONTIME_VIEWS_MARKDOWN },
   'ontime://views/customise': {
     mimeType: 'text/markdown',

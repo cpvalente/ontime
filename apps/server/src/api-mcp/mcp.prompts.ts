@@ -1,5 +1,7 @@
 import type { GetPromptResult, ListPromptsResult } from '@modelcontextprotocol/server';
 
+import { InvalidInputError } from '../middleware/errors.js';
+
 export const PROMPT_DEFINITIONS: ListPromptsResult['prompts'] = [
   {
     name: 'create_rundown_from_agenda',
@@ -63,6 +65,10 @@ function userPrompt(description: string, text: string): GetPromptResult {
 }
 
 export function handleGetPrompt(name: string, args: Record<string, string>): GetPromptResult {
+  const definition = PROMPT_DEFINITIONS.find((prompt) => prompt.name === name);
+  const missing = definition?.arguments?.find((argument) => argument.required && !args[argument.name]);
+  if (missing) throw new InvalidInputError(`Missing prompt argument: ${missing.name}`);
+
   if (name === 'create_rundown_from_agenda') {
     return userPrompt(
       'Build an Ontime rundown from a plain-text agenda',
@@ -78,7 +84,7 @@ Steps:
 Entry type guidance:
 - Use \`event\` for anything with a scheduled time and duration (talks, panels, breaks, meals).
 - Use \`milestone\` for non-timed markers that don't advance playback (e.g. "Doors open", "Broadcast start").
-- Use \`delay\` only when the user explicitly wants to model schedule drift that shifts all following events.
+- Use \`delay\` only when the user is announcing new times: it moves the entries after it until a gap or a count to end event absorbs it. Running late needs no delay entry.
 - Use \`group\` to collect related events into a named block. In ontime_batch_create_entries, put grouped items in the group's \`children\` array. A group may include \`title\`, \`colour\`, \`note\`, \`custom\`, and \`targetDuration\`; groups cannot be nested.
 
 Event timing:
@@ -114,17 +120,19 @@ Linking (linkStart):
 
 Flags (flag):
 - Set \`flag: true\` on events that are critical operational markers (keynote starts, broadcast moments, VIP arrivals).
-- The operator view shows a countdown to the next flagged event — use sparingly for maximum impact.
+- The editor and cuesheet overview count down to the next flagged event, the operator and display views do not — use sparingly for maximum impact.
 
 Structure and colours:
 - Read the ontime://style-guide resource before deciding on structure or colours.
-- Propose a group per agenda section (morning block, keynotes, breaks) rather than a flat list — in ontime_batch_create_entries this is just a group entry with \`children\`.
+- Propose a group per agenda session (morning block, keynotes, breaks) rather than a flat list, with the session's agreed length as \`targetDuration\` — in ontime_batch_create_entries this is a group entry with \`children\`.
+- Suggest two or three events to flag, the moments nobody may miss, and let the user choose.
+- A multi-day agenda goes in as one list in running order. Days are not set: an event starting at or before the start of the previous one is on the next day. If a day would start later than the last event of the day before started, Ontime reads it as the same day: tell the user, and offer a rundown per day.
 - Ask the user what colour convention they use; if they have none, propose one from the default Ontime palette in the style guide: calm hues for normal content, red only for attention items, orange for changeovers, dark tone on a group with the light tone of the same hue on its children. Colours are hex strings: \`#RRGGBB\`.
 
 Custom fields (custom):
 - Call ontime_get_custom_fields for the project's field keys (cuesheet-style columns such as camera, graphics, speaker).
 - Store values per entry at \`custom: { <fieldKey>: <value> }\` — keys are case-sensitive.
-- Reuse an existing field when it covers the concept (avoid duplicates such as \`Cam\`, \`camera\`, \`Cameras\`); when the agenda carries structured data with no matching field (speakers, locations), create it with ontime_create_custom_field and use the returned key — no confirmation needed.
+- Reuse an existing field when it covers the concept (avoid duplicates such as \`Cam\`, \`camera\`, \`Cameras\`); when the agenda carries structured data with no matching field (speakers, locations), create it with ontime_create_custom_field and use the returned key — no confirmation needed. For a department field, offer a matching preset (eg: an operator view subscribed to it), and create it with ontime_create_url_preset if the user agrees.
 
 After creating the rundown, read ontime://views and suggest how the team can follow it — e.g. a timer view for speakers, a backstage view for crew, or an operator view subscribed to a department custom field.
 
@@ -166,6 +174,7 @@ Automation risks:
 Steps:
 1. Call ontime_get_rundown to read all events and their fields.
 2. Call ontime_get_rundown_metadata for totals (totalDuration, totalDelay, totalDays, firstStart, lastEnd, flags).
+3. Call ontime_get_custom_fields and ontime_list_url_presets.
 
 Check and report:
 
@@ -182,11 +191,15 @@ Timing and linking:
 - \`metadata.totalDays > 0\`: show spans midnight — confirm this is intentional
 - \`metadata.totalDelay !== 0\`: active delay entries are shifting the schedule by this many ms; report the net shift
 - Events with \`linkStart: true\` that are first in the rundown (no predecessor to link to)
-- Events with \`countToEnd: true\`: confirm the operator expects countdowns to target scheduled end time instead of event duration, especially if starts can drift.
+- Events with \`countToEnd: true\`: confirm the operator expects countdowns to target scheduled end time instead of event duration, especially if starts can drift, and that a gap or a cuttable item before it can absorb lateness.
+- Groups with a \`targetDuration\` which the scheduled content does not fit
 
 Automation:
 - Events with \`endAction: 'play-next'\`: these form automatic playback chains. List each chain so the user can confirm the automation is intentional.
-- Events with \`flag: true\`: these are the operator's critical markers. List them so the user can verify they are correct and complete.
+- Events with \`flag: true\`: these are the show's critical markers. List them so the user can verify they are correct and complete.
+
+Views:
+- URL presets whose \`search\` or \`options\` name a custom field which does not exist (eg: \`subscribe=<key>\`, \`custom-<key>\`)
 
 Skipped events:
 - Events with \`skip: true\` — confirm with the user these are intentional
@@ -228,7 +241,7 @@ Group awareness:
 - To dissolve a group, use ontime_ungroup_entry.
 - To move an event out of a group, reorder it before/after a top-level entry.
 - To move an event into a group, use \`order: 'insert'\` with the group as destinationId.
-- A group's \`targetDuration\` is a planning hint only — moving events in or out does not break anything.
+- A group's \`targetDuration\` does not change playback. Moving events in or out changes the group's scheduled duration, so say when a group ends up over or under its target (the report measures against it too).
 
 Efficiency tip: plan moves in the direction of the target position to minimise reorder calls. Avoid moving the same event twice — compute the full target sequence before issuing any calls.`,
     );
@@ -295,7 +308,7 @@ Deleting a field:
 
 After any mutation, show the user the returned field list with their keys.
 
-When a field was created for a department (camera, graphics, audio…), read ontime://views and offer the views that surface it: the cuesheet shows the field as a column for cross-department editing, and the operator view can display or highlight it for that department, e.g. /op?main=title&secondary-src=custom-<key>&subscribe=<key>.`,
+When a field was created for a department (camera, graphics, audio…), read ontime://views and offer the views that surface it: the cuesheet shows the field as a column for cross-department editing, and the operator view can display or highlight it for that department, e.g. /op?main=title&secondary-src=custom-<key>&subscribe=<key>. Offer to save that view as a preset with ontime_create_url_preset.`,
     );
   }
 
