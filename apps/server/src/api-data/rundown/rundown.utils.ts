@@ -29,7 +29,6 @@ import {
   createEvent,
   createGroup,
   createMilestone,
-  dayInMs,
   generateId,
   getCueCandidate,
   makeString,
@@ -649,12 +648,7 @@ export function calculateDayOffset(
     return 0;
   }
 
-  // if the previous event crossed midnight then the current event is in the next day
-  if (previous.timeStart + previous.duration >= dayInMs) {
-    return 1;
-  }
-
-  // if the current events starts at the same time or before the previous event then it is the next day
+  // events are on the day they start, wherever the one before ends: the next day begins when the start goes back
   if (current.timeStart <= previous.timeStart) {
     return 1;
   }

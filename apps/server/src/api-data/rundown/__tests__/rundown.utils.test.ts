@@ -185,6 +185,14 @@ describe('calculateDayOffset()', () => {
     expect(calculateDayOffset({ timeStart: 10, duration: 1 }, { timeStart: 10, duration: 2 })).toBe(1);
   });
 
+  it('returns 0 for a later start on the same day, also when the previous event reaches or crosses midnight', () => {
+    const at = (hour: number, minute = 0) => hour * MILLIS_PER_HOUR + minute * MILLIS_PER_MINUTE;
+    const toMidnight = { timeStart: at(23), duration: at(1) };
+    const pastMidnight = { timeStart: at(20), duration: at(6) };
+    expect(calculateDayOffset({ timeStart: at(23, 55), duration: 1 }, toMidnight)).toBe(0);
+    expect(calculateDayOffset({ timeStart: at(21), duration: 1 }, pastMidnight)).toBe(0);
+  });
+
   it('should account for an event that crossed midnight and there is a overlap', () => {
     expect(
       calculateDayOffset(

@@ -248,7 +248,7 @@ describe('a show plays the same in the morning and across midnight', () => {
     expect(findShows({ resets: true }, changesAcrossMidnight)).toEqual([]);
   });
 
-  it.fails('and keeps its overlaps on the same day', () => {
+  it('and keeps its overlaps on the same day', () => {
     expect(findShows({}, movesDays)).toEqual([]);
   });
 });
