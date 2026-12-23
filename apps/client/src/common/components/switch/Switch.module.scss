@@ -56,3 +56,8 @@
     translate: calc(var(--width) - var(--height)) 0;
   }
 }
+
+.indeterminate .thumb {
+  translate: calc((var(--width) - var(--height)) / 2) 0;
+  background-color: $gray-700;
+}

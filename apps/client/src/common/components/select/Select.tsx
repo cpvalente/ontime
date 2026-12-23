@@ -48,7 +48,7 @@ export default function Select<T>({
         style={triggerStyle}
       >
         <span className={styles.valueText}>
-          <BaseSelect.Value placeholder={placeholder} />
+          <BaseSelect.Value placeholder={placeholder && <span className={styles.placeholder}>{placeholder}</span>} />
         </span>
         <BaseSelect.Icon className={styles.selectIcon}>
           <LuChevronsUpDown />
