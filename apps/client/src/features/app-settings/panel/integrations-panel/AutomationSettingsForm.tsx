@@ -9,9 +9,10 @@ import ExternalLink from '../../../../common/components/link/external-link/Exter
 import Switch from '../../../../common/components/switch/Switch';
 import Tag from '../../../../common/components/tag/Tag';
 import { preventEscape } from '../../../../common/utils/keyEvent';
-import { isOnlyNumbers } from '../../../../common/utils/regex';
 import { capabilities } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
+
+import style from './AutomationSettingsForm.module.scss';
 
 const oscApiDocsUrl = 'https://docs.getontime.no/api/protocols/osc/';
 
@@ -93,7 +94,7 @@ export default function AutomationSettingsForm({
 
         <Panel.Section>
           <Info>
-            <span>An automation is what to send, a trigger is when to send it.</span>
+            <span>An automation sends its action when one of its triggers fires and the event passes its filter.</span>
             <ExternalLink href={oscApiDocsUrl}>See the docs</ExternalLink>
           </Info>
         </Panel.Section>
@@ -104,8 +105,7 @@ export default function AutomationSettingsForm({
           onSubmit={handleSubmit(onSubmit)}
           onKeyDown={(event) => preventEscape(event, onReset)}
         >
-          <Panel.Title>Automation</Panel.Title>
-          <Panel.ListGroup>
+          <Panel.ListGroup className={style.automationGroup}>
             <Panel.ListItem>
               <Panel.Field
                 title={
@@ -132,9 +132,8 @@ export default function AutomationSettingsForm({
               />
             </Panel.ListItem>
           </Panel.ListGroup>
-          <Panel.Title>OSC Input</Panel.Title>
 
-          <Panel.ListGroup>
+          <Panel.ListGroup className={style.oscGroup}>
             {!capabilities.canUseOsc && (
               <Info>For security reasons OSC integrations are not available in the cloud service.</Info>
             )}
@@ -181,10 +180,7 @@ export default function AutomationSettingsForm({
                   required: { value: true, message: 'Required field' },
                   max: { value: 65535, message: 'Port must be within range 1024 - 65535' },
                   min: { value: 1024, message: 'Port must be within range 1024 - 65535' },
-                  pattern: {
-                    value: isOnlyNumbers,
-                    message: 'Value should be numeric',
-                  },
+                  valueAsNumber: true,
                 })}
               />
             </Panel.ListItem>

@@ -1,21 +1,16 @@
 import { startTestServer } from './testServer.js';
 
-test('deleting an automation a trigger uses answers 409 with the reason', { timeout: 15_000 }, async () => {
+test('editing an automation which does not exist answers 404 with the reason', { timeout: 15_000 }, async () => {
   const server = await startTestServer();
   onTestFinished(() => server.stop());
-  const created = await server.send('POST', '/data/automations/automation', {
+
+  const response = await server.send('PUT', '/data/automations/automation/missing', {
     title: 'House lights',
-    filterRule: 'all',
-    filters: [],
+    triggers: [{ cycle: 'onStart' }],
+    filter: { rule: 'all', conditions: [] },
     outputs: [],
   });
-  expect(created.status).toBe(201);
-  const { id } = await created.json();
-  const trigger = { title: 'Show start', trigger: 'onStart', automationId: id };
-  expect((await server.send('POST', '/data/automations/trigger', trigger)).status).toBe(201);
 
-  const response = await server.send('DELETE', `/data/automations/automation/${id}`);
-
-  expect(response.status).toBe(409);
-  expect(await response.json()).toEqual({ message: 'Unable to delete automation used in trigger Show start' });
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({ message: 'Automation with id missing not found' });
 });

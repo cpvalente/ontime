@@ -35,13 +35,16 @@ export type {
   AutomationFilter,
   AutomationSettings,
   AutomationOutput,
+  AutomationTrigger,
+  Filter,
+  FilterCondition,
   FilterRule,
   HTTPOutput,
   NormalisedAutomation,
   OntimeAction,
   OSCOutput,
-  Trigger,
-  TriggerDTO,
+  EventTrigger,
+  AutomationUsage,
 } from './definitions/core/Automation.type.js';
 
 // ---> Project Data

@@ -7,7 +7,7 @@ import {
   SupportedEntry,
   TimeStrategy,
   TimerLifeCycle,
-  Trigger,
+  EventTrigger,
 } from 'ontime-types';
 import {
   MILLIS_PER_HOUR,
@@ -295,10 +295,9 @@ describe('getIntegerAndFraction()', () => {
  * any field it does not provide (e.g. automations) is kept from the existing event.
  */
 describe('mergeRundownPreservingFields()', () => {
-  const automation: Trigger = {
+  const automation: EventTrigger = {
     id: 'trigger-onair',
-    title: 'Go on air',
-    trigger: TimerLifeCycle.onStart,
+    cycle: TimerLifeCycle.onStart,
     automationId: 'automation-onair',
   };
 
@@ -725,10 +724,9 @@ describe('eventDurationMatchGroupTarget()', () => {
 });
 
 describe('cloneEntryData()', () => {
-  const trigger: Trigger = {
+  const trigger: EventTrigger = {
     id: 'trigger-1',
-    title: 'Go on air',
-    trigger: TimerLifeCycle.onStart,
+    cycle: TimerLifeCycle.onStart,
     automationId: 'automation-1',
   };
 

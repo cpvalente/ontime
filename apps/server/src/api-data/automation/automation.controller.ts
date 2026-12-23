@@ -1,11 +1,15 @@
 import type { Request, Response } from 'express';
-import { Automation, AutomationSettings, Trigger } from 'ontime-types';
+import type { Automation, AutomationSettings, AutomationUsage } from 'ontime-types';
 
 import { oscServer } from '../../adapters/OscAdapter.js';
 import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
+import { removeAutomationTriggers } from '../rundown/rundown.service.js';
 import * as automationDao from './automation.dao.js';
 import * as automationService from './automation.service.js';
-import { parseAutomation, parseOutput } from './automation.validation.js';
+import { countAutomationUsage } from './automation.utils.js';
+import { parseOutput } from './automation.validation.js';
+
+/* handlers receive bodies parsed by the zod validators in automation.validation.ts */
 
 export function getAutomationSettings(_req: Request, res: Response<AutomationSettings>) {
   res.status(200).json(automationDao.getAutomationSettings());
@@ -17,8 +21,7 @@ export async function postAutomationSettings(req: Request, res: Response<Automat
     enabledAutomations: req.body.enabledAutomations,
     enabledOscIn: req.body.enabledOscIn,
     oscPortIn: req.body.oscPortIn,
-    triggers: req.body.triggers ?? undefined,
-    automations: req.body.automations ?? undefined,
+    automations: req.body.automations,
   });
   if (automationSettings.enabledOscIn) {
     oscServer.init(automationSettings.oscPortIn);
@@ -28,40 +31,23 @@ export async function postAutomationSettings(req: Request, res: Response<Automat
   res.status(200).send(automationSettings);
 }
 
-export async function postTrigger(req: Request, res: Response<Trigger>) {
-  const automation = await automationDao.addTrigger({
-    title: req.body.title,
-    trigger: req.body.trigger,
-    automationId: req.body.automationId,
-  });
-  res.status(201).send(automation);
-}
-
-export async function putTrigger(req: Request, res: Response<Trigger>) {
-  // body payload is a patch object
-  const automation = await automationDao.editTrigger(req.params.id, {
-    title: req.body.title ?? undefined,
-    trigger: req.body.trigger ?? undefined,
-    automationId: req.body.automationId ?? undefined,
-  });
-  res.status(200).send(automation);
-}
-
-export async function deleteTrigger(req: Request, res: Response<void>) {
-  await automationDao.deleteTrigger(req.params.id);
-  res.status(204).send();
-}
-
 export async function postAutomation(req: Request, res: Response<Automation>) {
-  const automation = parseAutomation(req.body);
-  const newAutomation = await automationDao.addAutomation(automation);
+  const newAutomation = await automationDao.addAutomation(req.body);
   res.status(201).send(newAutomation);
 }
 
 export async function editAutomation(req: Request, res: Response<Automation>) {
-  const automation = parseAutomation(req.body);
-  const newAutomation = await automationDao.editAutomation(req.params.id, automation);
+  const newAutomation = await automationDao.editAutomation(req.params.id, req.body);
   res.status(200).send(newAutomation);
+}
+
+export function getAutomationUsage(req: Request, res: Response<AutomationUsage>) {
+  res.status(200).json(countAutomationUsage(getDataProvider().getProjectRundowns(), req.params.id));
+}
+
+export async function deleteAutomationTriggers(req: Request, res: Response<void>) {
+  await removeAutomationTriggers(req.params.id);
+  res.status(204).send();
 }
 
 export async function deleteAutomation(req: Request, res: Response<void>) {
