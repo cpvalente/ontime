@@ -3,13 +3,9 @@ import {
   EntryId,
   EventPostPayload,
   InsertOptions,
-  OntimeDelay,
   OntimeEntry,
-  OntimeEvent,
   OntimeGroup,
-  OntimeMilestone,
   PatchWithId,
-  Playback,
   ProjectRundowns,
   Rundown,
   SupportedEntry,
@@ -30,52 +26,41 @@ import {
 } from '../api-data/rundown/rundown.service.js';
 import { normalisedToRundownArray } from '../api-data/rundown/rundown.utils.js';
 import { setOverrideStyles } from '../api-data/view-settings/viewSettings.dao.js';
-import { getState } from '../stores/runtimeState.js';
+import { InvalidInputError, NotFoundError } from '../middleware/errors.js';
+import { type EntryFieldArgs, fieldsByType } from './mcp.schema.js';
 
-export type EventFieldArgs = Partial<
-  Pick<
-    OntimeEvent,
-    | 'cue'
-    | 'title'
-    | 'note'
-    | 'colour'
-    | 'skip'
-    | 'flag'
-    | 'custom'
-    | 'timerType'
-    | 'endAction'
-    | 'linkStart'
-    | 'countToEnd'
-    | 'timeStrategy'
-    | 'timeWarning'
-    | 'timeDanger'
-    | 'timeStart'
-    | 'timeEnd'
-    | 'duration'
-  >
->;
-export type MilestoneFieldArgs = Partial<Pick<OntimeMilestone, 'cue' | 'title' | 'note' | 'colour' | 'custom'>>;
-export type DelayFieldArgs = Partial<Pick<OntimeDelay, 'duration'>>;
-export type GroupFieldArgs = Partial<Pick<OntimeGroup, 'title' | 'note' | 'colour' | 'targetDuration' | 'custom'>>;
-
-export type EntryFieldArgs = EventFieldArgs & MilestoneFieldArgs & DelayFieldArgs & GroupFieldArgs;
-export type TargetRundownArgs = { rundownId?: string };
+type TargetRundownArgs = { rundownId?: string };
+type GroupFieldArgs = Pick<EntryFieldArgs, 'title' | 'note' | 'colour' | 'targetDuration' | 'custom'>;
 export type CreateEntryArgs = EntryFieldArgs & InsertOptions & TargetRundownArgs & { type?: `${SupportedEntry}` };
-export type BatchCreateEntryArgs = CreateEntryArgs & { children?: BatchCreateEntryArgs[] };
-export type UpdateEntryArgs = EntryFieldArgs & TargetRundownArgs & { id: EntryId };
-export type GroupEntriesArgs = GroupFieldArgs & TargetRundownArgs & { ids: EntryId[] };
-export type UngroupEntryArgs = TargetRundownArgs & { id: EntryId };
-type BatchCreateEntriesArgs = TargetRundownArgs & {
-  entries: BatchCreateEntryArgs[];
-  after?: EntryId | true;
-  before?: EntryId | true;
-};
+export type BatchCreateEntryArgs = Omit<CreateEntryArgs, 'rundownId'> & { children?: BatchCreateEntryArgs[] };
+
+/**
+ * An entry stores any field it is patched with, so a field of another type would corrupt it
+ * @throws {InvalidInputError} naming the fields the entry does not have
+ */
+function assertFieldsOfType(type: `${SupportedEntry}`, fields: EntryFieldArgs) {
+  const allowed = fieldsByType[type];
+  const unknown = Object.keys(fields).filter((field) => !allowed.includes(field));
+  if (unknown.length > 0) {
+    throw new InvalidInputError(`Not a field of a ${type}: ${unknown.join(', ')}. Use: ${allowed.join(', ')}.`);
+  }
+  // only a delay can move the schedule backwards, a negative event would run for most of a day
+  if (type !== SupportedEntry.Delay && fields.duration !== undefined && fields.duration < 0) {
+    throw new InvalidInputError('duration cannot be negative');
+  }
+}
+
+/** The rundown service skips ids it does not know, which an agent would read as done */
+function assertKnownEntries({ entries }: Readonly<Rundown>, ids: EntryId[]) {
+  const unknown = ids.filter((id) => !entries[id]);
+  if (unknown.length > 0) throw new NotFoundError(`No entry with id ${unknown.join(', ')}`);
+}
 
 export function resolveTargetRundownId(args: TargetRundownArgs): string {
   return args.rundownId ?? getCurrentRundownId();
 }
 
-function getTargetMeta(rundownId: string) {
+export function getTargetMeta(rundownId: string) {
   const loaded = rundownId === getCurrentRundownId();
   return { rundownId, loaded };
 }
@@ -128,7 +113,7 @@ export function assertKnownCustomFields(...customValues: Array<EntryFieldArgs['c
     const caseHint =
       suggestions.length > 0 ? ` Keys are case-sensitive — did you mean: ${suggestions.join(', ')}?` : '';
 
-    throw new Error(
+    throw new InvalidInputError(
       `Unknown custom field key(s): ${missing}. ${hint}${caseHint} ` +
         `Call ontime_create_custom_field with { label, type, colour } to create a missing field — ` +
         `the key is auto-derived from the label (spaces → underscores, e.g. label "Mix Output" → key "Mix_Output").`,
@@ -159,7 +144,7 @@ export function toEntryPayload(args: CreateEntryArgs): EventPostPayload {
       return { type: SupportedEntry.Event, ...eventFields, ...insertOptions };
     }
     default:
-      throw new Error(`Invalid entry type: ${String(type)}`);
+      throw new InvalidInputError(`Invalid entry type: ${String(type)}`);
   }
 }
 
@@ -188,7 +173,13 @@ async function updateCreatedGroup(rundownId: string, args: CreateEntryArgs, entr
   return editEntry(rundownId, patch);
 }
 
+/** @throws {InvalidInputError} if the entry is given fields of another type */
+function assertCreateFields({ type, rundownId: _, after: __, before: ___, ...fields }: CreateEntryArgs) {
+  assertFieldsOfType(type ?? SupportedEntry.Event, fields);
+}
+
 export async function createEntryForMcp(args: CreateEntryArgs) {
+  assertCreateFields(args);
   assertKnownCustomFields(args.custom);
   const rundownId = resolveTargetRundownId(args);
   const createdEntry = await addEntry(rundownId, toEntryPayload(args));
@@ -196,16 +187,19 @@ export async function createEntryForMcp(args: CreateEntryArgs) {
   return { target: getTargetMeta(rundownId), entry };
 }
 
-export async function updateEntryForMcp(args: UpdateEntryArgs) {
+export async function updateEntryForMcp(args: EntryFieldArgs & TargetRundownArgs & { id: EntryId }) {
   assertKnownCustomFields(args.custom);
   const rundownId = resolveTargetRundownId(args);
-  const { rundownId: _rundownId, ...patch } = args;
-  const entry = await editEntry(rundownId, patch as PatchWithId);
+  const { rundownId: _rundownId, id, ...fields } = args;
+  const currentEntry = getRundownById(rundownId).entries[id];
+  if (currentEntry) assertFieldsOfType(currentEntry.type, fields);
+  const entry = await editEntry(rundownId, { ...fields, id } as PatchWithId);
   return { target: getTargetMeta(rundownId), entry };
 }
 
 export async function deleteEntriesForMcp(args: TargetRundownArgs & { ids: EntryId[] }) {
   const rundownId = resolveTargetRundownId(args);
+  assertKnownEntries(getRundownById(rundownId), args.ids);
   const rundown = await deleteEntries(rundownId, args.ids);
   return { target: getTargetMeta(rundownId), deleted: args.ids, order: rundown.order };
 }
@@ -218,25 +212,23 @@ export async function reorderEntryForMcp(
   return { target: getTargetMeta(rundownId), order: rundown.order };
 }
 
-export async function groupEntriesForMcp(args: GroupEntriesArgs) {
+export async function groupEntriesForMcp(args: GroupFieldArgs & TargetRundownArgs & { ids: EntryId[] }) {
   assertKnownCustomFields(args.custom);
   const rundownId = resolveTargetRundownId(args);
   const rundown = getRundownById(rundownId);
 
-  if (!Array.isArray(args.ids) || args.ids.length === 0) {
-    throw new Error('Provide at least one entry ID to group.');
+  if (new Set(args.ids).size !== args.ids.length) {
+    throw new InvalidInputError('Give each entry ID once.');
   }
+  assertKnownEntries(rundown, args.ids);
 
   for (const id of args.ids) {
     const entry = rundown.entries[id];
-    if (!entry) {
-      throw new Error(`No entry with id ${id}`);
-    }
     if (entry.type === SupportedEntry.Group) {
-      throw new Error(`Cannot group group entry ${id}. Groups cannot be nested.`);
+      throw new InvalidInputError(`Cannot group group entry ${id}. Groups cannot be nested.`);
     }
     if ('parent' in entry && entry.parent) {
-      throw new Error(`Cannot group nested entry ${id}. Move it out of its group first.`);
+      throw new InvalidInputError(`Cannot group nested entry ${id}. Move it out of its group first.`);
     }
   }
 
@@ -256,21 +248,23 @@ export async function groupEntriesForMcp(args: GroupEntriesArgs) {
   return { target: getTargetMeta(rundownId), entry, order: updatedRundown.order };
 }
 
-export async function ungroupEntryForMcp(args: UngroupEntryArgs) {
+export async function ungroupEntryForMcp(args: TargetRundownArgs & { id: EntryId }) {
   const rundownId = resolveTargetRundownId(args);
   const rundown = getRundownById(rundownId);
   const entry = rundown.entries[args.id];
 
   if (!entry || entry.type !== SupportedEntry.Group) {
-    throw new Error(`Group with ID ${args.id} not found or is not a group`);
+    throw new NotFoundError(`Group with ID ${args.id} not found or is not a group`);
   }
 
   const updatedRundown = await ungroupEntries(rundownId, args.id);
   return { target: getTargetMeta(rundownId), ungrouped: args.id, order: updatedRundown.order };
 }
 
-export async function batchCreateEntriesForMcp(args: BatchCreateEntriesArgs) {
-  const { entries = [], after, before } = args;
+export async function batchCreateEntriesForMcp(
+  args: TargetRundownArgs & InsertOptions & { entries: BatchCreateEntryArgs[] },
+) {
+  const { entries, after, before } = args;
   validateBatchCreateEntries(entries);
   const allEntries = flattenBatchCreateEntries(entries);
   assertKnownCustomFields(...allEntries.map((entry) => entry.custom));
@@ -302,13 +296,15 @@ function flattenBatchCreateEntries(entries: BatchCreateEntryArgs[]): BatchCreate
 function validateBatchCreateEntries(entries: BatchCreateEntryArgs[], insideGroup = false) {
   for (const entry of entries) {
     if (insideGroup && entry.type === SupportedEntry.Group) {
-      throw new Error('Cannot create a group inside another group.');
+      throw new InvalidInputError('Cannot create a group inside another group.');
     }
 
     if (entry.children?.length && entry.type !== SupportedEntry.Group) {
-      throw new Error('Only group entries can have children.');
+      throw new InvalidInputError('Only group entries can have children.');
     }
 
+    const { children: _children, ...fields } = entry;
+    assertCreateFields(fields);
     validateBatchCreateEntries(entry.children ?? [], entry.type === SupportedEntry.Group);
   }
 }
@@ -321,7 +317,7 @@ async function createBatchEntry(
   firstInsertOptions?: InsertOptions,
 ): Promise<{ entry: OntimeEntry; created: OntimeEntry[] }> {
   if (parentId && entryArgs.type === SupportedEntry.Group) {
-    throw new Error('Cannot create a group inside another group.');
+    throw new InvalidInputError('Cannot create a group inside another group.');
   }
 
   const { children: _children, ...createArgs } = entryArgs;
@@ -338,7 +334,7 @@ async function createBatchEntry(
 
   if (entryArgs.children?.length) {
     if (entry.type !== SupportedEntry.Group) {
-      throw new Error('Only group entries can have children.');
+      throw new InvalidInputError('Only group entries can have children.');
     }
 
     let previousChildId: EntryId | undefined;
@@ -356,20 +352,22 @@ async function createBatchEntry(
 export async function batchUpdateEntriesForMcp(args: TargetRundownArgs & { ids: EntryId[]; data: EntryFieldArgs }) {
   assertKnownCustomFields(args.data.custom);
   const rundownId = resolveTargetRundownId(args);
+  const current = getRundownById(rundownId);
+  assertKnownEntries(current, args.ids);
+  for (const id of args.ids) {
+    assertFieldsOfType(current.entries[id].type, args.data);
+  }
   const rundown = await batchEditEntries(rundownId, args.ids, args.data);
   return { target: getTargetMeta(rundownId), updated: args.ids, order: rundown.order };
 }
 
 export async function createCustomFieldForMcp(args: NewCustomField) {
-  if (typeof args.label !== 'string') {
-    throw new Error('Invalid label: provide the label as a string, e.g. "Camera Angle".');
-  }
   const key = customFieldLabelToKey(args.label);
   // agents tend to recreate fields with different casing, point them at the existing key
   const existingFields = getProjectCustomFields();
   const clash = existingFields.find((existing) => existing.key.toLowerCase() === key.toLowerCase());
   if (clash) {
-    throw new Error(
+    throw new InvalidInputError(
       `A custom field with key "${clash.key}" (label "${clash.label}") already exists. ` +
         `Reuse it in entry.custom["${clash.key}"] instead of creating a duplicate, or pick a clearly different label.`,
     );
@@ -391,24 +389,12 @@ function normaliseCss(css: string): string {
     .replace(/\\(.)/gs, '$1');
 }
 
-export async function setCssOverrideForMcp(args: { css: unknown; enabled?: unknown; force?: unknown }) {
-  const { css, enabled = true, force } = args;
-  if (typeof css !== 'string') {
-    throw new Error('css must be a string');
-  }
-  if (typeof enabled !== 'boolean') {
-    throw new Error('enabled must be a boolean');
-  }
+export async function setCssOverrideForMcp({ css, enabled = true }: { css: string; enabled?: boolean }) {
   if (css.length > cssOverrideMaxLength) {
-    throw new Error(`css must be at most ${cssOverrideMaxLength} characters`);
+    throw new InvalidInputError(`css must be at most ${cssOverrideMaxLength} characters`);
   }
   if (remoteCssPattern.test(normaliseCss(css))) {
-    throw new Error('css cannot use @import or remote url() references');
-  }
-  if (force !== true && getState().timer.playback !== Playback.Stop) {
-    throw new Error(
-      'A show is loaded or running, so the screens would change on air. Ask the user, then call again with force: true.',
-    );
+    throw new InvalidInputError('css cannot use @import or remote url() references');
   }
 
   // switch off before writing, so screens never show css that is meant to be off
