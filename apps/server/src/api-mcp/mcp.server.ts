@@ -6,7 +6,7 @@ import { PROMPT_DEFINITIONS, handleGetPrompt } from './mcp.prompts.js';
 import { RESOURCE_DEFINITIONS, handleReadResource } from './mcp.resources.js';
 import { getToolDefinitions, handleToolCall } from './mcp.tools.js';
 
-export function createMcpServer(scope: AccessScope): Server {
+export function createMcpServer(scope: AccessScope, client?: string): Server {
   const server = new Server(
     { name: 'ontime-mcp-server', version: '1.0.0' },
     {
@@ -17,12 +17,12 @@ export function createMcpServer(scope: AccessScope): Server {
   );
 
   server.setRequestHandler('tools/list', async (): Promise<ListToolsResult> => ({
-    tools: getToolDefinitions(scope) as unknown as ListToolsResult['tools'],
+    tools: getToolDefinitions(scope) as ListToolsResult['tools'],
   }));
 
   server.setRequestHandler('tools/call', async (request): Promise<CallToolResult> => {
     const { name, arguments: args = {} } = request.params;
-    return handleToolCall(name, args as Record<string, unknown>, scope);
+    return handleToolCall(name, args as Record<string, unknown>, scope, client);
   });
 
   server.setRequestHandler('prompts/list', async () => ({ prompts: PROMPT_DEFINITIONS }));
