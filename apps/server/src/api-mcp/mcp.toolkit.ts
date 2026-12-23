@@ -97,6 +97,13 @@ function parseArguments(schema: z.ZodObject, args: Record<string, unknown>): Rec
 
 // ---- Responses ----
 
+/** The first items which fit in a number of characters */
+export function takeWithin<T>(items: T[], maxCharacters: number): T[] {
+  let length = 0;
+  const end = items.findIndex((item) => (length += JSON.stringify(item).length + 1) > maxCharacters);
+  return end === -1 ? items : items.slice(0, end);
+}
+
 const toResult = (data: unknown): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(data) }] });
 
 /** Lets an agent choose what to do next without reading the message */
