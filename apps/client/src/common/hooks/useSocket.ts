@@ -2,6 +2,7 @@ import { RuntimeStore, SimpleDirection, SimplePlayback, TimerMessage, TimerType 
 import { getScheduleShift } from 'ontime-utils';
 
 import { useRuntimeStore } from '../stores/runtime';
+import { getCurrentDay } from '../utils/currentDay';
 import { sendSocket } from '../utils/socket';
 
 const createSelector =
@@ -193,7 +194,7 @@ export const useProgressData = createSelector((state: RuntimeStore) => ({
 
 const selectExpectedScheduleData = (state: RuntimeStore) => ({
   offset: state.offset.relative,
-  currentDay: state.rundown.currentDay ?? 0,
+  currentDay: getCurrentDay(state),
   scheduleShift: getScheduleShift(state.offset),
 });
 
@@ -249,7 +250,7 @@ export const useGroupTimerOverView = createSelector((state: RuntimeStore) => ({
   clock: state.clock,
   scheduleShift: getScheduleShift(state.offset),
   groupExpectedEnd: state.offset.expectedGroupEnd,
-  currentDay: state.rundown.currentDay ?? 0,
+  currentDay: getCurrentDay(state),
   playback: state.timer.playback,
   phase: state.timer.phase,
 }));
@@ -257,7 +258,7 @@ export const useGroupTimerOverView = createSelector((state: RuntimeStore) => ({
 export const useFlagTimerOverView = createSelector((state: RuntimeStore) => ({
   clock: state.clock,
   scheduleShift: getScheduleShift(state.offset),
-  currentDay: state.rundown.currentDay ?? 0,
+  currentDay: getCurrentDay(state),
   playback: state.timer.playback,
   phase: state.timer.phase,
 }));

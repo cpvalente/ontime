@@ -12,7 +12,7 @@ import {
 } from 'react-icons/tb';
 
 import Tooltip from '../../../common/components/tooltip/Tooltip';
-import { useLoadedEntry } from '../../../common/hooks-query/useLoadedRundown';
+import { useLoadedEntry, useLoadedRundown } from '../../../common/hooks-query/useLoadedRundown';
 import {
   useCurrentGroupId,
   useFlagTimerOverView,
@@ -29,7 +29,7 @@ import { getOffsetState, getOffsetText } from '../../../common/utils/offset';
 import { cx, enDash, timerPlaceholder } from '../../../common/utils/styleUtils';
 import { formatDuration, formatTime } from '../../../common/utils/time';
 import SuperscriptPeriod from '../../../views/common/superscript-time/SuperscriptPeriod';
-import { calculateEndAndDaySpan, formatDueTime } from '../overview.utils';
+import { calculateEndAndDaySpan, formatDueTime, getPlannedGroupEnd } from '../overview.utils';
 import { OverUnder, TimeColumn, WrappedInTimeColumn } from './TimeLayout';
 
 import style from './TimeElements.module.scss';
@@ -210,17 +210,19 @@ export function MetadataTimes() {
 function GroupTimes() {
   const { clock, scheduleShift, groupExpectedEnd, currentDay, playback, phase } = useGroupTimerOverView();
   const currentGroupId = useCurrentGroupId();
-  const group = useLoadedEntry(currentGroupId) as OntimeGroup | null;
+  const { data: rundown } = useLoadedRundown();
+  const group = currentGroupId === null ? null : ((rundown.entries[currentGroupId] ?? null) as OntimeGroup | null);
 
   const hasRunningTimer = phase !== TimerPhase.Pending && isPlaybackActive(playback);
 
-  // the group end time does not encode any day offsets so it is calculated with group start time and duration
   const plannedGroupEnd = (() => {
     if (!hasRunningTimer) return null;
-    if (!group || group.timeStart === null) return null;
+    if (!group) return null;
+    const plannedEnd = getPlannedGroupEnd(group, rundown.entries);
+    if (plannedEnd === null) return null;
     const normalizedClock = clock + currentDay * dayInMs;
     // a reset moves the schedule
-    return group.timeStart + scheduleShift + group.duration - normalizedClock;
+    return plannedEnd + scheduleShift - normalizedClock;
   })();
 
   const plannedTimeUntilGroupEnd = formatDueTime(plannedGroupEnd, 3, TimerType.CountDown);

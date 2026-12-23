@@ -1,6 +1,7 @@
-import { dayInMs } from 'ontime-utils';
+import { OntimeEvent, OntimeGroup, RundownEntries, SupportedEntry } from 'ontime-types';
+import { MILLIS_PER_HOUR, dayInMs } from 'ontime-utils';
 
-import { calculateEndAndDaySpan } from '../overview.utils';
+import { calculateEndAndDaySpan, getPlannedGroupEnd } from '../overview.utils';
 
 describe('calculateEndAndDaySpan', () => {
   it('should return [null, 0] when end is null', () => {
@@ -18,5 +19,19 @@ describe('calculateEndAndDaySpan', () => {
     const end = dayInMs * 1.5;
     const result = calculateEndAndDaySpan(end);
     expect(result).toEqual([end % dayInMs, Math.floor(end / dayInMs)]);
+  });
+});
+
+describe('getPlannedGroupEnd()', () => {
+  const group = { entries: ['skipped', 'a'], duration: MILLIS_PER_HOUR } as OntimeGroup;
+  const event = { type: SupportedEntry.Event, timeStart: MILLIS_PER_HOUR, dayOffset: 1, skip: false } as OntimeEvent;
+  const skipped = { ...event, timeStart: 0, dayOffset: 0, skip: true };
+
+  it('counts from the day of the first playable event', () => {
+    expect(getPlannedGroupEnd(group, { skipped, a: event } as RundownEntries)).toBe(dayInMs + 2 * MILLIS_PER_HOUR);
+  });
+
+  it('has no end when nothing in the group plays', () => {
+    expect(getPlannedGroupEnd(group, { skipped } as RundownEntries)).toBeNull();
   });
 });

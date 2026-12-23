@@ -2,7 +2,7 @@ import { MaybeNumber, OntimeEvent, TimerState } from 'ontime-types';
 import { millisToString } from 'ontime-utils';
 
 import { getOffsetText } from '../../common/utils/offset';
-import { formatTime } from '../../common/utils/time';
+import { formatTime, normaliseWallClock } from '../../common/utils/time';
 
 const timeFormat = { format12: 'h:mm a', format24: 'HH:mm' };
 export function getFormattedScheduleTimes(data: {
@@ -25,7 +25,10 @@ export function getFormattedEventData(
   return {
     title: (eventNow?.[mainSource ?? 'title'] as string) || '-',
     startedAt: formatTime(timer.startedAt, timeFormat),
-    expectedEnd: formatTime(timer.expectedFinish, timeFormat),
+    expectedEnd: formatTime(
+      timer.expectedFinish === null ? null : normaliseWallClock(timer.expectedFinish),
+      timeFormat,
+    ),
     timer: millisToString(timer.current),
   };
 }

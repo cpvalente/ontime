@@ -95,7 +95,7 @@ function Timeline({ firstStart, rundown, selectedEventId, totalDuration }: Timel
               hasLink={Boolean(event.linkStart)}
               left={position.left}
               status={statusMap[event.id]}
-              start={event.timeStart + (event.dayOffset ?? 0) * dayInMs}
+              start={event.timeStart}
               totalGap={event.totalGap}
               overlapPush={event.overlapPush}
               isLinkedToLoaded={event.isLinkedToLoaded}

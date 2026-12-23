@@ -192,7 +192,7 @@ export function getExpectedScheduleTimes(
   > | null,
   state: ReturnType<typeof useExpectedScheduleData>,
 ) {
-  if (event === null) return { expectedStart: 0, expectedEnd: 0, plannedEnd: 0 };
+  if (event === null) return { expectedStart: 0, expectedEnd: 0, plannedStart: 0, plannedEnd: 0 };
 
   const expectedStart = getExpectedStart(
     { timeStart: event.timeStart, delay: event.delay, dayOffset: event.dayOffset },
@@ -204,12 +204,15 @@ export function getExpectedScheduleTimes(
     },
   );
   const expectedEnd = getExpectedEnd(event, expectedStart, state.currentDay, event.isLoaded);
+  // counted from midnight of the current day, as the expected times are
+  const plannedStart = event.timeStart + (event.dayOffset - state.currentDay) * dayInMs;
   // a delay moves the end, but never a count to end deadline
-  const plannedEnd = event.timeStart + event.duration + (event.countToEnd ? 0 : event.delay);
+  const plannedEnd = plannedStart + event.duration + (event.countToEnd ? 0 : event.delay);
 
   return {
     expectedStart,
     expectedEnd,
+    plannedStart,
     plannedEnd,
   };
 }

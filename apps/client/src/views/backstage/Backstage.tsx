@@ -13,7 +13,7 @@ import { useBackstageSocket } from '../../common/hooks/useSocket';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { useAutoTickingClock } from '../../common/stores/clockStore';
 import { cx, timerPlaceholderMin } from '../../common/utils/styleUtils';
-import { formatTime, getDefaultFormat } from '../../common/utils/time';
+import { formatTime, getDefaultFormat, normaliseWallClock } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
 import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
@@ -143,7 +143,9 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
                   <div className='time-entry__value'>{getLocalizedString('countdown.overtime')}</div>
                 ) : (
                   <SuperscriptTime
-                    time={formatTime(time.expectedFinish, { override: timeformat })}
+                    time={formatTime(time.expectedFinish === null ? null : normaliseWallClock(time.expectedFinish), {
+                      override: timeformat,
+                    })}
                     className='time-entry__value'
                   />
                 )}

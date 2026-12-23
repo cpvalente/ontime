@@ -1,6 +1,5 @@
 import { Day, Duration, Maybe, MaybeNumber, Offset, OntimeEvent, Playback, TimeOfDay, TimerPhase } from 'ontime-types';
 import {
-  MILLIS_PER_HOUR,
   dayInMs,
   getDelayedStart,
   getExpectedEnd,
@@ -272,15 +271,4 @@ export function getExpectedTimes(
     expectedRundownEnd:
       end === null ? null : getExpectedEnd(end.event, getLookaheadStart(end), currentDay, end.isLoaded),
   };
-}
-
-/**
- * Finds the day offset relative to an event start
- * used byt the runtimeState on first start to get correct offsets
- */
-export function findDayOffset(plannedStart: number, clock: number): Day {
-  const distance = clock - plannedStart;
-  if (distance >= 12 * MILLIS_PER_HOUR) return -1 as Day;
-  if (distance < -12 * MILLIS_PER_HOUR) return 1 as Day;
-  return 0 as Day;
 }

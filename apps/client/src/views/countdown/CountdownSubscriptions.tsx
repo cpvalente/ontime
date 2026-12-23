@@ -1,6 +1,5 @@
 import { useThrottledCallback } from '@tanstack/react-pacer';
 import { MaybeNumber, OntimeEvent } from 'ontime-types';
-import { dayInMs, getDelayedStart } from 'ontime-utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IoPencil } from 'react-icons/io5';
 
@@ -13,6 +12,7 @@ import { useExpectedScheduleData, usePlayback, useSelectedEventId } from '../../
 import { getOffsetState } from '../../common/utils/offset';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
+import { normaliseWallClock } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
 import ClockTime from '../common/clock-time/ClockTime';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
@@ -183,9 +183,7 @@ type ScheduleTimeProps = {
 };
 export function ScheduleTime(props: ScheduleTimeProps) {
   const { event, showExpected } = props;
-  const { timeStart, duration, delay, expectedStart, expectedEnd } = event;
-
-  const plannedStart = getDelayedStart(event) + event.dayOffset * dayInMs;
+  const { delay, plannedStart, plannedEnd, expectedStart, expectedEnd } = event;
 
   // only show new exacted value if outside  range of the planned value
   const isExpectedValueShow = showExpected && isOutsideRange(plannedStart, expectedStart);
@@ -193,14 +191,12 @@ export function ScheduleTime(props: ScheduleTimeProps) {
   const plannedStateClass = isExpectedValueShow ? 'sub__schedule--strike' : delay !== 0 ? 'sub__schedule--delayed' : '';
 
   const expectedStateClass = `sub__schedule--${getOffsetState(expectedStart - plannedStart)}`;
-  // a delay moves the end, but never a count to end deadline
-  const plannedEnd = event.countToEnd ? timeStart + event.dayOffset * dayInMs + duration : plannedStart + duration;
   const expectedEndClass = `sub__schedule--${getOffsetState(expectedEnd - plannedEnd)}`;
 
   return (
     <div className='sub__schedule'>
       <ClockTime
-        value={plannedStart}
+        value={normaliseWallClock(plannedStart)}
         preferredFormat12={preferredFormat12}
         preferredFormat24={preferredFormat24}
         className={plannedStateClass}
@@ -209,7 +205,7 @@ export function ScheduleTime(props: ScheduleTimeProps) {
         <>
           →
           <ClockTime
-            value={plannedEnd}
+            value={normaliseWallClock(plannedEnd)}
             preferredFormat12={preferredFormat12}
             preferredFormat24={preferredFormat24}
             className={plannedStateClass}
@@ -219,14 +215,14 @@ export function ScheduleTime(props: ScheduleTimeProps) {
       {isExpectedValueShow && (
         <>
           <ClockTime
-            value={expectedStart}
+            value={normaliseWallClock(expectedStart)}
             className={expectedStateClass}
             preferredFormat12={preferredFormat12}
             preferredFormat24={preferredFormat24}
           />
           →
           <ClockTime
-            value={expectedEnd}
+            value={normaliseWallClock(expectedEnd)}
             className={expectedEndClass}
             preferredFormat12={preferredFormat12}
             preferredFormat24={preferredFormat24}

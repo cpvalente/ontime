@@ -12,7 +12,15 @@ import {
   isOntimeGroup,
   isPlayableEvent,
 } from 'ontime-types';
-import { MILLIS_PER_MINUTE, getExpectedEnd, getExpectedStart, millisToString, removeLeadingZero } from 'ontime-utils';
+import {
+  MILLIS_PER_MINUTE,
+  dayInMs,
+  getDelayedStart,
+  getExpectedEnd,
+  getExpectedStart,
+  millisToString,
+  removeLeadingZero,
+} from 'ontime-utils';
 
 import { useCountdownSocket } from '../../common/hooks/useSocket';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
@@ -185,9 +193,17 @@ export type CountdownTarget = ExtendedEntry<OntimeEvent> & {
   targetId?: EntryId; // child entry used for countdown/live/armed state checks
   reportId?: EntryId; // entry used for the report lookup (e.g. last child of a group)
   liveEntry?: ExtendedEntry<OntimeEvent> | null; // the running child while a group is live
+  lastEntry?: ExtendedEntry<OntimeEvent>; // the last child, a group ends when it does
 };
 
-export type CountdownEvent = CountdownTarget & { expectedStart: number; endedAt: MaybeNumber; expectedEnd: number };
+/** planned and expected times are both counted from midnight of the current day, so they can be compared */
+export type CountdownEvent = CountdownTarget & {
+  plannedStart: number;
+  plannedEnd: number;
+  expectedStart: number;
+  expectedEnd: number;
+  endedAt: MaybeNumber;
+};
 
 /**
  * Resolves a subscription (event or group) into an event-shaped countdown target.
@@ -239,6 +255,7 @@ export function resolveSubscriptionTarget(
     targetId: firstChild.id,
     reportId: lastChild.id,
     liveEntry,
+    lastEntry: lastChild,
   };
 }
 
@@ -286,19 +303,28 @@ export function extendEventData(
   reportData: OntimeReport,
 ): CountdownEvent {
   if (event.skip) {
-    return { ...event, expectedStart: event.timeStart, expectedEnd: event.timeEnd, endedAt: null };
+    return {
+      ...event,
+      plannedStart: event.timeStart,
+      plannedEnd: event.timeEnd,
+      expectedStart: event.timeStart,
+      expectedEnd: event.timeEnd,
+      endedAt: null,
+    };
   }
 
-  const { totalGap, overlapPush, isLinkedToLoaded } = event;
-  const expectedStart = getExpectedStart(event, {
-    currentDay,
-    totalGap,
-    overlapPush,
-    scheduleShift,
-    isLinkedToLoaded,
-    offset,
-  });
-  const expectedEnd = getExpectedEnd(event, expectedStart, currentDay, event.isLoaded);
+  const getStart = ({ totalGap, overlapPush, isLinkedToLoaded, ...times }: ExtendedEntry<OntimeEvent>) =>
+    getExpectedStart(times, { currentDay, totalGap, overlapPush, scheduleShift, isLinkedToLoaded, offset });
+  const expectedStart = getStart(event);
+  // gaps inside a group absorb the offset, so its end follows its last event
+  const last = event.lastEntry ?? event;
+  const expectedEnd = getExpectedEnd(last, getStart(last), currentDay, last.isLoaded);
+
+  const midnight = (event.dayOffset - currentDay) * dayInMs;
+  const plannedStart = midnight + getDelayedStart(event);
+  // a delay moves the end, but never a count to end deadline
+  const plannedEnd = (event.countToEnd ? midnight + event.timeStart : plannedStart) + event.duration;
+
   const { endedAt } = reportData[event.reportId ?? event.id] ?? { endedAt: null };
-  return { ...event, expectedStart, endedAt, expectedEnd };
+  return { ...event, plannedStart, plannedEnd, expectedStart, expectedEnd, endedAt };
 }

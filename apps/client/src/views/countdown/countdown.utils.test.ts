@@ -337,6 +337,29 @@ describe('extendEventData()', () => {
     // an event which is not loaded keeps its planned end
     expect(extendWithOffset(makeEvent({ ...countToEnd, isLoaded: false })).expectedEnd).toBe(start + hour);
   });
+
+  it('plans and expects the same times for an event on time, whatever the day', () => {
+    const event = makeEvent({ id: 'b', timeStart: hour, timeEnd: 2 * hour, duration: hour, dayOffset: 1 });
+    for (const currentDay of [0, 1]) {
+      const { plannedStart, plannedEnd, expectedStart, expectedEnd } = extendEventData(event, currentDay, 0, 0, report);
+      expect([plannedStart, plannedEnd]).toEqual([expectedStart, expectedEnd]);
+    }
+  });
+
+  it('expects a group to end with its last event, whose gap absorbs the offset', () => {
+    const first = makeEvent({ id: 'a', timeStart: start, timeEnd: start + hour, duration: hour });
+    const lastEntry = makeEvent({
+      id: 'last',
+      timeStart: start + 2 * hour,
+      timeEnd: start + 3 * hour,
+      duration: hour,
+      totalGap: hour,
+    });
+    const group = { ...first, id: 'group', duration: 3 * hour, isGroup: true, lastEntry };
+    const late = extendEventData(group, 0, 0, 15 * MILLIS_PER_MINUTE, report);
+    expect(late.expectedStart).toBe(start + 15 * MILLIS_PER_MINUTE);
+    expect(late.expectedEnd).toBe(start + 3 * hour);
+  });
 });
 
 vi.mock('../../common/hooks/useSocket', () => ({

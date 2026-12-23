@@ -98,6 +98,7 @@ export {
   getExpectedEnd,
   getScheduleShift,
 } from './src/date-utils/getExpected.js';
+export { findDayOffset } from './src/date-utils/findDayOffset.js';
 export { getLinksToLoaded, type LinkToLoaded } from './src/date-utils/getLinksToLoaded.js';
 
 // feature business logic - rundown

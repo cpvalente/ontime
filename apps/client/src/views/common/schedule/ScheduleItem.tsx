@@ -5,7 +5,7 @@ import { useExpectedScheduleData } from '../../../common/hooks/useSocket';
 import { getOffsetState } from '../../../common/utils/offset';
 import { ExtendedEntry } from '../../../common/utils/rundownMetadata';
 import { cx } from '../../../common/utils/styleUtils';
-import { formatTime, getExpectedScheduleTimes } from '../../../common/utils/time';
+import { formatTime, getExpectedScheduleTimes, normaliseWallClock } from '../../../common/utils/time';
 import SuperscriptPeriod from '../superscript-time/SuperscriptPeriod';
 import { useScheduleOptions } from './schedule.options';
 
@@ -145,7 +145,7 @@ function ExpectedScheduleItem({
   duration,
 }: Omit<ScheduleItemProps, 'timeEnd' | 'cue' | 'skip' | 'title'>) {
   const expectedStartData = useExpectedScheduleData();
-  const { expectedStart, expectedEnd, plannedEnd } = getExpectedScheduleTimes(
+  const { expectedStart, expectedEnd, plannedStart, plannedEnd } = getExpectedScheduleTimes(
     {
       timeStart,
       dayOffset,
@@ -163,7 +163,7 @@ function ExpectedScheduleItem({
   return (
     <>
       <span className='entry-colour' style={{ backgroundColor: colour }} />
-      <ExpectedTime expectedTime={expectedStart} plannedTime={timeStart} />
+      <ExpectedTime expectedTime={expectedStart} plannedTime={plannedStart} />
       →
       <ExpectedTime expectedTime={expectedEnd} plannedTime={plannedEnd} />
     </>
@@ -176,7 +176,7 @@ interface ExpectedTimeProps {
 }
 
 function ExpectedTime({ expectedTime, plannedTime }: ExpectedTimeProps) {
-  const timeDisplay = formatTime(expectedTime);
+  const timeDisplay = formatTime(normaliseWallClock(expectedTime));
   const expectedState = getOffsetState(expectedTime - plannedTime);
   return <SuperscriptPeriod className={`entry-times--${expectedState}`} time={timeDisplay} />;
 }

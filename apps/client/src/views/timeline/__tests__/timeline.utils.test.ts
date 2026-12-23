@@ -283,4 +283,9 @@ describe('computeScopedRundown()', () => {
     const rundown = [makeEvent('a', 9 * hour, hour), makeEvent('b', 10 * hour, hour)];
     expect(computeScopedRundown(rundown, null, true).scopedRundown).toHaveLength(2);
   });
+
+  it('starts on the day of the first event', () => {
+    const rundown = [makeEvent('a', 23 * hour, hour), { ...makeEvent('b', 0, hour), dayOffset: 1 }];
+    expect(computeScopedRundown(rundown, 'b', true).firstStart).toBe(24 * hour);
+  });
 });

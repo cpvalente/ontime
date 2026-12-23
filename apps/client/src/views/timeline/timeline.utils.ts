@@ -86,6 +86,7 @@ export function getStatusLabel(timeToStart: number, status: ProgressStatus): str
 
 interface ScopedRundownData {
   scopedRundown: ExtendedEntry<PlayableEvent>[];
+  /** counted from midnight of the rundown's first day, as the timeline places its events */
   firstStart: number;
   totalDuration: number;
 }
@@ -147,7 +148,7 @@ export function computeScopedRundown(
      * With the addition of deriving the current day offset
      */
     if (firstStart === null) {
-      firstStart = currentEntry.timeStart;
+      firstStart = currentEntry.timeStart + currentEntry.dayOffset * dayInMs;
     }
 
     const timeFromPrevious: number = getTimeFrom(currentEntry, lastEntry);
