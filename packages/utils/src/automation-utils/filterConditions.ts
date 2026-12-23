@@ -5,7 +5,7 @@ import { getPropertyFromPath } from '../common/objectUtils.js';
 /**
  * Checks whether the filter conditions are met
  */
-export function testConditions(filters: FilterCondition[], filterRule: FilterRule, store: object): boolean {
+export function testConditions(filters: readonly FilterCondition[], filterRule: FilterRule, store: object): boolean {
   if (filters.length === 0) {
     return true;
   }

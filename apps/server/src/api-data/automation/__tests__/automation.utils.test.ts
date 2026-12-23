@@ -1,24 +1,13 @@
-import { Automation, ProjectRundowns, TimerLifeCycle, runtimeStorePlaceholder } from 'ontime-types';
+import { ProjectRundowns, TimerLifeCycle, runtimeStorePlaceholder } from 'ontime-types';
 
 import { makeOntimeEvent } from '../../rundown/__mocks__/rundown.mocks.js';
 import {
-  buildTriggerIndex,
   isAutomationUsed,
   isHostname,
   parseTemplateNested,
   stringToOSCArgs,
   toAutomationState,
 } from '../automation.utils.js';
-
-function makeAutomation(automation: Partial<Automation> & Pick<Automation, 'id'>): Automation {
-  return {
-    title: automation.id,
-    triggers: [],
-    filter: { rule: 'all', conditions: [] },
-    outputs: [],
-    ...automation,
-  };
-}
 
 describe('isHostname()', () => {
   it.each(['localhost', 'qlab', 'osc.example.com', 'osc-target.example'])('accepts %s', (hostname) => {
@@ -401,22 +390,5 @@ describe('toAutomationState()', () => {
     expect(parseTemplateNested('{{offset.absolute}} {{offset.relative}}', state)).toBe(
       '{{offset.absolute}} {{offset.relative}}',
     );
-  });
-});
-
-describe('buildTriggerIndex()', () => {
-  it('lists the automations of each lifecycle', () => {
-    const index = buildTriggerIndex({
-      a: makeAutomation({ id: 'a', triggers: [TimerLifeCycle.onStart] }),
-      b: makeAutomation({
-        id: 'b',
-        triggers: [TimerLifeCycle.onStart, TimerLifeCycle.onLoad],
-      }),
-      c: makeAutomation({ id: 'c' }),
-    });
-
-    expect(index.get(TimerLifeCycle.onStart)).toStrictEqual(['a', 'b']);
-    expect(index.get(TimerLifeCycle.onLoad)).toStrictEqual(['b']);
-    expect(index.get(TimerLifeCycle.onStop)).toBeUndefined();
   });
 });

@@ -7,54 +7,31 @@ import {
   RefetchKey,
 } from 'ontime-types';
 import { generateId } from 'ontime-utils';
+import type { DeepReadonly } from 'ts-essentials';
 
 import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { notifyChange } from '../../services/change-service/change.service.js';
 import { AutomationNotFoundError, AutomationUsedByEventError } from './automation.errors.js';
-import { type TriggerIndex, buildTriggerIndex, isAutomationUsed } from './automation.utils.js';
+import { isAutomationUsed } from './automation.utils.js';
 
-/**
- * Gets a copy of the stored automation settings
- */
-export function getAutomationSettings(): AutomationSettings {
+export function getAutomationSettings(): DeepReadonly<AutomationSettings> {
   return getDataProvider().getAutomation();
 }
 
-/**
- * Gets the enabled status of the automations
- */
 export function getAutomationsEnabled(): boolean {
   return getAutomationSettings().enabledAutomations;
 }
 
-/**
- * Gets a copy of the stored automations
- */
-export function getAutomations(): NormalisedAutomation {
-  return getAutomationSettings().automations;
-}
-
-/** the settings the trigger index was built from */
-let indexedSettings: AutomationSettings | null = null;
-let triggerIndex: TriggerIndex = new Map();
-
-/**
- * Gets the automations to check for each lifecycle
- * Every write, and every project load, replaces the stored settings object, which rebuilds the index on the next read
- */
-export function getTriggerIndex(): TriggerIndex {
-  const settings = getAutomationSettings();
-  if (settings !== indexedSettings) {
-    triggerIndex = buildTriggerIndex(settings.automations);
-    indexedSettings = settings;
-  }
-  return triggerIndex;
+function getAutomations(): Readonly<NormalisedAutomation> {
+  return getDataProvider().getAutomation().automations;
 }
 
 /**
  * Patches the automation settings object
  */
-export async function editAutomationSettings(settings: Partial<AutomationSettings>): Promise<AutomationSettings> {
+export async function editAutomationSettings(
+  settings: Partial<AutomationSettings>,
+): Promise<DeepReadonly<AutomationSettings>> {
   await saveChanges(settings);
   return getAutomationSettings();
 }

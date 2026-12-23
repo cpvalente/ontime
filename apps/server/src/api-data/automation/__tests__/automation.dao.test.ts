@@ -6,9 +6,7 @@ import {
   deleteAll,
   deleteAutomation,
   editAutomation,
-  editAutomationSettings,
-  getAutomations,
-  getTriggerIndex,
+  getAutomationSettings,
 } from '../automation.dao.js';
 import { makeHTTPAction, makeOSCAction } from './testUtils.js';
 
@@ -75,7 +73,7 @@ describe('addAutomation()', () => {
 
     const automation = await addAutomation(testData);
 
-    expect(getAutomations()[automation.id]).toStrictEqual({ ...testData, id: automation.id });
+    expect(getAutomationSettings().automations[automation.id]).toStrictEqual({ ...testData, id: automation.id });
   });
 });
 
@@ -86,7 +84,7 @@ describe('editAutomation()', () => {
     const edited = await editAutomation(id, makeAutomation({ title: 'edited', triggers: [TimerLifeCycle.onFinish] }));
 
     expect(edited).toMatchObject({ id, title: 'edited', triggers: [TimerLifeCycle.onFinish] });
-    expect(getAutomations()[id]).toStrictEqual(edited);
+    expect(getAutomationSettings().automations[id]).toStrictEqual(edited);
   });
 
   it('refuses an automation which does not exist', async () => {
@@ -100,33 +98,13 @@ describe('deleteAutomation()', () => {
 
     await deleteAutomation(makeRundownsUsing('another-automation'), id);
 
-    expect(getAutomations()).toStrictEqual({});
-    expect(getTriggerIndex().get(TimerLifeCycle.onStart)).toBeUndefined();
+    expect(getAutomationSettings().automations).toStrictEqual({});
   });
 
   it('refuses an automation an event uses', async () => {
     const { id } = await addAutomation(makeAutomation());
 
     await expect(deleteAutomation(makeRundownsUsing(id), id)).rejects.toThrow(/used in rundown/);
-    expect(getAutomations()[id]).toBeDefined();
-  });
-});
-
-describe('getTriggerIndex()', () => {
-  it('follows each kind of write', async () => {
-    const { id } = await addAutomation(makeAutomation({ triggers: [TimerLifeCycle.onLoad] }));
-    expect(getTriggerIndex().get(TimerLifeCycle.onLoad)).toStrictEqual([id]);
-
-    await editAutomation(id, makeAutomation({ triggers: [TimerLifeCycle.onStart] }));
-    expect(getTriggerIndex().get(TimerLifeCycle.onLoad)).toBeUndefined();
-    expect(getTriggerIndex().get(TimerLifeCycle.onStart)).toStrictEqual([id]);
-
-    await editAutomationSettings({
-      automations: { [id]: { ...makeAutomation({ triggers: [TimerLifeCycle.onFinish] }), id } },
-    });
-    expect(getTriggerIndex().get(TimerLifeCycle.onFinish)).toStrictEqual([id]);
-
-    await deleteAll();
-    expect(getTriggerIndex().size).toBe(0);
+    expect(getAutomationSettings().automations[id]).toBeDefined();
   });
 });

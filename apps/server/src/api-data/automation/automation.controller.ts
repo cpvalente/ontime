@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { Automation, AutomationSettings, AutomationUsage } from 'ontime-types';
+import type { DeepReadonly } from 'ts-essentials';
 
 import { oscServer } from '../../adapters/OscAdapter.js';
 import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
@@ -11,11 +12,11 @@ import { parseOutput } from './automation.validation.js';
 
 /* handlers receive bodies parsed by the zod validators in automation.validation.ts */
 
-export function getAutomationSettings(_req: Request, res: Response<AutomationSettings>) {
+export function getAutomationSettings(_req: Request, res: Response<DeepReadonly<AutomationSettings>>) {
   res.status(200).json(automationDao.getAutomationSettings());
 }
 
-export async function postAutomationSettings(req: Request, res: Response<AutomationSettings>) {
+export async function postAutomationSettings(req: Request, res: Response<DeepReadonly<AutomationSettings>>) {
   // body payload is a patch object that must contain root properties
   const automationSettings = await automationDao.editAutomationSettings({
     enabledAutomations: req.body.enabledAutomations,

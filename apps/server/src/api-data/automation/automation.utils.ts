@@ -1,5 +1,4 @@
 import {
-  Automation,
   AutomationUsage,
   EntryId,
   MaybeNumber,
@@ -8,7 +7,6 @@ import {
   ProjectRundowns,
   RundownEntries,
   RuntimeStore,
-  TimerLifeCycle,
   isOntimeEvent,
   ontimeActionKeyValues,
 } from 'ontime-types';
@@ -217,19 +215,4 @@ export function countAutomationUsage(projectRundowns: ProjectRundowns, automatio
     if (eventCount > 0) usage.push({ rundownId, title, eventCount });
   }
   return usage;
-}
-
-/** Ids of the automations to check on a lifecycle, derived from the automations and never saved */
-export type TriggerIndex = Map<TimerLifeCycle, string[]>;
-
-export function buildTriggerIndex(automations: Record<string, Automation>): TriggerIndex {
-  const index: TriggerIndex = new Map();
-  for (const automation of Object.values(automations)) {
-    for (const cycle of automation.triggers) {
-      const automationIds = index.get(cycle) ?? [];
-      automationIds.push(automation.id);
-      index.set(cycle, automationIds);
-    }
-  }
-  return index;
 }

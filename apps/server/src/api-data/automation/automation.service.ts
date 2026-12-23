@@ -12,7 +12,7 @@ import { testConditions } from 'ontime-utils';
 import { isOntimeCloud } from '../../setup/environment.js';
 import { eventStore } from '../../stores/EventStore.js';
 import * as logger from '../logs/logs.service.js';
-import { getAutomationSettings, getTriggerIndex } from './automation.dao.js';
+import { getAutomationSettings } from './automation.dao.js';
 import { type AutomationState, toAutomationState } from './automation.utils.js';
 import { emitHTTP } from './clients/http.client.js';
 import { toOntimeAction } from './clients/ontime.client.js';
@@ -33,7 +33,10 @@ export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<Runti
   const store = toAutomationState({ ...eventStore.poll(), ...carried });
 
   // a set, so an automation which appears multiple times on one lifecycle fires once
-  const automationIds = new Set(getTriggerIndex().get(cycle));
+  const automationIds = new Set<string>();
+  for (const { id, triggers } of Object.values(settings.automations)) {
+    if (triggers.includes(cycle)) automationIds.add(id);
+  }
   for (const trigger of store.eventNow?.triggers ?? []) {
     if (trigger.cycle === cycle) automationIds.add(trigger.automationId);
   }
