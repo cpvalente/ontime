@@ -183,6 +183,21 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     expect((await callTool('ontime_delete_url_preset', { alias })).code).toBe('not_found');
   });
 
+  test('uploads a custom view, and replaces it only when told to', async () => {
+    // both suites share the project
+    const slug = `mcp-view${prefix.replace('/', '-')}`;
+    const html = '<!doctype html><p>first</p>';
+    expect(await callTool('ontime_upload_custom_view', { slug, html })).toMatchObject({ path: `external/${slug}/` });
+
+    const taken = await callTool('ontime_upload_custom_view', { slug, html: '<!doctype html><p>second</p>' });
+    expect(taken.code).toBe('conflict');
+    expect(await (await server.get(`${prefix}/external/${slug}/`)).text()).toBe(html);
+
+    await callTool('ontime_upload_custom_view', { slug, html: '<!doctype html><p>second</p>', replace: true });
+    expect(await (await server.get(`${prefix}/external/${slug}/`)).text()).toContain('second');
+    expect((await callTool('ontime_list_custom_views')).views).toContainEqual({ slug, path: `external/${slug}/` });
+  });
+
   test('refuses what would damage the rundown, or would do nothing', async () => {
     const { rundowns } = await callTool('ontime_create_rundown', { title: 'limits' });
     const rundownId = rundowns.findLast((rundown: { title: string }) => rundown.title === 'limits').id;
@@ -326,6 +341,13 @@ describe('MCP access', () => {
 
     const { result: allowed } = await (await post(hashPassword('write secret'), 'tools/call', update)).json();
     expect(JSON.parse(allowed.content[0].text).title).toBe('Changed');
+
+    const leaking = {
+      name: 'ontime_upload_custom_view',
+      arguments: { slug: 'leak', html: `<!doctype html><p>${readToken}</p>` },
+    };
+    const { result: leak } = await (await post(hashPassword('write secret'), 'tools/call', leaking)).json();
+    expect(JSON.parse(leak.content[0].text).code).toBe('invalid_input');
 
     const link = await server.request('/data/session/url', {
       method: 'POST',

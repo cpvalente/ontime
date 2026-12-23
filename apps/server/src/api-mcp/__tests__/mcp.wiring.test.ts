@@ -202,6 +202,7 @@ describe('MCP tools during a show', () => {
     ['ontime_create_project', { name: 'other' }],
     ['ontime_update_custom_field', { key: 'Camera', label: 'Cam' }],
     ['ontime_delete_entries', { ids: ['a'] }],
+    ['ontime_upload_custom_view', { slug: 'view', html: '', replace: true }],
   ])('%s is refused until the user agrees', async (tool, args) => {
     playbackState.playback = 'play';
     const result = await handleToolCall(tool, args);

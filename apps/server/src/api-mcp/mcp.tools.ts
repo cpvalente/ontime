@@ -56,6 +56,7 @@ import {
   err,
   type Tool,
 } from './mcp.toolkit.js';
+import { customViewTools } from './tools/customViews.tools.js';
 import { liveStatusTools } from './tools/liveStatus.tools.js';
 import { projectionTools } from './tools/projection.tools.js';
 import { reportTools } from './tools/report.tools.js';
@@ -459,6 +460,7 @@ const tools: readonly Tool[] = [
   ...reportTools,
   ...projectionTools,
   ...urlPresetTools,
+  ...customViewTools,
 ];
 
 /** The tools a session can call: read access only gets those which change nothing */
