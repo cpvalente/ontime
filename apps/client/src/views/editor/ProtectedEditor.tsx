@@ -13,6 +13,7 @@ import useAppSettingsNavigation from '../../features/app-settings/useAppSettings
 import EditorOverview from '../../features/overview/EditorOverview';
 import Editor from './Editor';
 import EditorLayoutOptions from './EditorLayoutOptions';
+import IncompleteProject from './incomplete-project/IncompleteProject';
 import WelcomePlacement from './welcome/WelcomePlacement';
 
 import styles from './ProtectedEditor.module.scss';
@@ -48,6 +49,7 @@ export default function ProtectedEditor() {
     <ProtectRoute permission='editor'>
       <div className={styles.mainContainer} data-testid='event-editor'>
         <WelcomePlacement />
+        <IncompleteProject />
         <NavigationMenu isOpen={isOpen} onClose={handler.close} />
         {/* the titles and the rundown share a scope, so they follow one cursor,
             it sits above the settings so the selection survives opening them and changing layout */}

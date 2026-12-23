@@ -20,6 +20,7 @@ const {
  * @param {string} serverUrl - base url for the application
  * @param {function} redirectWindow - function to redirect main window content
  * @param {function} showDialog - asks the react app to show a user dialog
+ * @param {function} exportProject - function to export the project from url
  * @param {function} download - function to download a resource from url
  * @param {{ version: string, url: string } | null} availableUpdate - newer release, if one was found
  * @param {function} checkForUpdates - function to manually check for a newer release
@@ -31,13 +32,14 @@ function getApplicationMenu(
   serverUrl,
   redirectWindow,
   showDialog,
+  exportProject,
   download,
   availableUpdate,
   checkForUpdates,
 ) {
   const template = [
     ...(isMac ? [makeMacMenu(askToQuit)] : []),
-    makeFileMenu(askToQuit, serverUrl, redirectWindow, showDialog, download),
+    makeFileMenu(askToQuit, serverUrl, redirectWindow, showDialog, exportProject),
     makeEditMenu(),
     makeViewMenu(clientUrl),
     makeSettingsMenu(redirectWindow),
@@ -92,18 +94,10 @@ function makeEditMenu() {
  * @param {string} serverUrl - base url for the application
  * @param {function} redirectWindow - function to redirect main window content
  * @param {function} showDialog - asks the react app to show a user dialog
- * @param {function} download - function to download a resource from url
+ * @param {function} exportProject - function to export the project from url
  * @returns {Object}
  */
-function makeFileMenu(askToQuit, serverUrl, redirectWindow, showDialog, download) {
-  const downloadProject = () => {
-    try {
-      download(serverUrl + exportPath);
-    } catch (_error) {
-      /** unhandled error */
-    }
-  };
-
+function makeFileMenu(askToQuit, serverUrl, redirectWindow, showDialog, exportProject) {
   return {
     label: 'File',
     submenu: [
@@ -128,7 +122,7 @@ function makeFileMenu(askToQuit, serverUrl, redirectWindow, showDialog, download
       },
       {
         label: 'Export Project…',
-        click: downloadProject,
+        click: () => exportProject(serverUrl + exportPath),
       },
       { type: 'separator' },
       {

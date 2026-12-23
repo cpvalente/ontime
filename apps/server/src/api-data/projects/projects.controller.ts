@@ -3,6 +3,7 @@ import {
   DatabaseModel,
   ErrorResponse,
   MessageResponse,
+  ProjectFromJson,
   ProjectListResponse,
   ProjectLogoResponse,
   ProjectRef,
@@ -10,10 +11,13 @@ import {
 } from 'ontime-types';
 import sanitize from 'sanitize-filename';
 
+import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { toStoredProject } from '../../classes/data-provider/DataProvider.utils.js';
 import { getPartialProject } from '../../models/dataModel.js';
+import { assertFileFits } from '../../services/project-service/project.archive.js';
 import * as projectService from '../../services/project-service/project.service.js';
 import { handleImageUpload } from '../../services/project-service/project.utils.js';
+import { deleteFile } from '../../utils/fileManagement.js';
 
 export async function patchCurrentProject(
   req: Request<unknown, unknown, Partial<DatabaseModel>>,
@@ -119,8 +123,9 @@ export async function importProject(req: Request, res: Response<ProjectRef | Err
 
 /**
  * Starts a new project from the data in a JSON file, and loads it
+ * Answers with the project and what of the file it starts without
  */
-export async function createProjectFromJson(req: Request, res: Response<ProjectRef | ErrorResponse>) {
+export async function createProjectFromJson(req: Request, res: Response<ProjectFromJson | ErrorResponse>) {
   if (!req.file) {
     res.status(400).send({ message: 'File not found' });
     return;
@@ -140,8 +145,18 @@ export async function postProjectLogo(req: Request, res: Response<ProjectLogoRes
     return;
   }
 
-  const { filename, path } = req.file;
-  const logoFilename = await handleImageUpload(path, filename, projectService.getLoadedProjectPaths().assets);
+  const { filename, path, size } = req.file;
+  const { folder, assets } = projectService.getLoadedProjectPaths();
+  try {
+    // the logo it replaces is deleted when the new one is saved, so it does not count
+    const { logo } = getDataProvider().getProjectData();
+    await assertFileFits(folder, size, logo ? `assets/${logo}` : undefined);
+  } catch (error) {
+    // the upload is already on disk, and its folder is only cleared at the next start
+    await deleteFile(path);
+    throw error;
+  }
+  const logoFilename = await handleImageUpload(path, filename, assets);
 
   res.status(201).send({ logoFilename });
 }

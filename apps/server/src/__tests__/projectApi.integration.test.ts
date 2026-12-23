@@ -71,7 +71,7 @@ describe('project api', { timeout: 20_000 }, () => {
     body.append('project', new Blob([JSON.stringify(makeNewProject())], { type: 'application/json' }), 'sent.json');
     const upload = await server.request('/data/projects/from-json', { method: 'POST', body });
     expect(upload.status).toBe(201);
-    expect(await upload.json()).toEqual({ id: (await loadedProject(server)).id, name: 'sent' });
+    expect(await upload.json()).toEqual({ id: (await loadedProject(server)).id, name: 'sent', leftOut: [] });
   });
 
   test('an upload named with stray spaces, while that name is taken, gets a unique clean name', async () => {
@@ -217,5 +217,14 @@ describe('project api', { timeout: 20_000 }, () => {
     expect(merged.status).toBe(200);
     const { project } = await merged.json();
     expect(project).toMatchObject({ title: 'Merged', logo: logoFilename });
+  });
+
+  test('a patch cannot change the version a project was written by', async () => {
+    const { server } = await startWithDataDir();
+    const created: ProjectRef = await (await server.send('POST', '/data/projects', { name: 'show' })).json();
+
+    await server.send('PATCH', '/data/projects/current', { settings: { version: '99.0.0' } });
+
+    expect((await server.send('POST', `/data/projects/${created.id}/load`)).status).toBe(201);
   });
 });
