@@ -89,6 +89,15 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     const forced = await update(31, true);
     expect(JSON.parse(forced.content[0].text).entry).toMatchObject({ id: liveId, title: 'On air' });
 
+    // what comes after the next event can change without asking, what comes before it cannot
+    const added = await callTool('ontime_create_entry', { title: 'Encore' });
+    expect(added.entry).toMatchObject({ title: 'Encore' });
+    expect((await callTool('ontime_create_entry', { title: 'Now', after: liveId })).code).toBe('show_running');
+    expect((await callTool('ontime_clone_entry', { id: liveId })).code).toBe('show_running');
+    const removed = await callTool('ontime_delete_entries', { ids: [added.entry.id] });
+    expect(removed.deleted).toEqual([added.entry.id]);
+    expect((await callTool('ontime_delete_entries', { ids: [liveId] })).error).toContain('stops playback');
+
     await server.get(`${prefix}/api/stop`);
   });
 
@@ -195,6 +204,42 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     await callTool('ontime_upload_custom_view', { slug, html: '<!doctype html><p>second</p>', replace: true });
     expect(await (await server.get(`${prefix}/external/${slug}/`)).text()).toContain('second');
     expect((await callTool('ontime_list_custom_views')).views).toContainEqual({ slug, path: `external/${slug}/` });
+  });
+
+  test('applies a delay, then clones and renumbers the events', async () => {
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const result = await request(40, 'tools/call', { name, arguments: args });
+      expect(result.isError).not.toBe(true);
+      return JSON.parse(result.content[0].text);
+    };
+
+    const { rundowns } = await call('ontime_create_rundown', { title: 'operations' });
+    const rundownId = rundowns.findLast((rundown: { title: string }) => rundown.title === 'operations').id;
+    const { created } = await call('ontime_batch_create_entries', {
+      rundownId,
+      entries: [
+        { type: 'delay', duration: 60_000 },
+        { title: 'first', timeStart: 3_600_000, duration: 600_000 },
+      ],
+    });
+    const [delay, event] = created;
+
+    await call('ontime_apply_delay', { rundownId, id: delay.id });
+    const cloned = await call('ontime_clone_entry', { rundownId, id: event.id });
+    const [copyId] = cloned.created;
+    expect(cloned.order).toStrictEqual([event.id, copyId]);
+    await call('ontime_renumber_entries', {
+      rundownId,
+      ids: [copyId, event.id],
+      prefix: 'A',
+      start: '1',
+      increment: '0.5',
+    });
+
+    const rundown = await (await server.get(`${prefix}/data/rundowns/${rundownId}`)).json();
+    expect(rundown.entries[delay.id]).toBeUndefined();
+    expect(rundown.entries[event.id]).toMatchObject({ timeStart: 3_660_000, timeEnd: 4_260_000, cue: 'A 1.5' });
+    expect(rundown.entries[copyId]).toMatchObject({ title: 'first', cue: 'A 1.0' });
   });
 
   test('refuses what would damage the rundown, or would do nothing', async () => {
