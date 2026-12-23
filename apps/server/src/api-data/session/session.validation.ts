@@ -1,3 +1,4 @@
+import { Access } from 'ontime-types';
 import { z } from 'zod';
 
 import { validateBody } from '../../middleware/validation.js';
@@ -12,6 +13,7 @@ export const validateGenerateUrl = validateBody(
     baseUrl: baseUrlSchema,
     path: z.string().trim().min(1),
     authenticate: z.boolean(),
+    access: z.enum(Access).optional(),
     lockConfig: z.boolean(),
     lockNav: z.boolean(),
     preset: z.string().trim().min(1).toLowerCase().optional(),

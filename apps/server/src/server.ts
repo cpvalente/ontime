@@ -133,7 +133,8 @@ app.get(`${prefix}/ready`, (_req, res) => {
 app.use(`${prefix}/login`, loginRouter); // router for login flow
 app.use(`${prefix}/data`, authenticate, scopedAccess(Access.read), compressData, appRouter); // router for application data
 app.use(`${prefix}/api`, authenticate, scopedAccess(Access.write), integrationRouter); // router for integrations
-app.use(`${prefix}/mcp`, authenticate, scopedAccess(Access.write), async (req, res, next) => {
+// every MCP request is a POST, so the server checks the scope against the tool instead of the method
+app.use(`${prefix}/mcp`, authenticate, async (req, res, next) => {
   const { mcpRouter } = await loadMcpRouter();
   mcpRouter(req, res, next);
 });

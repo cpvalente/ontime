@@ -1,3 +1,4 @@
+import { Access } from 'ontime-types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../api-data/project-data/projectData.dao.js', () => ({
@@ -41,9 +42,11 @@ vi.mock('../../api-data/rundown/rundown.service.js', async (importOriginal) => (
 const { editCustomField } = await import('../../api-data/rundown/rundown.service.js');
 const { readCssFile, writeCssFile } = await import('../../api-data/assets/assets.service.js');
 const { setOverrideStyles } = await import('../../api-data/view-settings/viewSettings.dao.js');
-const { handleToolCall } = await import('../mcp.tools.js');
+const { handleToolCall: callTool } = await import('../mcp.tools.js');
 const { PROMPT_DEFINITIONS, handleGetPrompt } = await import('../mcp.prompts.js');
 const { RESOURCE_DEFINITIONS, handleReadResource } = await import('../mcp.resources.js');
+
+const handleToolCall = (name: string, args: Record<string, unknown>) => callTool(name, args, Access.write);
 
 describe('MCP resource wiring', () => {
   it('serves non-empty content for every listed resource', async () => {

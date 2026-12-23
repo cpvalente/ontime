@@ -1,5 +1,5 @@
 import axios, { AxiosResponse } from 'axios';
-import { GetInfo, LinkOptions, PortInfo } from 'ontime-types';
+import { type AccessScope, GetInfo, LinkOptions, PortInfo } from 'ontime-types';
 
 import { apiEntryUrl } from './constants';
 import type { RequestOptions } from './requestOptions';
@@ -17,7 +17,9 @@ export async function getInfo(options?: RequestOptions): Promise<GetInfo> {
 /**
  * HTTP request to get a pre-authenticated URL
  */
-export async function generateUrl(options: LinkOptions & { baseUrl: string; path: string }): Promise<string> {
+export async function generateUrl(
+  options: LinkOptions & { baseUrl: string; path: string; access?: AccessScope },
+): Promise<string> {
   const res = await axios.post(`${sessionPath}/url`, options);
   return res.data.url;
 }

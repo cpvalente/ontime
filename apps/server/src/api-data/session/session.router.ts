@@ -1,8 +1,9 @@
 import express from 'express';
 import type { Request, Response, Router } from 'express';
-import type { GetInfo, GetUrl, PortInfo, SessionStats } from 'ontime-types';
+import { Access, type GetInfo, type GetUrl, type PortInfo, type SessionStats } from 'ontime-types';
 
 import { portManager } from '../../classes/port-manager/PortManager.js';
+import { ConflictError } from '../../middleware/errors.js';
 import * as appState from '../../services/app-state-service/appState.service.js';
 import * as sessionService from './session.service.js';
 import { validateGenerateUrl, validateServerPort, validateWelcomeDialog } from './session.validation.js';
@@ -20,11 +21,17 @@ router.get('/info', (_req: Request, res: Response<GetInfo>) => {
 });
 
 router.post('/url', validateGenerateUrl, (req: Request, res: Response<GetUrl>) => {
+  const isReadOnly = req.body.access === Access.read;
+  if (isReadOnly && !sessionService.hashedReadPassword) {
+    throw new ConflictError('A read only link needs a read password');
+  }
+
   const url = sessionService.generateShareUrl(req.body.baseUrl, req.body.path, {
     authenticate: req.body.authenticate,
     lockConfig: req.body.lockConfig,
     lockNav: req.body.lockNav,
     preset: req.body.preset,
+    hash: isReadOnly ? sessionService.hashedReadPassword : sessionService.hashedPassword,
   });
   res.status(200).send({ url: url.toString() });
 });
