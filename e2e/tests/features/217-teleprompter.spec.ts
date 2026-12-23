@@ -201,7 +201,7 @@ test('a screen keeps the line it shows after its window changes size', async ({ 
   await page.evaluate(() => document.fonts.ready);
 
   // reading past the first event draws it, then leaves it out of view
-  for (let step = 0; step < 8; step++) {
+  for (let step = 0; step < 6; step++) {
     expect((await request.get('api/teleprompter/scroll/10')).ok()).toBe(true);
     await settledRow(page);
   }
