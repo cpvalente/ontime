@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { type CustomViewSummary } from 'ontime-types';
 
 import { defaultDemoHtml, demoViewSlug } from '../../bundle/bundledDemoHtml.js';
+import { assertFileFits } from '../../services/project-service/project.archive.js';
 import { getLoadedProjectPaths } from '../../services/project-service/project.service.js';
 import {
   deleteDirectory,
@@ -137,6 +138,7 @@ export function getCustomViewLink(slug: string, baseUrl: string): string {
 /**
  * A view is replaced atomically, so a failed write keeps the old one
  * @throws {CustomViewExistsError} the name is taken and the caller did not ask to replace the view
+ * @throws {ProjectTooLarge | TooManyProjectFiles} with this view the project could not be exported
  */
 export async function uploadCustomView(
   slug: string,
@@ -145,6 +147,7 @@ export async function uploadCustomView(
 ): Promise<CustomViewSummary> {
   const uploadFile = validateCustomViewUpload(file);
   const filePath = getPathToCustomView(slug);
+  await assertFileFits(getLoadedProjectPaths().folder, uploadFile.size, `views/${slug}/${customViewIndexFilename}`);
 
   if (replace) {
     await writeTextFile(filePath, uploadFile.buffer.toString('utf-8'));

@@ -90,6 +90,7 @@ export type {
   ProjectSummary,
   ErrorResponse,
   ProjectListResponse,
+  ProjectFromJson,
   ProjectRef,
   MessageResponse,
   SessionStats,

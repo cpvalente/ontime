@@ -31,6 +31,7 @@ const {
   getServerUrl,
   projectsPath,
 } = require('./externals.js');
+const { createExportProject } = require('./exportProject.js');
 const { createRevealProjectFolder } = require('./revealFolder.js');
 
 if (!isProduction) {
@@ -126,13 +127,22 @@ function setupMenu(clientUrl, serverUrl, availableUpdate = null) {
     }
   };
 
+  const download = (url) => win.webContents.downloadURL(url);
+  const exportProject = createExportProject(
+    // the cookies of the window, so a password protected server answers as it does the download
+    (url) => win.webContents.session.fetch(url, { credentials: 'include' }),
+    download,
+    (message) => dialog.showErrorBox('Project not exported', message),
+  );
+
   const menu = getApplicationMenu(
     askToQuit,
     clientUrl,
     serverUrl,
     redirectWindow,
     showDialog,
-    (url) => win.webContents.downloadURL(url),
+    exportProject,
+    download,
     availableUpdate,
     () => checkForUpdates(true),
   );

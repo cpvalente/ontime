@@ -3,6 +3,7 @@ import {
   DatabaseModel,
   MessageResponse,
   ProjectData,
+  ProjectFromJson,
   ProjectListResponse,
   ProjectRef,
   QuickStartData,
@@ -54,14 +55,14 @@ export function importProject(file: File): Promise<ProjectRef> {
   return sendProject('import', file);
 }
 
-export function createProjectFromJson(file: File): Promise<ProjectRef> {
+export function createProjectFromJson(file: File): Promise<ProjectFromJson> {
   return sendProject('from-json', file);
 }
 
-async function sendProject(path: string, file: File): Promise<ProjectRef> {
+async function sendProject<T extends ProjectRef>(path: string, file: File): Promise<T> {
   const formData = new FormData();
   formData.append('project', file);
-  const response = await axios.post(`${projectsPath}/${path}`, formData, {
+  const response = await axios.post<T>(`${projectsPath}/${path}`, formData, {
     timeout: axiosConfig.longTimeout,
     headers: {
       'Content-Type': 'multipart/form-data',

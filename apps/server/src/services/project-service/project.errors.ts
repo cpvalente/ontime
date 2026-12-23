@@ -21,10 +21,24 @@ export class LegacyProject extends InvalidInputError {
   }
 }
 
+/** The project is from a version of Ontime which may store what this one does not know, and would drop */
+export class NewerProject extends InvalidInputError {
+  constructor() {
+    super('This project is from a newer version of Ontime. Update Ontime to open it');
+  }
+}
+
 /** The files of a project are too large to move it as one file */
 export class ProjectTooLarge extends PayloadTooLargeError {
   constructor(readonly limit: number) {
-    super(`A project can be up to ${limit / 1_000_000}MB, with its logo and custom views`);
+    super(`A project can be up to ${limit / 1_000_000}MB, with its logo, CSS and custom views`);
+  }
+}
+
+/** The project has too many files to move it as one file */
+export class TooManyProjectFiles extends PayloadTooLargeError {
+  constructor(readonly limit: number) {
+    super(`A project can have up to ${limit} files, with its custom views`);
   }
 }
 
