@@ -92,6 +92,9 @@ const companion = ({ host, port }: { host: string; port: string }, path: string)
   url: `http://${host}:${port}${path}`,
 });
 
+const companionWarning =
+  'Enable "Deprecated HTTP API" in the Companion settings, this recipe does not work without it.';
+
 const propresenter = ({ host, port }: { host: string; port: string }, path: string) => ({
   type: 'http' as const,
   url: `http://${host}:${port}/v1${path}`,
@@ -232,6 +235,7 @@ export const recipeGroups: RecipeGroup[] = [
         title: 'Companion: press a button',
         description: 'Presses a button on a Companion page, running its actions.',
         trigger: TimerLifeCycle.onStart,
+        warning: companionWarning,
         fields: [host, port('8000'), text('page', 'Page', '1'), text('button', 'Button number', '1')],
         build: ({ page, button, ...target }) =>
           unfiltered([companion(target, `/press/bank/${encodeURIComponent(page)}/${encodeURIComponent(button)}`)]),
@@ -240,6 +244,7 @@ export const recipeGroups: RecipeGroup[] = [
         title: 'Companion: event title into a variable',
         description: 'Writes the event title into a Companion custom variable when an event loads.',
         trigger: TimerLifeCycle.onLoad,
+        warning: companionWarning,
         fields: [host, port('8000'), text('variable', 'Custom variable', 'ontime_title')],
         // TODO: the title is not URL encoded when it is sent, a title with & # or + breaks the request
         build: ({ variable, ...target }) =>
