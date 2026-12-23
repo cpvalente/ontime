@@ -27,6 +27,7 @@ import {
   isPlaybackActive,
   resolvePhaseThresholds,
 } from 'ontime-utils';
+import type { DeepReadonly } from 'ts-essentials';
 
 import { RundownMetadata } from '../api-data/rundown/rundown.types.js';
 import { getPlayableIndexFromTimedIndex } from '../api-data/rundown/rundown.utils.js';
@@ -40,7 +41,6 @@ import {
   type ExpectedMetadata,
   type RuntimeOffsetInput,
   type TimerPhaseInput,
-  findDayOffset,
   getCurrent,
   getElapsed,
   getExpectedFinish,
@@ -1021,7 +1021,7 @@ function runtimeOffsetInput(state: RuntimeState): RuntimeOffsetInput {
 }
 
 /** The rundown day the current event started on */
-function startedAtDay(state: RuntimeState): Maybe<Day> {
+export function startedAtDay(state: DeepReadonly<RuntimeState>): Maybe<Day> {
   const { startedAt } = state._timer;
   return startedAt === null || state._dayZero === null ? null : timeCore.daysSinceStart(state._dayZero, startedAt);
 }

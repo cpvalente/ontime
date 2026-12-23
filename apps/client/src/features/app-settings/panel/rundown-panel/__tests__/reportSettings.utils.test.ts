@@ -82,6 +82,18 @@ describe('report calculations', () => {
     });
   });
 
+  it('measures the end of a show which runs more than half a day over', () => {
+    const offsets = getShowOffsets({
+      plannedStart: 9 * MILLIS_PER_HOUR,
+      plannedEnd: 10 * MILLIS_PER_HOUR,
+      plannedDuration: MILLIS_PER_HOUR,
+      actualStart: 9 * MILLIS_PER_HOUR,
+      actualEnd: 23 * MILLIS_PER_HOUR,
+      actualDuration: 14 * MILLIS_PER_HOUR,
+    });
+    expect(offsets.endOffset).toBe(13 * MILLIS_PER_HOUR);
+  });
+
   it('measures completed groups against their target', () => {
     const group = createGroup({ id: 'group', entries: ['a', 'b'], targetDuration: 30 * MILLIS_PER_MINUTE });
     const entries = {

@@ -112,10 +112,16 @@ function getOffset(actual: MaybeNumber, scheduled: number): MaybeNumber {
 
 export function getShowOffsets(show: ShowReport): ShowOffsets {
   const { plannedDuration, actualDuration } = show;
+  const startOffset = getWallClockOffset(show.plannedStart, show.actualStart);
+  const durationOffset = plannedDuration === null || actualDuration === null ? null : actualDuration - plannedDuration;
   return {
-    startOffset: getWallClockOffset(show.plannedStart, show.actualStart),
-    endOffset: getWallClockOffset(show.plannedEnd, show.actualEnd),
-    durationOffset: plannedDuration === null || actualDuration === null ? null : actualDuration - plannedDuration,
+    startOffset,
+    // the end times do not say their day, the durations span all of them
+    endOffset:
+      startOffset === null || durationOffset === null
+        ? getWallClockOffset(show.plannedEnd, show.actualEnd)
+        : startOffset + durationOffset,
+    durationOffset,
   };
 }
 

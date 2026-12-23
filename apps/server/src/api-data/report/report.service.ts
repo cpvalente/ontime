@@ -3,7 +3,7 @@ import { RefetchKey, TimerLifeCycle } from 'ontime-types';
 import type { DeepReadonly } from 'ts-essentials';
 
 import { notifyChange } from '../../services/change-service/change.service.js';
-import type { RuntimeState } from '../../stores/runtimeState.js';
+import { type RuntimeState, startedAtDay } from '../../stores/runtimeState.js';
 import { getCurrentRundown } from '../rundown/rundown.dao.js';
 import { getActualShowTimes, getPlannedShowDuration } from './report.utils.js';
 
@@ -76,7 +76,8 @@ export function triggerReportEntry(
     report.set(eventId, {
       ...getScheduleSnapshot(state.eventNow),
       startedAt: state.timer.startedAt,
-      startedAtDay: state.rundown.currentDay ?? state.eventNow.dayOffset,
+      // roll may start an event backdated to before midnight, so it is not always the current day
+      startedAtDay: startedAtDay(state) ?? state.eventNow.dayOffset,
       endedAt: null,
       endedAtDay: null,
     });
