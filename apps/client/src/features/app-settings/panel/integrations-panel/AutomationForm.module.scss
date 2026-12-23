@@ -113,13 +113,6 @@
   flex-basis: 100%;
 }
 
-.inlineCheckbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: $text-caption-size;
-}
-
 .conditionRow {
   display: grid;
   grid-template-columns: minmax(11rem, 1.25fr) minmax(10rem, 1fr) minmax(13rem, 1.75fr) auto;

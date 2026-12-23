@@ -24,33 +24,19 @@ const periodicCycles = new Set<TimerLifeCycle>([TimerLifeCycle.onUpdate, TimerLi
 /**
  * Exposes a method for triggering actions based on a TimerLifeCycle event
  * @param carried - store keys as they were when the cycle happened, laid over the store read on delivery
- * @param isResume - an onStart which continues the loaded event from a pause
  */
-export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<RuntimeStore> = {}, isResume = false) {
+export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<RuntimeStore> = {}) {
   const settings = getAutomationSettings();
   if (!settings.enabledAutomations) {
     return;
   }
   const store = toAutomationState({ ...eventStore.poll(), ...carried });
 
-  const candidates = [...(getTriggerIndex().get(cycle) ?? [])];
+  // a set, so an automation which appears multiple times on one lifecycle fires once
+  const automationIds = new Set(getTriggerIndex().get(cycle));
   for (const trigger of store.eventNow?.triggers ?? []) {
-    if (trigger.cycle === cycle) {
-      const skipOnResume = trigger.cycle === TimerLifeCycle.onStart && trigger.skipOnResume === true;
-      candidates.push({ automationId: trigger.automationId, skipOnResume });
-    }
+    if (trigger.cycle === cycle) automationIds.add(trigger.automationId);
   }
-
-  // deduplicate — if the same automation appears multiple times on one lifecycle, fire it once
-  const seen = new Set<string>();
-  const automationIds = candidates
-    .filter(({ skipOnResume }) => !(isResume && skipOnResume))
-    .map(({ automationId }) => automationId)
-    .filter((automationId) => {
-      if (seen.has(automationId)) return false;
-      seen.add(automationId);
-      return true;
-    });
 
   const shouldLog = !periodicCycles.has(cycle);
   for (const automationId of automationIds) {

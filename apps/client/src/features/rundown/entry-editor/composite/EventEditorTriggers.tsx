@@ -1,10 +1,9 @@
-import { EventTrigger, TimerLifeCycle } from 'ontime-types';
+import { EventTrigger } from 'ontime-types';
 import { generateId } from 'ontime-utils';
 import { IoAdd, IoTrash } from 'react-icons/io5';
 
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
-import Checkbox from '../../../../common/components/checkbox/Checkbox';
 import Info from '../../../../common/components/info/Info';
 import Select from '../../../../common/components/select/Select';
 import { getLifecycleLabel } from '../../../../common/constants/timerLifecycle';
@@ -46,7 +45,10 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
     if (!hasAutomationOptions) return;
     updateEntry({
       id: eventId,
-      triggers: [...triggers, makeEventTrigger(generateId(), eventTriggerOptions[0], allAutomationOptions[0].value)],
+      triggers: [
+        ...triggers,
+        { id: generateId(), cycle: eventTriggerOptions[0], automationId: allAutomationOptions[0].value },
+      ],
     });
   };
 
@@ -54,8 +56,8 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
     updateEntry({ id: eventId, triggers: triggers.filter((t) => t.id !== triggerId) });
   };
 
-  const updateTrigger = (triggerId: string, update: (trigger: EventTrigger) => EventTrigger) => {
-    updateEntry({ id: eventId, triggers: triggers.map((t) => (t.id === triggerId ? update(t) : t)) });
+  const updateTrigger = (triggerId: string, patch: Partial<EventTrigger>) => {
+    updateEntry({ id: eventId, triggers: triggers.map((t) => (t.id === triggerId ? { ...t, ...patch } : t)) });
   };
 
   return (
@@ -93,29 +95,20 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
                 <Select
                   value={trigger.cycle}
                   onValueChange={(value) => {
-                    if (value !== null) updateTrigger(trigger.id, (t) => makeEventTrigger(t.id, value, t.automationId));
+                    if (value !== null) updateTrigger(trigger.id, { cycle: value });
                   }}
                   options={lifecycleOptions}
                 />
                 <Select
                   value={trigger.automationId}
                   onValueChange={(value) => {
-                    if (value !== null) updateTrigger(trigger.id, (t) => ({ ...t, automationId: value }));
+                    if (value !== null) updateTrigger(trigger.id, { automationId: value });
                   }}
                   options={automationOptions}
                 />
                 <IconButton variant='ghosted-destructive' onClick={() => handleDelete(trigger.id)}>
                   <IoTrash />
                 </IconButton>
-                {trigger.cycle === TimerLifeCycle.onStart && (
-                  <label className={style.skipOnResume}>
-                    <Checkbox
-                      checked={trigger.skipOnResume}
-                      onCheckedChange={(checked) => updateTrigger(trigger.id, (t) => ({ ...t, skipOnResume: checked }))}
-                    />
-                    Skip when resuming from pause
-                  </label>
-                )}
               </div>
             );
           })}
@@ -133,10 +126,4 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
       )}
     </div>
   );
-}
-
-function makeEventTrigger(id: string, cycle: TimerLifeCycle, automationId: string): EventTrigger {
-  return cycle === TimerLifeCycle.onStart
-    ? { id, cycle, automationId, skipOnResume: false }
-    : { id, cycle, automationId };
 }

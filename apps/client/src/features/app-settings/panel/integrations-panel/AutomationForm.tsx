@@ -81,7 +81,7 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
 
   const handleAddTrigger = () => {
     const unused = cycles.find(({ value }) => !triggerRows.some((row) => row.cycle === value))?.value;
-    appendTrigger({ cycle: unused ?? TimerLifeCycle.onLoad, skipOnResume: false });
+    appendTrigger({ cycle: unused ?? TimerLifeCycle.onLoad });
   };
 
   const save = async (values: AutomationFormValues, shouldClose: boolean) => {
@@ -144,10 +144,7 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
             repeatedRows={repeatedTriggers}
             onAdd={handleAddTrigger}
             onRemove={removeTrigger}
-            onCycleChange={(index, cycle) => updateTrigger(index, { ...triggerRows[index], cycle })}
-            onSkipOnResumeChange={(index, skipOnResume) =>
-              updateTrigger(index, { ...triggerRows[index], skipOnResume })
-            }
+            onCycleChange={(index, cycle) => updateTrigger(index, { cycle })}
           />
 
           <section className={style.section}>

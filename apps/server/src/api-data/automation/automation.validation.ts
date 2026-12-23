@@ -1,15 +1,7 @@
 import { isIP } from 'node:net';
 
 import { body } from 'express-validator';
-import {
-  AutomationOutput,
-  AutomationTrigger,
-  HTTPOutput,
-  OSCOutput,
-  OntimeAction,
-  SecondarySource,
-  TimerLifeCycle,
-} from 'ontime-types';
+import { AutomationOutput, HTTPOutput, OSCOutput, OntimeAction, SecondarySource, TimerLifeCycle } from 'ontime-types';
 import { getErrorMessage } from 'ontime-utils';
 import { z } from 'zod';
 
@@ -38,17 +30,8 @@ const outputSchema = z.unknown().transform((value, context): AutomationOutput =>
   }
 });
 
-const triggerSchema = z
-  .object({
-    cycle: z.enum(TimerLifeCycle),
-    skipOnResume: z.boolean().optional(),
-  })
-  .transform(({ cycle, skipOnResume }): AutomationTrigger =>
-    cycle === TimerLifeCycle.onStart ? { cycle, skipOnResume: skipOnResume === true } : { cycle },
-  );
-
 const triggersSchema = z
-  .array(triggerSchema)
+  .array(z.object({ cycle: z.enum(TimerLifeCycle) }))
   .refine((triggers) => new Set(triggers.map(({ cycle }) => cycle)).size === triggers.length, {
     message: 'An automation can only have one trigger per lifecycle',
   });

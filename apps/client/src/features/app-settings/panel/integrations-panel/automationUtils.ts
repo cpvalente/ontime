@@ -92,25 +92,16 @@ export function makeFieldList(customFields: CustomFields): SelectableField[] {
 /** The automation as the editor holds it, a flat shape so the output forms keep their field paths */
 export type AutomationFormValues = {
   title: string;
-  triggers: TriggerRow[];
+  triggers: AutomationTrigger[];
   filterRule: FilterRule;
   filters: FilterCondition[];
   outputs: AutomationOutput[];
 };
 
-export type TriggerRow = {
-  cycle: TimerLifeCycle;
-  /** only read on start */
-  skipOnResume: boolean;
-};
-
 export function toFormValues(automation: Automation | AutomationDTO): AutomationFormValues {
   return {
     title: automation.title,
-    triggers: automation.triggers.map((trigger) => ({
-      cycle: trigger.cycle,
-      skipOnResume: trigger.cycle === TimerLifeCycle.onStart && trigger.skipOnResume,
-    })),
+    triggers: automation.triggers,
     filterRule: automation.filter.rule,
     filters: automation.filter.conditions,
     outputs: automation.outputs,
@@ -120,18 +111,14 @@ export function toFormValues(automation: Automation | AutomationDTO): Automation
 export function toAutomationDTO(values: AutomationFormValues): AutomationDTO {
   return {
     title: values.title,
-    triggers: values.triggers.map(toAutomationTrigger),
+    triggers: values.triggers,
     filter: { rule: values.filterRule, conditions: values.filters },
     outputs: values.outputs,
   };
 }
 
-export function toAutomationTrigger({ cycle, skipOnResume }: TriggerRow): AutomationTrigger {
-  return cycle === TimerLifeCycle.onStart ? { cycle, skipOnResume } : { cycle };
-}
-
 /** Indexes of rows which repeat a lifecycle of an earlier row */
-export function findRepeatedCycles(rows: TriggerRow[]): Set<number> {
+export function findRepeatedCycles(rows: AutomationTrigger[]): Set<number> {
   const seen = new Set<TimerLifeCycle>();
   const repeated = new Set<number>();
   for (const [index, row] of rows.entries()) {

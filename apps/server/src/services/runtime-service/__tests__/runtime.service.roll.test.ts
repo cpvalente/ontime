@@ -85,7 +85,7 @@ beforeEach(async () => {
   const project = makeNewProject();
   const triggers: AutomationTrigger[] = [
     { cycle: TimerLifeCycle.onLoad },
-    { cycle: TimerLifeCycle.onStart, skipOnResume: false },
+    { cycle: TimerLifeCycle.onStart },
     { cycle: TimerLifeCycle.onPlay },
     { cycle: TimerLifeCycle.onFinish },
     { cycle: TimerLifeCycle.onStop },

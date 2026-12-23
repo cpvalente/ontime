@@ -1,10 +1,9 @@
-import { type AutomationDTO, TimerLifeCycle } from 'ontime-types';
+import type { AutomationDTO, TimerLifeCycle } from 'ontime-types';
 import { type FormEvent, useState } from 'react';
 
 import { addAutomation } from '../../../../common/api/automation';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
-import Checkbox from '../../../../common/components/checkbox/Checkbox';
 import Info from '../../../../common/components/info/Info';
 import Input from '../../../../common/components/input/input/Input';
 import Modal from '../../../../common/components/modal/Modal';
@@ -21,7 +20,7 @@ import {
   forOntimeCloud,
   recipeGroups,
 } from './automationRecipes';
-import { cycles, toAutomationTrigger } from './automationUtils';
+import { cycles } from './automationUtils';
 import RecipeList from './RecipeList';
 import RecipePreview from './RecipePreview';
 
@@ -42,7 +41,6 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
   const [title, setTitle] = useState('');
   const [values, setValues] = useState<Record<string, string>>({});
   const [trigger, setTrigger] = useState<TimerLifeCycle | null>(null);
-  const [skipOnResume, setSkipOnResume] = useState(true);
   const [error, setError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -51,7 +49,6 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
     setTitle(picked.title);
     setValues(defaultValues(picked));
     setTrigger(picked.trigger);
-    setSkipOnResume(true);
     setError(undefined);
   };
 
@@ -67,14 +64,14 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
     setError(undefined);
     return {
       title: title.trim(),
-      triggers: trigger === null ? [] : [toAutomationTrigger({ cycle: trigger, skipOnResume })],
+      triggers: trigger === null ? [] : [{ cycle: trigger }],
       ...recipe.build(trimmed),
     };
   };
 
   const preview: AutomationDTO | null = recipe && {
     title,
-    triggers: trigger === null ? [] : [toAutomationTrigger({ cycle: trigger, skipOnResume })],
+    triggers: trigger === null ? [] : [{ cycle: trigger }],
     ...recipe.build(Object.fromEntries(recipe.fields.map(({ key }) => [key, (values[key] ?? '').trim()]))),
   };
 
@@ -144,12 +141,6 @@ export default function RecipeEditor({ onClose }: RecipeEditorProps) {
                 />
               </label>
             </div>
-            {trigger === TimerLifeCycle.onStart && (
-              <label className={style.checkboxField}>
-                <Checkbox checked={skipOnResume} onCheckedChange={setSkipOnResume} />
-                Skip when resuming from pause
-              </label>
-            )}
             {preview && <RecipePreview automation={preview} />}
           </form>
         ) : (

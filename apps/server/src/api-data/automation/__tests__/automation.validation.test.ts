@@ -5,7 +5,7 @@ import { automationSchema, automationSettingsSchema, parseOutput } from '../auto
 describe('automationSchema', () => {
   const automation = {
     title: 'QLab: GO',
-    triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
+    triggers: [{ cycle: TimerLifeCycle.onStart }],
     filter: { rule: 'all', conditions: [] },
     outputs: [],
   };
@@ -30,18 +30,6 @@ describe('automationSchema', () => {
     const triggers = [{ cycle: TimerLifeCycle.onLoad }, { cycle: TimerLifeCycle.onLoad }];
 
     expect(automationSchema.safeParse({ ...automation, triggers }).success).toBe(false);
-  });
-
-  it('keeps skipOnResume on start triggers only', () => {
-    const triggers = [
-      { cycle: TimerLifeCycle.onStart, skipOnResume: true },
-      { cycle: TimerLifeCycle.onFinish, skipOnResume: true },
-    ];
-
-    expect(automationSchema.parse({ ...automation, triggers }).triggers).toStrictEqual([
-      { cycle: TimerLifeCycle.onStart, skipOnResume: true },
-      { cycle: TimerLifeCycle.onFinish },
-    ]);
   });
 });
 

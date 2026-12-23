@@ -101,24 +101,12 @@ describe('triggerAction()', () => {
     expect(httpSpy).not.toBeCalled();
   });
 
-  it('skips onStart triggers marked skipOnResume when playback resumes', async () => {
-    await addAutomation(
-      makeAutomation({ title: 'go', triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: true }] }),
-    );
-
-    triggerAutomations(TimerLifeCycle.onStart, {}, true);
-    expect(httpSpy).not.toBeCalled();
-
-    triggerAutomations(TimerLifeCycle.onStart, {}, false);
-    expect(httpSpy).toHaveBeenCalledTimes(1);
-  });
-
   it('runs an automation the loaded event triggers, once even when it also has the trigger', async () => {
     const { id } = await addAutomation(
-      makeAutomation({ title: 'from-event', triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }] }),
+      makeAutomation({ title: 'from-event', triggers: [{ cycle: TimerLifeCycle.onStart }] }),
     );
     const eventNow = makeOntimeEvent({
-      triggers: [{ id: 'trigger', cycle: TimerLifeCycle.onStart, skipOnResume: false, automationId: id }],
+      triggers: [{ id: 'trigger', cycle: TimerLifeCycle.onStart, automationId: id }],
     });
 
     triggerAutomations(TimerLifeCycle.onStart, { eventNow });
@@ -150,7 +138,7 @@ describe('triggerAction()', () => {
     await addAutomation(
       makeAutomation({
         title: 'test-carried',
-        triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
+        triggers: [{ cycle: TimerLifeCycle.onStart }],
         filter: {
           rule: 'all',
           conditions: [
@@ -186,7 +174,7 @@ describe('triggerAction()', () => {
       await addAutomation(
         makeAutomation({
           title: 'test-filtered',
-          triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
+          triggers: [{ cycle: TimerLifeCycle.onStart }],
           filter: { rule: 'all', conditions: [{ field: 'eventNow.title', operator: 'equals', value: 'never' }] },
         }),
       );

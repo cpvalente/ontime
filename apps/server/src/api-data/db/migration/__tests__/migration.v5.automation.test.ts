@@ -12,7 +12,7 @@ function makeLegacySettings() {
     enabledOscIn: false,
     oscPortIn: 8888,
     triggers: [
-      { id: 't1', title: 'Show start', trigger: TimerLifeCycle.onStart, automationId: 'a1', skipOnResume: true },
+      { id: 't1', title: 'Show start', trigger: TimerLifeCycle.onStart, automationId: 'a1' },
       { id: 't2', title: 'Load', trigger: TimerLifeCycle.onLoad, automationId: 'a1' },
       { id: 't3', title: 'Repeated start', trigger: TimerLifeCycle.onStart, automationId: 'a1' },
       { id: 't4', title: 'Nothing to run', trigger: TimerLifeCycle.onStop, automationId: 'gone' },
@@ -57,8 +57,8 @@ describe('migrateAutomations()', () => {
         a1: {
           id: 'a1',
           title: 'QLab GO',
-          // the repeated start trigger collapses into the first, which keeps skipOnResume
-          triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: true }, { cycle: TimerLifeCycle.onLoad }],
+          // the repeated start trigger collapses into the first
+          triggers: [{ cycle: TimerLifeCycle.onStart }, { cycle: TimerLifeCycle.onLoad }],
           filter: { rule: 'any', conditions: [{ field: 'eventNow.cue', operator: 'not_equals', value: '' }] },
           outputs: [osc],
         },

@@ -401,19 +401,16 @@ describe('toAutomationState()', () => {
 describe('buildTriggerIndex()', () => {
   it('lists the automations of each lifecycle', () => {
     const index = buildTriggerIndex({
-      a: makeAutomation({ id: 'a', triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: true }] }),
+      a: makeAutomation({ id: 'a', triggers: [{ cycle: TimerLifeCycle.onStart }] }),
       b: makeAutomation({
         id: 'b',
-        triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }, { cycle: TimerLifeCycle.onLoad }],
+        triggers: [{ cycle: TimerLifeCycle.onStart }, { cycle: TimerLifeCycle.onLoad }],
       }),
       c: makeAutomation({ id: 'c' }),
     });
 
-    expect(index.get(TimerLifeCycle.onStart)).toStrictEqual([
-      { automationId: 'a', skipOnResume: true },
-      { automationId: 'b', skipOnResume: false },
-    ]);
-    expect(index.get(TimerLifeCycle.onLoad)).toStrictEqual([{ automationId: 'b', skipOnResume: false }]);
+    expect(index.get(TimerLifeCycle.onStart)).toStrictEqual(['a', 'b']);
+    expect(index.get(TimerLifeCycle.onLoad)).toStrictEqual(['b']);
     expect(index.get(TimerLifeCycle.onStop)).toBeUndefined();
   });
 });

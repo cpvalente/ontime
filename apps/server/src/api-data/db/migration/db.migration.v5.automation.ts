@@ -2,7 +2,7 @@ import {
   type AutomationTrigger,
   type DatabaseModel,
   type EventTrigger,
-  TimerLifeCycle,
+  type TimerLifeCycle,
   isTimerLifeCycle,
 } from 'ontime-types';
 
@@ -25,7 +25,6 @@ type LegacyTrigger = {
   title: string;
   trigger: TimerLifeCycle;
   automationId: string;
-  skipOnResume?: boolean;
 };
 
 type LegacyAutomation = {
@@ -148,20 +147,13 @@ function eventTriggerLists(jsonData: Partial<DatabaseModel>): unknown[][] {
 
 function toEventTrigger(trigger: unknown): unknown {
   if (!isLegacyTrigger(trigger) || !is.objectWithKeys(trigger, ['id']) || !is.string(trigger.id)) return trigger;
-  const { id, automationId, trigger: cycle, skipOnResume } = trigger;
-  const migrated: EventTrigger =
-    cycle === TimerLifeCycle.onStart
-      ? { id, automationId, cycle, skipOnResume: skipOnResume === true }
-      : { id, automationId, cycle };
+  const { id, automationId, trigger: cycle } = trigger;
+  const migrated: EventTrigger = { id, automationId, cycle };
   return migrated;
 }
 
-/** the first trigger of each lifecycle wins, as they all ran the automation once */
+/** repeated triggers of one lifecycle become one, as together they ran the automation once */
 function toAutomationTriggers(triggers: LegacyTrigger[]): AutomationTrigger[] {
-  const result: AutomationTrigger[] = [];
-  for (const { trigger: cycle, skipOnResume } of triggers) {
-    if (result.some((existing) => existing.cycle === cycle)) continue;
-    result.push(cycle === TimerLifeCycle.onStart ? { cycle, skipOnResume: skipOnResume === true } : { cycle });
-  }
-  return result;
+  const cycles = new Set(triggers.map(({ trigger }) => trigger));
+  return Array.from(cycles, (cycle) => ({ cycle }));
 }

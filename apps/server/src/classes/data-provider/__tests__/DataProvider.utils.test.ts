@@ -190,7 +190,7 @@ describe('safeMerge', () => {
           'automation-1': {
             id: 'automation-1',
             title: 'Automation 1',
-            triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }],
+            triggers: [{ cycle: TimerLifeCycle.onStart }],
             filter: { rule: 'all', conditions: [] },
             outputs: [],
           },

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { TimerLifeCycle } from 'ontime-types';
+import type { AutomationTrigger, TimerLifeCycle } from 'ontime-types';
 import { type PropsWithChildren, useMemo, useState } from 'react';
 import { IoAdd, IoList, IoTrash } from 'react-icons/io5';
 
@@ -8,12 +8,11 @@ import { putEditEntry } from '../../../../common/api/rundown';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
-import Checkbox from '../../../../common/components/checkbox/Checkbox';
 import Select from '../../../../common/components/select/Select';
 import Tooltip from '../../../../common/components/tooltip/Tooltip';
 import { useLoadedRundown } from '../../../../common/hooks-query/useLoadedRundown';
 import * as Panel from '../../panel-utils/PanelUtils';
-import { cycles, findEventsUsingAutomation, type TriggerRow } from './automationUtils';
+import { cycles, findEventsUsingAutomation } from './automationUtils';
 
 import style from './AutomationForm.module.scss';
 
@@ -23,12 +22,11 @@ const eventsHelp =
 interface AutomationTriggersProps {
   /** unset while creating, no event can use the automation yet */
   automationId?: string;
-  rows: Array<TriggerRow & { key: string }>;
+  rows: Array<AutomationTrigger & { key: string }>;
   repeatedRows: Set<number>;
   onAdd: () => void;
   onRemove: (index: number) => void;
   onCycleChange: (index: number, cycle: TimerLifeCycle) => void;
-  onSkipOnResumeChange: (index: number, skipOnResume: boolean) => void;
 }
 
 export default function AutomationTriggers({
@@ -38,7 +36,6 @@ export default function AutomationTriggers({
   onAdd,
   onRemove,
   onCycleChange,
-  onSkipOnResumeChange,
 }: AutomationTriggersProps) {
   return (
     <section className={style.section}>
@@ -64,15 +61,6 @@ export default function AutomationTriggers({
                     options={cycles}
                     aria-label='Trigger lifecycle'
                   />
-                  {row.cycle === TimerLifeCycle.onStart && (
-                    <label className={style.inlineCheckbox}>
-                      <Checkbox
-                        checked={row.skipOnResume}
-                        onCheckedChange={(checked) => onSkipOnResumeChange(index, checked)}
-                      />
-                      Skip when resuming from pause
-                    </label>
-                  )}
                   {repeatedRows.has(index) && <Panel.Error>This lifecycle is already a trigger</Panel.Error>}
                   <IconButton
                     className={style.rowEnd}

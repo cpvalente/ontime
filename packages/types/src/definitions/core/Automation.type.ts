@@ -25,15 +25,9 @@ export type AutomationDTO = Omit<Automation, 'id'>;
 export type NormalisedAutomation = Record<AutomationId, Automation>;
 
 /** belongs to one automation, which has at most one trigger per lifecycle */
-export type AutomationTrigger =
-  | {
-      cycle: Exclude<TimerLifeCycle, TimerLifeCycle.onStart>;
-    }
-  | {
-      cycle: TimerLifeCycle.onStart;
-      /** onStart only, does not run when playback resumes from a pause */
-      skipOnResume: boolean;
-    };
+export type AutomationTrigger = {
+  cycle: TimerLifeCycle;
+};
 
 /** an event starting an automation itself, the event decides the lifecycle */
 export type EventTrigger = AutomationTrigger & {

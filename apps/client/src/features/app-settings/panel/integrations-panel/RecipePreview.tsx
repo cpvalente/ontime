@@ -34,7 +34,6 @@ export default function RecipePreview({ automation }: { automation: AutomationDT
         onAdd={noop}
         onRemove={noop}
         onCycleChange={noop}
-        onSkipOnResumeChange={noop}
       />
 
       <section className={style.section}>

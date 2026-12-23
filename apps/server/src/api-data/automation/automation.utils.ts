@@ -216,17 +216,16 @@ export function countAutomationUsage(projectRundowns: ProjectRundowns, automatio
   return usage;
 }
 
-/** Automations to check on a lifecycle, derived from the automations and never saved */
-export type TriggerIndex = Map<TimerLifeCycle, Array<{ automationId: string; skipOnResume: boolean }>>;
+/** Ids of the automations to check on a lifecycle, derived from the automations and never saved */
+export type TriggerIndex = Map<TimerLifeCycle, string[]>;
 
 export function buildTriggerIndex(automations: Record<string, Automation>): TriggerIndex {
   const index: TriggerIndex = new Map();
   for (const automation of Object.values(automations)) {
     for (const trigger of automation.triggers) {
-      const entries = index.get(trigger.cycle) ?? [];
-      const skipOnResume = trigger.cycle === TimerLifeCycle.onStart && trigger.skipOnResume === true;
-      entries.push({ automationId: automation.id, skipOnResume });
-      index.set(trigger.cycle, entries);
+      const automationIds = index.get(trigger.cycle) ?? [];
+      automationIds.push(automation.id);
+      index.set(trigger.cycle, automationIds);
     }
   }
   return index;

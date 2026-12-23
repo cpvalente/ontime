@@ -41,15 +41,6 @@
   }
 }
 
-.skipOnResume {
-  grid-column: 1 / -1;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: $text-caption-size;
-  color: $label-gray;
-}
-
 .duplicateMessage {
   padding-left: 0.75rem;
   font-size: $text-caption-size;

@@ -81,9 +81,7 @@ describe('addAutomation()', () => {
 
 describe('editAutomation()', () => {
   it('replaces the automation, triggers included', async () => {
-    const { id } = await addAutomation(
-      makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }] }),
-    );
+    const { id } = await addAutomation(makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onStart }] }));
 
     const edited = await editAutomation(
       id,
@@ -101,9 +99,7 @@ describe('editAutomation()', () => {
 
 describe('deleteAutomation()', () => {
   it('removes the automation with its triggers', async () => {
-    const { id } = await addAutomation(
-      makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: false }] }),
-    );
+    const { id } = await addAutomation(makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onStart }] }));
 
     await deleteAutomation(makeRundownsUsing('another-automation'), id);
 
@@ -122,16 +118,16 @@ describe('deleteAutomation()', () => {
 describe('getTriggerIndex()', () => {
   it('follows each kind of write', async () => {
     const { id } = await addAutomation(makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onLoad }] }));
-    expect(getTriggerIndex().get(TimerLifeCycle.onLoad)).toStrictEqual([{ automationId: id, skipOnResume: false }]);
+    expect(getTriggerIndex().get(TimerLifeCycle.onLoad)).toStrictEqual([id]);
 
-    await editAutomation(id, makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onStart, skipOnResume: true }] }));
+    await editAutomation(id, makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onStart }] }));
     expect(getTriggerIndex().get(TimerLifeCycle.onLoad)).toBeUndefined();
-    expect(getTriggerIndex().get(TimerLifeCycle.onStart)).toStrictEqual([{ automationId: id, skipOnResume: true }]);
+    expect(getTriggerIndex().get(TimerLifeCycle.onStart)).toStrictEqual([id]);
 
     await editAutomationSettings({
       automations: { [id]: { ...makeAutomation({ triggers: [{ cycle: TimerLifeCycle.onFinish }] }), id } },
     });
-    expect(getTriggerIndex().get(TimerLifeCycle.onFinish)).toStrictEqual([{ automationId: id, skipOnResume: false }]);
+    expect(getTriggerIndex().get(TimerLifeCycle.onFinish)).toStrictEqual([id]);
 
     await deleteAll();
     expect(getTriggerIndex().size).toBe(0);

@@ -298,7 +298,6 @@ describe('mergeRundownPreservingFields()', () => {
   const automation: EventTrigger = {
     id: 'trigger-onair',
     cycle: TimerLifeCycle.onStart,
-    skipOnResume: false,
     automationId: 'automation-onair',
   };
 
@@ -728,7 +727,6 @@ describe('cloneEntryData()', () => {
   const trigger: EventTrigger = {
     id: 'trigger-1',
     cycle: TimerLifeCycle.onStart,
-    skipOnResume: false,
     automationId: 'automation-1',
   };
 
