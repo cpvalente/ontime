@@ -1,4 +1,5 @@
 import { OntimeView, OntimeViewPresettable, URLPreset } from 'ontime-types';
+import { regex } from 'ontime-utils';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -9,7 +10,6 @@ import Textarea from '../../../../../common/components/input/textarea/Textarea';
 import Modal from '../../../../../common/components/modal/Modal';
 import Select, { SelectOption } from '../../../../../common/components/select/Select';
 import { useUpdateUrlPreset } from '../../../../../common/hooks-query/useUrlPresets';
-import { isUrlSafe } from '../../../../../common/utils/regex';
 import { enDash } from '../../../../../common/utils/styleUtils';
 import { generateUrlPresetOptions } from '../../../../../common/utils/urlPresets';
 import { viewLabels } from '../../../../../viewerConfig';
@@ -157,7 +157,7 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
                 {...register('alias', {
                   required: 'Alias is required',
                   pattern: {
-                    value: isUrlSafe,
+                    value: regex.isUrlSafe,
                     message: 'Field can only contain URL safe characters (a-z, 0-9, _ and -)',
                   },
                 })}
