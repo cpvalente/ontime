@@ -18,29 +18,31 @@ const welcomeScript = [
   '',
   'When the show runs late, Ontime makes the delay visible to the people who need to react, so the production can respond together.',
   '',
-  'And the words you are reading now come from the same rundown.',
+  'And these words? They come from the same rundown.',
 ].join('\n');
 
 const sessionOneScript = [
   'This is the Ontime teleprompter.',
   '',
-  'The script lives in the rundown, next to everything else about the show. Each event keeps its own script, in a field of your choosing, so a change to the running order is a change to the script.',
+  'The script lives in the rundown, next to everything else about the show. Each event keeps its own script, so when you move the event, the script moves with it.',
   '',
-  'The prompter can follow the show event by event, starting each script as its event is loaded, or read the whole script continuously.',
+  'The prompter can follow the show event by event, moving to each script as its event is loaded. Or it can read the whole script continuously.',
   '',
-  'Text width, line spacing, reading position and mirroring are set on each screen, so the same script works on a laptop, a monitor or behind a glass.',
+  'Text width, line spacing, reading position and mirroring are set on each screen, so the same script works on a laptop, a monitor or behind glass.',
 ].join('\n');
 
 const sessionTwoScript = [
-  'A teleprompter is rarely a single screen.',
+  'One script, many screens.',
   '',
-  "In Ontime, one screen can be the controller. It moves every follower with it, so the presenter's prompter, the confidence monitor and the operator's laptop show the same line at the same moment.",
+  "In Ontime, one screen can be the controller. It moves every follower with it, so the presenter's prompter and the confidence monitor stay in step.",
   '',
-  'Line breaks are set once for the project, so every screen counts the same lines, whatever its size.',
+  'Every screen, on the same line.',
   '',
-  'The controller can be a person at a keyboard, or Companion and the integration APIs, so prompting sits alongside the rest of your show control.',
+  'Line length is set once for the project, so the lines break in the same place on a phone, a laptop or a stage monitor.',
   '',
-  'A screen can also play independently, for a rehearsal or a speaker who wants to read at their own pace.',
+  'Move the script from the controller, from Companion or through the integration APIs, so prompting sits alongside the rest of your show control.',
+  '',
+  'A screen starts out independent, which suits a rehearsal or a speaker who wants to read at their own pace.',
 ].join('\n');
 
 const wrapUpScript = [
