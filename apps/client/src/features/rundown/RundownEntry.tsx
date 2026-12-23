@@ -18,6 +18,7 @@ interface RundownEntryProps {
   playback?: Playback; // we only care about this if this event is playing
   isRolling: boolean; // we need to know even if not related to this event
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
   groupDurationFit: GroupDurationFit;
 }
@@ -34,6 +35,7 @@ export default function RundownEntry({
   eventIndex,
   isNextDay,
   totalGap,
+  overlapPush,
   isLinkedToLoaded,
   groupDurationFit,
 }: RundownEntryProps) {
@@ -72,6 +74,7 @@ export default function RundownEntry({
         isNextDay={isNextDay}
         dayOffset={data.dayOffset}
         totalGap={totalGap}
+        overlapPush={overlapPush}
         isLinkedToLoaded={isLinkedToLoaded}
         hasTriggers={data.triggers.length > 0}
       />

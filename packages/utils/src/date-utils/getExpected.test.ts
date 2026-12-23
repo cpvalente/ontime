@@ -13,6 +13,7 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 0,
         offset: 0,
         scheduleShift: 0 as Duration,
@@ -30,6 +31,7 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 0,
         offset: 20,
         scheduleShift: 0 as Duration,
@@ -47,6 +49,7 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 0,
         offset: -10,
         scheduleShift: 0 as Duration,
@@ -64,6 +67,7 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 20,
         offset: 20,
         scheduleShift: 0 as Duration,
@@ -81,6 +85,7 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 10,
         offset: 20,
         scheduleShift: 0 as Duration,
@@ -95,6 +100,7 @@ describe('getExpectedStart()', () => {
     test('basic function', () => {
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 0,
         scheduleShift: 100 as Duration,
         offset: 0,
@@ -173,6 +179,7 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 10,
         scheduleShift: 100 as Duration,
         offset: 0,
@@ -195,6 +202,7 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 0,
         scheduleShift: 100 as Duration,
         offset: 0,
@@ -217,6 +225,7 @@ describe('getExpectedStart()', () => {
     test('next day', () => {
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         scheduleShift: 100 as Duration,
         offset: 0,
       };
@@ -249,6 +258,7 @@ describe('getExpectedStart()', () => {
     };
     const testState = {
       currentDay: 0,
+      overlapPush: 0,
       scheduleShift: 100 as Duration,
       offset: 0,
       isLinkedToLoaded: false,
@@ -256,6 +266,22 @@ describe('getExpectedStart()', () => {
 
     // the overlap will be pushed out to the expected available time
     expect(getExpectedStart(testEvent, { ...testState, totalGap: -5 })).toBe(110);
+  });
+
+  test('overlaps push the event unless the offset pushes it further', () => {
+    const testEvent = { timeStart: 30, dayOffset: 0 as Day, delay: 0 };
+    const testState = {
+      currentDay: 0,
+      scheduleShift: 0 as Duration,
+      totalGap: 5,
+      overlapPush: 5,
+      isLinkedToLoaded: false,
+    };
+
+    expect(getExpectedStart(testEvent, { ...testState, offset: -20 })).toBe(35);
+    expect(getExpectedStart(testEvent, { ...testState, offset: 0 })).toBe(35);
+    expect(getExpectedStart(testEvent, { ...testState, offset: 10 })).toBe(35);
+    expect(getExpectedStart(testEvent, { ...testState, offset: 12 })).toBe(37);
   });
 
   test('we started on the day before', () => {
@@ -266,6 +292,7 @@ describe('getExpectedStart()', () => {
     };
     const testState = {
       currentDay: -1,
+      overlapPush: 0,
       scheduleShift: 0 as Duration,
       offset: -1 * MILLIS_PER_HOUR,
       isLinkedToLoaded: true,
@@ -282,6 +309,7 @@ describe('getExpectedStart()', () => {
     };
     const testState = {
       currentDay: -1,
+      overlapPush: 0,
       scheduleShift: 0 as Duration,
       offset: -1 * MILLIS_PER_HOUR,
       isLinkedToLoaded: true,
@@ -296,6 +324,7 @@ describe('getExpectedStart()', () => {
     const testEvent = { timeStart: MILLIS_PER_HOUR, dayOffset: 1 as Day, delay: 0 };
     const testState = {
       currentDay: 1,
+      overlapPush: 0,
       scheduleShift: (5 * MILLIS_PER_MINUTE) as Duration,
       offset: 2 * MILLIS_PER_MINUTE,
       isLinkedToLoaded: true,

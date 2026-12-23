@@ -22,6 +22,7 @@ interface RundownEventChipProps {
   isLoaded: boolean;
   className: string;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
 }
 
@@ -44,6 +45,7 @@ function LoadedRundownChip({
   isLoaded,
   className,
   totalGap,
+  overlapPush,
   id,
   isLinkedToLoaded,
 }: RundownEventChipProps) {
@@ -66,6 +68,7 @@ function LoadedRundownChip({
         delay={delay}
         dayOffset={dayOffset}
         totalGap={totalGap}
+        overlapPush={overlapPush}
         isLinkedToLoaded={isLinkedToLoaded}
       />
     </Tooltip>
@@ -77,11 +80,15 @@ interface EventUntilProps {
   delay: number;
   dayOffset: Day;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
 }
 
-function EventUntil({ timeStart, delay, dayOffset, totalGap, isLinkedToLoaded }: EventUntilProps) {
-  const timeUntil = useTimeUntilExpectedStart({ timeStart, delay, dayOffset }, { totalGap, isLinkedToLoaded });
+function EventUntil({ timeStart, delay, dayOffset, totalGap, overlapPush, isLinkedToLoaded }: EventUntilProps) {
+  const timeUntil = useTimeUntilExpectedStart(
+    { timeStart, delay, dayOffset },
+    { totalGap, overlapPush, isLinkedToLoaded },
+  );
   const isDue = timeUntil < MILLIS_PER_SECOND;
 
   const timeUntilString = isDue ? 'DUE' : `${formatDuration(Math.abs(timeUntil), timeUntil > 2 * MILLIS_PER_MINUTE)}`;

@@ -47,6 +47,7 @@ interface RundownEventInnerProps {
   dayOffset: Day;
   isPast: boolean;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
   hasTriggers: boolean;
 }
@@ -74,6 +75,7 @@ function RundownEventInner({
   dayOffset,
   isPast,
   totalGap,
+  overlapPush,
   isLinkedToLoaded,
   hasTriggers,
 }: RundownEventInnerProps) {
@@ -140,6 +142,7 @@ function RundownEventInner({
           isPast={isPast}
           isLoaded={loaded}
           totalGap={totalGap}
+          overlapPush={overlapPush}
         />
       )}
       <div className={style.statusElements} id='entry-status' data-timertype={timerType}>

@@ -289,10 +289,11 @@ export function extendEventData(
     return { ...event, expectedStart: event.timeStart, expectedEnd: event.timeEnd, endedAt: null };
   }
 
-  const { totalGap, isLinkedToLoaded } = event;
+  const { totalGap, overlapPush, isLinkedToLoaded } = event;
   const expectedStart = getExpectedStart(event, {
     currentDay,
     totalGap,
+    overlapPush,
     scheduleShift,
     isLinkedToLoaded,
     offset,

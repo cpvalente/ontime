@@ -234,6 +234,7 @@ export function getTimerPhase(input: TimerPhaseInput): TimerPhase {
 export type ExpectedMetadata = {
   event: OntimeEvent;
   accumulatedGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
   isLoaded: boolean;
 };
@@ -254,12 +255,13 @@ export function getExpectedTimes(
 ): Pick<Offset, 'expectedGroupEnd' | 'expectedFlagStart' | 'expectedRundownEnd'> {
   const { offset, currentDay, group, flag, end } = input;
 
-  const getLookaheadStart = ({ event, accumulatedGap, isLinkedToLoaded }: ExpectedMetadata) =>
+  const getLookaheadStart = ({ event, accumulatedGap, overlapPush, isLinkedToLoaded }: ExpectedMetadata) =>
     getExpectedStart(event, {
       currentDay,
       offset: offset.relative,
       scheduleShift: getScheduleShift(offset),
       totalGap: accumulatedGap,
+      overlapPush,
       isLinkedToLoaded,
     });
 

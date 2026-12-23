@@ -1073,9 +1073,10 @@ export function loadGroupFlagAndEnd(
   }
 
   const links = getLinksToLoaded(entries, metadata.timedEventOrder, loadedId);
-  const toExpected = (event: OntimeEvent, { totalGap, isLinkedToLoaded }: LinkToLoaded) => ({
+  const toExpected = (event: OntimeEvent, { totalGap, overlapPush, isLinkedToLoaded }: LinkToLoaded) => ({
     event,
     accumulatedGap: totalGap,
+    overlapPush,
     isLinkedToLoaded,
     isLoaded: event.id === loadedId,
   });
@@ -1096,7 +1097,7 @@ export function loadGroupFlagAndEnd(
   const lastID = metadata.playableEventOrder.at(-1);
   if (lastID) {
     // the last event is upstream when a skipped event is loaded after it
-    const endLink = links.get(lastID) ?? { totalGap: 0, isLinkedToLoaded: true };
+    const endLink = links.get(lastID) ?? { totalGap: 0, overlapPush: 0, isLinkedToLoaded: true };
     state._end = toExpected(entries[lastID] as OntimeEvent, endLink);
   }
 }

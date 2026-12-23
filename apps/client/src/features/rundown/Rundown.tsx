@@ -314,6 +314,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
                   playback={entryMetadata.isLoaded ? playback : undefined}
                   isRolling={playback === Playback.Roll}
                   totalGap={entryMetadata.totalGap}
+                  overlapPush={entryMetadata.overlapPush}
                   isLinkedToLoaded={entryMetadata.isLinkedToLoaded}
                   groupDurationFit={isOntimeGroup(parentGroup) ? getGroupDurationFit(parentGroup) : null}
                 />

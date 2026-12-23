@@ -149,6 +149,7 @@ export function formatDuration(duration: number, hideSeconds = true): string {
 
 /**
  * @param totalGap accumulated gap from the current event
+ * @param overlapPush how late overlaps push the event, even when the loaded event is on time
  * @param isLinkedToLoaded is this event part of a chain linking back to the current loaded event
  * @returns
  */
@@ -157,6 +158,7 @@ export function useTimeUntilExpectedStart(
   event: Pick<OntimeEvent, 'timeStart' | 'dayOffset' | 'delay'> | null,
   state: {
     totalGap: number;
+    overlapPush: number;
     isLinkedToLoaded: boolean;
   },
 ): number {
@@ -178,7 +180,15 @@ export function getExpectedTimesFromExtendedEvent(
 export function getExpectedScheduleTimes(
   event: Pick<
     ExtendedEntry<OntimeEvent>,
-    'timeStart' | 'dayOffset' | 'delay' | 'totalGap' | 'isLinkedToLoaded' | 'isLoaded' | 'countToEnd' | 'duration'
+    | 'timeStart'
+    | 'dayOffset'
+    | 'delay'
+    | 'totalGap'
+    | 'overlapPush'
+    | 'isLinkedToLoaded'
+    | 'isLoaded'
+    | 'countToEnd'
+    | 'duration'
   > | null,
   state: ReturnType<typeof useExpectedScheduleData>,
 ) {
@@ -188,6 +198,7 @@ export function getExpectedScheduleTimes(
     { timeStart: event.timeStart, delay: event.delay, dayOffset: event.dayOffset },
     {
       totalGap: event.totalGap,
+      overlapPush: event.overlapPush,
       isLinkedToLoaded: event.isLinkedToLoaded,
       ...state,
     },

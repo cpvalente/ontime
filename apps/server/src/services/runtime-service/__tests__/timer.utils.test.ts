@@ -636,7 +636,7 @@ describe('getExpectedTimes()', () => {
     delay: 0,
     countToEnd: false,
   });
-  const linked = { event, accumulatedGap: 0, isLinkedToLoaded: true, isLoaded: false };
+  const linked = { event, accumulatedGap: 0, overlapPush: 0, isLinkedToLoaded: true, isLoaded: false };
   /** with no reset, the relative offset is the absolute one */
   const absoluteOffset = (offset: number) => ({ absolute: dur(offset), relative: dur(offset) });
 
@@ -669,7 +669,13 @@ describe('getExpectedTimes()', () => {
   });
 
   it('lets gaps absorb the offset of unlinked events', () => {
-    const unlinked = { event, accumulatedGap: 10 * MILLIS_PER_MINUTE, isLinkedToLoaded: false, isLoaded: false };
+    const unlinked = {
+      event,
+      accumulatedGap: 10 * MILLIS_PER_MINUTE,
+      overlapPush: 0,
+      isLinkedToLoaded: false,
+      isLoaded: false,
+    };
     const { expectedRundownEnd } = getExpectedTimes(
       makeInput({ offset: absoluteOffset(5 * MILLIS_PER_MINUTE), end: unlinked }),
     );
@@ -686,7 +692,7 @@ describe('getExpectedTimes()', () => {
   it('lets gaps absorb only the offset since the last reset', () => {
     // 58 minutes late at the reset, then lost 2 more
     const offset = { absolute: dur(MILLIS_PER_HOUR), relative: dur(2 * MILLIS_PER_MINUTE) };
-    const unlinked = { event, accumulatedGap: MILLIS_PER_MINUTE, isLinkedToLoaded: false };
+    const unlinked = { event, accumulatedGap: MILLIS_PER_MINUTE, overlapPush: 0, isLinkedToLoaded: false };
     const { expectedRundownEnd } = getExpectedTimes(makeInput({ offset, end: unlinked }));
     // the shifted schedule ends at 3:58, the gap absorbs 1 of the 2 minutes lost
     expect(expectedRundownEnd).toBe(3 * MILLIS_PER_HOUR + 59 * MILLIS_PER_MINUTE);
@@ -694,7 +700,7 @@ describe('getExpectedTimes()', () => {
 
   it('places events after midnight relative to the current day', () => {
     const afterMidnight = makeOntimeEvent({ ...event, timeStart: 30 * MILLIS_PER_MINUTE, dayOffset: 1 as Day });
-    const end = { event: afterMidnight, accumulatedGap: 0, isLinkedToLoaded: true, isLoaded: false };
+    const end = { event: afterMidnight, accumulatedGap: 0, overlapPush: 0, isLinkedToLoaded: true, isLoaded: false };
 
     expect(getExpectedTimes(makeInput({ end })).expectedRundownEnd).toBe(dayInMs + 90 * MILLIS_PER_MINUTE);
     expect(getExpectedTimes(makeInput({ currentDay: 1 as Day, end })).expectedRundownEnd).toBe(90 * MILLIS_PER_MINUTE);

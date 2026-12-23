@@ -22,6 +22,7 @@ interface TimelineEntryProps {
   start: number;
   dayOffset: Day;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
   title: string;
   width: number;
@@ -45,6 +46,7 @@ export function TimelineEntry({
   start,
   dayOffset,
   totalGap,
+  overlapPush,
   isLinkedToLoaded,
   title,
   width,
@@ -96,6 +98,7 @@ export function TimelineEntry({
               start={start}
               dayOffset={dayOffset}
               totalGap={totalGap}
+              overlapPush={overlapPush}
               isLinkedToLoaded={isLinkedToLoaded}
               status={status}
             />
@@ -110,6 +113,7 @@ export function TimelineEntry({
                 start={start}
                 dayOffset={dayOffset}
                 totalGap={totalGap}
+                overlapPush={overlapPush}
                 isLinkedToLoaded={isLinkedToLoaded}
                 status={status}
               />
@@ -130,6 +134,7 @@ interface TimelineEntryStatusProps {
   start: number;
   dayOffset: Day;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
   status: ProgressStatus;
 }
@@ -140,6 +145,7 @@ function TimelineEntryStatus({
   start,
   dayOffset,
   totalGap,
+  overlapPush,
   isLinkedToLoaded,
   status,
 }: TimelineEntryStatusProps) {
@@ -148,7 +154,17 @@ function TimelineEntryStatus({
   const { getLocalizedString } = useTranslation();
 
   const { timeToStart } = getExpectedTimesFromExtendedEvent(
-    { timeStart: start, delay, dayOffset, totalGap, isLinkedToLoaded, isLoaded: false, countToEnd: false, duration: 0 },
+    {
+      timeStart: start,
+      delay,
+      dayOffset,
+      totalGap,
+      overlapPush,
+      isLinkedToLoaded,
+      isLoaded: false,
+      countToEnd: false,
+      duration: 0,
+    },
     state,
   );
 

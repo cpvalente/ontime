@@ -30,6 +30,7 @@ interface OperatorEventProps {
   showStart: boolean;
   subscribed: Subscribed;
   totalGap: number;
+  overlapPush: number;
   onLongPress: (event: EditEvent) => void;
 }
 
@@ -52,6 +53,7 @@ function OperatorEvent({
   showStart,
   subscribed,
   totalGap,
+  overlapPush,
   onLongPress,
 }: OperatorEventProps) {
   /**
@@ -112,6 +114,7 @@ function OperatorEvent({
         delay={delay}
         dayOffset={dayOffset}
         totalGap={totalGap}
+        overlapPush={overlapPush}
         isLinkedToLoaded={isLinkedToLoaded}
       />
       <span className={style.runningTime}>
@@ -148,6 +151,7 @@ interface OperatorEventScheduleProps {
   delay: number;
   dayOffset: Day;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
 }
 function OperatorEventSchedule({
@@ -157,6 +161,7 @@ function OperatorEventSchedule({
   delay,
   dayOffset,
   totalGap,
+  overlapPush,
   isLinkedToLoaded,
 }: OperatorEventScheduleProps) {
   if (isPast) {
@@ -173,6 +178,7 @@ function OperatorEventSchedule({
       delay={delay}
       dayOffset={dayOffset}
       totalGap={totalGap}
+      overlapPush={overlapPush}
       isLinkedToLoaded={isLinkedToLoaded}
     />
   );
@@ -183,11 +189,15 @@ interface TimeUntilProps {
   delay: number;
   dayOffset: Day;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
 }
-function TimeUntil({ timeStart, delay, dayOffset, totalGap, isLinkedToLoaded }: TimeUntilProps) {
+function TimeUntil({ timeStart, delay, dayOffset, totalGap, overlapPush, isLinkedToLoaded }: TimeUntilProps) {
   // we isolate this to avoid unnecessary re-renders
-  const timeUntil = useTimeUntilExpectedStart({ timeStart, delay, dayOffset }, { totalGap, isLinkedToLoaded });
+  const timeUntil = useTimeUntilExpectedStart(
+    { timeStart, delay, dayOffset },
+    { totalGap, overlapPush, isLinkedToLoaded },
+  );
 
   const isDue = timeUntil < MILLIS_PER_SECOND;
   const timeUntilString = isDue ? 'DUE' : `${formatDuration(Math.abs(timeUntil), timeUntil > 2 * MILLIS_PER_MINUTE)}`;
