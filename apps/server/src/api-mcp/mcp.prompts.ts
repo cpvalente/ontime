@@ -1,4 +1,5 @@
 import type { GetPromptResult, ListPromptsResult } from '@modelcontextprotocol/server';
+import { Access, type AccessScope } from 'ontime-types';
 
 export const PROMPT_DEFINITIONS: ListPromptsResult['prompts'] = [
   {
@@ -57,6 +58,14 @@ export const PROMPT_DEFINITIONS: ListPromptsResult['prompts'] = [
     ],
   },
 ];
+
+/** The prompts which only read */
+const readPrompts: readonly string[] = ['validate_rundown'];
+
+/** The prompts a session can follow to the end: the others need tools which a read token does not get */
+export function getPromptDefinitions(scope: AccessScope): ListPromptsResult['prompts'] {
+  return PROMPT_DEFINITIONS.filter(({ name }) => scope === Access.write || readPrompts.includes(name));
+}
 
 function userPrompt(description: string, text: string): GetPromptResult {
   return { description, messages: [{ role: 'user', content: { type: 'text', text } }] };

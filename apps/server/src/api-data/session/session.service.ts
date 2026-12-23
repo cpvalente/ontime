@@ -58,8 +58,9 @@ export function getInfo(): GetInfo {
 
 export const hasPassword = Boolean(password);
 export const hashedPassword = hasPassword ? hashPassword(password as string) : undefined;
-/** without a password everyone may write, so a read password only matters with one */
-export const hashedReadPassword = hasPassword && readPassword ? hashPassword(readPassword) : undefined;
+/** without a password everyone may write, and one equal to the write password would give write access */
+export const hashedReadPassword =
+  hasPassword && readPassword && readPassword !== password ? hashPassword(readPassword) : undefined;
 
 /**
  * Generates a pre-authenticated URL by injecting a token in the URL params
