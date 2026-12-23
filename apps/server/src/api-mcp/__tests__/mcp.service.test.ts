@@ -38,6 +38,7 @@ const {
   getRundownById,
   groupEntriesForMcp,
   ungroupEntryForMcp,
+  updateEntryForMcp,
 } = await import('../mcp.service.js');
 
 function makeRundown(entries: Rundown['entries'], order: string[] = Object.keys(entries)): Rundown {
@@ -201,6 +202,22 @@ describe('mcp.service', () => {
       'loaded-rundown',
       expect.objectContaining({ type: SupportedEntry.Event, title: 'Second', after: 'entry-1' }),
     );
+  });
+
+  it('refuses fields of another entry type, which would be stored in the project', async () => {
+    getProcessedRundownMock.mockReturnValue(
+      makeRundown({ delay: { id: 'delay', type: SupportedEntry.Delay, duration: 0, parent: null } }),
+    );
+
+    await expect(updateEntryForMcp({ id: 'delay', title: 'Late' })).rejects.toThrow('Not a field of a delay: title');
+    await expect(
+      batchCreateEntriesForMcp({
+        entries: [{ title: 'Talk' }, { type: SupportedEntry.Milestone, title: 'Doors', duration: 1000 }],
+      }),
+    ).rejects.toThrow('Not a field of a milestone: duration');
+
+    expect(editEntryMock).not.toHaveBeenCalled();
+    expect(addEntryMock).not.toHaveBeenCalled();
   });
 
   it('rejects nested groups before creating entries', async () => {
