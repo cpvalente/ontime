@@ -68,7 +68,7 @@ function withIds<T extends object>(record: Record<string, T>): Record<string, T 
 export const automationSettingsSchema = z.object({
   enabledAutomations: z.boolean(),
   enabledOscIn: z.boolean(),
-  oscPortIn: z.number().int().min(0).max(65535),
+  oscPortIn: z.number().int().min(1024).max(65535),
   automations: z.record(z.string(), automationSchema).transform(withIds).optional(),
 });
 

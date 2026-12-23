@@ -9,7 +9,6 @@ import ExternalLink from '../../../../common/components/link/external-link/Exter
 import Switch from '../../../../common/components/switch/Switch';
 import Tag from '../../../../common/components/tag/Tag';
 import { preventEscape } from '../../../../common/utils/keyEvent';
-import { isOnlyNumbers } from '../../../../common/utils/regex';
 import { capabilities } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
 
@@ -181,10 +180,7 @@ export default function AutomationSettingsForm({
                   required: { value: true, message: 'Required field' },
                   max: { value: 65535, message: 'Port must be within range 1024 - 65535' },
                   min: { value: 1024, message: 'Port must be within range 1024 - 65535' },
-                  pattern: {
-                    value: isOnlyNumbers,
-                    message: 'Value should be numeric',
-                  },
+                  valueAsNumber: true,
                 })}
               />
             </Panel.ListItem>
