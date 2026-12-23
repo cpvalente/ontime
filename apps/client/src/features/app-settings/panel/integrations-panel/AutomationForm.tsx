@@ -54,6 +54,7 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
     register,
     reset,
     setFocus,
+    setValue,
     watch,
     formState: { errors, isSubmitting, isDirty, isValid },
   } = form;
@@ -62,7 +63,6 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
     fields: fieldTriggers,
     append: appendTrigger,
     remove: removeTrigger,
-    update: updateTrigger,
   } = useFieldArray({
     name: 'triggers',
     control,
@@ -144,7 +144,7 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
             repeatedRows={repeatedTriggers}
             onAdd={handleAddTrigger}
             onRemove={removeTrigger}
-            onCycleChange={(index, cycle) => updateTrigger(index, { cycle })}
+            onCycleChange={(index, cycle) => setValue(`triggers.${index}.cycle`, cycle, { shouldDirty: true })}
           />
 
           <section className={style.section}>
