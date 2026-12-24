@@ -1,18 +1,14 @@
 import { ChangeEvent, useRef, useState } from 'react';
 
 import { createProjectFromJson, importProject } from '../api/projects';
-import { invalidateAllCaches, maybeAxiosError } from '../api/utils';
 import { useDialogStore } from '../stores/dialogStore';
+import { uploadProject } from '../utils/uploadProject';
 import { isJsonFile, validateExportedProject, validateProjectJson } from '../utils/uploadUtils';
 
 interface ProjectImportOptions {
   /** called once the project is loaded */
   onImported?: () => void;
   onError: (message: string) => void;
-}
-
-function getFileError(file: File, error: unknown): string {
-  return `Could not open "${file.name}": ${maybeAxiosError(error)}`;
 }
 
 async function startFromJson(file: File) {
@@ -27,24 +23,18 @@ function useProjectUpload({ onImported, onError }: ProjectImportOptions) {
   const [isImporting, setIsImporting] = useState(false);
 
   const upload = async (file: File, validate: (file: File) => void, send: (file: File) => Promise<unknown>) => {
-    try {
-      validate(file);
-    } catch (error) {
-      // nothing reached the server
-      onError(getFileError(file, error));
-      return;
-    }
-
-    setIsImporting(true);
-    try {
+    const sendAndNotify = async () => {
       await send(file);
       // before the refresh, so a dialog closes without waiting on slow queries
       onImported?.();
-    } catch (error) {
-      onError(getFileError(file, error));
+    };
+
+    setIsImporting(true);
+    try {
+      await uploadProject(file, validate, sendAndNotify, (reason) =>
+        onError(`Could not open "${file.name}": ${reason}`),
+      );
     } finally {
-      // a failed import may still have changed the projects
-      await invalidateAllCaches();
       setIsImporting(false);
     }
   };

@@ -32,6 +32,7 @@ const {
   projectsPath,
 } = require('./externals.js');
 const { createExportProject } = require('./exportProject.js');
+const { getProjectFiles, takeProjectFile } = require('./projectFiles.js');
 const { createRevealProjectFolder } = require('./revealFolder.js');
 
 if (!isProduction) {
@@ -51,6 +52,12 @@ let isQuitting = false;
 
 /** Flag whether the check for updates on startup has been done */
 let hasCheckedForUpdates = false;
+
+/** Flag whether the main window has replaced the splash, which would cover our dialogs */
+let isWindowReady = false;
+
+/** Exported projects the user opened with the app, until the client takes them */
+const waitingFiles = new Set(getProjectFiles(process.argv.slice(1), process.cwd()));
 
 // initialise
 let win;
@@ -218,22 +225,67 @@ function showDialog(name) {
   win.webContents.send('dialog', name);
 }
 
-// Ensure there isn't another instance of the app running already
-const lock = app.requestSingleInstanceLock();
-if (!lock) {
-  dialog.showErrorBox('Multiple instances', 'An instance of the App is already running.');
-  app.quit();
-} else {
-  app.on('second-instance', () => {
-    // Someone tried to run a second instance, we should focus our window.
-    if (win) {
-      if (win.isMinimized()) {
-        win.restore();
-      }
-      bringToFront();
+/**
+ * Queues exported projects for the client to import
+ * @param {string[]} files
+ */
+function openProjectFiles(files) {
+  files.forEach((file) => waitingFiles.add(file));
+  notifyWaitingFiles();
+}
+
+/**
+ * Tells the client to ask for the files which are waiting
+ */
+function notifyWaitingFiles() {
+  // a client which is not listening yet, eg: the login page is showing, asks for the files once it loads
+  win?.webContents.send('project-file-waiting');
+}
+
+/**
+ * Tells the user why a file was not imported
+ * @param {string} name
+ * @param {string} reason
+ */
+function showImportError(name, reason) {
+  return dialog.showMessageBox(win, { type: 'error', message: `Could not open "${name}"`, detail: reason });
+}
+
+/**
+ * Focuses the window when the app is launched again
+ */
+function focusRunningApp() {
+  if (win) {
+    if (win.isMinimized()) {
+      win.restore();
     }
+    bringToFront();
+  }
+}
+
+// Ensure there isn't another instance of the app running already
+// the running instance receives our files, resolved here since a path may be relative to our working directory
+const lock = app.requestSingleInstanceLock({ projectFiles: [...waitingFiles] });
+if (!lock) {
+  if (waitingFiles.size === 0) {
+    dialog.showErrorBox('Multiple instances', 'An instance of the App is already running.');
+  }
+  // unlike quit, exit does not go on to start the app
+  app.exit();
+} else {
+  app.on('second-instance', (_event, _argv, _workingDirectory, additionalData) => {
+    focusRunningApp();
+    // v4 shares this lock and passes no data
+    openProjectFiles(additionalData?.projectFiles ?? []);
   });
 }
+
+// macOS gives files in an event, which comes before ready when the file launches the app
+app.on('open-file', (event, file) => {
+  event.preventDefault();
+  focusRunningApp();
+  openProjectFiles(getProjectFiles([file], '/'));
+});
 
 /**
  * Coordinates creation of electron windows (splash and main)
@@ -310,6 +362,8 @@ app.whenReady().then(() => {
           win.focus();
 
           splash.destroy();
+          isWindowReady = true;
+          notifyWaitingFiles();
 
           if (typeof loaded === 'string') {
             tray.setToolTip(loaded);
@@ -401,4 +455,26 @@ ipcMain.on('send-to-link', (_event, arg) => {
 const revealProjectFolder = createRevealProjectFolder(projectsPath, (folder) => shell.openPath(folder));
 ipcMain.on('reveal-project-folder', (_event, arg) => {
   revealProjectFolder(arg);
+});
+
+/**
+ * Gives the client the next project file to import
+ */
+ipcMain.handle('take-project-file', () => (isWindowReady ? takeProjectFile(waitingFiles, showImportError) : null));
+
+ipcMain.handle('confirm-project-import', async (_event, name) => {
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    message: `Import "${name}" and stop playback?`,
+    buttons: ['Import', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    // Windows would show Import as a large command link instead of a button
+    noLink: true,
+  });
+  return response === 0;
+});
+
+ipcMain.handle('project-import-failed', async (_event, name, reason) => {
+  await showImportError(name, reason);
 });
