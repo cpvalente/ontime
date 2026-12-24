@@ -26,8 +26,11 @@
     "dist-linux": "electron-builder --publish=never --linux"
   },
   "build": {
-    "productName": "ontime",
-    "appId": "no.lightdev.ontime",
+    "productName": "ontime beta",
+    "appId": "no.lightdev.ontime.beta",
+    "extraMetadata": {
+      "name": "ontime-beta"
+    },
     "asar": true,
     "dmg": {
       "artifactName": "ontime-${version}-macOS-${arch}.dmg"
