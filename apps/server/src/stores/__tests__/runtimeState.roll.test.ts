@@ -11,6 +11,7 @@ import {
   load,
   pause,
   resetOffset,
+  resume,
   resumeRoll,
   roll,
   rollNext,
@@ -398,6 +399,83 @@ describe('roll and rundown edits', () => {
     updateAll(edited.rundown, edited.metadata);
 
     expect(getState()).toMatchObject({ timer: { secondaryTimer: 40 * minute }, offset: { absolute: 0 } });
+  });
+});
+
+describe('an edit which changes the rundown day of the event on air', () => {
+  const doors = event('doors', 9 * hour, 10 * hour);
+  const speech = event('speech', 10 * hour, 12 * hour);
+  const breakout = event('breakout', 8 * hour, 9 * hour);
+  const breakoutEarly = event('breakout-early', 7 * hour, 8 * hour);
+
+  function edit(entries: OntimeEntry[]) {
+    const { rundown, metadata } = prepare(entries);
+    updateAll(rundown, metadata);
+  }
+
+  /** the speech runs five minutes late, with the offset reset */
+  function runSpeech(mode: 'play' | 'pause' | 'roll') {
+    const { rundown, metadata } = prepare([doors, speech]);
+    load(rundown.entries.speech as PlayableEvent, rundown, metadata, at(10 * hour + 5 * minute));
+    if (mode === 'roll') {
+      roll(rundown, metadata, timeCore.now());
+      addTime(5 * minute, timeCore.now());
+    } else {
+      start(timeCore.now());
+    }
+    resetOffset();
+    if (mode === 'pause') pause(timeCore.now());
+  }
+
+  test.each(['play', 'pause', 'roll'] as const)('events pasted above it and removed keep it today in %s', (mode) => {
+    runSpeech(mode);
+    const { offset, _dayZero, rundown } = getState();
+    expect(offset).toMatchObject({ absolute: 5 * minute, relative: 0 });
+
+    // each paste starts another rundown day before the speech
+    for (const [entries, day] of [
+      [[doors, breakout, speech], 1],
+      [[doors, breakout, breakoutEarly, speech], 2],
+    ] as const) {
+      edit([...entries]);
+      update(timeCore.now());
+      expect(getState()).toMatchObject({ offset, rundown: { currentDay: day, actualStart: rundown.actualStart } });
+    }
+
+    edit([doors, speech]);
+    update(timeCore.now());
+    expect(getState()).toMatchObject({ offset, _dayZero, rundown: { currentDay: 0 } });
+  });
+
+  test('a restart after the edit brings back the same offset', () => {
+    runSpeech('play');
+    const { offset } = getState();
+    const { rundown, metadata } = prepare([doors, breakout, speech]);
+    updateAll(rundown, metadata);
+    const saved = snapshotPlayback(getState(), rundown.id);
+
+    clearState(timeCore.now());
+    resume(saved, rundown.entries.speech as PlayableEvent, rundown, metadata, timeCore.now());
+    expect(getState()).toMatchObject({ offset, rundown: { currentDay: 1 } });
+  });
+
+  test.each([
+    { name: 'before the event above it', above: 9, from: 10, to: 8, offset: 2 },
+    { name: 'past midnight', above: 22, from: 23, to: 1, offset: -2 },
+  ])('its own start moved $name moves the offset by that much', ({ above, from, to, offset }) => {
+    const before = event('before', above * hour, (above + 1) * hour);
+    const original = event('on-air', from * hour, (from + 1) * hour);
+    const { rundown, metadata } = prepare([before, original]);
+    load(rundown.entries['on-air'] as PlayableEvent, rundown, metadata, at(from * hour));
+    start(timeCore.now());
+
+    edit([before, event('on-air', to * hour, (to + 1) * hour)]);
+    update(timeCore.now());
+    expect(getState().offset.absolute).toBe(offset * hour);
+
+    edit([before, original]);
+    update(timeCore.now());
+    expect(getState().offset.absolute).toBe(0);
   });
 });
 
