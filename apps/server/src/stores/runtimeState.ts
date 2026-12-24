@@ -473,8 +473,10 @@ export function updateLoaded(event?: PlayableEvent): string | undefined {
 
 /**
  * Used in situations when we want to hot-reload all events without interrupting timer
+ * @returns how many rundown days later the run now counts today, see keepLoadedToday()
  */
-export function updateAll(rundown: Rundown, metadata: RundownMetadata) {
+export function updateAll(rundown: Rundown, metadata: RundownMetadata): Day {
+  const previousEvent = runtimeState.eventNow;
   // event now might have moved so we find the event now id and recalculate the the index again
   // a missing event is passed as null: the default index would load whichever event took its place
   const foundIndex = metadata.timedEventOrder.findIndex((id) => id === runtimeState.eventNow?.id);
@@ -482,6 +484,7 @@ export function updateAll(rundown: Rundown, metadata: RundownMetadata) {
 
   loadNow(rundown, metadata, eventNowIndex);
   loadNext(rundown, metadata, eventNowIndex);
+  const daysMoved = keepLoadedToday(runtimeState, previousEvent);
   updateLoaded(runtimeState.eventNow ?? undefined);
   const { eventNow, _dayZero } = runtimeState;
   if (runtimeState._timer.rollStartsAt !== null && eventNow !== null && _dayZero !== null) {
@@ -492,6 +495,29 @@ export function updateAll(rundown: Rundown, metadata: RundownMetadata) {
   loadGroupFlagAndEnd(rundown, metadata);
   resolveTimerPhases(runtimeState);
   if (isPlaybackActive(runtimeState.timer.playback)) updateExpectedTimes();
+  return daysMoved;
+}
+
+/**
+ * Moves day zero when an edit puts the loaded event on another rundown day, eg: earlier times pasted above it
+ * What is on air stays today, or the offset would jump by whole days
+ * A roll wait is for a rundown day still to come, so it follows the edit instead, see updateAll()
+ * @returns how many rundown days later the run now counts today
+ */
+function keepLoadedToday(state: RuntimeState, previous: Maybe<PlayableEvent>): Day {
+  const { eventNow, _dayZero, _timer } = state;
+  if (previous === null || eventNow === null || _dayZero === null || _timer.rollStartsAt !== null) return 0 as Day;
+  const daysLater = eventNow.dayOffset - previous.dayOffset;
+  if (daysLater === 0) return 0 as Day;
+
+  // an event given a new start may itself have crossed midnight, so its day is found as when Play starts it
+  const dayZero =
+    eventNow.timeStart === previous.timeStart
+      ? timeCore.instantOnDay(_dayZero, -daysLater as Day, 0 as TimeOfDay)
+      : closestDayZero(eventNow, _timer.startedAt ?? state._now);
+  state._dayZero = dayZero;
+  state.rundown.currentDay = timeCore.daysSinceStart(dayZero, state._now);
+  return timeCore.daysSinceStart(dayZero, _dayZero);
 }
 
 /**
@@ -906,7 +932,7 @@ function setRollWait(state: RuntimeState, event: PlayableEvent, dayZero: Instant
   updateRollWait(state, state._timer.rollStartsAt);
 }
 
-/** Day zero of a run Play starts, which puts the event's delayed start closest to when it started */
+/** Day zero which puts the event's delayed start closest to when it started, eg: of a run Play starts */
 function closestDayZero(event: PlayableEvent, startedAt: Instant): Instant {
   const startDay = findDayOffset(getDelayedStart(event), timeCore.toTimeOfDay(startedAt)) + event.dayOffset;
   return timeCore.instantOnDay(startedAt, -startDay as Day, 0 as TimeOfDay);

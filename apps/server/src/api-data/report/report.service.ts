@@ -1,4 +1,12 @@
-import type { OntimeEventReport, OntimeReport, PlayableEvent, ReportData, Rundown, ShowReport } from 'ontime-types';
+import type {
+  Day,
+  OntimeEventReport,
+  OntimeReport,
+  PlayableEvent,
+  ReportData,
+  Rundown,
+  ShowReport,
+} from 'ontime-types';
 import { RefetchKey, TimerLifeCycle } from 'ontime-types';
 import type { DeepReadonly } from 'ts-essentials';
 
@@ -101,6 +109,24 @@ export function triggerReportEntry(
     formattedReport = null;
     notifyChange(RefetchKey.Report);
   }
+}
+
+/**
+ * Follows the run when an edit moves the rundown day it counts as today
+ * Entries recorded before and after the edit are compared, so they need to count days from the same day zero
+ */
+export function moveReportDays(days: Day) {
+  if (report.size === 0) return;
+  for (const [id, entry] of report) {
+    report.set(id, {
+      ...entry,
+      startedAtDay: entry.startedAtDay === null ? null : entry.startedAtDay + days,
+      endedAtDay: entry.endedAtDay === null ? null : entry.endedAtDay + days,
+      scheduledDay: entry.scheduledDay + days,
+    });
+  }
+  formattedReport = null;
+  notifyChange(RefetchKey.Report);
 }
 
 function getScheduleSnapshot(
