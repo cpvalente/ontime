@@ -10,6 +10,7 @@ import {
   getStartHour,
   getStatusLabel,
   getTimeToStart,
+  getTimelineEvents,
   getUpcomingEvents,
   makeTimelineSections,
 } from '../timeline.utils';
@@ -169,6 +170,35 @@ describe('calculateTimelineLayout()', () => {
     expect(result.positions[1].left).toBe(750);
     expect(result.positions[0].width).toBe(250);
     expect(result.positions[1].width).toBe(250);
+  });
+});
+
+describe('getTimelineEvents()', () => {
+  it('leaves out events without length so that the layout keeps its scale', () => {
+    const start = 9 * MILLIS_PER_HOUR;
+    const timelineEvents = getTimelineEvents([
+      makeEvent('cue', start, 0),
+      makeEvent('talk', start, MILLIS_PER_HOUR),
+      {
+        ...makeEvent('delayed-past-end', start + MILLIS_PER_HOUR, 10 * MILLIS_PER_MINUTE, { countToEnd: true }),
+        delay: 10 * MILLIS_PER_MINUTE,
+      },
+      makeEvent('closing', start + MILLIS_PER_HOUR, MILLIS_PER_HOUR),
+    ]);
+    expect(timelineEvents.map(({ event }) => event.id)).toEqual(['talk', 'closing']);
+
+    const { positions, totalWidth } = calculateTimelineLayout(
+      timelineEvents,
+      start,
+      start + 2 * MILLIS_PER_HOUR,
+      1000,
+      true,
+    );
+    expect(totalWidth).toBe(1000);
+    expect(positions).toEqual([
+      { left: 0, width: 500 },
+      { left: 500, width: 500 },
+    ]);
   });
 });
 
