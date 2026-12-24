@@ -17,7 +17,7 @@ import { getErrorMessage, millisToString, validatePlayback } from 'ontime-utils'
 
 import { triggerAutomations } from '../../api-data/automation/automation.service.js';
 import * as logger from '../../api-data/logs/logs.service.js';
-import { triggerReportEntry } from '../../api-data/report/report.service.js';
+import { moveReportDays, triggerReportEntry } from '../../api-data/report/report.service.js';
 import {
   getCurrentRundown,
   getCurrentRundownId,
@@ -271,7 +271,8 @@ class RuntimeService {
       return;
     }
 
-    runtimeState.updateAll(rundown, metadata);
+    const daysMoved = runtimeState.updateAll(rundown, metadata);
+    if (daysMoved) moveReportDays(daysMoved);
   }
 
   /**
