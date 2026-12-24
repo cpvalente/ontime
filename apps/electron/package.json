@@ -32,6 +32,14 @@
       "name": "ontime-beta"
     },
     "asar": true,
+    "fileAssociations": {
+      "ext": "ontime",
+      "name": "Ontime Project",
+      "description": "Ontime Project",
+      "mimeType": "application/x-ontime",
+      "role": "Editor",
+      "rank": "Owner"
+    },
     "dmg": {
       "artifactName": "ontime-${version}-macOS-${arch}.dmg"
     },
