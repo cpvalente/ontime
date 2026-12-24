@@ -32,6 +32,7 @@ const {
   projectsPath,
 } = require('./externals.js');
 const { createExportProject } = require('./exportProject.js');
+const { createOpenProject, getProjectFiles } = require('./openProject.js');
 const { createRevealProjectFolder } = require('./revealFolder.js');
 
 if (!isProduction) {
@@ -51,6 +52,18 @@ let isQuitting = false;
 
 /** Flag whether the check for updates on startup has been done */
 let hasCheckedForUpdates = false;
+
+/** Resolves once the main window has replaced the splash, which would cover our dialogs */
+const windowReady = Promise.withResolvers();
+
+/** Imports of the projects the user opened with the app, one after the other since each loads its project */
+let projectImports = windowReady.promise;
+
+/** Files whose import has not started, opening one again while the app starts must not import it twice */
+const waitingFiles = new Set();
+
+/** @type {(file: string) => Promise<void>} set with the window, before it is ready */
+let openProject;
 
 // initialise
 let win;
@@ -128,11 +141,8 @@ function setupMenu(clientUrl, serverUrl, availableUpdate = null) {
   };
 
   const download = (url) => win.webContents.downloadURL(url);
-  const exportProject = createExportProject(
-    // the cookies of the window, so a password protected server answers as it does the download
-    (url) => win.webContents.session.fetch(url, { credentials: 'include' }),
-    download,
-    (message) => dialog.showErrorBox('Project not exported', message),
+  const exportProject = createExportProject(download, (message) =>
+    dialog.showErrorBox('Project not exported', message),
   );
 
   const menu = getApplicationMenu(
@@ -218,22 +228,85 @@ function showDialog(name) {
   win.webContents.send('dialog', name);
 }
 
+/**
+ * Imports exported projects once the window is ready
+ * @param {string[]} files
+ */
+function openProjectFiles(files) {
+  for (const file of files) {
+    if (waitingFiles.has(file)) continue;
+    waitingFiles.add(file);
+    projectImports = projectImports.then(() => {
+      waitingFiles.delete(file);
+      return openProject(file);
+    });
+  }
+}
+
+/**
+ * Asks the user before an import stops playback
+ * @param {string} name
+ * @returns {Promise<boolean>}
+ */
+async function confirmStopPlayback(name) {
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    message: `Import "${name}" and stop playback?`,
+    buttons: ['Import', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    // Windows would show Import as a large command link instead of a button
+    noLink: true,
+  });
+  return response === 0;
+}
+
+/**
+ * Tells the user why a file was not imported
+ * @param {string} name
+ * @param {string} reason
+ */
+function showImportError(name, reason) {
+  return dialog.showMessageBox(win, { type: 'error', message: `Could not open "${name}"`, detail: reason });
+}
+
+/**
+ * Focuses the window when the app is launched again
+ */
+async function focusRunningApp() {
+  // the window is blank until then
+  await windowReady.promise;
+  if (win.isMinimized()) {
+    win.restore();
+  }
+  bringToFront();
+}
+
+const launchFiles = getProjectFiles(process.argv.slice(1), process.cwd());
+
 // Ensure there isn't another instance of the app running already
 const lock = app.requestSingleInstanceLock();
 if (!lock) {
-  dialog.showErrorBox('Multiple instances', 'An instance of the App is already running.');
-  app.quit();
+  // the running instance opens our files
+  if (launchFiles.length === 0) {
+    dialog.showErrorBox('Multiple instances', 'An instance of the App is already running.');
+  }
+  // unlike quit, exit does not go on to start the app
+  app.exit();
 } else {
-  app.on('second-instance', () => {
-    // Someone tried to run a second instance, we should focus our window.
-    if (win) {
-      if (win.isMinimized()) {
-        win.restore();
-      }
-      bringToFront();
-    }
+  openProjectFiles(launchFiles);
+  app.on('second-instance', (_event, argv, workingDirectory) => {
+    focusRunningApp();
+    openProjectFiles(getProjectFiles(argv, workingDirectory));
   });
 }
+
+// macOS gives files in an event, which comes before ready when the file launches the app
+app.on('open-file', (event, file) => {
+  event.preventDefault();
+  focusRunningApp();
+  openProjectFiles(getProjectFiles([file], '/'));
+});
 
 /**
  * Coordinates creation of electron windows (splash and main)
@@ -300,6 +373,13 @@ app.whenReady().then(() => {
       const clientUrl = getClientUrl(port);
       const serverUrl = getServerUrl(port);
       setupMenu(clientUrl, serverUrl);
+      openProject = createOpenProject(
+        // in development, the client forwards requests to the server
+        clientUrl,
+        confirmStopPlayback,
+        () => win.webContents.send('project-opened'),
+        showImportError,
+      );
 
       // Wait for both successful loading and the first paint before replacing the splash.
       const firstPaint = new Promise((resolve) => win.once('ready-to-show', resolve));
@@ -310,6 +390,7 @@ app.whenReady().then(() => {
           win.focus();
 
           splash.destroy();
+          windowReady.resolve();
 
           if (typeof loaded === 'string') {
             tray.setToolTip(loaded);
