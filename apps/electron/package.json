@@ -29,6 +29,14 @@
     "productName": "ontime",
     "appId": "no.lightdev.ontime",
     "asar": true,
+    "fileAssociations": {
+      "ext": "ontime",
+      "name": "Ontime Project",
+      "description": "Ontime Project",
+      "mimeType": "application/x-ontime",
+      "role": "Editor",
+      "rank": "Owner"
+    },
     "dmg": {
       "artifactName": "ontime-macOS-${arch}.dmg"
     },
