@@ -50,8 +50,8 @@ jobs:
         with:
           name: ontime-macos-build
           path: |
-            ./apps/electron/dist/ontime-macOS-x64.dmg
-            ./apps/electron/dist/ontime-macOS-arm64.dmg
+            ./apps/electron/dist/ontime-*-macOS-x64.dmg
+            ./apps/electron/dist/ontime-*-macOS-arm64.dmg
           retention-days: 1
 
       - name: Release
@@ -59,8 +59,8 @@ jobs:
         if: github.ref_type == 'tag'
         with:
           files: |
-            ./apps/electron/dist/ontime-macOS-x64.dmg
-            ./apps/electron/dist/ontime-macOS-arm64.dmg
+            ./apps/electron/dist/ontime-*-macOS-x64.dmg
+            ./apps/electron/dist/ontime-*-macOS-arm64.dmg
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -91,7 +91,7 @@ jobs:
         with:
           name: ontime-windows-build
           path: |
-            ./apps/electron/dist/ontime-win64.exe
+            ./apps/electron/dist/ontime-*-win64.exe
             ./apps/electron/dist/win-unpacked/
           retention-days: 1
 
@@ -99,7 +99,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         if: github.ref_type == 'tag'
         with:
-          files: './apps/electron/dist/ontime-win64.exe'
+          files: './apps/electron/dist/ontime-*-win64.exe'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -130,8 +130,8 @@ jobs:
         with:
           name: ontime-linux-build
           path: |
-            ./apps/electron/dist/ontime-linux-x86_64.AppImage
-            ./apps/electron/dist/ontime-linux-arm64.AppImage
+            ./apps/electron/dist/ontime-*-linux-x86_64.AppImage
+            ./apps/electron/dist/ontime-*-linux-arm64.AppImage
           retention-days: 1
 
       - name: Release
@@ -139,7 +139,7 @@ jobs:
         if: github.ref_type == 'tag'
         with:
           files: |
-            ./apps/electron/dist/ontime-linux-x86_64.AppImage
-            ./apps/electron/dist/ontime-linux-arm64.AppImage
+            ./apps/electron/dist/ontime-*-linux-x86_64.AppImage
+            ./apps/electron/dist/ontime-*-linux-arm64.AppImage
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
