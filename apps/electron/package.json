@@ -30,7 +30,7 @@
     "appId": "no.lightdev.ontime",
     "asar": true,
     "dmg": {
-      "artifactName": "ontime-macOS-${arch}.dmg"
+      "artifactName": "ontime-${version}-macOS-${arch}.dmg"
     },
     "mac": {
       "notarize": true,
@@ -53,7 +53,7 @@
       "icon": "icon.ico"
     },
     "nsis": {
-      "artifactName": "ontime-win64.exe",
+      "artifactName": "ontime-${version}-win64.exe",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "allowElevation": true,
@@ -74,7 +74,7 @@
           "arm64"
         ]
       },
-      "artifactName": "ontime-linux-${arch}.AppImage"
+      "artifactName": "ontime-${version}-linux-${arch}.AppImage"
     },
     "files": [
       "**/*",

@@ -1,19 +1,20 @@
 const { apiRepoLatest, isMac, isWindows, linkToDownloads, version } = require('./externals.js');
 
 /**
- * Resolves the name of the release artifact for the current platform
+ * Resolves the name of a release artifact for the current platform
  * Names are defined in the electron-builder config
+ * @param {string} releaseVersion - version of the release, without the v prefix
  * @returns {string}
  */
-function getInstallerName() {
+function getInstallerName(releaseVersion) {
   if (isWindows) {
-    return 'ontime-win64.exe';
+    return `ontime-${releaseVersion}-win64.exe`;
   }
   if (isMac) {
-    return `ontime-macOS-${process.arch}.dmg`;
+    return `ontime-${releaseVersion}-macOS-${process.arch}.dmg`;
   }
   const arch = { x64: 'x86_64' }[process.arch] ?? process.arch;
-  return `ontime-linux-${arch}.AppImage`;
+  return `ontime-${releaseVersion}-linux-${arch}.AppImage`;
 }
 
 /**
@@ -44,11 +45,12 @@ async function getAvailableUpdate() {
   }
 
   const release = await response.json();
-  if (release.tag_name.replace(/^v/, '') === version) {
+  const releaseVersion = release.tag_name.replace(/^v/, '');
+  if (releaseVersion === version) {
     return null;
   }
 
-  const installerName = getInstallerName();
+  const installerName = getInstallerName(releaseVersion);
   const hasInstaller = release.assets?.some((asset) => asset.name === installerName);
   if (!hasInstaller) {
     return null;
