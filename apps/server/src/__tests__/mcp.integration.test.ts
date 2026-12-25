@@ -279,8 +279,8 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     const { files, loadedProjectId } = await call(10, 'ontime_list_projects');
     expect(loadedProjectId).toBe(files.find((file: { id: string }) => file.id === loadedProjectId).id);
 
-    const duplicated = await call(11, 'ontime_duplicate_project', { id: loadedProjectId, name: 'mcp copy' });
-    const copy = duplicated.files.find((file: { name: string }) => file.name === 'mcp copy');
+    const copy = await call(11, 'ontime_duplicate_project', { id: loadedProjectId, name: 'mcp copy' });
+    expect(copy).toEqual({ id: expect.any(String), name: 'mcp copy' });
     expect(copy.id).not.toBe(loadedProjectId);
 
     const renamed = await call(12, 'ontime_rename_project', { id: copy.id, name: 'mcp renamed' });
