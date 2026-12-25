@@ -89,9 +89,7 @@ export function makeAuthenticateMiddleware(prefix: string) {
   function authenticate(req: Request, res: Response, next: NextFunction) {
     // the browser adds the cookie unasked, so it does not count for a page on another site, a sandboxed view included
     const cookieToken = isCrossSite(req) ? undefined : getTokenFromCookies(req.cookies);
-    const scope = getTokenScope(
-      getTokenFromParams(req.query) ?? cookieToken ?? getTokenFromAuthHeader(req.headers.authorization),
-    );
+    const scope = getTokenScope(getRequestToken(req, cookieToken));
 
     if (scope) {
       res.locals.scope = scope;
@@ -117,7 +115,7 @@ export function makeAuthenticateMiddleware(prefix: string) {
       return next();
     }
 
-    const scope = getTokenScope(getRequestToken(req));
+    const scope = getTokenScope(getRequestToken(req, getTokenFromCookies(req.cookies)));
     if (!scope) {
       return res.redirect(loginRedirectBase + encodeURIComponent(req.originalUrl));
     }
@@ -167,12 +165,8 @@ function setSessionCookie(res: Response, token: string, scope: AccessScope, pref
 /**
  * The token a request authenticates with: the URL is explicit so it wins, then the cookie, then the header
  */
-function getRequestToken(req: Request): string | undefined {
-  return (
-    getTokenFromParams(req.query) ??
-    getTokenFromCookies(req.cookies) ??
-    getTokenFromAuthHeader(req.headers.authorization)
-  );
+function getRequestToken(req: Request, cookieToken: string | undefined): string | undefined {
+  return getTokenFromParams(req.query) ?? cookieToken ?? getTokenFromAuthHeader(req.headers.authorization);
 }
 
 function getTokenFromCookies(cookies: string | Record<string, unknown> | undefined): string | undefined {
