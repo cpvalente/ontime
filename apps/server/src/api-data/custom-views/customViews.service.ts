@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 import { type CustomViewSummary } from 'ontime-types';
@@ -170,6 +170,10 @@ export async function getCustomViewDownloadPath(slug: string): Promise<string> {
   }
 
   return indexFile;
+}
+
+export async function readCustomView(slug: string): Promise<string> {
+  return readFile(await getCustomViewDownloadPath(slug), 'utf-8');
 }
 
 export async function restoreDemoView(): Promise<CustomViewSummary> {

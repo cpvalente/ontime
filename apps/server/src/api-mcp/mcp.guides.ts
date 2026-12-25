@@ -71,7 +71,7 @@ Ontime renders the rundown into role-specific views at \`http://<host>:<port>/<v
 
 | View | Path | For |
 | --- | --- | --- |
-| Timer | \`/timer\` | speakers/presenters on stage |
+| Timer | \`/timer\` | speakers/presenters on stage: time left, the current and next title, messages |
 | Backstage | \`/backstage\` | crew following schedule + notes |
 | Operator | \`/op\` | department operators on phone/tablet |
 | Cuesheet | \`/cuesheet\` | cross-department table editing |
@@ -117,7 +117,7 @@ Docs: https://docs.getontime.no/features/url-presets/
 ## Custom views
 
 For branding or layouts beyond the built-in options: a single \`index.html\`, uploaded with \`ontime_upload_custom_view\` or in **Editor → Settings → Views → Custom views**, which Ontime serves at \`/external/<name>/\`; it can use Ontime's APIs for live data. Recommend for sponsor branding, unusual layouts, or LED wall graphics.
-To restyle views or write a custom view, read \`ontime://views/customise\`.
+Change one with \`ontime_edit_custom_view\`, then ask the user to reload the screens which show it. To restyle views or write a custom view, read \`ontime://views/customise\`.
 Docs: https://docs.getontime.no/features/custom-views/
 `;
 
@@ -179,7 +179,7 @@ Users ask to change how their screens look; they rarely know how Ontime does it.
 
 1. **One screen**: use the view's URL options (see \`ontime://views\`), eg: \`/timer?keyColour=0b1f3a&timerColour=ff7a1a\`. Give the link; it changes only the screens that open it and is undone by dropping the options. Paths are relative to the address the user opens Ontime at.
 2. **Every screen of a view, or every screen**: apply CSS with \`ontime_set_css_override\`. It changes the display views, the operator view and URL presets of them at once, not the editor, cuesheet or custom views.
-3. **A layout the views cannot give**: build a custom view from \`ontime://views/custom-view-template\`.
+3. **A layout the views cannot give**: build a custom view from \`ontime://views/custom-view-template\` and \`ontime://views/data\`.
 
 Talk about the result, not the code: say what will look different and on which screens. Do not show CSS unless the user asks for it.
 
@@ -213,7 +213,7 @@ ${currentCss}
 export function makeCustomViewTemplateMarkdown(customViewMaxSizeMb: number): string {
   return `# Custom view template
 
-For layouts the built-in views cannot give. Start from the template below, which reads live data from Ontime's websocket.
+For layouts the built-in views cannot give. Start from the template below, which shows everything Ontime's websocket sends. \`ontime://views/data\` explains it.
 - One \`index.html\` file, at most ${customViewMaxSizeMb} MB, with only inline \`<script>\` and \`<style>\`: no external scripts, stylesheets or iframes.
 - Screens may have no internet access: remove the template's remote logo and links, and keep images inline.
 - Upload it with \`ontime_upload_custom_view\`, or the user can in **Editor → Settings → Views → Custom views**, under a name of lowercase letters, numbers and dashes. It is served at \`/external/<name>/\` and belongs to the loaded project.
@@ -225,3 +225,86 @@ ${defaultDemoHtml.trim()}
 \`\`\`
 `;
 }
+
+export const ONTIME_VIEW_DATA_MARKDOWN = `# Live data for a custom view
+
+What a custom view receives from Ontime and what it may send.
+
+## Connect
+
+Every address is under the same base as the page, which has a path of its own in Ontime Cloud. Always build it:
+
+\`\`\`js
+const base = location.host + location.pathname.split('/external/')[0];
+const secure = location.protocol === 'https:' ? 's' : '';
+const socket = new WebSocket(\`ws\${secure}://\${base}/ws?token=\${window.ontimeToken}\`);
+const getData = (path) =>
+  fetch(\`http\${secure}://\${base}/data/\${path}\`, { headers: { Authorization: \`Bearer \${window.ontimeToken}\` } }).then((response) => response.json());
+\`\`\`
+
+Ontime writes \`window.ontimeToken\` in the page. It has the rights of the login or link which opened the view, and is empty when Ontime has no password. When the socket closes, wait a second and connect again. Show that the data is old while it is disconnected.
+
+## Messages
+
+Each message is JSON, \`{ tag, payload }\`. Ignore the tags you do not use.
+- \`runtime-data\`: the first one has every field below, the next ones **only the fields which changed**. Merge each into what you have: \`state = { ...state, ...payload }\`. A field always comes whole.
+- \`refetch\`: \`payload.target\` says what to fetch again, eg \`rundown\`, \`custom-fields\`, \`project-data\`. On \`all\`, reload the page.
+- \`client-init\`: \`payload.access\` is \`write\` or \`read\`. With \`read\`, hide controls: Ontime ignores commands.
+
+## Fields of runtime-data
+
+All times are in milliseconds. A time of day counts from midnight where Ontime runs, so compare it with \`clock\` and never with the clock of the browser.
+
+- \`clock\`: time of day now.
+- \`timer\`:
+  - \`playback\`: \`stop\`, \`armed\` (loaded, not started), \`play\`, \`pause\`, \`roll\`.
+  - \`phase\`: \`none\`, \`default\`, \`warning\`, \`danger\`, \`overtime\`, \`pending\` (roll waits for the next event, count \`secondaryTimer\`). Colour by phase, it follows the thresholds of the event.
+  - \`current\`: time left, negative in overtime. \`elapsed\`, \`duration\`, \`addedTime\`: lengths. \`startedAt\`, \`expectedFinish\`: times of day.
+  - Everything but \`playback\`, \`phase\` and \`addedTime\` is null when nothing is loaded.
+- \`eventNow\`, \`eventNext\`, \`eventFlag\` (the next flagged event): an event or null. All are null while nothing is loaded, also \`eventNext\`: the first event is then in \`rundowns/current\`. \`id\`, \`cue\`, \`title\`, \`note\`, \`colour\` (hex or empty), \`timeStart\`, \`timeEnd\`, \`duration\`, \`delay\`, \`timerType\`, \`endAction\`, and \`custom\`, the values of the custom fields by key. A field without a value is missing. The keys are in \`ontime://project/custom-fields\`.
+- \`groupNow\`: the group of the live event or null, with \`title\` and \`colour\`.
+- \`offset\`: \`absolute\`, positive is behind schedule. \`expectedRundownEnd\`, \`expectedGroupEnd\`, \`expectedFlagStart\`: times of day or null, past 24 h (86400000) for a later day, so take the remainder before showing one.
+- \`rundown\`: \`selectedEventIndex\` (from 0, or null), \`numEvents\`, \`plannedStart\`, \`plannedEnd\`, \`actualStart\`.
+- \`message\`: \`timer.text\` with \`timer.visible\`, \`timer.blink\` and \`timer.blackout\` (hide everything), and \`secondary\`, a text.
+- \`auxtimer1\`, \`auxtimer2\`, \`auxtimer3\`: \`name\`, \`current\`, \`duration\`, \`playback\` (\`start\`, \`pause\`, \`stop\`), \`direction\`.
+
+## Count timers
+
+Count on from the last \`timer\` you received, also while the socket is disconnected. How often Ontime sends one may change, so never wait for the next one to move the screen:
+
+\`\`\`js
+// receivedAt = performance.now(), set whenever a message has \`timer\`
+function timeLeft({ timer, eventNow }, receivedAt) {
+  if (timer.current === null || (timer.playback !== 'play' && timer.playback !== 'roll')) return timer.current;
+  const left = timer.current - (performance.now() - receivedAt);
+  // a roll, or an event with an end action, waits at 0 for what comes next
+  const waits = timer.playback === 'roll' || eventNow?.endAction !== 'none';
+  return waits && timer.current >= 0 ? Math.max(left, 0) : left;
+}
+\`\`\`
+
+- Draw it a few times a second. Count \`clock\` on in the same way.
+- Round what is left up to whole seconds, \`Math.ceil(ms / 1000)\`, as the views of Ontime do, so 0 shows when the time is up. Round \`elapsed\` and \`clock\` down.
+- With nothing loaded show \`--:--\`, not 0.
+
+## More data
+
+\`getData()\` reads what the socket does not send, once and again on \`refetch\`:
+- \`rundowns/current\`: \`flatOrder\` (ids in order) and \`entries\` by id, with \`type\` \`event\`, \`group\`, \`delay\` or \`milestone\`. Leave out events with \`skip\`.
+- \`custom-fields\`: the fields with their \`key\`, \`label\` and \`colour\`.
+- \`project-data\`: \`title\`, \`description\`, \`info\` and more. Show the title of the show from here, do not write it in the page.
+
+## Commands
+
+A view opened with write access can control the show. Only add controls the user asked for. Send \`JSON.stringify({ tag, payload })\`:
+- Playback: tags \`start\`, \`pause\`, \`stop\`, \`roll\`, \`load\`. \`start\` and \`load\` take \`'next'\`, \`'previous'\`, \`{ id }\` or \`{ cue }\`.
+- \`addtime\` with \`{ add: 60000 }\` or \`{ remove: 60000 }\`.
+- \`message\` with \`{ timer: { text, visible } }\` or \`{ secondary }\`.
+- \`auxtimer\` with \`{ 1: 'start' }\`, \`'pause'\` or \`'stop'\`.
+
+## Before you hand it over
+
+- Handle \`eventNow\` as null: a screen is often on before the show.
+- Size text with \`vw\` and \`vh\`, long titles included. It is read from far away.
+- Tell warning, danger and overtime apart by more than colour.
+`;
