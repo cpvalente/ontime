@@ -180,6 +180,30 @@ describe('bearer authentication', () => {
     ).toBeUndefined();
   });
 
+  it('a link with an old token does not lock out a good login', () => {
+    const { authenticateAndRedirect } = makeAuthenticateMiddleware('');
+    const openOldLink = (token: string) => {
+      const res = makeResponse();
+      const req = {
+        cookies: { token: JSON.stringify({ token }) },
+        headers: {},
+        originalUrl: '/timer?token=old-token',
+        query: { token: 'old-token' },
+      } as unknown as Request;
+      authenticateAndRedirect(req, res, next);
+      return res;
+    };
+
+    const res = openOldLink('valid-token');
+    expect(next).toHaveBeenCalledOnce();
+    expect(res.redirect).not.toHaveBeenCalled();
+    // the old token does not replace the login
+    expect(res.cookie).not.toHaveBeenCalled();
+
+    expect(openOldLink('old-token').redirect).toHaveBeenCalledWith('/login?redirect=%2Ftimer%3Ftoken%3Dold-token');
+    expect(next).toHaveBeenCalledOnce();
+  });
+
   it.each(['/socket?not_token=valid-token', '/socket?token=valid-token-suffix'])(
     'rejects lookalike WebSocket query tokens in %s',
     (url) => {

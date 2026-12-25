@@ -89,7 +89,10 @@ export function makeAuthenticateMiddleware(prefix: string) {
   function authenticate(req: Request, res: Response, next: NextFunction) {
     // the browser adds the cookie unasked, so it does not count for a page on another site, a sandboxed view included
     const cookieToken = isCrossSite(req) ? undefined : getTokenFromCookies(req.cookies);
-    const scope = getTokenScope(getRequestToken(req, cookieToken));
+    // the URL is explicit so it wins, then the cookie, then the header
+    const scope = getTokenScope(
+      getTokenFromParams(req.query) ?? cookieToken ?? getTokenFromAuthHeader(req.headers.authorization),
+    );
 
     if (scope) {
       res.locals.scope = scope;
@@ -115,15 +118,18 @@ export function makeAuthenticateMiddleware(prefix: string) {
       return next();
     }
 
-    const scope = getTokenScope(getRequestToken(req, getTokenFromCookies(req.cookies)));
+    const urlToken = getTokenFromParams(req.query);
+    const linkScope = urlToken && getTokenScope(urlToken);
+    // a link made before the password changed does not lock out a good login
+    const scope =
+      linkScope || getTokenScope(getTokenFromCookies(req.cookies) ?? getTokenFromAuthHeader(req.headers.authorization));
     if (!scope) {
       return res.redirect(loginRedirectBase + encodeURIComponent(req.originalUrl));
     }
 
     // we use query params for generating authenticated URLs and for clients like the companion module
     // a valid link token becomes the session cookie, unless the session already has write
-    const urlToken = getTokenFromParams(req.query);
-    if (urlToken && getTokenScope(getTokenFromCookies(req.cookies)) !== Access.write) {
+    if (linkScope && getTokenScope(getTokenFromCookies(req.cookies)) !== Access.write) {
       setSessionCookie(res, urlToken, scope, prefix);
     }
     res.locals.scope = scope;
@@ -160,13 +166,6 @@ function setSessionCookie(res: Response, token: string, scope: AccessScope, pref
     path: prefix || '/', // allow cookie to be accessed from prefix path or root
     sameSite: 'none', // allow cookies to be sent in cross-origin requests (e.g., iframes)
   });
-}
-
-/**
- * The token a request authenticates with: the URL is explicit so it wins, then the cookie, then the header
- */
-function getRequestToken(req: Request, cookieToken: string | undefined): string | undefined {
-  return getTokenFromParams(req.query) ?? cookieToken ?? getTokenFromAuthHeader(req.headers.authorization);
 }
 
 function getTokenFromCookies(cookies: string | Record<string, unknown> | undefined): string | undefined {
