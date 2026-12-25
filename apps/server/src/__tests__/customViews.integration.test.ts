@@ -27,6 +27,14 @@ async function uploadView(server: TestServer, slug: string, content: string, que
   return server.request(`/data/custom-views/${slug}/upload${query}`, { method: 'POST', body });
 }
 
+/** the page as it was uploaded, without the token which is added when it is served */
+async function readPage(response: Response): Promise<string> {
+  const page = await response.text();
+  const tokenScript = /<script>window\.ontimeToken = '[\w-]*';<\/script>/;
+  expect(page).toMatch(tokenScript);
+  return page.replace(tokenScript, '');
+}
+
 async function listViews(server: TestServer): Promise<string[]> {
   const { views } = await (await server.get('/data/custom-views')).json();
   return views.map((view: { slug: string }) => view.slug);
@@ -51,7 +59,7 @@ describe('custom views of the loaded project', { timeout: 20_000 }, () => {
     expect(await listViews(server)).toContain('my-view');
     const response = await server.get('/external/my-view/');
     expect(response.status).toBe(200);
-    expect(await response.text()).toBe(html('hello'));
+    expect(await readPage(response)).toBe(html('hello'));
   });
 
   test('a view is served sandboxed, without sniffing, and checked again before it is reused', async () => {
@@ -62,7 +70,7 @@ describe('custom views of the loaded project', { timeout: 20_000 }, () => {
 
     expect(response.headers.get('content-security-policy')).toBe('sandbox allow-scripts');
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(response.headers.get('cache-control')).toBe('no-cache');
+    expect(response.headers.get('cache-control')).toBe('private, no-cache');
     expect(response.headers.get('referrer-policy')).toBe('no-referrer');
     expect(response.headers.get('etag')).toBeTruthy();
     expect(response.headers.get('last-modified')).toBeNull();
@@ -90,13 +98,13 @@ describe('custom views of the loaded project', { timeout: 20_000 }, () => {
     const refused = await uploadView(server, 'my-view', html('second'));
     expect(refused.status).toBe(409);
     expect(await refused.json()).toEqual({ message: 'Custom view "my-view" already exists' });
-    expect(await (await server.get('/external/my-view/')).text()).toBe(html('first'));
+    expect(await readPage(await server.get('/external/my-view/'))).toBe(html('first'));
 
     expect((await uploadView(server, 'my-view', html('second'), '?replace=true')).status).toBe(201);
 
     const response = await server.request('/external/my-view/', { headers: { 'If-None-Match': etag } });
     expect(response.status).toBe(200);
-    expect(await response.text()).toBe(html('second'));
+    expect(await readPage(response)).toBe(html('second'));
     expect(await listViews(server)).toEqual(expect.arrayContaining(['my-view']));
   });
 
@@ -107,7 +115,7 @@ describe('custom views of the loaded project', { timeout: 20_000 }, () => {
 
     expect(uploads.map(({ status }) => status).sort()).toEqual([201, 409, 409]);
     const winner = ['a', 'b', 'c'][uploads.findIndex(({ status }) => status === 201)];
-    expect(await (await server.get('/external/my-view/')).text()).toBe(html(winner));
+    expect(await readPage(await server.get('/external/my-view/'))).toBe(html(winner));
   });
 
   test('deleting a view removes it, and deleting one which is not there is a no-op', async () => {
@@ -136,10 +144,10 @@ describe('custom views of the loaded project', { timeout: 20_000 }, () => {
     await uploadView(server, 'my-view', html('other'));
     const other = await server.request('/external/my-view/', { headers: { 'If-None-Match': etag } });
     expect(other.status).toBe(200);
-    expect(await other.text()).toBe(html('other'));
+    expect(await readPage(other)).toBe(html('other'));
 
     expect((await server.send('POST', `/data/projects/${demoId}/load`)).status).toBe(201);
-    expect(await (await server.get('/external/my-view/')).text()).toBe(html('first'));
+    expect(await readPage(await server.get('/external/my-view/'))).toBe(html('first'));
   });
 
   test('the root, a view which is not there, dotfiles and paths outside the views are a 404', async () => {
@@ -208,7 +216,7 @@ describe('custom views of the loaded project', { timeout: 20_000 }, () => {
 
     expect((await server.send('POST', `/data/projects/${id}/load`)).status).toBe(201);
 
-    expect(await (await server.get('/external/my-view/')).text()).toBe(html('first'));
+    expect(await readPage(await server.get('/external/my-view/'))).toBe(html('first'));
   });
 
   test('a view without the trailing slash is redirected with its query, so the token is kept', async () => {
@@ -229,8 +237,8 @@ describe('custom views of the loaded project', { timeout: 20_000 }, () => {
     expect(await listViews(server)).toEqual(['demo']);
     const response = await server.get('/external/demo/');
     expect(response.status).toBe(200);
-    // a sandboxed page cannot read the cookie, it connects with the token of its own link
-    expect(await response.text()).toContain("new URLSearchParams(window.location.search).get('token')");
+    // a sandboxed page cannot read the cookie, it connects with the token Ontime writes in it
+    expect(await readPage(response)).toContain('const token = window.ontimeToken;');
     // the v4 shared views folder sits beside projects/, and v5 never creates it
     expect(existsSync(join(dirname(projectsDir), 'external'))).toBe(false);
   });
