@@ -13,7 +13,7 @@ export function createMcpServer(scope: AccessScope, client?: string): Server {
       capabilities: { tools: {}, prompts: {}, resources: {} },
       instructions: [
         'Ontime guidance lives in MCP resources. Read ontime://schema before editing. For questions about running late or landing on time, read ontime://guide/timing.',
-        'When the user wants to change how screens or views look (colours, fonts, branding, hiding elements) or build a custom view, read ontime://views/customise first; for a custom view, also ontime://views/custom-view-template. For choosing or configuring views, read ontime://views. For rundown structure and colours, read ontime://style-guide.',
+        'When the user wants to change how screens or views look (colours, fonts, branding, hiding elements) or build a custom view, read ontime://views/customise first; for a custom view, also ontime://views/custom-view-template and ontime://views/data. For choosing or configuring views, read ontime://views. For rundown structure and colours, read ontime://style-guide.',
         'While a show is loaded, never do these unasked: change the live or next entry, cues or screens, switch rundown or project, or tidy, renumber or regroup.',
         'A change refused with show_running may be retried with force only after the user agrees to what changes on air.',
       ].join('\n'),
