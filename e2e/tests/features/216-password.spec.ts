@@ -29,3 +29,28 @@ test('a password protected server requires login and returns to the requested vi
   const authorised = await page.request.get(`${protectedURL}/data/settings`);
   expect(authorised.status()).toBe(200);
 });
+
+test('the views connect with the rights of the login', async ({ page }) => {
+  await page.goto(`${protectedURL}/timer`);
+  await page.getByPlaceholder('Password').fill(password);
+
+  // the server sends its state in a socket only once it accepts it
+  const connects = () =>
+    page
+      .waitForEvent('websocket', (socket) => socket.url().includes('/ws?token='))
+      .then(async (socket) => {
+        await socket.waitForEvent('framereceived');
+      });
+
+  let connected = connects();
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await connected;
+
+  for (const view of ['timer-legacy', 'external/demo/']) {
+    connected = connects();
+    await page.goto(`${protectedURL}/${view}`);
+    await connected;
+    // the address of a view can be shown on a screen or copied, so it has no token
+    expect(page.url()).toBe(`${protectedURL}/${view}`);
+  }
+});

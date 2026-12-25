@@ -1,11 +1,14 @@
+import { readFile } from 'node:fs/promises';
+
 import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
-import type { ErrorResponse } from 'ontime-types';
+import { Access, type ErrorResponse } from 'ontime-types';
 
 import { serveLoadedProjectFolder } from '../../middleware/serveLoadedProjectFolder.js';
 import { getLoadedProjectPaths } from '../../services/project-service/project.service.js';
-import { customViewMaxFileSize } from './customViews.service.js';
-import { customViewIndexFilename } from './customViews.utils.js';
+import { hashedPassword, hashedReadPassword } from '../session/session.service.js';
+import { customViewMaxFileSize, getPathToCustomView } from './customViews.service.js';
+import { customViewIndexFilename, isValidCustomViewSlug } from './customViews.utils.js';
 
 const allowedMimeTypes = new Set(['text/html', 'application/xhtml+xml', 'application/octet-stream']);
 
@@ -53,8 +56,7 @@ export function uploadCustomViewFile(req: Request, res: Response<ErrorResponse>,
 /**
  * A view is user content on the server's origin
  * The sandbox gives the page an opaque origin: its scripts cannot read cookies, storage or the app.
- * The browser still sends the session cookie with its requests, so in a logged in browser a view has that access.
- * Elsewhere it connects with the token from its own link, see the demo view.
+ * It connects with the token in its page, which has the rights of the login or link that opened it
  * allow-forms, allow-popups and allow-modals are not given: the demo does not use them
  */
 const viewSecurityHeaders = {
@@ -107,6 +109,28 @@ function sendViewMiss(req: Request, res: Response) {
     return;
   }
   res.status(404).set(viewSecurityHeaders).type('html').send(viewNotFoundPage(slug));
+}
+
+/**
+ * Serves the page of a view with the token it connects with, as window.ontimeToken. The stored file has none
+ * Goes after authenticateAndRedirect, which resolves the scope
+ */
+export async function serveCustomViewPage(req: Request, res: Response, next: NextFunction) {
+  const slug = /^\/([^/]+)\/(?:index\.html)?$/.exec(req.path)?.[1];
+  const isRead = req.method === 'GET' || req.method === 'HEAD';
+  if (!isRead || !slug || !isValidCustomViewSlug(slug)) return next();
+
+  // a page which cannot be read is answered by the next handler
+  const html = await readFile(getPathToCustomView(slug), 'utf-8').catch(() => null);
+  if (html === null) return next();
+
+  const token = (res.locals.scope === Access.write ? hashedPassword : hashedReadPassword) ?? '';
+  // the doctype must come first, and every script of the page finds the token
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html)?.[0] ?? '';
+  res
+    .set({ ...viewSecurityHeaders, 'Cache-Control': 'private, no-cache' })
+    .type('html')
+    .send(`${doctype}<script>window.ontimeToken = '${token}';</script>${html.slice(doctype.length)}`);
 }
 
 /**
