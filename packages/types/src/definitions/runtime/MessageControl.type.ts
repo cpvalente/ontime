@@ -6,7 +6,7 @@ export type TimerMessage = {
   blink: boolean;
   blackout: boolean;
   secondarySource: SecondarySource;
-  /** shows the secondary content in the main spot and the timer under it */
+  /** shows the secondary content in the main spot and the timer under it, only holds while there is a secondary source */
   swap: boolean;
 };
 
