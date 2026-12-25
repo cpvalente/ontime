@@ -206,6 +206,60 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     expect((await callTool('ontime_list_custom_views')).views).toContainEqual({ slug, path: `external/${slug}/` });
   });
 
+  test('reads, edits and deletes a custom view', async () => {
+    const slug = `mcp-edit${prefix.replace('/', '-')}`;
+    // the page is longer than one answer, and has the patterns of String.replace
+    const html = `<!doctype html><h1>title</h1><p>one</p><p>one</p>${'"\n'.repeat(12_000)}<b>end</b>`;
+    await callTool('ontime_upload_custom_view', { slug, html });
+    const read = async () => {
+      let page = '';
+      let offset: number | null = 0;
+      while (offset !== null) {
+        // eslint-disable-next-line no-await-in-loop -- each part says where the next one starts
+        const part: { html: string; nextOffset: number | null } = await callTool('ontime_get_custom_view', {
+          slug,
+          offset,
+        });
+        page += part.html;
+        offset = part.nextOffset;
+      }
+      return page;
+    };
+    // the stored page, without the token which is added when it is served
+    expect(await read()).toBe(html);
+
+    const edit = (...edits: [string, string][]) =>
+      callTool('ontime_edit_custom_view', {
+        slug,
+        edits: edits.map(([oldText, newText]) => ({ oldText, newText })),
+      });
+    expect(await edit(['title', '$& new'], ['new</h1>', 'newer</h1>'])).toMatchObject({ path: `external/${slug}/` });
+    const edited = html.replace('title', () => '$& newer');
+    expect(await read()).toBe(edited);
+
+    // a text which is not there, or not once, or a page which is refused, changes nothing
+    expect((await edit(['newer', 'newest'], ['missing', ''])).error).toContain('"missing" is not in the page');
+    expect((await edit(['<p>one</p>', ''])).error).toContain('is in the page 2 times');
+    expect((await edit(['<b>', '<script src="x.js"></script><b>'])).code).toBe('invalid_input');
+    expect(await read()).toBe(edited);
+
+    // a page made on Windows is edited with the line endings it is read with
+    await callTool('ontime_upload_custom_view', { slug, html: '<!doctype html>\r\n<p>\r\none</p>', replace: true });
+    expect(await edit(['<p>\none', '<p>\ntwo'])).toMatchObject({ slug });
+    expect(await read()).toBe('<!doctype html>\n<p>\ntwo</p>');
+
+    const { views } = await callTool('ontime_delete_custom_view', { slug });
+    expect(views).not.toContainEqual(expect.objectContaining({ slug }));
+    for (const [name, args] of [
+      ['ontime_get_custom_view', {}],
+      ['ontime_edit_custom_view', { edits: [{ oldText: 'a', newText: 'b' }] }],
+      ['ontime_delete_custom_view', {}],
+    ] as const) {
+      // eslint-disable-next-line no-await-in-loop -- one server
+      expect((await callTool(name, { slug, ...args })).code).toBe('not_found');
+    }
+  });
+
   test('applies a delay, then clones and renumbers the events', async () => {
     const call = async (name: string, args: Record<string, unknown>) => {
       const result = await request(40, 'tools/call', { name, arguments: args });

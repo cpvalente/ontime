@@ -1,4 +1,4 @@
-import { Access } from 'ontime-types';
+import { Access, runtimeStorePlaceholder } from 'ontime-types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../api-data/project-data/projectData.dao.js', () => ({
@@ -67,6 +67,19 @@ describe('MCP resource wiring', () => {
       expect(result.contents[0].mimeType).toBe(resource.mimeType);
       expect((result.contents[0].text as string).length).toBeGreaterThan(0);
     }
+  });
+
+  it('explains every live field to a custom view, or leaves it out on purpose', async () => {
+    const notDocumented = ['actualGroupStart', 'currentDay', 'relative', 'teleprompter', 'teleprompterSync', 'ping'];
+    const guide = (await handleReadResource('ontime://views/data')).contents[0].text as string;
+    const isMissing = (key: string) => !new RegExp(`\\b${key}\\b`).test(guide);
+    const findMissing = (value: object): string[] =>
+      Object.entries(value).flatMap(([key, child]) => {
+        if (notDocumented.includes(key)) return [];
+        const nested = child !== null && typeof child === 'object' ? findMissing(child) : [];
+        return isMissing(key) ? [key, ...nested] : nested;
+      });
+    expect(findMissing(runtimeStorePlaceholder)).toEqual([]);
   });
 
   it('rejects unknown resource URIs', async () => {
@@ -204,6 +217,8 @@ describe('MCP tools during a show', () => {
     ['ontime_update_custom_field', { key: 'Camera', label: 'Cam' }],
     ['ontime_delete_entries', { ids: ['a'] }],
     ['ontime_upload_custom_view', { slug: 'view', html: '', replace: true }],
+    ['ontime_edit_custom_view', { slug: 'view', edits: [{ oldText: 'a', newText: 'b' }] }],
+    ['ontime_delete_custom_view', { slug: 'view' }],
   ])('%s is refused until the user agrees', async (tool, args) => {
     playbackState.playback = 'play';
     const result = await handleToolCall(tool, args);
