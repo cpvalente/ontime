@@ -95,11 +95,10 @@ describe('bearer authentication', () => {
     expect(next).toHaveBeenCalledOnce();
   });
 
-  it('prioritises cookie authentication for WebSocket handshakes', () => {
+  it('does not take the cookie for a WebSocket handshake', () => {
     const cookie = `token=${encodeURIComponent(JSON.stringify({ token: 'valid-token' }))}`;
-    const req = { headers: makeHeadersWithFailingAuthorization(cookie) } as IncomingMessage;
 
-    expect(authenticateSocket(req)).toBe('write');
+    expect(authenticateSocket({ headers: { cookie } } as IncomingMessage)).toBeUndefined();
   });
 
   it('authenticates API requests with a bearer token', () => {

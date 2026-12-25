@@ -176,10 +176,17 @@
           stageHash = '/' + hash;
         }
 
-        if (isSecure) {
-          return 'wss://' + window.location.host + stageHash + '/ws';
+        return (isSecure ? 'wss://' : 'ws://') + window.location.host + stageHash + '/ws' + resolveTokenParam();
+      }
+
+      // the server does not take the cookie for a socket, so its token goes in the address
+      function resolveTokenParam() {
+        try {
+          var cookie = /(?:^|; )token=([^;]*)/.exec(document.cookie);
+          return cookie ? '?token=' + encodeURIComponent(JSON.parse(decodeURIComponent(cookie[1])).token) : '';
+        } catch (_) {
+          return '';
         }
-        return 'ws://' + window.location.host + stageHash + '/ws';
       }
 
       var reconnectDelay = 1000;
