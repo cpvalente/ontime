@@ -87,8 +87,11 @@ export function makeAuthenticateMiddleware(prefix: string) {
   const loginRedirectBase = `${prefix}/login?redirect=`;
 
   function authenticate(req: Request, res: Response, next: NextFunction) {
-    const cookieToken = getTokenFromCookies(req.cookies);
-    const scope = getTokenScope(getRequestToken(req));
+    // the browser adds the cookie unasked, so it does not count for a page on another site, a sandboxed view included
+    const cookieToken = isCrossSite(req) ? undefined : getTokenFromCookies(req.cookies);
+    const scope = getTokenScope(
+      getTokenFromParams(req.query) ?? cookieToken ?? getTokenFromAuthHeader(req.headers.authorization),
+    );
 
     if (scope) {
       res.locals.scope = scope;
@@ -125,21 +128,26 @@ export function makeAuthenticateMiddleware(prefix: string) {
     if (urlToken && getTokenScope(getTokenFromCookies(req.cookies)) !== Access.write) {
       setSessionCookie(res, urlToken, scope, prefix);
     }
+    res.locals.scope = scope;
     next();
   }
 
   return { authenticate, authenticateAndRedirect };
 }
 
+function isCrossSite(req: Request): boolean {
+  const site = req.headers['sec-fetch-site'];
+  return site !== undefined && site !== 'same-origin' && site !== 'none';
+}
+
 /**
- * Resolves the scope of a WebSocket connection from a token in the URL, header or cookie
+ * Resolves the scope of a WebSocket connection from a token in the URL or header
+ * Never the cookie: browsers send it for any page, and not all of them tell which site the page is on
  * Undefined means the connection is not authorised
  */
 export function authenticateSocket(req: IncomingMessage): AccessScope | undefined {
   return getTokenScope(
-    getTokenFromParams(req.url, req.headers.host) ??
-      getTokenFromCookies(req.headers.cookie) ??
-      getTokenFromAuthHeader(req.headers.authorization),
+    getTokenFromParams(req.url, req.headers.host) ?? getTokenFromAuthHeader(req.headers.authorization),
   );
 }
 

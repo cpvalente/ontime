@@ -24,30 +24,21 @@ interface CustomViewsListItemProps {
 
 export default function CustomViewsListItem({ slug, index, onDelete, onError }: CustomViewsListItemProps) {
   const { isElectron } = useElectronEvent();
-  // the page of a view cannot read the cookie, so the link carries the token it connects with
+  // the link is for a screen without a login, so it carries a token
   const { copied, flagCopied } = useCopiedFlag();
   // browsers only copy over https or on localhost, elsewhere the link is given to copy by hand
   const [linkToCopy, setLinkToCopy] = useState<string | null>(null);
 
   const handlePreview = async () => {
-    // the browser only opens a tab in the click, so it opens first and goes to the link when it is made
-    // electron opens the link in the desktop browser through the main process, it has no tab to prepare
-    const tab = isElectron ? null : window.open('about:blank');
-    if (!isElectron && !tab) {
-      onError('Allow pop-ups to preview this view');
+    // the view gets the rights of this login. It is sandboxed and untrusted, and gets no handle back to this page
+    if (!isElectron) {
+      window.open(getViewUrl(slug), '_blank', 'noopener');
       return;
     }
+    // electron opens the desktop browser, which has no login
     try {
-      const link = await createViewLink(slug);
-      if (tab) {
-        // the view is sandboxed and untrusted, it gets no handle back to this page
-        tab.opener = null;
-        tab.location.href = link;
-      } else {
-        openLink(link);
-      }
+      openLink(await createViewLink(slug));
     } catch (error) {
-      tab?.close();
       onError(maybeAxiosError(error));
     }
   };

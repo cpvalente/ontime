@@ -40,8 +40,7 @@ export function getViewUrl(slug: string): string {
 }
 
 /**
- * A link which opens a view and lets it connect
- * A view is sandboxed and cannot read the cookie, so it connects with the token of its own link
+ * A link which opens a view on a screen without a login
  * The token is added when the link is made and used, it is not stored or put in a preset
  */
 export function createViewLink(slug: string): Promise<string> {
