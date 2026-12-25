@@ -17,17 +17,14 @@ export default function MessageControl() {
   );
 }
 
-function TimerMessageInput() {
+export function TimerMessageInput() {
   const { text, visible } = useTimerMessageInput();
-  // unsent change, null while the field shows what is live
-  const [edited, setEdited] = useState<string | null>(null);
-
-  const draft = edited ?? text;
-  const isPending = visible && draft !== text;
+  const draft = useDraft(text);
+  const isPending = visible && draft.isChanged;
 
   const apply = () => {
-    setMessage.showTimerMessage(draft);
-    setEdited(null);
+    setMessage.showTimerMessage(draft.value);
+    draft.discard();
   };
 
   const handleButton = () => {
@@ -44,9 +41,9 @@ function TimerMessageInput() {
         fluid
         aria-label='Timer message'
         placeholder='Message shown fullscreen in stage timer'
-        value={draft}
-        onChange={(event) => setEdited(event.target.value)}
-        onKeyDown={(event) => handleDraftKeys(event, isPending, apply, () => setEdited(null))}
+        value={draft.value}
+        onChange={(event) => draft.edit(event.target.value)}
+        onKeyDown={(event) => handleDraftKeys(event, isPending, apply, draft.discard)}
       />
     </InputRow>
   );
@@ -61,31 +58,36 @@ const secondarySourceOptions: { value: Source; label: string }[] = [
   { value: 'secondary', label: 'Message' },
 ];
 
-function SecondaryInput() {
+export function SecondaryInput() {
   const { text, source } = useSecondaryInput();
-  // unsent change, null while the field shows what is live
-  const [edited, setEdited] = useState<{ source: Source; text: string } | null>(null);
+  // while hidden, the row offers what was last on screen, whoever put it there
+  const [lastSource, setLastSource] = useState<Source>(source ?? 'secondary');
+  if (source !== null && source !== lastSource) setLastSource(source);
 
-  const draft = edited ?? { source: source ?? 'secondary', text };
+  const sourceDraft = useDraft(source ?? lastSource);
+  const textDraft = useDraft(text);
+
+  const isMessage = sourceDraft.value === 'secondary';
   const isLive = source !== null;
-  const isPending = isLive && (draft.source !== source || (draft.source === 'secondary' && draft.text !== text));
+  const isPending = isLive && (sourceDraft.isChanged || (isMessage && textDraft.isChanged));
+
+  const discard = () => {
+    sourceDraft.discard();
+    textDraft.discard();
+  };
 
   const apply = () => {
-    setMessage.showSecondary(draft.source, draft.text);
-    setEdited(null);
+    setMessage.showSecondary(sourceDraft.value, textDraft.value);
+    discard();
   };
 
   const handleButton = () => {
     if (isLive && !isPending) {
       setMessage.timerSecondarySource(null);
-      // keep the hidden content, ready to show again
-      setEdited(draft);
     } else {
       apply();
     }
   };
-
-  const isMessage = draft.source === 'secondary';
 
   return (
     <InputRow
@@ -97,11 +99,10 @@ function SecondaryInput() {
     >
       <Select
         aria-label='Secondary source'
-        value={draft.source}
+        value={sourceDraft.value}
         options={secondarySourceOptions}
         onValueChange={(value: Source | null) => {
-          if (value === null) return;
-          setEdited({ ...draft, source: value });
+          if (value !== null) sourceDraft.edit(value);
         }}
       />
       <Input
@@ -109,12 +110,28 @@ function SecondaryInput() {
         aria-label='Secondary message'
         disabled={!isMessage}
         placeholder={isMessage ? 'Secondary text' : 'Used when the source is Message'}
-        value={draft.text}
-        onChange={(event) => setEdited({ ...draft, text: event.target.value })}
-        onKeyDown={(event) => handleDraftKeys(event, isPending, apply, () => setEdited(null))}
+        value={textDraft.value}
+        onChange={(event) => textDraft.edit(event.target.value)}
+        onKeyDown={(event) => handleDraftKeys(event, isPending, apply, discard)}
       />
     </InputRow>
   );
+}
+
+/**
+ * A field which follows the live value until the user changes it
+ */
+function useDraft<T extends string>(live: T) {
+  const [edited, setEdited] = useState<T | null>(null);
+  // an edit which matches what is live would otherwise override the next live value
+  if (edited === live) setEdited(null);
+
+  return {
+    value: edited ?? live,
+    isChanged: edited !== null,
+    edit: setEdited,
+    discard: () => setEdited(null),
+  };
 }
 
 function handleDraftKeys(
