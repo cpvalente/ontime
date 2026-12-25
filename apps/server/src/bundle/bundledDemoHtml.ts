@@ -206,12 +206,12 @@ export const defaultDemoHtml = `<!doctype html>
     </main>
 
     <script>
-      // custom views are sandboxed: the page cannot read the cookie, so it connects with the token from its own link
+      // custom views are sandboxed: the page cannot read the cookie, so Ontime gives it a token
       // add it to the socket, and to any request to Ontime (eg: fetch(url, { headers: { Authorization: \`Bearer \${token}\` } }))
-      const token = new URLSearchParams(window.location.search).get('token');
+      const token = window.ontimeToken;
       const isSecure = window.location.protocol === 'https:';
-      const socketParams = token ? \`?token=\${encodeURIComponent(token)}\` : '';
-      const userProvidedSocketUrl = \`\${isSecure ? 'wss' : 'ws'}://\${window.location.host}\${getStageHash()}/ws\${socketParams}\`;
+      const basePath = window.location.pathname.split('/external/')[0]; // Ontime may be served under a path, as in Ontime Cloud
+      const userProvidedSocketUrl = \`\${isSecure ? 'wss' : 'ws'}://\${window.location.host}\${basePath}/ws?token=\${token}\`;
 
       connectSocket();
 
@@ -300,16 +300,6 @@ export const defaultDemoHtml = `<!doctype html>
 
       function formatObject(data) {
         return JSON.stringify(data, null, 2);
-      }
-
-      function getStageHash() {
-        const href = window.location.href;
-        if (!href.includes('getontime.no')) {
-          return '';
-        }
-        const hash = href.split('/');
-        const stageHash = hash.at(3);
-        return stageHash ? \`/\${stageHash}\` : '';
       }
     </script>
   </body>

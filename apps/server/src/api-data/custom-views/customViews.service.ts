@@ -98,6 +98,12 @@ export function validateCustomViewUpload(file: CustomViewUploadFile | undefined)
 
   const content = file.buffer.toString('utf-8');
   validateHtmlContent(content);
+  // everyone who can open the view would get it, eg: from a page saved in the browser instead of downloaded
+  if ([hashedPassword, hashedReadPassword].some((token) => token && content.includes(token))) {
+    throw new CustomViewFileError(
+      'The page holds an access token of Ontime. Remove it: a view finds its token in window.ontimeToken. To change a view, start from its download, not from a page saved in the browser.',
+    );
+  }
 
   return file;
 }
@@ -123,7 +129,7 @@ export async function listCustomViews(): Promise<CustomViewSummary[]> {
 }
 
 /**
- * A link which opens a view and lets it connect: a view is sandboxed, so it uses the token of its own link
+ * A link which opens a view on a screen without a login
  * Views show data, so the link only gives read access when the server has a read password
  */
 export function getCustomViewLink(slug: string, baseUrl: string): string {

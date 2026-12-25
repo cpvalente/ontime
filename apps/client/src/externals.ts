@@ -45,27 +45,32 @@ export const supportsFullscreen = document.fullscreenEnabled;
 // resolve entrypoint URLs
 export const baseURI = resolveBaseURI(document.querySelector('base')?.getAttribute('href'));
 export const serverURL = resolveUrl(window.location, baseURI, 'http', '');
-export const websocketUrl = resolveUrl(window.location, baseURI, 'ws', 'ws');
+const socketUrl = resolveUrl(window.location, baseURI, 'ws', 'ws');
 
 /**
- * Resolves a session scope for the session
+ * The server does not take the cookie for a socket, as the browser adds it for any page
+ * It is read on every call, so a tab which reconnects uses a login made in another one
  */
-export const sessionScope = resolveSessionScope();
+export function getWebsocketUrl(): string {
+  const { token } = resolveSession();
+  return token ? `${socketUrl}?token=${encodeURIComponent(token)}` : socketUrl;
+}
+
+export const sessionScope = resolveSession().scope;
 export const getIsNavigationLocked = () => new URLSearchParams(window.location.search).get('n') === '1';
 
 /**
- * The session scope is read from the cookie and will only exist if the app is password protected
+ * The session is read from the cookie and will only exist if the app is password protected
  */
-function resolveSessionScope() {
+function resolveSession(): { token?: string; scope: string } {
   const tokenCookie = document.cookie.split('; ').find((cookie) => cookie.startsWith('token='));
 
   if (tokenCookie) {
     try {
-      const { scope } = JSON.parse(tokenCookie.split('=')[1]);
-      return scope;
+      return JSON.parse(decodeURIComponent(tokenCookie.split('=')[1]));
     } catch {
-      return 'rw';
+      return { scope: 'rw' };
     }
   }
-  return 'rw';
+  return { scope: 'rw' };
 }
