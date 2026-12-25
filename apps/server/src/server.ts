@@ -17,7 +17,7 @@ import serverTiming from 'server-timing';
 import { oscServer } from './adapters/OscAdapter.js';
 // Import adapters
 import { socket } from './adapters/WebsocketAdapter.js';
-import { serveCustomViews } from './api-data/custom-views/customViews.middleware.js';
+import { serveCustomViewPage, serveCustomViews } from './api-data/custom-views/customViews.middleware.js';
 // Import Routers
 import { appRouter, loadLazyDataRoutes } from './api-data/index.js';
 import { createSessionLog } from './api-data/logs/logs.dao.js';
@@ -139,7 +139,7 @@ app.use(`${prefix}/mcp`, authenticate, scopedAccess(Access.write), async (req, r
 });
 
 // custom views are files of the loaded project, and the handler answers every request itself
-app.use(`${prefix}/external`, authenticateAndRedirect, serveCustomViews);
+app.use(`${prefix}/external`, authenticateAndRedirect, serveCustomViewPage, serveCustomViews);
 // the logo is a file of the loaded project, and the handler answers every request, so no shared folder is a fallback
 app.use(`${prefix}/user/logo`, serveProjectLogo);
 

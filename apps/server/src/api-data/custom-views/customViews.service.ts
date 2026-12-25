@@ -123,7 +123,7 @@ export async function listCustomViews(): Promise<CustomViewSummary[]> {
 }
 
 /**
- * A link which opens a view and lets it connect: a view is sandboxed, so it uses the token of its own link
+ * A link which opens a view on a screen without a login
  * Views show data, so the link only gives read access when the server has a read password
  */
 export function getCustomViewLink(slug: string, baseUrl: string): string {

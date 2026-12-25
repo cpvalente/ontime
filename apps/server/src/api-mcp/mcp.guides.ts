@@ -171,7 +171,7 @@ For layouts the built-in views cannot give. Start from the template below, which
 - One \`index.html\` file, at most ${customViewMaxSizeMb} MB, with only inline \`<script>\` and \`<style>\`: no external scripts, stylesheets or iframes.
 - Screens may have no internet access: remove the template's remote logo and links, and keep images inline.
 - Tell the user to upload it in **Editor → Settings → Custom views** under a name of lowercase letters, numbers and dashes. It is served at \`/external/<name>/\` and belongs to the loaded project.
-- A view is sandboxed and cannot read the cookie: it must connect with the \`?token=\` of its own link (the template does), and the link needs the token when Ontime has a password.
+- A view is sandboxed and cannot read the cookie: it must connect with \`window.ontimeToken\`, which Ontime writes in the page (the template does). It has the rights of the login or link which opens the view.
 - Another project may have its own view under the same name: reload the page on a \`refetch\` message whose target is \`all\` (the template does).
 
 \`\`\`html
