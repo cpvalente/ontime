@@ -30,7 +30,7 @@ export default function TimerControlsPreview() {
           <LuMonitorOff /> Blackout
         </Button>
         <Button
-          variant={swap && hasSecondary ? 'primary' : 'subtle'}
+          variant={swap ? 'primary' : 'subtle'}
           fluid
           disabled={!hasSecondary}
           title={hasSecondary ? 'Swap the timer and the secondary' : 'Swap needs a secondary source on screen'}
