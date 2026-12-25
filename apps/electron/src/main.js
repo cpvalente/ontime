@@ -2,6 +2,7 @@ const {
   app,
   BrowserWindow,
   Menu,
+  clipboard,
   globalShortcut,
   dialog,
   ipcMain,
@@ -13,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { getApplicationMenu } = require('./menu/applicationMenu.js');
+const { getNetworkAddresses } = require('./networkAddresses.js');
 const { createOpenProject, getProjectFiles } = require('./openProject.js');
 const { getUnavailablePort } = require('./portWarning.js');
 const { createServerProcess } = require('./serverProcess.js');
@@ -39,8 +41,8 @@ if (!isProduction) {
   process.traceProcessWarnings = true;
 }
 
-/** the launcher grows to make room for the port warning */
-const launcherSize = { width: 360, height: 560, heightWithWarning: 680 };
+/** the launcher grows to make room for a warning or an error */
+const launcherSize = { width: 360, height: 600, heightWithBanner: 720 };
 
 /** the only pages the launcher can open, by name */
 const launcherLinks = { docs: linkToDocs, github: linkToGitHub, discord: linkToDiscord };
@@ -78,8 +80,10 @@ let serverProcess = null;
 /**
  * What the launcher page shows, sent to it on every change
  * @type {{
- *   status: 'starting' | 'running',
+ *   status: 'starting' | 'running' | 'failed',
+ *   error: string | null,
  *   port: number | null,
+ *   addresses: string[],
  *   version: string,
  *   unavailablePort: number | null,
  *   update: { version: string, url: string } | null,
@@ -87,7 +91,9 @@ let serverProcess = null;
  */
 const launcherState = {
   status: 'starting',
+  error: null,
   port: null,
+  addresses: [],
   version: releaseTag,
   unavailablePort: null,
   update: null,
@@ -100,7 +106,8 @@ function updateLauncher(changes) {
   Object.assign(launcherState, changes);
   if (!win || win.isDestroyed()) return;
 
-  const height = launcherState.unavailablePort === null ? launcherSize.height : launcherSize.heightWithWarning;
+  const hasBanner = launcherState.unavailablePort !== null || launcherState.status === 'failed';
+  const height = hasBanner ? launcherSize.heightWithBanner : launcherSize.height;
   win.setContentSize(launcherSize.width, height);
   win.webContents.send('launcher:state', launcherState);
 }
@@ -121,11 +128,15 @@ function startBackend() {
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     onReady: onServerReady,
     onError: escalateError,
+    onQuit: appShutdown,
+    onShowFolder: (folder) => {
+      shell.openPath(folder);
+    },
     onRestart: () => {
       updateLauncher({ status: 'starting', unavailablePort: null });
       showNotification('Ontime server stopped unexpectedly', 'Restarting the server');
     },
-    onGiveUp: () => escalateError('The Ontime server stopped unexpectedly too many times', true),
+    onGiveUp: () => showFailure('The server stopped unexpectedly too many times.'),
   });
   serverProcess.start();
 }
@@ -134,7 +145,7 @@ function startBackend() {
  * @param {number} port - the port the server ended up on
  */
 function onServerReady(port) {
-  updateLauncher({ status: 'running', port });
+  updateLauncher({ status: 'running', error: null, port, addresses: getNetworkAddresses(port) });
   openProject = createOpenProject(
     `http://localhost:${port}`,
     confirmStopPlayback,
@@ -146,16 +157,24 @@ function onServerReady(port) {
 }
 
 /**
- * Restarts the server on a new port, the server saves the port it starts on
- * @param {number} port
+ * The server is not running and will not restart by itself, the launcher offers to start it again
+ * @param {string} error
  */
-async function changePort(port) {
+function showFailure(error) {
+  updateLauncher({ status: 'failed', error, port: null, addresses: [], unavailablePort: null });
+  bringToFront();
+}
+
+/**
+ * @param {number} [port] - starts on a new port, which the server saves
+ */
+async function restartServer(port) {
   if (!serverProcess) {
-    console.log('Electron cannot change the port of a server it did not start');
+    console.log('Electron cannot restart a server it did not start');
     return;
   }
-  updateLauncher({ status: 'starting', unavailablePort: null });
-  await serverProcess.restart(electronConfig.appIni.shutdownCode, { PORT: String(port) });
+  updateLauncher({ status: 'starting', error: null, unavailablePort: null });
+  await serverProcess.restart(electronConfig.appIni.shutdownCode, port === undefined ? {} : { PORT: String(port) });
 }
 
 /**
@@ -260,8 +279,7 @@ function askToQuit() {
  */
 function escalateError(error, unrecoverable = false) {
   if (unrecoverable) {
-    dialog.showErrorBox('An unrecoverable error occurred', error);
-    appShutdown();
+    showFailure(error);
     return;
   }
 
@@ -384,6 +402,11 @@ function createWindow() {
     askToQuit();
   });
 
+  // the machine may have changed network since the server started
+  win.on('focus', () => {
+    if (launcherState.port !== null) updateLauncher({ addresses: getNetworkAddresses(launcherState.port) });
+  });
+
   // the launcher is a single local page, it never opens or navigates elsewhere
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -442,8 +465,14 @@ ipcMain.on('launcher:hide', () => win?.minimize());
 
 ipcMain.on('launcher:set-port', (_event, port) => {
   if (Number.isInteger(port)) {
-    changePort(port);
+    restartServer(port);
   }
+});
+
+ipcMain.on('launcher:restart', () => restartServer());
+
+ipcMain.on('launcher:copy-address', (_event, address) => {
+  if (launcherState.addresses.includes(address)) clipboard.writeText(address);
 });
 
 // the page has already asked the user to confirm

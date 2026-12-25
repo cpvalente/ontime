@@ -44,7 +44,7 @@
         </p>
       </header>
 
-      <div class="banner" id="port-banner" role="alert" hidden>
+      <div class="banner" id="banner" role="alert" hidden>
         <svg
           aria-hidden="true"
           width="18"
@@ -61,16 +61,26 @@
           <path d="M12 17h.01"></path>
         </svg>
         <div>
-          <p class="banner-title" id="port-banner-title"></p>
-          <p class="banner-text" id="port-banner-text"></p>
+          <p class="banner-title" id="banner-title"></p>
+          <p class="banner-text" id="banner-text"></p>
         </div>
       </div>
 
       <button type="button" class="button primary" id="open-editor" disabled>Launch editor</button>
 
-      <form class="port" id="port-form" novalidate>
+      <button type="button" class="button primary" id="restart" hidden>Restart server</button>
+
+      <div class="field" id="network">
+        <label for="address">On your network</label>
+        <div class="field-row">
+          <select id="address"></select>
+          <button type="button" class="button secondary" id="copy-address">Copy</button>
+        </div>
+      </div>
+
+      <form class="field" id="port-form" novalidate>
         <label for="port">Port</label>
-        <div class="port-row">
+        <div class="field-row">
           <input id="port" type="text" inputmode="numeric" autocomplete="off" aria-describedby="port-help" />
           <button type="submit" class="button secondary" id="apply-port" disabled>Apply</button>
         </div>
@@ -82,50 +92,50 @@
         <nav class="links" aria-label="Ontime links">
           <button type="button" class="icon-button" data-link="docs" aria-label="Documentation" title="Documentation">
             <svg
-            aria-hidden="true"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-          </svg>
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
           </button>
           <button type="button" class="icon-button" data-link="github" aria-label="GitHub" title="GitHub">
             <svg
-            aria-hidden="true"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <polyline points="16 18 22 12 16 6"></polyline>
-            <polyline points="8 6 2 12 8 18"></polyline>
-          </svg>
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="16 18 22 12 16 6"></polyline>
+              <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
           </button>
           <button type="button" class="icon-button" data-link="discord" aria-label="Discord" title="Discord">
             <svg
-            aria-hidden="true"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-          </svg>
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
           </button>
           <button type="button" class="icon-button" id="crash-logs" aria-label="Crash logs" title="Crash logs">
             <svg
@@ -154,8 +164,8 @@
         <h2 id="confirm-port-title"></h2>
         <div id="confirm-port-body" class="dialog-body">
           <p>
-            The server restarts on the new port. Every connected view, controller and integration disconnects and
-            needs the new address.
+            The server restarts on the new port. Every connected view, controller and integration disconnects and needs
+            the new address.
           </p>
           <p class="caution">Avoid this during a show.</p>
         </div>

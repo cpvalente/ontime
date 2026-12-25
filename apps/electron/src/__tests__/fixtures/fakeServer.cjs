@@ -11,6 +11,10 @@ if (behaviour === 'unrecoverable') {
   process.send({ type: 'error', message: 'broken project', unrecoverable: true });
   setTimeout(() => process.exit(1), 10);
 } else {
+  if (behaviour === 'requests') {
+    process.send({ type: 'show-folder', path: '/projects/one' });
+    process.send({ type: 'quit' });
+  }
   process.send({ type: 'ready', port: Number(process.env.PORT ?? 4001), message: 'Ontime is running' });
 }
 

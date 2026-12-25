@@ -23,11 +23,24 @@ const defaultTiming = {
  * @param {NodeJS.ProcessEnv} [options.env]
  * @param {(port: number, message: string) => void} options.onReady - called after every (re)start
  * @param {(message: string, unrecoverable: boolean) => void} options.onError - errors the server escalates
+ * @param {() => void} options.onQuit - the user asked to quit in the editor
+ * @param {(path: string) => void} options.onShowFolder - the user asked to see a folder in the file manager
  * @param {() => void} options.onRestart - the server exited unexpectedly and is being restarted
  * @param {() => void} options.onGiveUp - the server kept crashing, we stopped restarting it
  * @param {Partial<typeof defaultTiming>} [options.timing]
  */
-function createServerProcess({ nodeBin, entry, env = process.env, onReady, onError, onRestart, onGiveUp, timing }) {
+function createServerProcess({
+  nodeBin,
+  entry,
+  env = process.env,
+  onReady,
+  onError,
+  onQuit,
+  onShowFolder,
+  onRestart,
+  onGiveUp,
+  timing,
+}) {
   const { restartDelayMs, stableAfterMs, maxQuickRestarts, stopGraceMs } = { ...defaultTiming, ...timing };
   let childEnv = env;
 
@@ -59,6 +72,10 @@ function createServerProcess({ nodeBin, entry, env = process.env, onReady, onErr
           hasFailedUnrecoverably = true;
         }
         onError(message.message, message.unrecoverable);
+      } else if (message?.type === 'quit') {
+        onQuit();
+      } else if (message?.type === 'show-folder') {
+        onShowFolder(message.path);
       }
     });
 

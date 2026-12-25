@@ -9,7 +9,7 @@ const fastTiming = { restartDelayMs: 10, stableAfterMs: 5000, maxQuickRestarts: 
 
 /** builds a server process for a fake behaviour, recording what the app is told */
 function setup(behaviour) {
-  const calls = { ready: [], errors: [], restarts: 0, gaveUp: false };
+  const calls = { ready: [], errors: [], requests: [], restarts: 0, gaveUp: false };
   let onGiveUp = () => {};
   const gaveUp = new Promise((resolve) => (onGiveUp = resolve));
   let onFirstReady = () => {};
@@ -25,6 +25,8 @@ function setup(behaviour) {
       onFirstReady();
     },
     onError: (message, unrecoverable) => calls.errors.push({ message, unrecoverable }),
+    onQuit: () => calls.requests.push('quit'),
+    onShowFolder: (folder) => calls.requests.push(folder),
     onRestart: () => (calls.restarts += 1),
     onGiveUp: () => {
       calls.gaveUp = true;
@@ -62,6 +64,26 @@ test('does not restart after the server reports an unrecoverable error', async (
 
   assert.deepEqual(calls.errors, [{ message: 'broken project', unrecoverable: true }]);
   assert.equal(calls.restarts, 0);
+  await server.stop(0);
+});
+
+test('passes on what the user asks for in the editor', async () => {
+  const { server, calls, firstReady } = setup('requests');
+  server.start();
+  await firstReady;
+
+  assert.deepEqual(calls.requests, ['/projects/one', 'quit']);
+  await server.stop(0);
+});
+
+test('starts again after giving up', async () => {
+  const { server, calls, gaveUp, firstReady } = setup('crash');
+  server.start();
+  await gaveUp;
+  await server.restart(0, { FAKE_SERVER: 'ready' });
+  await firstReady;
+
+  assert.equal(calls.ready.length, 1);
   await server.stop(0);
 });
 

@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld('ontimeLauncher', {
   openCrashLogs: () => ipcRenderer.send('launcher:open-crash-logs'),
   /** @param {number} port */
   setPort: (port) => ipcRenderer.send('launcher:set-port', port),
+  restart: () => ipcRenderer.send('launcher:restart'),
+  /** @param {string} address - one of the addresses in the state */
+  copyAddress: (address) => ipcRenderer.send('launcher:copy-address', address),
   hide: () => ipcRenderer.send('launcher:hide'),
   quit: () => ipcRenderer.send('launcher:quit'),
 });

@@ -31,15 +31,11 @@ h2 {
   padding: 32px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
 }
 
 .launcher > * {
   flex-shrink: 0;
-}
-
-.launcher:has(.banner:not([hidden])) {
-  gap: 24px;
 }
 
 .header {
@@ -123,6 +119,10 @@ h2 {
   background: #55b469;
 }
 
+.status-dot[data-status='failed'] {
+  background: #fa5656;
+}
+
 .banner {
   display: flex;
   gap: 12px;
@@ -133,6 +133,20 @@ h2 {
   color: #ffbc56;
   font-size: 13px;
   line-height: 1.45;
+}
+
+.banner[data-error] {
+  border-color: #7a1f1f;
+  background: #2e0f0f;
+  color: #ff7878;
+}
+
+.banner[data-error] .banner-title {
+  color: #ffc9c9;
+}
+
+.banner[data-error] .banner-text {
+  color: #ffe4e4;
 }
 
 .banner svg {
@@ -147,6 +161,9 @@ h2 {
 }
 
 .banner-text {
+  max-height: 5.8em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   color: #ffeece;
 }
 
@@ -206,24 +223,25 @@ h2 {
   gap: 8px;
 }
 
-.port {
+.field {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.port label {
+.field label {
   font-size: 13px;
   font-weight: 600;
   color: #cfcfcf;
 }
 
-.port-row {
+.field-row {
   display: flex;
   gap: 8px;
 }
 
-.port input {
+.field input,
+.field select {
   flex: 1;
   min-width: 0;
   height: 40px;
@@ -240,7 +258,7 @@ h2 {
   user-select: text;
 }
 
-.port input[aria-invalid='true'] {
+.field input[aria-invalid='true'] {
   border-color: #fa5656;
 }
 
@@ -256,6 +274,7 @@ h2 {
 
 button,
 input,
+select,
 dialog {
   -webkit-app-region: no-drag;
 }
@@ -288,6 +307,7 @@ dialog {
 }
 
 input:focus-visible,
+select:focus-visible,
 button:focus-visible {
   outline: 2px solid #ff7597;
   outline-offset: 2px;
