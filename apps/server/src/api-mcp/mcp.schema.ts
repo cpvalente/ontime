@@ -143,6 +143,13 @@ export const ONTIME_SCHEMA_MARKDOWN = `# Ontime data model
 
 A concise reference for how Ontime structures rundowns, events, and related data.
 
+## Project
+
+A project is one show with everything it needs: its rundowns, custom fields, settings, automations, URL presets, logo, CSS override, translations and custom views. Nothing is shared between projects. One project is loaded at a time, and the tools read and change that one.
+- The \`name\` is what the user picks in the list of projects. The \`title\` in the project info is what the views show.
+- For a show like an earlier one, eg: next year's edition, offer to duplicate that project, load the copy and change it. Every screen shows the copy while it is loaded, so ask whether to load the earlier project again afterwards. Tell the user which names, dates and notes are still those of the earlier show. Create an empty project only when there is nothing to start from.
+- To keep or move a project, the user exports it as an \`.ontime\` file and imports it in **Editor → Settings → Project → Projects**. There is no tool for it.
+
 ## Rundown
 
 A rundown is an ordered list of entries rendered as a show schedule. A project can contain multiple rundowns; one is "loaded" at a time.

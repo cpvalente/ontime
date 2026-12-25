@@ -277,7 +277,7 @@ const tools: readonly Tool[] = [
     description: 'Update project metadata fields. All fields are optional — only provided fields are updated.',
     annotations: WRITE_DESTRUCTIVE,
     input: {
-      title: projectDataSchema.shape.title.describe('Project title'),
+      title: projectDataSchema.shape.title.describe('Title of the show, as views show it. Not the name of the project'),
       description: projectDataSchema.shape.description.describe('Project description'),
       url: projectDataSchema.shape.url.describe('URL shown on viewer pages'),
       info: projectDataSchema.shape.info.describe('Info text shown on viewer pages'),
@@ -400,7 +400,7 @@ const tools: readonly Tool[] = [
   }),
   defineTool({
     name: 'ontime_load_project',
-    description: 'Load a different project by id. This swaps the database and reinitialises runtime.',
+    description: 'Load another project by id. Every screen switches to it, and playback stops.',
     annotations: WRITE_DESTRUCTIVE,
     input: { id: projectId },
     onAir: 'stops playback and switches the project',
@@ -411,11 +411,12 @@ const tools: readonly Tool[] = [
   }),
   defineTool({
     name: 'ontime_create_project',
-    description: 'Create a new project and switch to it. This swaps the loaded project.',
+    description:
+      'Create an empty project and switch to it. To start from the setup of another show, use ontime_duplicate_project. Returns its id and name: a name which is taken gets a number.',
     annotations: WRITE,
     input: {
       name: projectNameSchema.describe('Name of the project, e.g. "my show"'),
-      title: z.string().default('').describe('Optional project title'),
+      title: z.string().default('').describe('Title of the show, as views show it'),
       description: z.string().default('').describe('Optional project description'),
     },
     onAir: 'stops playback and switches to the new project',
@@ -426,7 +427,8 @@ const tools: readonly Tool[] = [
   }),
   defineTool({
     name: 'ontime_rename_project',
-    description: 'Rename a project. The loaded project stays loaded.',
+    description:
+      'Rename a project in the list of projects. The title which views show is changed with ontime_update_project_info.',
     annotations: WRITE_IDEM,
     input: { id: projectId, name: projectNameSchema.describe('New name of the project') },
     onAir: null,
@@ -437,14 +439,12 @@ const tools: readonly Tool[] = [
   }),
   defineTool({
     name: 'ontime_duplicate_project',
-    description: 'Duplicate a project, with its folder, under a new name. Does not switch to the copy.',
+    description:
+      'Copy a project with everything it owns under a new name, eg: to start a show from the setup of an earlier one. Returns the id and name of the copy. Does not switch to it: tools edit the loaded project, so load the copy before changing it.',
     annotations: WRITE,
     input: { id: projectId, name: projectNameSchema.describe('Name of the new copy') },
     onAir: null,
-    run: async ({ id, name }) => {
-      await duplicateProject(id, name);
-      return getProjectList();
-    },
+    run: ({ id, name }) => duplicateProject(id, name),
   }),
   defineTool({
     name: 'ontime_delete_project',
