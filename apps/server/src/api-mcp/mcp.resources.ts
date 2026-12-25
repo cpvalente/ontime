@@ -11,6 +11,7 @@ import {
   ONTIME_STYLE_GUIDE_MARKDOWN,
   ONTIME_TIMING_MARKDOWN,
   ONTIME_VIEWS_MARKDOWN,
+  ONTIME_VIEW_DATA_MARKDOWN,
   makeCustomViewTemplateMarkdown,
   makeViewsCustomiseMarkdown,
 } from './mcp.guides.js';
@@ -96,6 +97,14 @@ export const RESOURCE_DEFINITIONS: ListResourcesResult['resources'] = [
     mimeType: 'text/markdown',
   },
   {
+    uri: 'ontime://views/data',
+    name: 'ontime-view-data',
+    title: 'Live data for a custom view',
+    description:
+      'What a custom view receives from Ontime: how to connect, the messages, every field with its unit, how to count timers, and the commands it may send. Read before writing or changing a custom view.',
+    mimeType: 'text/markdown',
+  },
+  {
     uri: 'ontime://docs',
     name: 'ontime-docs',
     title: 'Ontime documentation index',
@@ -122,6 +131,7 @@ const RESOURCE_READERS: Record<string, { mimeType: string; read: () => string | 
     mimeType: 'text/markdown',
     read: () => makeCustomViewTemplateMarkdown(customViewMaxFileSize / 1_000_000),
   },
+  'ontime://views/data': { mimeType: 'text/markdown', read: () => ONTIME_VIEW_DATA_MARKDOWN },
   'ontime://docs': { mimeType: 'text/markdown', read: () => ONTIME_DOCS_MARKDOWN },
   'ontime://rundown/current': {
     mimeType: 'application/json',
