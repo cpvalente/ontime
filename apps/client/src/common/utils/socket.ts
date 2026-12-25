@@ -9,7 +9,7 @@ import {
   WsPacketToServer,
 } from 'ontime-types';
 
-import { isProduction, websocketUrl } from '../../externals';
+import { getWebsocketUrl, isProduction } from '../../externals';
 import {
   APP_SETTINGS,
   AUTOMATION,
@@ -85,7 +85,7 @@ export const connectSocket = () => {
     reconnectTimeout = null;
   }
 
-  const socket = new WebSocket(websocketUrl);
+  const socket = new WebSocket(getWebsocketUrl());
   websocket = socket;
   registerConnectionAttempt();
   startWatchdog();

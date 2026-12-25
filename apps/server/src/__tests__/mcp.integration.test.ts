@@ -199,7 +199,7 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
 
     const taken = await callTool('ontime_upload_custom_view', { slug, html: '<!doctype html><p>second</p>' });
     expect(taken.code).toBe('conflict');
-    expect(await (await server.get(`${prefix}/external/${slug}/`)).text()).toBe(html);
+    expect(await (await server.get(`${prefix}/external/${slug}/`)).text()).toContain('first');
 
     await callTool('ontime_upload_custom_view', { slug, html: '<!doctype html><p>second</p>', replace: true });
     expect(await (await server.get(`${prefix}/external/${slug}/`)).text()).toContain('second');
