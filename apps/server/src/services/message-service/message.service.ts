@@ -47,6 +47,11 @@ export function patch(patch: DeepPartial<MessageState>): MessageState {
   }
   if ('secondary' in patch && patch.secondary !== undefined) newState.secondary = patch.secondary;
 
+  // a swap left behind would put the next secondary in the main spot without anyone asking for it
+  if (newState.timer.secondarySource === null && newState.timer.swap) {
+    newState.timer = { ...newState.timer, swap: false };
+  }
+
   state = newState;
   throttledSet('message', newState);
   return newState;

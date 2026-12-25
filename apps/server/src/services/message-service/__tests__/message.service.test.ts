@@ -53,4 +53,22 @@ describe('MessageService', () => {
       secondary: '',
     });
   });
+
+  it('releases swap when the secondary leaves the screen, so the next one takes its own spot', () => {
+    messageService.patch({ timer: { secondarySource: 'aux1', swap: true } });
+    expect(messageService.getState().timer).toMatchObject({ secondarySource: 'aux1', swap: true });
+
+    messageService.patch({ timer: { secondarySource: 'aux2' } });
+    expect(messageService.getState().timer.swap).toBe(true);
+
+    messageService.patch({ timer: { secondarySource: null } });
+    expect(messageService.getState().timer.swap).toBe(false);
+  });
+
+  it('does not hold a swap without a secondary on screen', () => {
+    messageService.patch({ timer: { swap: true } });
+    messageService.patch({ timer: { secondarySource: 'aux1' } });
+
+    expect(messageService.getState().timer).toMatchObject({ secondarySource: 'aux1', swap: false });
+  });
 });
