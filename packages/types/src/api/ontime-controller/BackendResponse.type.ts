@@ -29,6 +29,8 @@ export interface GetInfo {
   version: string;
   serverPort: number;
   publicDir: string;
+  /** the server runs in the desktop app, which can open a folder in the file manager */
+  canShowFolders: boolean;
 }
 
 export interface GetUrl {

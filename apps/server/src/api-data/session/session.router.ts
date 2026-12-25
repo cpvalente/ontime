@@ -4,7 +4,9 @@ import { Access, type GetInfo, type GetUrl, type PortInfo, type SessionStats } f
 
 import { portManager } from '../../classes/port-manager/PortManager.js';
 import { ConflictError } from '../../middleware/errors.js';
+import { onlyServerMachine } from '../../middleware/serverMachine.js';
 import * as appState from '../../services/app-state-service/appState.service.js';
+import { requestShutdown } from '../../services/host-service/host.service.js';
 import * as sessionService from './session.service.js';
 import { validateGenerateUrl, validateServerPort, validateWelcomeDialog } from './session.validation.js';
 
@@ -58,6 +60,12 @@ router.get('/cloud-warning', (_req: Request, res: Response<{ warning: string | n
 router.delete('/cloud-warning', (_req: Request, res: Response) => {
   sessionService.clearCloudWarning();
   res.status(204).send();
+});
+
+router.post('/shutdown', onlyServerMachine, (_req: Request, res: Response) => {
+  // shutting down closes every connection, so the answer goes out first
+  res.on('finish', requestShutdown);
+  res.status(202).end();
 });
 
 router.get('/welcome-dialog', async (_req: Request, res: Response<{ show: boolean }>) => {

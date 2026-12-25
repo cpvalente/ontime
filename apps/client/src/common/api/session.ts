@@ -41,6 +41,13 @@ export async function getCloudWarning(options?: RequestOptions): Promise<string 
   return res.data.warning;
 }
 
+/**
+ * HTTP request to stop Ontime, which the server only accepts from its own machine
+ */
+export async function postShutdown(): Promise<void> {
+  await axios.post(`${sessionPath}/shutdown`);
+}
+
 export async function getShowWelcomeDialog(options?: RequestOptions): Promise<boolean> {
   const res = await axios.get<{ show: boolean }>(`${sessionPath}/welcome-dialog`, { signal: options?.signal });
   return res.data.show;

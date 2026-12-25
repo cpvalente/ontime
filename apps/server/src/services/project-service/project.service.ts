@@ -275,6 +275,13 @@ export async function exportProject(id: string): Promise<{ name: string; archive
   return { name, archive: await packProject(files) };
 }
 
+/**
+ * @throws {ProjectNotFound}
+ */
+export function getProjectFolder(id: string): string {
+  return store.paths(requireEntry(id).id).folder;
+}
+
 /** files in a project's folder which Ontime does not know do not move with it, which nothing on screen says */
 function reportSkippedFiles(project: string, count: number) {
   if (count === 0) return;

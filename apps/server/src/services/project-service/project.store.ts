@@ -66,7 +66,6 @@ type RenameOptions = {
 
 /**
  * The only code that adds, renames, removes or copies project folders, and that joins project paths
- * (electron's reveal joins <projects>/<uuid> itself, with the same uuid check)
  * A project is the folder named by its id, which holds project.json: that file existing is what makes the project
  * The index lives in memory, so a scan only parses the files which changed
  */

@@ -1,5 +1,5 @@
 import { useDisclosure, useHotkeys } from '@mantine/hooks';
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { IoApps, IoClose, IoSettingsOutline } from 'react-icons/io5';
 
 import IconButton from '../../common/components/buttons/IconButton';
@@ -7,7 +7,6 @@ import CloudWarning from '../../common/components/cloud-warning/CloudWarning';
 import NavigationMenu from '../../common/components/navigation-menu/NavigationMenu';
 import ProtectRoute from '../../common/components/protect-route/ProtectRoute';
 import { RundownScopeProvider } from '../../common/context/RundownScopeContext';
-import { useElectronListener } from '../../common/hooks/useElectronEvent';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import useAppSettingsNavigation from '../../features/app-settings/useAppSettingsNavigation';
 import EditorOverview from '../../features/overview/EditorOverview';
@@ -22,17 +21,6 @@ export default function ProtectedEditor() {
   const [isOpen, handler] = useDisclosure();
 
   useWindowTitle('Editor');
-
-  // we need to register the listener to change the editor location
-  useElectronListener();
-
-  // listen to shutdown request from electron process
-  useEffect(() => {
-    if (window.process?.type !== 'renderer') return;
-    const onShutdown = () => setLocation('server__shutdown');
-    window.ipcRenderer.on('user-request-shutdown', onShutdown);
-    return () => window.ipcRenderer.removeListener('user-request-shutdown', onShutdown);
-  }, [setLocation]);
 
   const toggleSettings = useCallback(() => {
     if (isSettingsOpen) {

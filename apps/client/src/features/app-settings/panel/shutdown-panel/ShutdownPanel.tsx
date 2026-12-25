@@ -1,19 +1,25 @@
 import { useState } from 'react';
 
+import { postShutdown } from '../../../../common/api/session';
+import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
 import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
-import { useElectronEvent } from '../../../../common/hooks/useElectronEvent';
-import { capabilities, dashboardUrl } from '../../../../externals';
+import { capabilities, dashboardUrl, isLocalhost } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
 
 export default function ShutdownPanel() {
-  const { isElectron, sendToElectron } = useElectronEvent();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const sendShutdown = () => {
+  const sendShutdown = async () => {
     setIsConfirmOpen(false);
-    sendToElectron('shutdown', 'now');
+    setError(null);
+    try {
+      await postShutdown();
+    } catch (error) {
+      setError(maybeAxiosError(error));
+    }
   };
 
   return (
@@ -28,14 +34,11 @@ export default function ShutdownPanel() {
                 description='Your project is kept, the runtime state is lost.'
               />
               <Panel.Section>
-                <Button variant='destructive' onClick={() => setIsConfirmOpen(true)} disabled={!isElectron}>
+                <Button variant='destructive' onClick={() => setIsConfirmOpen(true)} disabled={!isLocalhost}>
                   Shut down Ontime
                 </Button>
-                {!isElectron && (
-                  <Panel.Description>
-                    Shut down Ontime from the desktop app or from where you started it.
-                  </Panel.Description>
-                )}
+                {!isLocalhost && <Panel.Description>Only available from the machine running Ontime.</Panel.Description>}
+                {error && <Panel.Error>{error}</Panel.Error>}
               </Panel.Section>
               <ConfirmDialog
                 isOpen={isConfirmOpen}

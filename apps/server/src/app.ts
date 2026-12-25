@@ -6,15 +6,17 @@ import * as logger from './api-data/logs/logs.service.js';
 import { ONTIME_VERSION } from './ONTIME_VERSION.js';
 import { stopServices } from './server.js';
 import { recordCrash } from './services/crash-service/crash.service.js';
+import { setHostActions } from './services/host-service/host.service.js';
 import { environment, isProduction } from './setup/environment.js';
 import { publicDir, srcDir } from './setup/index.js';
 import { consoleError, consoleHighlight } from './utils/console.js';
 
 /**
- * Process entry for the server bundle, used by electron and the node entry (index.ts)
+ * Process entry for the server bundle, used by the desktop entry (desktop.ts) and the node entry (index.ts)
  * Owns process concerns: signals, crash handling and exit
  */
 export { initAssets, startIntegrations, startServer } from './server.js';
+export { setHostActions };
 
 console.log('\n');
 consoleHighlight(`Starting Ontime version ${ONTIME_VERSION}`);
@@ -39,10 +41,13 @@ export async function shutdown(exitCode = 0): Promise<void> {
     return shutdownPromise;
   }
 
-  // a crash keeps its exit code, eg: the electron crash dialog asks for a clean quit
+  // a crash keeps its exit code, eg: the user quits the desktop app while it is handled
   shutdownPromise = performShutdown(isCrashing ? 1 : exitCode);
   return shutdownPromise;
 }
+
+// 99 is a shutdown asked for in the UI, see stopServices
+setHostActions({ shutdown: () => shutdown(99) });
 
 const shutdownGlobalTimeout = 10_000; // 10 seconds
 

@@ -43,6 +43,13 @@ export async function exportProject(id: string, name: string) {
   }
 }
 
+/**
+ * HTTP request to show a project's folder in the file manager of the machine running Ontime
+ */
+export async function showProjectFolder(id: string): Promise<void> {
+  await axios.post(`${projectsPath}/${id}/show-folder`);
+}
+
 function getServerMessage(body: string): string | null {
   try {
     return JSON.parse(body).message ?? null;

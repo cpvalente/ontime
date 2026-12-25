@@ -6,7 +6,7 @@ vi.mock('../utils/console.js', () => ({
   consoleHighlight: vi.fn(),
   consoleSubdued: vi.fn(),
 }));
-// the electron crash dialog asks for a clean quit while the crash is recorded
+// the user quits the desktop app while the crash is recorded
 vi.mock('../services/crash-service/crash.service.js', () => ({
   recordCrash: vi.fn(() => {
     void app.shutdown(99);

@@ -56,17 +56,7 @@ class ErrorBoundary extends React.Component {
             >
               Report error
             </a>
-            <div
-              role='button'
-              className={style.report}
-              onClick={() => {
-                if (window?.process?.type === 'renderer') {
-                  window.ipcRenderer.send('reload');
-                } else {
-                  window.location.reload();
-                }
-              }}
-            >
+            <div role='button' className={style.report} onClick={() => window.location.reload()}>
               Reload interface
             </div>
           </div>

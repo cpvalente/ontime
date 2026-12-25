@@ -14,6 +14,7 @@ import sanitize from 'sanitize-filename';
 import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { toStoredProject } from '../../classes/data-provider/DataProvider.utils.js';
 import { getPartialProject } from '../../models/dataModel.js';
+import { showFolder } from '../../services/host-service/host.service.js';
 import { assertFileFits } from '../../services/project-service/project.archive.js';
 import * as projectService from '../../services/project-service/project.service.js';
 import { handleImageUpload } from '../../services/project-service/project.utils.js';
@@ -80,6 +81,14 @@ async function sendProjectArchive(res: Response, id: string) {
     .attachment(`${toFileName(name)}.ontime`)
     .type('application/zip')
     .send(archive);
+}
+
+/**
+ * Shows the folder of a project in the file manager of the machine running Ontime
+ */
+export function showProjectFolder(req: Request, res: Response) {
+  showFolder(projectService.getProjectFolder(req.params.id as string));
+  res.status(204).end();
 }
 
 /**

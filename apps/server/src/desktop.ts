@@ -1,4 +1,4 @@
-import { initAssets, shutdown, startIntegrations, startServer } from './app.js';
+import { initAssets, setHostActions, shutdown, startIntegrations, startServer } from './app.js';
 import { consoleError } from './utils/console.js';
 import { is } from './utils/is.js';
 
@@ -10,7 +10,9 @@ import { is } from './utils/is.js';
 /** messages the server sends to the desktop app */
 export type DesktopServerMessage =
   | { type: 'ready'; port: number; message: string }
-  | { type: 'error'; message: string; unrecoverable: boolean };
+  | { type: 'error'; message: string; unrecoverable: boolean }
+  | { type: 'quit' }
+  | { type: 'show-folder'; path: string };
 
 /** messages the desktop app sends to the server */
 type DesktopParentMessage = { type: 'shutdown'; code: number };
@@ -33,6 +35,12 @@ function isShutdownRequest(message: unknown): message is DesktopParentMessage {
     is.number(message.code)
   );
 }
+
+setHostActions({
+  // the app stops the server as it quits, if only the server stopped the app would restart it
+  shutdown: () => sendToParent({ type: 'quit' }),
+  showFolder: (path) => sendToParent({ type: 'show-folder', path }),
+});
 
 process.on('message', (message) => {
   if (isShutdownRequest(message)) {
