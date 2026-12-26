@@ -1,27 +1,26 @@
 import { OntimeEvent } from 'ontime-types';
 
 import CopyTag from '../../../../common/components/copy-tag/CopyTag';
+import * as Editor from '../../../../common/components/editor-utils/EditorUtils';
+import Input from '../../../../common/components/input/input/Input';
+import EditorSection from './EditorSection';
 
-import style from './EventEditorFooter.module.scss';
+import style from '../EntryEditor.module.scss';
 
-interface EventEditorFooterProps {
-  events: OntimeEvent[];
-}
-
-export default function EventEditorFooter({ events }: EventEditorFooterProps) {
-  // the commands load one event
-  const event = events.length === 1 ? events[0] : null;
-  const loadById = event ? `/ontime/load/id "${event.id}"` : '/ontime/load/id';
-  const loadByCue = event ? `/ontime/load/cue "${event.cue}"` : '/ontime/load/cue';
+export default function EventEditorFooter({ event }: { event: OntimeEvent }) {
+  const loadById = `/ontime/load/id "${event.id}"`;
+  const loadByCue = `/ontime/load/cue "${event.cue}"`;
 
   return (
-    <div className={style.footer}>
-      <CopyTag copyValue={loadById} disabled={!event}>
-        {loadById}
-      </CopyTag>
-      <CopyTag copyValue={loadByCue} disabled={!event}>
-        {loadByCue}
-      </CopyTag>
-    </div>
+    <EditorSection title='Load from outside'>
+      <div>
+        <Editor.Label htmlFor='eventId'>Event ID (read only)</Editor.Label>
+        <Input id='eventId' data-testid='input-textfield' value={event.id} readOnly fluid />
+      </div>
+      <div className={style.commands}>
+        <CopyTag copyValue={loadById}>{loadById}</CopyTag>
+        <CopyTag copyValue={loadByCue}>{loadByCue}</CopyTag>
+      </div>
+    </EditorSection>
   );
 }

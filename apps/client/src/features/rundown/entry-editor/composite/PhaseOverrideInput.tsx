@@ -44,7 +44,7 @@ export default function PhaseOverrideInput({ field, label, value, resolved, subm
   return (
     <div>
       <Editor.Label htmlFor={field}>{label}</Editor.Label>
-      <TimeInputGroup>
+      <TimeInputGroup filled>
         <TimeInput
           key={rejected}
           id={field}
@@ -54,20 +54,21 @@ export default function PhaseOverrideInput({ field, label, value, resolved, subm
           submitHandler={handleSubmit}
           className={isOwn ? undefined : style.inactive}
         />
-        <Tooltip
-          text='Use the inherited value'
-          render={
-            <IconButton
-              variant='subtle-white'
-              aria-label={`Use the inherited ${label.toLowerCase()}`}
-              disabled={!isOwn}
-              onClick={() => submitHandler(field, null)}
-              data-testid={`inherit__${field}`}
-            />
-          }
-        >
-          <IoArrowUndo />
-        </Tooltip>
+        {isOwn && (
+          <Tooltip
+            text='Use the inherited value'
+            render={
+              <IconButton
+                variant='subtle-white'
+                aria-label={`Use the inherited ${label.toLowerCase()}`}
+                onClick={() => submitHandler(field, null)}
+                data-testid={`inherit__${field}`}
+              />
+            }
+          >
+            <IoArrowUndo />
+          </Tooltip>
+        )}
       </TimeInputGroup>
     </div>
   );

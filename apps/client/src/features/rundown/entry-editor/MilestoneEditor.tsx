@@ -1,13 +1,12 @@
 import { OntimeMilestone } from 'ontime-types';
-import { useCallback } from 'react';
+import { ReactNode, useCallback } from 'react';
 
 import * as Editor from '../../../common/components/editor-utils/EditorUtils';
-import SwatchSelect from '../../../common/components/input/colour-input/SwatchSelect';
 import Input from '../../../common/components/input/input/Input';
-import AppLink from '../../../common/components/link/app-link/AppLink';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
-import useCustomFields from '../../../common/hooks-query/useCustomFields';
-import EntryEditorCustomFields from './composite/EventEditorCustomFields';
+import ColourSelect from './composite/ColourSelect';
+import CustomFieldsSection from './composite/CustomFieldsSection';
+import EditorSection from './composite/EditorSection';
 import EventTextArea from './composite/EventTextArea';
 import EntryEditorTextInput from './composite/EventTextInput';
 
@@ -18,9 +17,9 @@ export type MilestoneEditorUpdateTextFields = 'cue' | 'title' | 'colour' | strin
 
 interface MilestoneEditorProps {
   milestone: OntimeMilestone;
+  menu?: ReactNode;
 }
-export default function MilestoneEditor({ milestone }: MilestoneEditorProps) {
-  const { data: customFields } = useCustomFields();
+export default function MilestoneEditor({ milestone, menu }: MilestoneEditorProps) {
   const { updateEntry } = useEntryActionsContext();
 
   const handleSubmit = useCallback(
@@ -37,17 +36,11 @@ export default function MilestoneEditor({ milestone }: MilestoneEditorProps) {
     [milestone.id, updateEntry],
   );
 
-  const isEditor = window.location.pathname.includes('editor');
-
   return (
-    <div className={style.content}>
-      <div className={style.column}>
-        <Editor.Title>Milestone data</Editor.Title>
-        <div className={style.splitTwo}>
-          <div>
-            <Editor.Label htmlFor='entryId'>Milestone ID (read only)</Editor.Label>
-            <Input id='entryId' data-testid='input-textfield' value={milestone.id} readOnly fluid />
-          </div>
+    <>
+      <EditorSection title='Milestone' action={menu}>
+        <EntryEditorTextInput field='title' label='Title' initialValue={milestone.title} submitHandler={handleSubmit} />
+        <div className={style.row2}>
           <EntryEditorTextInput
             field='cue'
             label='Cue'
@@ -55,22 +48,19 @@ export default function MilestoneEditor({ milestone }: MilestoneEditorProps) {
             submitHandler={handleSubmit}
             maxLength={10}
           />
+          <ColourSelect value={milestone.colour} handleChange={handleSubmit} />
         </div>
-        <div>
-          <Editor.Label>Colour</Editor.Label>
-          <SwatchSelect name='colour' value={milestone.colour} handleChange={handleSubmit} />
-        </div>
-        <EntryEditorTextInput field='title' label='Title' initialValue={milestone.title} submitHandler={handleSubmit} />
         <EventTextArea field='note' label='Note' initialValue={milestone.note} submitHandler={handleSubmit} />
-      </div>
+      </EditorSection>
 
-      <div className={style.column}>
-        <Editor.Title>
-          Custom Fields
-          {isEditor && <AppLink search='settings=rundown__custom'>Manage Custom Fields</AppLink>}
-        </Editor.Title>
-        <EntryEditorCustomFields customFields={customFields} handleSubmit={handleSubmit} entries={[milestone]} />
-      </div>
-    </div>
+      <CustomFieldsSection entries={[milestone]} handleSubmit={handleSubmit} />
+
+      <EditorSection>
+        <div>
+          <Editor.Label htmlFor='entryId'>Milestone ID (read only)</Editor.Label>
+          <Input id='entryId' data-testid='input-textfield' value={milestone.id} readOnly fluid />
+        </div>
+      </EditorSection>
+    </>
   );
 }
