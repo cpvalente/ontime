@@ -11,12 +11,9 @@ interface SuperscriptTimeProps {
 /**
  * When the timer includes seconds, we want to split it from the rest
  */
-function getTimerParts(time: string) {
-  if (time.length !== 8) {
-    return [time, ''];
-  }
-
-  return [time.slice(0, 5), time.slice(5)];
+export function getTimerParts(time: string) {
+  const [, mainTime, seconds] = time.match(/^(\d{1,2}\D\d{2})(\D\d{2})$/) ?? [];
+  return seconds ? [mainTime, seconds] : [time, ''];
 }
 
 /**

@@ -6,7 +6,7 @@ import { useExpectedStartData } from '../../common/hooks/useSocket';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { formatDuration, getExpectedTimesFromExtendedEvent } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
-import { getPropertyValue } from '../common/viewUtils';
+import { getMainText, getPropertyValue } from '../common/viewUtils';
 import TimelineSection from './timeline-section/TimelineSection';
 
 interface TimelineSectionsProps {
@@ -29,10 +29,10 @@ export default function TimelineSections({
   const { data: rundown } = useLoadedRundown();
 
   // gather card data
-  const titleNow = now ? (getPropertyValue(now, mainSource ?? 'title') ?? '-') : getLocalizedString('timeline.standby');
+  const titleNow = now ? getMainText(now, mainSource) || '-' : getLocalizedString('timeline.standby');
   const dueText = getLocalizedString('timeline.due').toUpperCase();
-  const nextText = getPropertyValue(next, mainSource ?? 'title') ?? '-';
-  const followedByText = getPropertyValue(followedBy, mainSource ?? 'title') ?? '-';
+  const nextText = getMainText(next, mainSource) || '-';
+  const followedByText = getMainText(followedBy, mainSource) || '-';
   let nextStatus: string | undefined;
   let followedByStatus: string | undefined;
 

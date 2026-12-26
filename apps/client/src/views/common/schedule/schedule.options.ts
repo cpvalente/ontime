@@ -56,9 +56,10 @@ export function getScheduleOptionsFromParams(
 ): ScheduleOptions {
   // Helper to get value from either source, prioritizing defaultValues
   const getValue = (key: string) => defaultValues?.get(key) ?? searchParams.get(key);
+  const filter = getValue('filter');
 
   return {
-    filter: getValue('filter'),
+    filter: filter === 'none' ? null : filter,
     cycleInterval: Number(getValue('cycleInterval')) || 10,
     stopCycle: isStringBoolean(getValue('stopCycle')),
     showExpected: isStringBoolean(getValue('showExpected')),

@@ -40,6 +40,11 @@
   padding-inline: 1rem;
 }
 
+.error {
+  margin-right: auto;
+  color: $error-red;
+}
+
 .footer {
   padding-block: 1rem;
   display: flex;

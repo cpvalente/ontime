@@ -8,6 +8,7 @@ import ViewParamsEditor from '../../common/components/view-params-editor/ViewPar
 import useFollowComponent from '../../common/hooks/useFollowComponent';
 import { useSelectedEventId } from '../../common/hooks/useSocket';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
+import { useViewOptionsStore } from '../../common/stores/viewOptions';
 import { cx } from '../../common/utils/styleUtils';
 import { getDefaultFormat } from '../../common/utils/time';
 import { isTouchDevice } from '../../externals';
@@ -48,6 +49,7 @@ export default function OperatorLoader() {
 
 function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, settings }: OperatorData) {
   const selectedEventId = useSelectedEventId();
+  const isMirrored = useViewOptionsStore((state) => state.mirror);
   const { getLocalizedString } = useTranslation();
   const { subscribe, mainSource, secondarySource, shouldEdit, hidePast, showStart } = useOperatorOptions();
 
@@ -137,7 +139,7 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
   const hasEvents = rundown.order.length > 0;
 
   return (
-    <div className={style.operatorContainer} data-testid='operator-view'>
+    <div className={cx([style.operatorContainer, isMirrored && 'mirror'])} data-testid='operator-view'>
       <ViewParamsEditor target={OntimeView.Operator} viewOptions={operatorOptions} />
       {editEvent && <CustomFieldEditModal event={editEvent} onClose={() => setEditEvent(null)} />}
 
