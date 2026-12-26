@@ -4,6 +4,7 @@
 
 .popup {
   box-sizing: border-box;
+  min-width: 8rem;
   padding-block: 0.25rem;
 
   color: $ui-white;
@@ -110,6 +111,8 @@
   padding-inline: 1rem;
   color: $gray-500;
   font-size: $text-caption-size;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
