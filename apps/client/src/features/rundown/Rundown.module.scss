@@ -21,6 +21,8 @@
   --row-columns: 2.25rem var(--cue-column) minmax(0, 1fr) var(--time-column) var(--time-column) 4rem var(--until-column)
     var(--playback-column);
 
+  // the other columns, with room for some words of the title
+  min-width: calc(29.5rem + 2 * var(--time-column) + var(--until-room, 0rem));
   box-sizing: border-box;
   height: 100%;
   display: flex;
@@ -42,6 +44,7 @@
   // the window of the rundown has no titles at the left, its rows say when they start
   &.timeUntil {
     --until-column: 4rem;
+    --until-room: 4.5rem;
   }
 
   // side by side with another rundown
@@ -55,28 +58,9 @@
 
 .scrollX {
   height: 100%;
-
-  :is([data-target='small-device']) & {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-
-    // leaves room for the titles beside the columns
-    .table {
-      min-width: 42rem;
-
-      &.seconds {
-        min-width: 45rem;
-      }
-
-      &.twelveHour {
-        min-width: 45rem;
-      }
-
-      &.twelveHour.seconds {
-        min-width: 49rem;
-      }
-    }
-  }
+  // where the columns do not fit, eg: a split in a small window
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
 .heading {

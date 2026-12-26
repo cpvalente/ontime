@@ -1,5 +1,7 @@
 $left-width: 22rem;
 $side-width: 24.25rem;
+// the sides give some width to the rundown
+$narrow-window: 1100px;
 $hairline: 1px solid $white-10;
 
 .panels {
@@ -16,6 +18,11 @@ $hairline: 1px solid $white-10;
   display: flex;
   flex-direction: column;
   border-right: $hairline;
+
+  @media (max-width: $narrow-window) {
+    flex-basis: 19rem;
+    width: 19rem;
+  }
 }
 
 .rundown {
@@ -36,4 +43,9 @@ $hairline: 1px solid $white-10;
   min-height: 0;
   overflow-y: auto;
   border-left: $hairline;
+
+  @media (max-width: $narrow-window) {
+    flex-basis: 21rem;
+    width: 21rem;
+  }
 }
