@@ -8,24 +8,21 @@ import FollowButton from '../../common/components/follow-button/FollowButton';
 import useReport from '../../common/hooks-query/useReport';
 import { useFadeOutOnInactivity } from '../../common/hooks/useFadeOutOnInactivity';
 import useFollowComponent from '../../common/hooks/useFollowComponent';
-import { useExpectedScheduleData, usePlayback, useSelectedEventId } from '../../common/hooks/useSocket';
+import { useExpectedScheduleData, useIsLive, useSelectedEventId } from '../../common/hooks/useSocket';
 import { getOffsetState } from '../../common/utils/offset';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
 import { useTranslation } from '../../translation/TranslationProvider';
 import ClockTime from '../common/clock-time/ClockTime';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
-import { getPropertyValue } from '../common/viewUtils';
+import { getMainText, getPropertyValue } from '../common/viewUtils';
 import { useCountdownOptions } from './countdown.options';
 import {
   CountdownEvent,
   CountdownTarget,
   extendEventData,
-  getIsLive,
   groupSubscriptionTargets,
   isOutsideRange,
-  preferredFormat12,
-  preferredFormat24,
   useSubscriptionDisplayData,
 } from './countdown.utils';
 
@@ -38,8 +35,8 @@ interface CountdownSubscriptionsProps {
 
 export default function CountdownSubscriptions({ subscribedEvents, goToEditMode }: CountdownSubscriptionsProps) {
   const { getLocalizedString } = useTranslation();
-  const { mainSource, secondarySource, showExpected } = useCountdownOptions();
-  const playback = usePlayback();
+  const { mainSource, secondarySource, showExpected, canChoose } = useCountdownOptions();
+  const isPlaying = useIsLive();
   const selectedEventId = useSelectedEventId();
   const showFab = useFadeOutOnInactivity(true);
 
@@ -116,7 +113,7 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
         const rows = section.group ? [section.group, ...section.events] : section.events;
         // the running event anchors the scroll, the group header stays pinned above it
         const anchorId =
-          section.events.find((event) => !event.skip && getIsLive(event.id, selectedEventId, playback))?.id ?? null;
+          section.events.find((event) => !event.skip && isPlaying && event.id === selectedEventId)?.id ?? null;
 
         return (
           <div key={section.group?.id ?? rows[0].id} className='sub-section'>
@@ -127,13 +124,14 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
               const isGroupedEvent = !event.isGroup && section.group !== null;
               const activeEntryId = event.isGroup ? (event.liveEntry?.id ?? event.targetId) : event.id;
               // a subscribed group is live when any of its children is the selected/running event
-              const isLive = !event.skip && activeEntryId ? getIsLive(activeEntryId, selectedEventId, playback) : false;
-              const isArmed = !event.skip && !isLive && activeEntryId === selectedEventId;
+              const isLoaded = !event.skip && activeEntryId === selectedEventId;
+              const isLive = isLoaded && isPlaying;
+              const isArmed = isLoaded && !isPlaying;
               // only ever hand the ref to a single row, sharing it would null it out on the next commit
               const isAnchor = isLive && (anchorId === null || event.id === anchorId);
               const rowRef = isAnchor ? selectedRef : event.isGroup && anchorId ? stickyHeaderRef : undefined;
               const countdownEvent = extendEventData(event, currentDay, scheduleShift, offset, reportData);
-              const displayTitle = getPropertyValue(event, mainSource ?? 'title');
+              const displayTitle = getMainText(event, mainSource);
 
               return (
                 <div
@@ -163,11 +161,13 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
           </div>
         );
       })}
-      <div className={cx(['fab-container', !showFab && 'fab-container--hidden'])}>
-        <Button variant='primary' size='large' onClick={goToEditMode}>
-          <IoPencil /> {getLocalizedString('countdown.edit')}
-        </Button>
-      </div>
+      {canChoose && (
+        <div className={cx(['fab-container', !showFab && 'fab-container--hidden'])}>
+          <Button variant='primary' size='large' onClick={goToEditMode}>
+            <IoPencil /> {getLocalizedString('countdown.edit')}
+          </Button>
+        </div>
+      )}
       <FollowButton isVisible={lockAutoScroll} onClickHandler={handleOffset} />
     </div>
   );
@@ -191,38 +191,18 @@ export function ScheduleTime(props: ScheduleTimeProps) {
 
   return (
     <div className='sub__schedule'>
-      <ClockTime
-        value={plannedStart}
-        preferredFormat12={preferredFormat12}
-        preferredFormat24={preferredFormat24}
-        className={plannedStateClass}
-      />
+      <ClockTime value={plannedStart} className={plannedStateClass} />
       {!isExpectedValueShow && (
         <>
           →
-          <ClockTime
-            value={plannedEnd}
-            preferredFormat12={preferredFormat12}
-            preferredFormat24={preferredFormat24}
-            className={plannedStateClass}
-          />
+          <ClockTime value={plannedEnd} className={plannedStateClass} />
         </>
       )}
       {isExpectedValueShow && (
         <>
-          <ClockTime
-            value={expectedStart}
-            className={expectedStateClass}
-            preferredFormat12={preferredFormat12}
-            preferredFormat24={preferredFormat24}
-          />
+          <ClockTime value={expectedStart} className={expectedStateClass} />
           →
-          <ClockTime
-            value={expectedEnd}
-            className={expectedEndClass}
-            preferredFormat12={preferredFormat12}
-            preferredFormat24={preferredFormat24}
-          />
+          <ClockTime value={expectedEnd} className={expectedEndClass} />
         </>
       )}
     </div>

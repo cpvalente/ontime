@@ -22,6 +22,10 @@ describe('getScheduleOptionsFromParams()', () => {
     });
   });
 
+  it('shows every event when the filter is none', () => {
+    expect(getScheduleOptionsFromParams(new URLSearchParams('filter=none')).filter).toBeNull();
+  });
+
   it('prioritises preset values over URL params', () => {
     const searchParams = new URLSearchParams('filter=room&cycleInterval=5');
     const preset = new URLSearchParams('filter=stage&cycleInterval=20&stopCycle=true&showExpected=true');

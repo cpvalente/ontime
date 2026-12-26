@@ -1,6 +1,6 @@
 import { MaybeNumber } from 'ontime-types';
 
-import { getTotalTime } from '../../../views/timer/timer.utils';
+import { getTotalTime } from '../../../views/common/viewUtils';
 import { useAnimatedProgress } from '../../hooks/useAnimatedProgress';
 import { useProgressData } from '../../hooks/useSocket';
 import { useRuntimeStore } from '../../stores/runtime';

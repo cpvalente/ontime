@@ -7,7 +7,7 @@ import { getAuxTimerLabel } from '../../common/utils/auxTimerUtils';
 import { getOffsetState } from '../../common/utils/offset';
 import { cx } from '../../common/utils/styleUtils';
 import { useTranslation } from '../../translation/TranslationProvider';
-import { getPropertyValue } from '../common/viewUtils';
+import { getMainText, getPropertyValue } from '../common/viewUtils';
 import { useStudioOptions } from './studio.options';
 import { getFormattedEventData, getFormattedScheduleTimes } from './studioTimers.utils';
 
@@ -25,7 +25,7 @@ export default function StudioTimers() {
     expectedEnd: expectedRundownEnd,
   });
   const event = getFormattedEventData(eventNow, time, mainSource);
-  const eventNextTitle = getPropertyValue(eventNext, mainSource ?? 'title') || '-';
+  const eventNextTitle = getMainText(eventNext, mainSource) || '-';
   const eventNowSecondary = getPropertyValue(eventNow, secondarySource, loadedRundown.entries);
   const eventNextSecondary = getPropertyValue(eventNext, secondarySource, loadedRundown.entries);
   const formattedTimerMessage = (message.timer.visible && message.timer.text) || '-';
@@ -86,7 +86,7 @@ export default function StudioTimers() {
           </div>
           <div>
             <div className='label right'>{getLocalizedString('common.expected_end')}</div>
-            <div className='runtime-timer right'>{event.expectedEnd}</div>
+            <div className='runtime-timer right'>{event.expectedEnd ?? getLocalizedString('countdown.overtime')}</div>
           </div>
         </div>
       </div>

@@ -7,7 +7,7 @@ import { useExpectedScheduleData } from '../../common/hooks/useSocket';
 import { cx } from '../../common/utils/styleUtils';
 import { useTranslation } from '../../translation/TranslationProvider';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
-import { getPropertyValue } from '../common/viewUtils';
+import { getMainText, getPropertyValue } from '../common/viewUtils';
 import { useCountdownOptions } from './countdown.options';
 import { CountdownEvent, CountdownTarget, extendEventData, useSubscriptionDisplayData } from './countdown.utils';
 import { ScheduleTime } from './CountdownSubscriptions';
@@ -21,13 +21,13 @@ interface SingleEventCountdownProps {
 
 export default function SingleEventCountdown({ subscribedEvent, goToEditMode }: SingleEventCountdownProps) {
   const { getLocalizedString } = useTranslation();
-  const { mainSource, secondarySource, showExpected } = useCountdownOptions();
+  const { mainSource, secondarySource, showExpected, canChoose } = useCountdownOptions();
   const showFab = useFadeOutOnInactivity(true);
   const { data: reportData } = useReport();
 
   const { offset, currentDay, scheduleShift } = useExpectedScheduleData();
   const countdownEvent = extendEventData(subscribedEvent, currentDay, scheduleShift, offset, reportData);
-  const titleTmp = getPropertyValue(subscribedEvent, mainSource ?? 'title');
+  const titleTmp = getMainText(subscribedEvent, mainSource);
   const title = titleTmp?.length ? titleTmp : ' '; // insert utf-8 empty space to avoid the line collapsing;
   // while a group is live, surface the running event's title as the secondary line
   const liveTitle = subscribedEvent.isGroup && subscribedEvent.liveEntry ? subscribedEvent.liveEntry.title : undefined;
@@ -44,11 +44,13 @@ export default function SingleEventCountdown({ subscribedEvent, goToEditMode }: 
         {title}
         {secondaryData && <div className='secondary'>{secondaryData}</div>}
       </div>
-      <div className={cx(['fab-container', !showFab && 'fab-container--hidden'])}>
-        <Button variant='primary' size='large' onClick={goToEditMode}>
-          <IoPencil /> {getLocalizedString('countdown.edit')}
-        </Button>
-      </div>
+      {canChoose && (
+        <div className={cx(['fab-container', !showFab && 'fab-container--hidden'])}>
+          <Button variant='primary' size='large' onClick={goToEditMode}>
+            <IoPencil /> {getLocalizedString('countdown.edit')}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

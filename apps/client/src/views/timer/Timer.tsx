@@ -1,5 +1,5 @@
 import { MaybeString, OntimeView, TimerType } from 'ontime-types';
-import { useMemo } from 'react';
+import { CSSProperties, useMemo } from 'react';
 
 import { FitText } from '../../common/components/fit-text/FitText';
 import MultiPartProgressBar from '../../common/components/multi-part-progress-bar/MultiPartProgressBar';
@@ -16,7 +16,7 @@ import { useTranslation } from '../../translation/TranslationProvider';
 import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
-import { getFormattedTimer, getTimerByType } from '../common/viewUtils';
+import { getFormattedTimer, getTimerByType, getTotalTime } from '../common/viewUtils';
 import { getTimerOptions, useTimerOptions } from './timer.options';
 import {
   getCardData,
@@ -29,12 +29,14 @@ import {
   getShowModifiers,
   getShowProgressBar,
   getTimerSpots,
-  getTotalTime,
 } from './timer.utils';
 import { TimerData, useTimerData } from './useTimerData';
 
 import './Timer.scss';
 import { useTimerSound } from './useTimerSound';
+
+/** The secondary content is never larger than this share of the timer */
+const secondaryScale = 0.75;
 
 export default function TimerLoader() {
   const { data, status } = useTimerData();
@@ -195,7 +197,7 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
               !spots.isSwapped && subduePaused && 'timer--paused',
               !spots.isSwapped && showFinished && 'timer--finished',
             ])}
-            style={{ fontSize: `${timerFontSize}vw` }}
+            style={{ '--timer-size': `${timerFontSize}vw` } as CSSProperties}
             data-type={spots.isSwapped ? undefined : viewTimerType}
             data-phase={!spots.isSwapped && (showWarning || showDanger) ? time.phase : undefined}
           >
@@ -205,7 +207,7 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
         <div
           className={cx(['secondary', !spots.secondary && 'secondary--hidden', spots.fitMain && 'secondary--compact'])}
         >
-          <FitText mode='multi' min={16} max={256}>
+          <FitText mode='multi' min={16} max={256} maxRatio={(timerFontSize / 100) * secondaryScale}>
             {spots.secondary}
           </FitText>
         </div>

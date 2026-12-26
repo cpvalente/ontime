@@ -101,6 +101,12 @@ export function parseUrlPresetPath(pathname: string) {
   return { path, isPresetPath };
 }
 
+/** The alias of the preset a page is locked to, from a browser path which may include the prefix of a cloud stage */
+export function getLockedPresetAlias(pathname: string): string | null {
+  const match = pathname.match(/\/preset\/[^/]+\/?$/i);
+  return match ? parseUrlPresetPath(match[0]).path : null;
+}
+
 /**
  * Handles generating a path and search parameters from a preset
  * This is done when we want to keep the current navigation and unwrap the search params

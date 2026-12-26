@@ -37,10 +37,6 @@
 /* =================== MOBILE ===================*/
 @media screen and (max-width: $small-screen) {
   .studio {
-    .logo img {
-      height: min(50px, 10vh);
-    }
-
     .studio-contents {
       margin-top: $view-element-gap;
       gap: $view-element-gap;
