@@ -1,4 +1,5 @@
 import { OntimeEvent, Playback, RundownEntries, TimerPhase } from 'ontime-types';
+import type { CSSProperties } from 'react';
 
 import { enDash } from '../../common/utils/styleUtils';
 import { getMainText, getPropertyValue } from '../common/viewUtils';
@@ -15,6 +16,10 @@ export function getShowProgressBar(playback: Playback): boolean {
  */
 export function getIsPendingStart(playback: Playback, phase: TimerPhase): boolean {
   return playback === Playback.Roll && phase === TimerPhase.Pending;
+}
+
+export function getEventColour(event: OntimeEvent | null): CSSProperties {
+  return { '--user-color': event?.colour || 'transparent' } as CSSProperties;
 }
 
 /**
