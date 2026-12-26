@@ -4,6 +4,10 @@ describe('validateMessage()', () => {
   it('returns a valid Message object', () => {
     expect(validateMessage('test')).toEqual('test');
   });
+  it('decodes encoded text, and keeps text which is not encoded', () => {
+    expect(validateMessage('5%20minutes')).toBe('5 minutes');
+    expect(validateMessage('50% left')).toBe('50% left');
+  });
 });
 
 describe('validateTimerMessage()', () => {
