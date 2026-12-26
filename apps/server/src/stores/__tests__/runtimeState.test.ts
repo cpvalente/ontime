@@ -989,6 +989,43 @@ describe('mutation on runtimeState', () => {
       expect(state.offset.relative).toBe(state.offset.absolute);
     });
 
+    test('a cue played after midnight is on time, and so is the event after it', async () => {
+      clearState(timeCore.now());
+      const show = makeOntimeEvent({
+        id: 'show',
+        timeStart: 23 * MILLIS_PER_HOUR,
+        timeEnd: 30 * MILLIS_PER_MINUTE,
+        duration: 1.5 * MILLIS_PER_HOUR,
+      });
+      const cue = makeOntimeEvent({
+        id: 'cue',
+        timeStart: 30 * MILLIS_PER_MINUTE,
+        timeEnd: 30 * MILLIS_PER_MINUTE,
+        duration: 0,
+      });
+      const after = makeOntimeEvent({
+        id: 'after',
+        timeStart: 30 * MILLIS_PER_MINUTE,
+        timeEnd: MILLIS_PER_HOUR,
+        duration: 30 * MILLIS_PER_MINUTE,
+      });
+      await initTestRundown(makeRundown({ entries: { show, cue, after }, order: ['show', 'cue', 'after'] }));
+      const { metadata, rundown } = rundownCache.get();
+      const play = (id: string) => {
+        load(rundown.entries[id] as PlayableEvent, rundown, metadata, timeCore.now());
+        start(timeCore.now());
+        const { offset, rundown: runtime } = getState();
+        return { offset: offset.absolute, currentDay: runtime.currentDay };
+      };
+
+      vi.setSystemTime('jan 1 23:00');
+      expect(play('show')).toEqual({ offset: 0, currentDay: 0 });
+      vi.setSystemTime('jan 2 00:30');
+      update(timeCore.now());
+      expect(play('cue')).toEqual({ offset: 0, currentDay: 1 });
+      expect(play('after')).toEqual({ offset: 0, currentDay: 1 });
+    });
+
     test('a show running past midnight keeps its run', async () => {
       clearState(timeCore.now());
       const entries = {

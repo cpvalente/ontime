@@ -32,7 +32,7 @@ import {
 import { makeNewRundown } from '../../models/dataModel.js';
 import type { ErrorEmitter } from '../../utils/parserUtils.js';
 import { RundownMetadata } from './rundown.types.js';
-import { calculateDayOffset, cleanupCustomFields, cloneEntryData } from './rundown.utils.js';
+import { calculateDayOffset, cleanupCustomFields, cloneEntryData, isCueAfterMidnight } from './rundown.utils.js';
 
 /**
  * Parse a rundowns object along with the project custom fields
@@ -340,8 +340,10 @@ function processEntry<T extends OntimeEntry>(
     // update rundown metadata, it only concerns playable events
     if (isPlayableEvent(entry)) {
       // events without a duration never move the day, so days are counted from the last event with one
-      rundownMetadata.totalDays += calculateDayOffset(entry, rundownMetadata.previousTimedEvent);
+      const { totalDays, previousTimedEvent, latestEvent } = rundownMetadata;
+      rundownMetadata.totalDays += calculateDayOffset(entry, previousTimedEvent);
       entry.dayOffset = rundownMetadata.totalDays as Day;
+      if (isCueAfterMidnight(entry, totalDays, previousTimedEvent, latestEvent)) entry.dayOffset++;
       rundownMetadata.playableEventOrder.push(entry.id);
 
       // first start is always the first event
