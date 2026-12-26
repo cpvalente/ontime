@@ -59,16 +59,17 @@ test.describe('custom views', () => {
       },
     });
     expect(upload.status()).toBe(201);
-    const preset = await request.post('data/url-presets', {
-      data: {
-        alias: testSlug,
-        target: `external/${testSlug}`,
-        search: '',
-        enabled: true,
-        displayInNav: true,
-      },
-    });
-    expect(preset.ok()).toBeTruthy();
+
+    await page.goto('editor?settings=sharing__presets');
+    await page.getByRole('heading', { name: 'URL presets New' }).getByRole('button').click();
+    const form = page.getByRole('dialog', { name: 'Create URL preset' });
+    await form.getByRole('textbox', { name: 'Alias' }).fill(testSlug);
+    await form.getByRole('combobox').click();
+    await page.getByRole('option', { name: `Custom view: ${testSlug}` }).click();
+    await form.getByRole('switch', { name: 'Show in nav' }).click();
+    await form.getByRole('button', { name: 'Save' }).click();
+    // the form closes once the preset is saved
+    await expect(form).toBeHidden();
 
     await page.goto('timer');
     await page.getByTestId('navigation__toggle-menu').click();

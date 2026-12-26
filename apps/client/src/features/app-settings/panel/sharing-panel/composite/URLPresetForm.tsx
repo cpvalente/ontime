@@ -1,6 +1,6 @@
 import { OntimeView, URLPreset } from 'ontime-types';
 import { regex } from 'ontime-utils';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { maybeAxiosError, unwrapError } from '../../../../../common/api/utils';
@@ -9,9 +9,9 @@ import Input from '../../../../../common/components/input/input/Input';
 import Textarea from '../../../../../common/components/input/textarea/Textarea';
 import Modal from '../../../../../common/components/modal/Modal';
 import Select, { SelectOption } from '../../../../../common/components/select/Select';
+import Switch from '../../../../../common/components/switch/Switch';
 import useCustomViews from '../../../../../common/hooks-query/useCustomViews';
 import { useUpdateUrlPreset } from '../../../../../common/hooks-query/useUrlPresets';
-import { enDash } from '../../../../../common/utils/styleUtils';
 import { generateUrlPresetOptions } from '../../../../../common/utils/urlPresets';
 import { viewLabels } from '../../../../../viewerConfig';
 import CuesheetLinkOptions, { CuesheetPermissionValues } from '../../../../sharing/composite/CuesheetLinkOptions';
@@ -57,9 +57,7 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
   const {
     handleSubmit,
     register,
-    setFocus,
     setError,
-    clearErrors,
     setValue,
     getValues,
     watch,
@@ -73,29 +71,21 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
   });
   const urlRef = useRef<HTMLInputElement>(null);
 
+  const [urlError, setUrlError] = useState<string | null>(null);
+
   // Cuesheet read/write permissions live outside react-hook-form
-  const initialPermissions = useRef<CuesheetPermissionValues>({
+  const initialPermissions: CuesheetPermissionValues = {
     read: urlPreset?.options?.read ?? 'full',
     write: urlPreset?.options?.write ?? 'full',
-  });
-  const [cuesheetPermissions, setCuesheetPermissions] = useState<CuesheetPermissionValues>(initialPermissions.current);
+  };
+  const [cuesheetPermissions, setCuesheetPermissions] = useState(initialPermissions);
 
-  // update initial permissions on mount
-  useEffect(() => {
-    initialPermissions.current = {
-      read: urlPreset?.options?.read ?? 'full',
-      write: urlPreset?.options?.write ?? 'full',
-    };
-    setCuesheetPermissions(initialPermissions.current);
-    // oxlint-disable-next-line eslint-plugin-react-hooks/exhaustive-deps -- run on mount
-  }, []);
-
-  const isEditingCuesheet = urlPreset && urlPreset.target === OntimeView.Cuesheet;
+  const isEditing = urlPreset !== undefined;
+  const isEditingCuesheet = urlPreset?.target === OntimeView.Cuesheet;
   const isCuesheet = watch('target') === OntimeView.Cuesheet;
   const permissionsDirty =
     isCuesheet &&
-    (cuesheetPermissions.read !== initialPermissions.current.read ||
-      cuesheetPermissions.write !== initialPermissions.current.write);
+    (cuesheetPermissions.read !== initialPermissions.read || cuesheetPermissions.write !== initialPermissions.write);
   const noReadAccess = isCuesheet && cuesheetPermissions.read === '-';
 
   const setupSubmit = async (data: URLPreset) => {
@@ -116,30 +106,22 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
     }
   };
 
-  // focus on alias when the form opens
-  useEffect(() => {
-    setFocus('alias');
-  }, [setFocus]);
-
-  const generateOptions = () => {
-    clearErrors();
-
-    try {
-      const preset = generateUrlPresetOptions(getValues('alias'), urlRef.current?.value.trim() ?? '');
-      setValue('target', preset.target, { shouldDirty: true, shouldValidate: true });
-      setValue('search', preset.search, { shouldDirty: true, shouldValidate: true });
-    } catch (error) {
-      setError('root', { message: unwrapError(error) });
-      return;
+  const selectTarget = (target: URLPreset['target']) => {
+    setValue('target', target, { shouldDirty: true, shouldValidate: true });
+    // as in the preset table, a cuesheet is not offered in the navigation: drop a choice made for another view
+    if (target === OntimeView.Cuesheet) {
+      setValue('displayInNav', false, { shouldDirty: true });
     }
   };
 
-  const validateParams = (value: string) => {
+  const generateOptions = () => {
     try {
-      new URLSearchParams(value);
-      return true;
+      const preset = generateUrlPresetOptions(getValues('alias'), urlRef.current?.value.trim() ?? '');
+      selectTarget(preset.target);
+      setValue('search', preset.search, { shouldDirty: true, shouldValidate: true });
+      setUrlError(null);
     } catch (error) {
-      return unwrapError(error) || 'Invalid URL parameters';
+      setUrlError(unwrapError(error));
     }
   };
 
@@ -153,74 +135,86 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
       title={urlPreset ? 'Edit URL preset' : 'Create URL preset'}
       bodyElements={
         <form id={formId} onSubmit={handleSubmit(setupSubmit)} className={style.column}>
-          <input hidden name='enabled' value='true' />
-
-          <div>1. Enter URL and let Ontime generate the preset options</div>
-          <Panel.InlineElements>
-            <div>
-              <Panel.Description>Alias</Panel.Description>
+          {!isEditingCuesheet && (
+            <div className={style.paste}>
+              <label className={style.field}>
+                <Panel.InlineElements relation='inner'>
+                  <Panel.Description>Paste URL</Panel.Description>
+                  <Panel.Error>{urlError}</Panel.Error>
+                </Panel.InlineElements>
+                <Input
+                  ref={urlRef}
+                  autoFocus
+                  fluid
+                  onChange={() => setUrlError(null)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return;
+                    // Enter would otherwise save the preset without the pasted options
+                    event.preventDefault();
+                    generateOptions();
+                  }}
+                />
+              </label>
+              <Button onClick={generateOptions}>Generate</Button>
+            </div>
+          )}
+          <div className={style.fields}>
+            <label className={style.field}>
+              <Panel.InlineElements relation='inner'>
+                <Panel.Description>Alias</Panel.Description>
+                <Panel.Error>{errors.alias?.message}</Panel.Error>
+              </Panel.InlineElements>
               <Input
+                fluid
+                // the alias identifies the preset, the server refuses to change it
+                readOnly={isEditing}
+                variant={isEditing ? 'ghosted' : 'subtle'}
                 {...register('alias', {
-                  required: 'Alias is required',
+                  required: 'Required field',
                   pattern: {
                     value: regex.isUrlSafe,
-                    message: 'Field can only contain URL safe characters (a-z, 0-9, _ and -)',
+                    message: 'Use only a-z, 0-9, _ and -',
                   },
                 })}
               />
-            </div>
-            <div className={style.expand}>
-              <Panel.Description>Generate options (paste URL to generate options)</Panel.Description>
-              <Panel.InlineElements>
-                <Input placeholder='Paste URL' fluid ref={urlRef} disabled={isEditingCuesheet} />
-                <Button onClick={generateOptions} disabled={isEditingCuesheet}>
-                  Generate
-                </Button>
-              </Panel.InlineElements>
-            </div>
-          </Panel.InlineElements>
-          {errors.alias?.message && <Panel.Error>{errors.alias.message}</Panel.Error>}
-          {!isEditingCuesheet && (
-            <>
-              <div>
-                {enDash} or {enDash}
-              </div>
-              <div>2. Choose a view and its parameters</div>
-              <div>
-                <Panel.Description>Target</Panel.Description>
-                <Select
-                  options={targetOptions}
-                  {...register('target', { required: 'Target is required' })}
-                  value={watch('target')}
-                  onValueChange={(value: URLPreset['target'] | null) => {
-                    if (value === null) return;
-                    setValue('target', value, { shouldDirty: true });
-                  }}
-                />
-              </div>
-              <div>
-                <Panel.Description>Parameters</Panel.Description>
-                <Textarea
-                  fluid
-                  rows={3}
-                  {...register('search', {
-                    validate: validateParams,
-                  })}
-                />
-                <Panel.Error>{errors.search?.message}</Panel.Error>
-              </div>
-            </>
-          )}
-
-          {isCuesheet && (
-            <div>
-              <Panel.Description>Permissions</Panel.Description>
-              <CuesheetLinkOptions
-                initialRead={initialPermissions.current.read}
-                initialWrite={initialPermissions.current.write}
-                onChange={setCuesheetPermissions}
+            </label>
+            <label className={style.field}>
+              <Panel.Description>Target view</Panel.Description>
+              <Select
+                fluid
+                options={targetOptions}
+                value={watch('target')}
+                disabled={isEditingCuesheet}
+                onValueChange={(value: URLPreset['target'] | null) => {
+                  if (value === null) return;
+                  selectTarget(value);
+                }}
               />
-            </div>
+            </label>
+            <label className={style.field}>
+              <Panel.Description>Show in nav</Panel.Description>
+              <Switch
+                className={style.switch}
+                checked={watch('displayInNav')}
+                disabled={isCuesheet}
+                onCheckedChange={(value: boolean) =>
+                  setValue('displayInNav', value, { shouldDirty: true, shouldValidate: true })
+                }
+              />
+            </label>
+          </div>
+          {!isEditingCuesheet && (
+            <label className={style.field}>
+              <Panel.Description>Parameters</Panel.Description>
+              <Textarea fluid rows={2} {...register('search')} />
+            </label>
+          )}
+          {isCuesheet && (
+            <CuesheetLinkOptions
+              initialRead={initialPermissions.read}
+              initialWrite={initialPermissions.write}
+              onChange={setCuesheetPermissions}
+            />
           )}
         </form>
       }
