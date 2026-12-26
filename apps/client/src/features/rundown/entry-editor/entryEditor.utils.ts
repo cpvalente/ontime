@@ -52,7 +52,8 @@ export function getEntriesKey(entries: { id: EntryId }[]): string {
 export const multipleLabel = 'Multiple';
 
 export function getSwitchLabel(value: boolean | undefined): string {
-  if (value === undefined) return multipleLabel;
+  // the box of a switch is too narrow for the longer word
+  if (value === undefined) return 'Mixed';
   return value ? 'On' : 'Off';
 }
 
@@ -69,4 +70,26 @@ export function getPhaseThresholdIssue(
   if (timeDanger > timeWarning) return 'danger-exceeds-warning';
   if (duration > 0 && timeWarning >= duration) return 'warning-exceeds-duration';
   return null;
+}
+
+const colourNames: Record<string, string> = {
+  '': 'None',
+  '#FFCC78': 'Orange',
+  '#FFAB33': 'Orange',
+  '#77C785': 'Green',
+  '#339E4E': 'Green',
+  '#779BE7': 'Blue',
+  '#3E75E8': 'Blue',
+  '#FF7878': 'Red',
+  '#ED3333': 'Red',
+  '#A790F5': 'Purple',
+  '#8064E1': 'Purple',
+  '#9d9d9d': 'Grey',
+  '#ececec': 'White',
+};
+
+/** Names the colours of the swatches, any other one is custom */
+export function getColourName(colour: string | undefined): string {
+  if (colour === undefined) return multipleLabel;
+  return colourNames[colour] ?? 'Custom';
 }
