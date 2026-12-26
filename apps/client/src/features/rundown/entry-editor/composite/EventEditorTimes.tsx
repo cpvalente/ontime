@@ -1,6 +1,5 @@
 import { EndAction, OntimeEvent, TimerType } from 'ontime-types';
 import { getDelayedEnd, resolvePhaseThresholds } from 'ontime-utils';
-import { IoInformationCircle } from 'react-icons/io5';
 
 import * as Editor from '../../../../common/components/editor-utils/EditorUtils';
 import Select from '../../../../common/components/select/Select';
@@ -8,6 +7,7 @@ import Switch from '../../../../common/components/switch/Switch';
 import Tooltip from '../../../../common/components/tooltip/Tooltip';
 import useSettings from '../../../../common/hooks-query/useSettings';
 import { millisToDelayString } from '../../../../common/utils/dateConfig';
+import { cx } from '../../../../common/utils/styleUtils';
 import { formatTime, normaliseWallClock } from '../../../../common/utils/time';
 import TimeInputFlow from '../../time-input-flow/TimeInputFlow';
 import {
@@ -18,6 +18,7 @@ import {
   multipleLabel,
 } from '../entryEditor.utils';
 import type { EventEditorSubmit } from '../EventEditor';
+import EditorSection from './EditorSection';
 import PhaseOverrideInput from './PhaseOverrideInput';
 
 import style from '../EntryEditor.module.scss';
@@ -46,37 +47,33 @@ export default function EventEditorTimes({ events, handleSubmit }: EventEditorTi
     return showsPhases ? getPhaseThresholdIssue(thresholds[index], event.duration) : null;
   });
   const phaseIssue = getSharedValue(phaseIssues, (issue) => issue);
+  const delayLabel = getSharedValue(events, getDelayLabel);
 
   return (
     <>
-      <div className={style.column}>
-        <Editor.Title>Event schedule</Editor.Title>
-        <div>
-          <div className={style.inline}>
-            {/* a schedule belongs to one event */}
-            <fieldset className={style.singleOnly} disabled={events.length > 1}>
-              <TimeInputFlow
-                eventId={events[0].id}
-                timeStart={getSharedValue(events, (event) => event.timeStart)}
-                timeEnd={getSharedValue(events, (event) => event.timeEnd)}
-                duration={getSharedValue(events, (event) => event.duration)}
-                timeStrategy={getSharedValue(events, (event) => event.timeStrategy)}
-                linkStart={getSharedValue(events, (event) => event.linkStart)}
-                delay={getSharedValue(events, (event) => event.delay)}
-                showLabels
-              />
-            </fieldset>
-          </div>
-          <div className={style.delayLabel}>{getSharedValue(events, getDelayLabel)}</div>
+      <EditorSection title='Time'>
+        <div className={style.row3}>
+          {/* a schedule belongs to one event */}
+          <fieldset className={style.singleOnly} disabled={events.length > 1}>
+            <TimeInputFlow
+              eventId={events[0].id}
+              timeStart={getSharedValue(events, (event) => event.timeStart)}
+              timeEnd={getSharedValue(events, (event) => event.timeEnd)}
+              duration={getSharedValue(events, (event) => event.duration)}
+              timeStrategy={getSharedValue(events, (event) => event.timeStrategy)}
+              linkStart={getSharedValue(events, (event) => event.linkStart)}
+              delay={getSharedValue(events, (event) => event.delay)}
+              showLabels
+            />
+          </fieldset>
         </div>
-      </div>
-
-      <div className={style.column}>
-        <Editor.Title>Event Behaviour</Editor.Title>
-        <div className={style.splitTwo}>
+        {delayLabel && <div className={style.delayLabel}>{delayLabel}</div>}
+        <div className={style.row3}>
           <div>
-            <Editor.Label htmlFor='endAction'>End Action</Editor.Label>
+            <Editor.Label htmlFor='endAction'>When it ends</Editor.Label>
             <Select
+              id='endAction'
+              fluid
               value={endAction ?? null}
               placeholder={multipleLabel}
               onValueChange={(value: EndAction | null) => {
@@ -91,7 +88,7 @@ export default function EventEditorTimes({ events, handleSubmit }: EventEditorTi
             />
           </div>
           <div>
-            <Editor.Label htmlFor='countToEnd'>Count to End</Editor.Label>
+            <Editor.Label htmlFor='countToEnd'>Count to end</Editor.Label>
             <Editor.Label className={style.switchLabel}>
               <Switch
                 id='countToEnd'
@@ -103,22 +100,24 @@ export default function EventEditorTimes({ events, handleSubmit }: EventEditorTi
             </Editor.Label>
           </div>
         </div>
-      </div>
+      </EditorSection>
 
-      <div className={style.column}>
-        <Editor.Title>
+      <EditorSection
+        title={
           <Tooltip
             text='Changes how the timer is displayed in different views. It is not reflected in the rundown'
             render={<span />}
           >
-            Display Options
-            <IoInformationCircle className={style.tooltipIcon} />
+            Screens
           </Tooltip>
-        </Editor.Title>
-        <div className={style.splitTwo}>
+        }
+      >
+        <div className={cx([style.row3, style.screens])}>
           <div>
-            <Editor.Label htmlFor='timerType'>Timer Type</Editor.Label>
+            <Editor.Label htmlFor='timerType'>Timer type</Editor.Label>
             <Select
+              id='timerType'
+              fluid
               value={timerType ?? null}
               placeholder={multipleLabel}
               onValueChange={(value: TimerType | null) => {
@@ -133,12 +132,6 @@ export default function EventEditorTimes({ events, handleSubmit }: EventEditorTi
               ]}
             />
           </div>
-        </div>
-      </div>
-
-      <div className={style.column}>
-        <Editor.Title>Warning and danger</Editor.Title>
-        <div className={style.inline}>
           <PhaseOverrideInput
             field='timeWarning'
             label='Warning'
@@ -157,7 +150,7 @@ export default function EventEditorTimes({ events, handleSubmit }: EventEditorTi
         <div className={style.phaseIssue} role='status'>
           {phaseIssue ? phaseIssueLabel[phaseIssue] : null}
         </div>
-      </div>
+      </EditorSection>
     </>
   );
 }

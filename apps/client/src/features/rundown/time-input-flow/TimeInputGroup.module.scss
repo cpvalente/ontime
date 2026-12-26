@@ -23,3 +23,27 @@
     border: none;
   }
 }
+
+.inputGroup.filled {
+  width: 100%;
+  background-color: $gray-1200;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    height: 24px;
+    background-color: transparent;
+    // TimeInput sizes itself inline
+    width: 100% !important;
+    text-align: left !important;
+    padding-inline: 6px 0;
+    letter-spacing: 0;
+  }
+
+  button {
+    flex-shrink: 0;
+    width: 18px;
+    height: 24px;
+  }
+}

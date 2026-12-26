@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 
 import * as Editor from '../../../../common/components/editor-utils/EditorUtils';
 import { AutoTextarea } from '../../../../common/components/input/auto-textarea/AutoTextarea';
@@ -6,22 +6,18 @@ import useReactiveTextInput from '../../../../common/components/input/text-input
 import { EventEditorUpdateFields } from '../EventEditor';
 
 interface CountedTextAreaProps {
-  className?: string;
   field: EventEditorUpdateFields;
   label: string;
   initialValue: string;
   placeholder?: string;
-  style?: CSSProperties;
   submitHandler: (field: EventEditorUpdateFields, value: string) => void;
 }
 
 export default function EventTextArea({
-  className,
   field,
   label,
   initialValue,
   placeholder,
-  style: givenStyles,
   submitHandler,
 }: CountedTextAreaProps) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
@@ -33,9 +29,7 @@ export default function EventTextArea({
 
   return (
     <div>
-      <Editor.Label className={className} htmlFor={field} style={givenStyles}>
-        {label}
-      </Editor.Label>
+      <Editor.Label htmlFor={field}>{label}</Editor.Label>
       <AutoTextarea
         id={field}
         inputref={ref}

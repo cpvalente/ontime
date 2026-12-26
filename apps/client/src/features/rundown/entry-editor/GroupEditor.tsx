@@ -1,17 +1,14 @@
 import { MaybeNumber, OntimeGroup } from 'ontime-types';
 import { millisToString } from 'ontime-utils';
-import { useCallback } from 'react';
+import { ReactNode, useCallback } from 'react';
 
 import * as Editor from '../../../common/components/editor-utils/EditorUtils';
-import SwatchSelect from '../../../common/components/input/colour-input/SwatchSelect';
-import AppLink from '../../../common/components/link/app-link/AppLink';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
-import useCustomFields from '../../../common/hooks-query/useCustomFields';
-import { getOffsetState } from '../../../common/utils/offset';
 import { cx, enDash } from '../../../common/utils/styleUtils';
-import { formatTime } from '../../../common/utils/time';
-import TextLikeInput from '../../../views/cuesheet/cuesheet-table/cuesheet-table-elements/TextLikeInput';
-import EntryEditorCustomFields from './composite/EventEditorCustomFields';
+import { formatDuration, formatTime } from '../../../common/utils/time';
+import ColourSelect from './composite/ColourSelect';
+import CustomFieldsSection from './composite/CustomFieldsSection';
+import EditorSection from './composite/EditorSection';
 import EventTextArea from './composite/EventTextArea';
 import EntryEditorTextInput from './composite/EventTextInput';
 import TargetDurationInput from './composite/TargetDurationInput';
@@ -24,10 +21,10 @@ export type GroupEditorUpdateMaybeNumberFields = 'targetDuration';
 
 interface GroupEditorProps {
   group: OntimeGroup;
+  menu?: ReactNode;
 }
 
-export default function GroupEditor({ group }: GroupEditorProps) {
-  const { data: customFields } = useCustomFields();
+export default function GroupEditor({ group, menu }: GroupEditorProps) {
   const { updateEntry } = useEntryActionsContext();
 
   const handleSubmit = useCallback(
@@ -49,71 +46,59 @@ export default function GroupEditor({ group }: GroupEditorProps) {
     [group.id, updateEntry],
   );
 
-  const isEditor = window.location.pathname.includes('editor');
   const planOffset = group.targetDuration === null ? null : group.duration - group.targetDuration;
-  const planOffsetLabel = planOffset !== null ? getOffsetState(planOffset) : null;
 
   return (
-    <div className={style.content}>
-      <div className={style.column}>
-        <Editor.Title>Group schedule</Editor.Title>
-        <div className={style.inline}>
+    <>
+      <EditorSection title='Group' action={menu}>
+        <EntryEditorTextInput field='title' label='Title' initialValue={group.title} submitHandler={handleSubmit} />
+        <div className={style.row2}>
+          <ColourSelect value={group.colour} handleChange={handleSubmit} />
           <div>
-            <Editor.Label>First event start</Editor.Label>
-            <TextLikeInput className={style.textLikeInput} disabled>
-              {formatTime(group.timeStart)}
-            </TextLikeInput>
-          </div>
-          <div>
-            <Editor.Label>Last event end</Editor.Label>
-            <TextLikeInput className={style.textLikeInput} disabled>
-              {formatTime(group.timeEnd)}
-            </TextLikeInput>
-          </div>
-          <div>
-            <Editor.Label htmlFor='duration'>Scheduled duration</Editor.Label>
-            <TextLikeInput className={style.textLikeInput} disabled>
-              {millisToString(group.duration, { fallback: enDash })}
-            </TextLikeInput>
+            <Editor.Label>Entries</Editor.Label>
+            <div className={style.readOnly}>{group.entries.length}</div>
           </div>
         </div>
-        <div className={style.inline}>
+        <EventTextArea field='note' label='Note' initialValue={group.note} submitHandler={handleSubmit} />
+      </EditorSection>
+
+      <EditorSection title='Time'>
+        <div className={style.row3}>
           <div>
-            <Editor.Label htmlFor='eventId'>Plan offset</Editor.Label>
-            <TextLikeInput
-              offset={planOffsetLabel === 'under' ? 'over' : planOffsetLabel}
-              className={cx([style.textLikeInput, planOffset === null && style.inactive])}
-              disabled
-            >
-              {planOffset !== null && planOffset > 0 ? '+' : ''}
-              {millisToString(planOffset, { fallback: enDash })}
-            </TextLikeInput>
+            <Editor.Label>First start</Editor.Label>
+            <div className={style.readOnly}>{formatTime(group.timeStart)}</div>
           </div>
+          <div>
+            <Editor.Label>Last end</Editor.Label>
+            <div className={style.readOnly}>{formatTime(group.timeEnd)}</div>
+          </div>
+          <div>
+            <Editor.Label>Duration</Editor.Label>
+            <div className={style.readOnly}>{millisToString(group.duration, { fallback: enDash })}</div>
+          </div>
+        </div>
+        <div className={style.row2}>
           <TargetDurationInput
             duration={group.duration}
             targetDuration={group.targetDuration}
             submitHandler={handleSubmit}
           />
+          <div>
+            <Editor.Label>Plan offset</Editor.Label>
+            <div className={cx([style.readOnly, Boolean(planOffset) && style.offset])}>
+              {getPlanOffsetLabel(planOffset)}
+            </div>
+          </div>
         </div>
-      </div>
+      </EditorSection>
 
-      <div className={style.column}>
-        <Editor.Title>Group data</Editor.Title>
-        <div>
-          <Editor.Label>Colour</Editor.Label>
-          <SwatchSelect name='colour' value={group.colour} handleChange={handleSubmit} />
-        </div>
-        <EntryEditorTextInput field='title' label='Title' initialValue={group.title} submitHandler={handleSubmit} />
-        <EventTextArea field='note' label='Note' initialValue={group.note} submitHandler={handleSubmit} />
-      </div>
-
-      <div className={style.column}>
-        <Editor.Title>
-          Custom Fields
-          {isEditor && <AppLink search='settings=rundown__custom'>Manage Custom Fields</AppLink>}
-        </Editor.Title>
-        <EntryEditorCustomFields customFields={customFields} handleSubmit={handleSubmit} entries={[group]} />
-      </div>
-    </div>
+      <CustomFieldsSection entries={[group]} handleSubmit={handleSubmit} />
+    </>
   );
+}
+
+function getPlanOffsetLabel(offset: number | null): string {
+  if (offset === null) return enDash;
+  if (offset === 0) return formatDuration(0);
+  return `${formatDuration(Math.abs(offset), false)} ${offset > 0 ? 'over' : 'under'}`;
 }
