@@ -9,7 +9,9 @@ import Dialog from '../../../../common/components/dialog/Dialog';
 import { useCopiedFlag } from '../../../../common/hooks/useCopiedFlag';
 import { useElectronEvent } from '../../../../common/hooks/useElectronEvent';
 import { safeCopyPendingToClipboard } from '../../../../common/utils/copyToClipboard';
-import { openLink } from '../../../../common/utils/linkUtils';
+import { isLoopbackAddress, openLink } from '../../../../common/utils/linkUtils';
+import { cx } from '../../../../common/utils/styleUtils';
+import { serverURL } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
 import { createViewLink, getViewUrl } from './customViews.utils';
 
@@ -26,6 +28,8 @@ export default function CustomViewsListItem({ slug, index, onDelete, onError }: 
   const { isElectron } = useElectronEvent();
   // the link is for a screen without a login, so it carries a token
   const { copied, flagCopied } = useCopiedFlag();
+  const isLoopback = isLoopbackAddress(new URL(serverURL).hostname);
+  const showLoopbackWarning = isLoopback && copied;
   // browsers only copy over https or on localhost, elsewhere the link is given to copy by hand
   const [linkToCopy, setLinkToCopy] = useState<string | null>(null);
 
@@ -71,7 +75,16 @@ export default function CustomViewsListItem({ slug, index, onDelete, onError }: 
   return (
     <tr>
       <td>{slug}</td>
-      <td className={style.urlCell}>{getViewUrl(slug)}</td>
+      <td className={style.urlCell}>
+        <div className={style.urlOrWarning}>
+          <span className={cx([showLoopbackWarning && style.hidden])}>{getViewUrl(slug)}</span>
+          {isLoopback && (
+            <span className={cx([style.loopbackWarning, !showLoopbackWarning && style.hidden])}>
+              Links made here only work on this computer.
+            </span>
+          )}
+        </div>
+      </td>
       <td className={style.actionsCell}>
         <Panel.InlineElements relation='inner' align='end' className={style.actionsGroup}>
           <IconButton
