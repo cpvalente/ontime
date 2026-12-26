@@ -34,6 +34,9 @@ export const defaultCss = `
   /** Background for the event which is playing */
   --live-color-override: #339e4e;
 
+  /** Covers the time left in progress bars */
+  --timer-progress-override: #595959;
+
   /** Font used for all text in views */
   --font-family-override: 'Open Sans';
 
@@ -43,10 +46,6 @@ export const defaultCss = `
   /** View specific features: /backstage */
   /** ---- Background highlight for blink behaviour */
   --card-background-color-blink-override: #339e4e;
-  /** ---- Colour used for progress bar background */
-  --timer-progress-bg-override: #fff;
-  /** ---- Colour used for progress bar progress */
-  --timer-progress-override: #595959;
 
   /** View specific features: /op */
   --operator-customfield-font-size-override: 1.25rem;

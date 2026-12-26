@@ -89,7 +89,7 @@
     color: $viewer-secondary-color;
 
     &[data-loaded] {
-      color: $accent-color;
+      color: $viewer-color;
     }
   }
 }
@@ -117,7 +117,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  background: $accent-color;
+  background: $viewer-color;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
   font-size: var(--tp-font-size);
 
