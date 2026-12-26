@@ -1,12 +1,13 @@
 import { OntimeEvent } from 'ontime-types';
-import { MILLIS_PER_MINUTE } from 'ontime-utils';
+import { millisToString, removeLeadingZero } from 'ontime-utils';
 
 import { useLoadedRundown } from '../../common/hooks-query/useLoadedRundown';
-import { useExpectedStartData } from '../../common/hooks/useSocket';
+import { useIsLive, useTimer } from '../../common/hooks/useSocket';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
-import { formatDuration, getExpectedTimesFromExtendedEvent } from '../../common/utils/time';
+import { formatTimeUntil } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
-import { getMainText, getPropertyValue } from '../common/viewUtils';
+import TimeUntil from '../common/time-until/TimeUntil';
+import { getMainText, getPropertyValue, isOvertime } from '../common/viewUtils';
 import TimelineSection from './timeline-section/TimelineSection';
 
 interface TimelineSectionsProps {
@@ -25,57 +26,46 @@ export default function TimelineSections({
   secondarySource,
 }: TimelineSectionsProps) {
   const { getLocalizedString } = useTranslation();
-  const state = useExpectedStartData();
   const { data: rundown } = useLoadedRundown();
-
-  // gather card data
-  const titleNow = now ? getMainText(now, mainSource) || '-' : getLocalizedString('timeline.standby');
-  const dueText = getLocalizedString('timeline.due').toUpperCase();
-  const nextText = getMainText(next, mainSource) || '-';
-  const followedByText = getMainText(followedBy, mainSource) || '-';
-  let nextStatus: string | undefined;
-  let followedByStatus: string | undefined;
-
-  if (next !== null) {
-    const { timeToStart } = getExpectedTimesFromExtendedEvent(next, state);
-    if (timeToStart <= 0) {
-      nextStatus = dueText;
-    } else {
-      nextStatus = formatDuration(timeToStart, timeToStart > MILLIS_PER_MINUTE * 10);
-    }
-  }
-
-  if (followedBy !== null) {
-    const { timeToStart } = getExpectedTimesFromExtendedEvent(followedBy, state);
-    if (timeToStart <= 0) {
-      followedByStatus = dueText;
-    } else {
-      followedByStatus = formatDuration(timeToStart, timeToStart > MILLIS_PER_MINUTE * 10);
-    }
-  }
+  const isLive = useIsLive();
 
   return (
     <div className='title-grid'>
       <TimelineSection
-        title={getLocalizedString('common.now')}
-        content={titleNow}
-        secondary={getPropertyValue(now, secondarySource, rundown.entries)}
         category='now'
-      />
+        event={now}
+        isLive={now !== null && isLive}
+        label={getLocalizedString('common.now')}
+        title={now ? getMainText(now, mainSource) || '-' : getLocalizedString('countdown.waiting')}
+        secondary={getPropertyValue(now, secondarySource, rundown.entries)}
+      >
+        {now && <RemainingTime />}
+      </TimelineSection>
       <TimelineSection
-        title={getLocalizedString('common.next')}
-        status={nextStatus}
-        content={nextText}
-        secondary={getPropertyValue(next, secondarySource, rundown.entries)}
         category='next'
-      />
+        event={next}
+        label={getLocalizedString('common.next')}
+        title={getMainText(next, mainSource) || '-'}
+        secondary={getPropertyValue(next, secondarySource, rundown.entries)}
+      >
+        {next && <TimeUntil event={next} dueClassName='section__until--due' />}
+      </TimelineSection>
       <TimelineSection
-        title={getLocalizedString('timeline.followedby')}
-        status={followedByStatus}
-        content={followedByText}
-        secondary={getPropertyValue(followedBy, secondarySource, rundown.entries)}
         category='followedBy'
-      />
+        event={followedBy}
+        label={getLocalizedString('timeline.followedby')}
+        title={getMainText(followedBy, mainSource) || '-'}
+        secondary={getPropertyValue(followedBy, secondarySource, rundown.entries)}
+      >
+        {followedBy && <TimeUntil event={followedBy} dueClassName='section__until--due' />}
+      </TimelineSection>
     </div>
   );
+}
+
+/** Time left in the running event, isolated because it renders with the timer */
+function RemainingTime() {
+  const { current } = useTimer();
+  if (current === null) return null;
+  return isOvertime(current) ? removeLeadingZero(millisToString(current)) : formatTimeUntil(current);
 }

@@ -39,7 +39,6 @@ export const langNo: TranslationObject = {
   'timeline.done': 'Ferdig',
   'timeline.due': 'Skulle startet',
   'timeline.followedby': 'Deretter',
-  'timeline.standby': 'Standby',
   'project.info': 'Info',
   'project.url': 'Lenke',
   'studio.on_air': 'On air',
