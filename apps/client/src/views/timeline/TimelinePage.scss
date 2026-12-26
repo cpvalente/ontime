@@ -26,71 +26,92 @@
   .title-grid {
     display: grid;
     grid-template-columns: 2fr 3fr;
-    row-gap: 1rem;
-    column-gap: 2rem;
+    gap: clamp(6px, 0.65vw, 12px);
     grid-template-areas:
       'now next'
       'now following';
-    padding-inline: 2rem;
+    padding-inline: $view-inline-padding;
   }
 
   .section {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-content: start;
+    column-gap: 1rem;
+    padding: clamp(6px, 0.5vw, 10px) clamp(10px, 1vw, 18px);
     background-color: var(--card-background-color-override, $viewer-card-bg-color);
-    padding: 0.5rem 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    border-radius: $element-border-radius;
   }
 
   .section--now {
     grid-area: now;
   }
 
-  .section-title {
-    line-height: 1;
-    font-size: $base-font-size;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-weight: 600;
+  .section--coloured {
+    border-left: clamp(8px, 0.65vw, 12px) solid var(--user-color, transparent);
   }
 
-  .section-title__label {
+  .section__times {
+    display: flex;
+    gap: 0.4em;
+    min-height: 1.5em;
+    font-size: clamp(13px, 1.15vw, 22px);
+    white-space: nowrap;
+  }
+
+  .section__times--replaced {
+    text-decoration: line-through;
+  }
+
+  .section__times--delay {
+    color: $ontime-delay-text;
+  }
+
+  .section__label {
     font-size: $timer-label-size;
     color: var(--label-color-override, $viewer-label-color);
-    font-weight: 400;
+    text-align: right;
     text-transform: uppercase;
   }
 
-  .section-title__status {
-    color: $green-500;
+  .section__title {
+    font-size: $title-font-size;
+    font-weight: 600;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    @include line-clamp(2);
   }
 
-  .section-content .title-card__title {
-    min-height: 2em;
-    line-height: 1em;
+  .section__until {
     font-size: $timer-value-size;
-    text-transform: uppercase;
-    max-height: 2.4em;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-weight: 600;
+    line-height: 1.1;
+    text-align: right;
+    white-space: nowrap;
   }
 
-  .section-content--now .title-card__title {
-    color: $red-500;
+  .section__until--due {
+    color: $orange-400;
   }
 
-  .section-content--followedBy .section-content--next {
-    color: $green-500;
+  .section__secondary {
+    grid-column: 1 / -1;
+    font-size: $base-font-size;
+    color: var(--secondary-color-override, $viewer-secondary-color);
+    @include line-clamp(2);
   }
 
-  .section-content--subdue {
-    opacity: $opacity-disabled;
+  .section--subdue .section__title {
+    color: var(--label-color-override, $viewer-label-color);
+  }
+
+  .section--live {
+    background-color: var(--live-color-override, $viewer-live-color);
+    color: $viewer-live-text-color;
+
+    > *,
+    .section__times--delay {
+      color: inherit;
+    }
   }
 }
 

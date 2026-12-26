@@ -39,7 +39,6 @@ export const langEn = {
   'timeline.done': 'Ended',
   'timeline.due': 'Due',
   'timeline.followedby': 'Then',
-  'timeline.standby': 'Standby',
   'project.info': 'Info',
   'project.url': 'Link',
   'studio.on_air': 'On air',
