@@ -7,7 +7,6 @@ export const queryRefetchIntervalSlow = 120000; // 120 seconds
 
 export const sessionKeys = {
   cuesheetMode: 'cuesheet-mode',
-  editorMode: 'editor-mode',
 };
 
 export enum AppMode {
