@@ -1,22 +1,23 @@
 import { useSearchParams } from 'react-router';
 
 import { useProjectRundowns } from '../../common/hooks-query/useProjectRundowns';
-import { EditorLayoutMode, useEditorLayout } from './useEditorLayout';
+import { useEditorFollowMode } from '../../features/rundown/useEditorFollowMode';
+import { AppMode } from '../../ontimeConfig';
 
 const splitParam = 'split';
 const lastSplitKey = 'editor-last-split';
 
 /**
- * The rundown shown beside the loaded one in the planning layout
- * kept apart from useEditorLayout, which every rundown row reads, so rows do not observe the project rundowns
+ * The rundown shown beside the loaded one in Edit
+ * kept apart from useEditorFollowMode, which every rundown row reads, so rows do not observe the project rundowns
  */
 export function useSplitRundown() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { layoutMode } = useEditorLayout();
+  const { editorMode } = useEditorFollowMode();
   const { data: projectRundowns, status } = useProjectRundowns();
 
-  // the param survives other layouts, so returning to planning restores the split
-  const requested = layoutMode === EditorLayoutMode.PLANNING ? searchParams.get(splitParam) : null;
+  // the param survives Run, so returning to Edit restores the split
+  const requested = editorMode === AppMode.Edit ? searchParams.get(splitParam) : null;
   // a deleted rundown closes the split, until the list arrives a reload keeps it
   const isKnown = status !== 'success' || projectRundowns.rundowns.some((rundown) => rundown.id === requested);
   const splitRundownId = isKnown ? requested : null;
