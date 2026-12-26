@@ -4,84 +4,44 @@ import { memo } from 'react';
 import { IoAdd } from 'react-icons/io5';
 
 import Button from '../../../../common/components/buttons/Button';
-import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
-import { cx } from '../../../../common/utils/styleUtils';
+import { useAddEntry } from '../../rundown-context-menu/useAddEntry';
 
 import style from './QuickAddButtons.module.scss';
 
 interface QuickAddButtonsProps {
   previousEventId: MaybeString;
-  nextEventId?: MaybeString;
   parentGroup: MaybeString;
-  backgroundColor?: string;
 }
 
 export default memo(QuickAddButtons);
-function QuickAddButtons({ previousEventId, nextEventId, parentGroup, backgroundColor }: QuickAddButtonsProps) {
-  const { addEntry } = useEntryActionsContext();
-  const appendOptions = previousEventId ? { after: previousEventId } : undefined;
-  const prependOptions = nextEventId ? { before: nextEventId } : undefined;
-  const insertionOptions = appendOptions ?? prependOptions;
-
-  const addEvent = () => {
-    addEntry(
-      {
-        type: SupportedEntry.Event,
-        parent: parentGroup,
-      },
-      insertionOptions,
-    );
-  };
-
-  const addDelay = () => {
-    addEntry({ type: SupportedEntry.Delay, parent: parentGroup }, insertionOptions);
-  };
-
-  const addMilestone = () => {
-    addEntry({ type: SupportedEntry.Milestone, parent: parentGroup }, insertionOptions);
-  };
-
-  const addGroup = () => {
-    if (parentGroup !== null) {
-      return;
-    }
-    addEntry({ type: SupportedEntry.Group }, insertionOptions);
-  };
-
-  /**
-   * If the colour is empty string ''
-   * ie: we are inside a group, but there is no defined colour
-   * we default to $gray-500 #9d9d9d
-   */
-  const groupColour = backgroundColor === '' ? '#9d9d9d' : backgroundColor;
+function QuickAddButtons({ previousEventId, parentGroup }: QuickAddButtonsProps) {
+  const addEntry = useAddEntry();
+  const options = previousEventId ? { after: previousEventId } : undefined;
+  const add = (type: SupportedEntry) => addEntry(type, options, parentGroup);
 
   return (
-    <Toolbar.Root
-      className={cx([style.quickAdd, Boolean(parentGroup) && style.indent])}
-      style={groupColour ? { '--user-bg': groupColour } : {}}
-      data-testid='quick-add-buttons'
-    >
-      <Toolbar.Button render={<Button size='small' />} onClick={addEvent}>
+    <Toolbar.Root className={style.quickAdd} data-testid='quick-add-buttons'>
+      <Toolbar.Button render={<Button size='small' />} onClick={() => add(SupportedEntry.Event)}>
         <IoAdd />
         Event
       </Toolbar.Button>
 
-      <Toolbar.Button render={<Button size='small' />} onClick={addDelay}>
-        <IoAdd />
-        Delay
-      </Toolbar.Button>
-
-      <Toolbar.Button render={<Button size='small' />} onClick={addMilestone}>
-        <IoAdd />
-        Milestone
-      </Toolbar.Button>
-
       {parentGroup === null && (
-        <Toolbar.Button render={<Button size='small' />} onClick={addGroup}>
+        <Toolbar.Button render={<Button size='small' />} onClick={() => add(SupportedEntry.Group)}>
           <IoAdd />
           Group
         </Toolbar.Button>
       )}
+
+      <Toolbar.Button render={<Button size='small' />} onClick={() => add(SupportedEntry.Milestone)}>
+        <IoAdd />
+        Milestone
+      </Toolbar.Button>
+
+      <Toolbar.Button render={<Button size='small' />} onClick={() => add(SupportedEntry.Delay)}>
+        <IoAdd />
+        Delay
+      </Toolbar.Button>
     </Toolbar.Root>
   );
 }

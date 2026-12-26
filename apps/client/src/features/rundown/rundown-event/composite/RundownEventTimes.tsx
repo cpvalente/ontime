@@ -1,0 +1,168 @@
+import { EntryId, TimeField, TimeStrategy } from 'ontime-types';
+import { PropsWithChildren, memo } from 'react';
+import { IoLink, IoLockClosed, IoLockOpenOutline, IoUnlink } from 'react-icons/io5';
+
+import TimeInput from '../../../../common/components/input/time-input/TimeInput';
+import Tooltip from '../../../../common/components/tooltip/Tooltip';
+import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
+import { cx } from '../../../../common/utils/styleUtils';
+import { formatDelayedStart, formatRowDuration, formatRowTime } from '../rundownEvent.utils';
+
+import fieldStyle from '../../common/RowField.module.scss';
+import style from './RundownEventTimes.module.scss';
+
+interface RundownEventTimesProps {
+  eventId: EntryId;
+  timeStart: number;
+  timeEnd: number;
+  duration: number;
+  timeStrategy: TimeStrategy;
+  linkStart: boolean;
+  delay: number;
+  isEditing: boolean;
+}
+
+/**
+ * Start, end and duration of a row: the times which the user set stand out from the ones Ontime works out
+ * The rules for link and locks are the ones of TimeInputFlow
+ */
+export default memo(RundownEventTimes);
+function RundownEventTimes({
+  eventId,
+  timeStart,
+  timeEnd,
+  duration,
+  timeStrategy,
+  linkStart,
+  delay,
+  isEditing,
+}: RundownEventTimesProps) {
+  const { updateEntry, updateTimer } = useEntryActionsContext();
+  const isLockedEnd = timeStrategy === TimeStrategy.LockEnd;
+  const isLockedDuration = timeStrategy === TimeStrategy.LockDuration;
+
+  const submit = (field: TimeField, value: string) => updateTimer(eventId, field, value);
+
+  return (
+    <>
+      <TimeCell
+        field='timeStart'
+        label='Start'
+        time={timeStart}
+        display={formatRowTime(timeStart)}
+        isSet={!linkStart}
+        isEditing={isEditing}
+        submit={submit}
+      >
+        {delay !== 0 && (
+          <span className={style.delayed}>
+            <span className={style.srOnly}>New start </span>
+            {formatDelayedStart(timeStart, delay)}
+          </span>
+        )}
+        {isEditing && (
+          <Tooltip
+            text='Link start to previous end'
+            onClick={() => updateEntry({ id: eventId, linkStart: !linkStart })}
+            render={<button type='button' className={cx([style.toggle, linkStart && style.active])} />}
+            aria-label='Link start to previous end'
+            aria-pressed={linkStart}
+          >
+            {linkStart ? <IoLink /> : <IoUnlink />}
+          </Tooltip>
+        )}
+      </TimeCell>
+      <TimeCell
+        field='timeEnd'
+        label='End'
+        time={timeEnd}
+        display={formatRowTime(timeEnd)}
+        isSet={isLockedEnd}
+        isEditing={isEditing}
+        submit={submit}
+      >
+        {isEditing && (
+          <Tooltip
+            text='Lock end'
+            onClick={() => updateEntry({ id: eventId, timeStrategy: TimeStrategy.LockEnd })}
+            render={<button type='button' className={cx([style.toggle, isLockedEnd && style.active])} />}
+            aria-label='Lock end'
+            aria-pressed={isLockedEnd}
+            data-testid='lock__end'
+          >
+            {isLockedEnd ? <IoLockClosed /> : <IoLockOpenOutline />}
+          </Tooltip>
+        )}
+      </TimeCell>
+      <TimeCell
+        field='duration'
+        label='Duration'
+        time={duration}
+        display={formatRowDuration(duration)}
+        isSet={isLockedDuration}
+        isEditing={isEditing}
+        submit={submit}
+      >
+        {isEditing && (
+          <Tooltip
+            text='Lock duration'
+            onClick={() => updateEntry({ id: eventId, timeStrategy: TimeStrategy.LockDuration })}
+            render={<button type='button' className={cx([style.toggle, isLockedDuration && style.active])} />}
+            aria-label='Lock duration'
+            aria-pressed={isLockedDuration}
+            data-testid='lock__duration'
+          >
+            {isLockedDuration ? <IoLockClosed /> : <IoLockOpenOutline />}
+          </Tooltip>
+        )}
+      </TimeCell>
+    </>
+  );
+}
+
+interface TimeCellProps {
+  field: TimeField;
+  label: string;
+  time: number;
+  display: string;
+  isSet: boolean;
+  isEditing: boolean;
+  submit: (field: TimeField, value: string) => void;
+}
+
+/** A time, with what belongs to it underneath */
+function TimeCell({
+  field,
+  label,
+  time,
+  display,
+  isSet,
+  isEditing,
+  submit,
+  children,
+}: PropsWithChildren<TimeCellProps>) {
+  return (
+    <div className={style.cell}>
+      <span
+        className={cx([fieldStyle.time, isEditing && fieldStyle.editingTime, isSet ? style.set : style.worked])}
+        data-field={field}
+        data-testid={isEditing ? undefined : `time-input-${field}`}
+      >
+        <span className={cx([fieldStyle.value, style.display])}>{display}</span>
+        {isEditing && (
+          <TimeInput
+            name={field}
+            submitHandler={submit}
+            time={time}
+            placeholder={label}
+            align='left'
+            disabled={!isSet}
+            shouldFormat={field !== 'duration'}
+            className={fieldStyle.timeField}
+          />
+        )}
+      </span>
+      <span className={style.below}>{children}</span>
+    </div>
+  );
+}

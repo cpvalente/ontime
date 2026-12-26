@@ -1,27 +1,43 @@
 @use '../blockMixins' as *;
 
 .delay {
-  @include block-styling;
+  @include row;
+  @include row-outlines;
 
-  margin-block: 0.25rem;
-  padding-right: 0.25rem;
-  background-color: $block-bg2;
+  height: 2.5rem;
+  background-color: rgba($ontime-delay, 0.11);
 
-  display: grid;
-  grid-template-columns: $block-binder-width 1fr auto auto;
-  align-items: center;
-  height: $secondary-block-height;
-  gap: 0.5rem;
-
-  @include block-outlines;
+  &:hover,
+  &.selected {
+    @include row-handle-shown;
+  }
 }
 
-.drag {
-  @include drag-style;
+.handle {
+  @include row-handle;
+}
 
-  cursor: grab;
-  align-self: stretch;
-  display: grid;
-  place-content: center;
-  background-color: $gray-1100;
+.content {
+  grid-column: 3 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+
+  // makes room for the buttons
+  @container (max-width: 42rem) {
+    grid-column: 2 / -1;
+  }
+}
+
+.label {
+  color: $ontime-delay;
+  font-size: $text-caption-size;
+  font-weight: 600;
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  margin-left: auto;
 }

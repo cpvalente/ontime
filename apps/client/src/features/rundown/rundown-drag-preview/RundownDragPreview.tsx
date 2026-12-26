@@ -1,8 +1,9 @@
 import { type OntimeEntry, isOntimeDelay, isOntimeEvent, isOntimeGroup, isOntimeMilestone } from 'ontime-types';
-import { IoFolderOutline, IoReorderTwo } from 'react-icons/io5';
+import { IoReorderTwo } from 'react-icons/io5';
 
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
-import { formatDuration, formatTime } from '../../../common/utils/time';
+import { formatDuration } from '../../../common/utils/time';
+import { formatRowTime } from '../rundown-event/rundownEvent.utils';
 
 import style from './RundownDragPreview.module.scss';
 
@@ -13,16 +14,20 @@ interface RundownDragPreviewProps {
 }
 
 export default function RundownDragPreview({ entry, eventIndex, isValidDrop }: RundownDragPreviewProps) {
-  const isGroup = isOntimeGroup(entry);
   const colour = isOntimeDelay(entry) ? '' : entry.colour;
-  const binderColours = colour ? getAccessibleColour(colour) : undefined;
+  const cueColours = colour ? getAccessibleColour(colour) : undefined;
 
   return (
-    <div className={cx([style.preview, !isValidDrop && style.notAllowed])} style={{ '--user-bg': colour || '#929292' }}>
-      <div className={style.binder} style={binderColours}>
-        {isGroup ? <IoFolderOutline /> : <IoReorderTwo />}
-      </div>
-      <div className={style.content}>
+    <div
+      className={cx([style.preview, isOntimeGroup(entry) && style.group, !isValidDrop && style.notAllowed])}
+      style={{
+        '--group-colour': colour || '#9d9d9d',
+        ...(cueColours && { '--cue-bg': cueColours.backgroundColor, '--cue-text': cueColours.color }),
+      }}
+    >
+      <IoReorderTwo className={style.grip} />
+      {(isOntimeEvent(entry) || isOntimeMilestone(entry)) && <div className={style.cue}>{entry.cue}</div>}
+      <div>
         <div className={style.title}>
           {eventIndex !== undefined && <span className={style.index}>{eventIndex}</span>}
           {getTitle(entry)}
@@ -52,11 +57,11 @@ function getMeta(entry: OntimeEntry): string {
   }
 
   if (isOntimeEvent(entry)) {
-    return `${formatTime(entry.timeStart)} → ${formatTime(entry.timeEnd)}`;
+    return `${formatRowTime(entry.timeStart)} → ${formatRowTime(entry.timeEnd)}`;
   }
 
   if (isOntimeMilestone(entry)) {
-    return entry.cue;
+    return 'Milestone';
   }
 
   return formatDuration(entry.duration);

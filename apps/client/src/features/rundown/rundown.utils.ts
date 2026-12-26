@@ -276,6 +276,19 @@ export function makeRevealLocation(margin: number): CalculateViewLocation {
   };
 }
 
+/**
+ * Builds a Virtuoso calculateViewLocation which pins an entry `margin` pixels below the top
+ * - an entry fully in view does not scroll
+ */
+export function makePinLocation(margin: number): CalculateViewLocation {
+  return ({ itemTop, itemBottom, viewportTop, viewportBottom, locationParams }) => {
+    if (itemTop >= viewportTop && itemBottom <= viewportBottom) {
+      return null;
+    }
+    return { ...locationParams, align: 'start', offset: -margin };
+  };
+}
+
 type DayStart = { id: EntryId; index: number };
 
 /**
