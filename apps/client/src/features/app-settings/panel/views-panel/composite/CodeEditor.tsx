@@ -5,18 +5,21 @@ import { EditorView, keymap } from '@codemirror/view';
 import { vscodeDark } from '@uiw/codemirror-theme-vscode';
 import { memo, useEffect, useRef } from 'react';
 
-import style from './StyleEditor.module.scss';
+import style from './CodeEditor.module.scss';
 
-interface StyleEditorProps {
+interface CodeEditorProps {
+  /** only CSS is highlighted, the editor keeps the one it was created with */
+  language: 'css' | 'json';
   value: string;
   onChange: (value: string) => void;
 }
 
-const editorExtensions = [keymap.of([indentWithTab, ...defaultKeymap]), css(), vscodeDark];
+const editorExtensions = [keymap.of([indentWithTab, ...defaultKeymap]), vscodeDark];
+const syntax = { css: css(), json: EditorView.lineWrapping };
 const externalValueSync = Annotation.define<boolean>();
 
-export default memo(StyleEditor);
-function StyleEditor({ onChange, value }: StyleEditorProps) {
+export default memo(CodeEditor);
+function CodeEditor({ language, onChange, value }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -49,7 +52,7 @@ function StyleEditor({ onChange, value }: StyleEditorProps) {
 
     const state = EditorState.create({
       doc: value,
-      extensions: [...editorExtensions, updateListener],
+      extensions: [...editorExtensions, syntax[language], updateListener],
     });
 
     const view = new EditorView({ state, parent });
