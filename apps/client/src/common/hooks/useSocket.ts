@@ -2,6 +2,7 @@ import { RuntimeStore, SimpleDirection, SimplePlayback, TimerMessage, TimerType 
 import { getScheduleShift } from 'ontime-utils';
 
 import { useRuntimeStore } from '../stores/runtime';
+import { getIsLive } from '../utils/eventStatus';
 import { sendSocket } from '../utils/socket';
 
 const createSelector =
@@ -153,6 +154,9 @@ export const setAuxTimer = {
 
 export const useSelectedEventId = createSelector((state: RuntimeStore) => state.eventNow?.id ?? null);
 
+/** Whether the loaded event has started */
+export const useIsLive = createSelector((state: RuntimeStore) => getIsLive(state.timer.playback, state.timer.phase));
+
 export const useCurrentGroupId = createSelector((state: RuntimeStore) => state.groupNow?.id ?? null);
 
 export const setEventPlayback = {
@@ -280,6 +284,7 @@ export const useTimerSocket = createSelector((state: RuntimeStore) => ({
 
 export const useCountdownSocket = createSelector((state: RuntimeStore) => ({
   playback: state.timer.playback,
+  isLive: getIsLive(state.timer.playback, state.timer.phase),
   current: state.timer.current,
   clock: state.clock,
 }));
@@ -290,11 +295,6 @@ export const useBackstageSocket = createSelector((state: RuntimeStore) => ({
   rundown: state.rundown,
   selectedEventId: state.eventNow?.id ?? null,
   time: state.timer,
-}));
-
-export const useStudioClockSocket = createSelector((state: RuntimeStore) => ({
-  clock: state.clock,
-  playback: state.timer.playback,
 }));
 
 export const useStudioTimersSocket = createSelector((state: RuntimeStore) => ({

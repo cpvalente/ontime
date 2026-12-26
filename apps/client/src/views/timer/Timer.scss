@@ -88,6 +88,8 @@
 
     width: 100%;
     overflow: hidden;
+    // the timer is sized by the width of the screen, unless the room left for it is lower than that, eg: a phone on its side
+    container-type: size;
 
     .end-message {
       text-align: center;
@@ -102,6 +104,7 @@
       opacity: 1;
       font-family: var(--timer-font, var(--font-family-override, $viewer-font-family));
       color: var(--timer-colour, var(--timer-color-override, $timer-color));
+      font-size: min(var(--timer-size), 100cqh);
       line-height: 0.9em;
       text-align: center;
       letter-spacing: 0.05em;
@@ -177,7 +180,7 @@
 
     // Bound the line box so auto-fit can scale the text with the viewer.
     > div {
-      height: clamp(112px, calc(112 * var(--viewer-font-unit, 1px)), 224px);
+      height: min(clamp(112px, calc(112 * var(--viewer-font-unit, 1px)), 224px), 40cqh);
       line-height: 1.5;
     }
 

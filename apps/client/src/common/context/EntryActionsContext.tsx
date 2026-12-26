@@ -57,7 +57,7 @@ export function EntryActionsProvider({ children, actions, isLoaded }: EntryActio
       const { eventNow } = runtimeStore.getState();
       if (isLoaded && 'skip' in entry && entry.skip === true && entry.id === eventNow?.id) {
         setPending((current) => current ?? { kind: 'skip', entry, updateEntry });
-        return;
+        return false;
       }
       return updateEntry(entry);
     },

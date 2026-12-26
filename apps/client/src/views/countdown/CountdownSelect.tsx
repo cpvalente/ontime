@@ -81,9 +81,9 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
               style={{ '--user-color': event?.colour ?? '', '--group-color': event.groupColour ?? 'transparent' }}
             />
             <div className='sub__schedule'>
-              <ClockTime value={event.timeStart} preferredFormat12='h:mm a' preferredFormat24='HH:mm' />
+              <ClockTime value={event.timeStart} />
               →
-              <ClockTime value={event.timeEnd} preferredFormat12='h:mm a' preferredFormat24='HH:mm' />
+              <ClockTime value={event.timeEnd} />
             </div>
             <div className='sub__title'>
               {!isGroup && event.skip && (

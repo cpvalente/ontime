@@ -4,8 +4,9 @@ import { CSSProperties, RefObject, SyntheticEvent, memo } from 'react';
 
 import DelayIndicator from '../../../common/components/delay-indicator/DelayIndicator';
 import { useLongPress } from '../../../common/hooks/useLongPress';
+import { useIsLive } from '../../../common/hooks/useSocket';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
-import { formatDuration, formatTime, useTimeUntilExpectedStart } from '../../../common/utils/time';
+import { formatDuration, formatScheduleTime, useTimeUntilExpectedStart } from '../../../common/utils/time';
 import { useTranslation } from '../../../translation/TranslationProvider';
 import RunningTime from '../../../views/common/running-time/RunningTime';
 import SuperscriptPeriod from '../../../views/common/superscript-time/SuperscriptPeriod';
@@ -70,13 +71,14 @@ function OperatorEvent({
     }
   };
 
+  const isLive = useIsLive() && isSelected;
   const mouseHandlers = useLongPress(handleLongPress);
   const cueColours = colour && getAccessibleColour(colour);
 
   const operatorClasses = cx([
     style.event,
     groupColour && style.grouped,
-    isSelected && style.running,
+    isLive && style.running,
     isPast && style.past,
   ]);
 
@@ -104,7 +106,7 @@ function OperatorEvent({
       </div>
 
       <span className={style.mainField}>
-        {showStart && <SuperscriptPeriod className={style.plannedStart} time={formatTime(timeStart)} />}
+        {showStart && <SuperscriptPeriod className={style.plannedStart} time={formatScheduleTime(timeStart)} />}
         {main}
       </span>
       <span className={style.secondaryField}>{secondary}</span>
@@ -112,6 +114,7 @@ function OperatorEvent({
         timeStart={timeStart}
         isPast={isPast}
         isSelected={isSelected}
+        isLive={isLive}
         delay={delay}
         dayOffset={dayOffset}
         totalGap={totalGap}
@@ -149,6 +152,7 @@ interface OperatorEventScheduleProps {
   timeStart: number;
   isPast: boolean;
   isSelected: boolean;
+  isLive: boolean;
   delay: number;
   dayOffset: Day;
   totalGap: number;
@@ -159,6 +163,7 @@ function OperatorEventSchedule({
   timeStart,
   isPast,
   isSelected,
+  isLive,
   delay,
   dayOffset,
   totalGap,
@@ -175,7 +180,9 @@ function OperatorEventSchedule({
 
   if (isSelected) {
     return (
-      <span className={cx([style.timeUntil, style.live])}>{getLocalizedString('timeline.live').toUpperCase()}</span>
+      <span className={cx([style.timeUntil, isLive && style.live])}>
+        {getLocalizedString(isLive ? 'timeline.live' : 'countdown.loaded').toUpperCase()}
+      </span>
     );
   }
 

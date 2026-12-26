@@ -4,9 +4,10 @@ import { MILLIS_PER_HOUR, getLastEvent } from 'ontime-utils';
 import { memo, useMemo, useRef } from 'react';
 
 import useHorizontalFollowComponent from '../../common/hooks/useHorizontalFollowComponent';
+import { useIsLive } from '../../common/hooks/useSocket';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
-import { getPropertyValue } from '../common/viewUtils';
+import { getMainText } from '../common/viewUtils';
 import TimelineMarkers from './timeline-markers/TimelineMarkers';
 import { useTimelineOptions } from './timeline.options';
 import { calculateTimelineLayout, getEndHour, getStartHour, getTimelineEvents } from './timeline.utils';
@@ -25,6 +26,7 @@ export default memo(Timeline);
 function Timeline({ firstStart, rundown, selectedEventId, totalDuration }: TimelineProps) {
   const { width: screenWidth } = useViewportSize();
   const { mainSource, hidePast, fixedSize } = useTimelineOptions();
+  const isLive = useIsLive();
   const selectedRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -55,13 +57,14 @@ function Timeline({ firstStart, rundown, selectedEventId, totalDuration }: Timel
   // Pre-calculate event statuses, from the full rundown since the live event may not be drawn
   let currentStatus: ProgressStatus = selectedEventId ? 'done' : 'future';
   const statusMap: Record<string, ProgressStatus> = {};
+  // events before the loaded one are over, also while it waits to start
   rundown.forEach((event) => {
     if (isOntimeEvent(event) && isPlayableEvent(event)) {
-      if (currentStatus === 'live') {
+      if (currentStatus === 'live' || currentStatus === 'loaded') {
         currentStatus = 'future';
       }
       if (event.id === selectedEventId) {
-        currentStatus = 'live';
+        currentStatus = isLive ? 'live' : 'loaded';
       }
       statusMap[event.id] = currentStatus;
     }
@@ -76,7 +79,7 @@ function Timeline({ firstStart, rundown, selectedEventId, totalDuration }: Timel
         <TimelineMarkers startHour={startHour} endHour={endHour} />
         {timelineEvents.map(({ event }, index) => {
           const position = positions[index];
-          const displayTitle = getPropertyValue(event, mainSource ?? 'title') || event.title;
+          const displayTitle = getMainText(event, mainSource) ?? '';
 
           return (
             <TimelineEntry

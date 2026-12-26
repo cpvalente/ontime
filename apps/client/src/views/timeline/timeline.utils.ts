@@ -74,7 +74,7 @@ export function makeTimelineSections(firstHour: number, lastHour: number) {
  * Returns a formatted label for a progress status
  */
 export function getStatusLabel(timeToStart: number, status: ProgressStatus): string {
-  if (status === 'done' || status === 'live') {
+  if (status !== 'future') {
     return status;
   }
 

@@ -4,11 +4,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
+import { getCountdownOptionsFromParams } from './countdown.options';
 import {
   CountdownTarget,
   extendEventData,
   getCountdownCandidates,
-  getIsLive,
   getOrderedSubscriptions,
   groupSubscriptionTargets,
   isOutsideRange,
@@ -228,19 +228,6 @@ describe('groupSubscriptionTargets()', () => {
   });
 });
 
-describe('getIsLive()', () => {
-  it('is live when the entry is the loaded one and playback has started', () => {
-    expect(getIsLive('a', 'a', Playback.Play)).toBe(true);
-    expect(getIsLive('a', 'a', Playback.Pause)).toBe(true);
-  });
-
-  it('is not live when the entry is only armed, or is not the loaded one', () => {
-    expect(getIsLive('a', 'a', Playback.Armed)).toBe(false);
-    expect(getIsLive('a', 'b', Playback.Play)).toBe(false);
-    expect(getIsLive('a', null, Playback.Play)).toBe(false);
-  });
-});
-
 describe('makeSubscriptionsUrl()', () => {
   it('adds each subscription as a sub parameter', () => {
     const url = makeSubscriptionsUrl('http://localhost:4001/countdown', ['a', 'b']);
@@ -424,4 +411,27 @@ it('shows the text for minutes as it was written', () => {
   }
   renderToStaticMarkup(createElement(Status));
   expect(timeDisplay).toBe('1h5mins ');
+});
+
+it('does not show a time for an event which was jumped over', () => {
+  const event = { ...makeEvent({ isPast: true }), expectedStart: 0, endedAt: null };
+  let display: ReturnType<typeof useSubscriptionDisplayData> | undefined;
+  function Status() {
+    display = useSubscriptionDisplayData(event);
+    return null;
+  }
+  renderToStaticMarkup(createElement(Status));
+  expect(display).toEqual({ status: 'done', statusDisplay: 'timeline.done', timeDisplay: '' });
+});
+
+it.each([
+  ['sub=a', false],
+  ['hidePast=true', true],
+  [undefined, true],
+])('lets the user choose what to show unless a locked preset has: %s', (preset, canChoose) => {
+  const options = getCountdownOptionsFromParams(
+    new URLSearchParams(),
+    preset ? new URLSearchParams(preset) : undefined,
+  );
+  expect(options.canChoose).toBe(canChoose);
 });

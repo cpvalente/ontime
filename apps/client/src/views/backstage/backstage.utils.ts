@@ -1,14 +1,7 @@
-import { MaybeNumber, OntimeEvent, Playback, TimerPhase } from 'ontime-types';
+import { OntimeEvent, Playback, TimerPhase } from 'ontime-types';
 
 import { enDash } from '../../common/utils/styleUtils';
-import { getPropertyValue } from '../common/viewUtils';
-
-/**
- * Whether the current time is in overtime
- */
-export function isOvertime(current: MaybeNumber): boolean {
-  return (current ?? 0) < 0;
-}
+import { getMainText, getPropertyValue } from '../common/viewUtils';
 
 /**
  * Whether the progress bar should be shown
@@ -46,9 +39,9 @@ export function getCardData(
   }
 
   // if we are loaded, we show the upcoming event as next
-  const nowMain = getPropertyValue(eventNow, mainSource ?? 'title') || enDash;
+  const nowMain = getMainText(eventNow, mainSource) || enDash;
   const nowSecondary = getPropertyValue(eventNow, secondarySource);
-  const nextMain = getPropertyValue(eventNext, mainSource ?? 'title') || enDash;
+  const nextMain = getMainText(eventNext, mainSource) || enDash;
   const nextSecondary = getPropertyValue(eventNext, secondarySource);
 
   return {

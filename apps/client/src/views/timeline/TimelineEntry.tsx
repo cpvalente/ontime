@@ -4,13 +4,13 @@ import { CSSProperties, RefObject } from 'react';
 import { useAnimatedProgress } from '../../common/hooks/useAnimatedProgress';
 import { useExpectedStartData, useSelectedEventId, useTimer } from '../../common/hooks/useSocket';
 import { alpha, cx } from '../../common/utils/styleUtils';
-import { formatDuration, formatTime, getExpectedTimesFromExtendedEvent } from '../../common/utils/time';
+import { formatDuration, formatScheduleTime, getExpectedTimesFromExtendedEvent } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
 import { getStatusLabel } from './timeline.utils';
 
 import style from './Timeline.module.scss';
 
-export type ProgressStatus = 'done' | 'live' | 'future';
+export type ProgressStatus = 'done' | 'loaded' | 'live' | 'future';
 
 interface TimelineEntryProps {
   colour: string;
@@ -31,11 +31,6 @@ interface TimelineEntryProps {
   ref?: RefObject<HTMLDivElement | null>;
 }
 
-const formatOptions = {
-  format12: 'h:mm a',
-  format24: 'HH:mm',
-};
-
 export function TimelineEntry({
   colour,
   delay,
@@ -54,7 +49,7 @@ export function TimelineEntry({
   groupColour,
   ref,
 }: TimelineEntryProps) {
-  const formattedStartTime = formatTime(start, formatOptions);
+  const formattedStartTime = formatScheduleTime(start);
   const formattedDuration = formatDuration(duration);
   const delayedStart = start + delay;
   const hasDelay = delay > 0;
@@ -91,7 +86,7 @@ export function TimelineEntry({
       >
         <div className={style.maybeInline}>
           <div className={cx([hasDelay && style.cross])}>{formattedStartTime}</div>
-          {hasDelay && <div className={style.delay}>{formatTime(delayedStart, formatOptions)}</div>}
+          {hasDelay && <div className={style.delay}>{formatScheduleTime(delayedStart)}</div>}
           {smallArea && (
             <TimelineEntryStatus
               delay={delay}
@@ -171,6 +166,8 @@ function TimelineEntryStatus({
   let statusText = getStatusLabel(timeToStart, status);
   if (statusText === 'live') {
     statusText = getLocalizedString('timeline.live');
+  } else if (statusText === 'loaded') {
+    statusText = getLocalizedString('countdown.loaded');
   } else if (statusText === 'pending') {
     statusText = getLocalizedString('timeline.due');
   } else if (statusText === 'done') {

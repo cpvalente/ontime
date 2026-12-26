@@ -5,16 +5,11 @@ import { useExpectedScheduleData } from '../../../common/hooks/useSocket';
 import { getOffsetState } from '../../../common/utils/offset';
 import { ExtendedEntry } from '../../../common/utils/rundownMetadata';
 import { cx } from '../../../common/utils/styleUtils';
-import { formatTime, normaliseWallClock } from '../../../common/utils/time';
+import { formatScheduleTime } from '../../../common/utils/time';
 import SuperscriptPeriod from '../superscript-time/SuperscriptPeriod';
 import { useScheduleOptions } from './schedule.options';
 
 import './Schedule.scss';
-
-const formatOptions = {
-  format12: 'h:mm a',
-  format24: 'HH:mm',
-};
 
 type ScheduleItemProps = Pick<
   ExtendedEntry<OntimeEvent>,
@@ -90,8 +85,8 @@ function PlannedScheduleItem({
   timeEnd,
   colour,
 }: Pick<ScheduleItemProps, 'timeStart' | 'timeEnd' | 'colour'>) {
-  const start = formatTime(timeStart, formatOptions);
-  const end = formatTime(timeEnd, formatOptions);
+  const start = formatScheduleTime(timeStart);
+  const end = formatScheduleTime(timeEnd);
 
   return (
     <>
@@ -110,10 +105,10 @@ function DelayedScheduleItem({
   delay,
   countToEnd,
 }: Pick<ScheduleItemProps, 'timeStart' | 'timeEnd' | 'colour' | 'delay' | 'countToEnd'>) {
-  const start = formatTime(timeStart, formatOptions);
-  const end = formatTime(timeEnd, formatOptions);
-  const delayedStart = formatTime(timeStart + delay, formatOptions);
-  const delayedEnd = formatTime(getDelayedEnd({ timeEnd, delay, countToEnd }), formatOptions);
+  const start = formatScheduleTime(timeStart);
+  const end = formatScheduleTime(timeEnd);
+  const delayedStart = formatScheduleTime(timeStart + delay);
+  const delayedEnd = formatScheduleTime(getDelayedEnd({ timeEnd, delay, countToEnd }));
 
   return (
     <>
@@ -177,7 +172,7 @@ interface ExpectedTimeProps {
 }
 
 function ExpectedTime({ expectedTime, plannedTime, isDelayed }: ExpectedTimeProps) {
-  const timeDisplay = formatTime(normaliseWallClock(expectedTime));
+  const timeDisplay = formatScheduleTime(expectedTime);
   // the planned time holds the delay, so an event on time still shows that it was moved
   const expectedState = getOffsetState(expectedTime - plannedTime) ?? (isDelayed ? 'delay' : null);
   return <SuperscriptPeriod className={`entry-times--${expectedState}`} time={timeDisplay} />;
