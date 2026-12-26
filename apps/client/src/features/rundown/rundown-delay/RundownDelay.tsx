@@ -1,14 +1,16 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { OntimeDelay } from 'ontime-types';
-import { useEffect, useRef } from 'react';
-import { IoCheckmarkDone, IoClose, IoReorderTwo } from 'react-icons/io5';
+import { EntryId, OntimeDelay } from 'ontime-types';
+import { millisToString } from 'ontime-utils';
+import { MouseEvent, ReactNode, useEffect, useRef } from 'react';
+import { IoReorderTwo } from 'react-icons/io5';
 
 import Button from '../../../common/components/buttons/Button';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
 import { useReadIsActiveRundownScope } from '../../../common/context/RundownScopeContext';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx } from '../../../common/utils/styleUtils';
+import { useEventSelection } from '../useEventSelection';
 import DelayInput from './DelayInput';
 
 import style from './RundownDelay.module.scss';
@@ -16,13 +18,17 @@ import style from './RundownDelay.module.scss';
 interface RundownDelayProps {
   data: OntimeDelay;
   hasCursor: boolean;
+  isEditMode: boolean;
+  quickAdd?: ReactNode;
+  onMenu: (event: MouseEvent<HTMLElement>, id: EntryId) => void;
 }
 
-export default function RundownDelay({ data, hasCursor }: RundownDelayProps) {
+export default function RundownDelay({ data, hasCursor, isEditMode, quickAdd, onMenu }: RundownDelayProps) {
   'use memo';
 
   const { applyDelay, deleteEntry } = useEntryActionsContext();
-  const handleRef = useRef<null | HTMLSpanElement>(null);
+  const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
+  const handleRef = useRef<HTMLDivElement | null>(null);
   const isCopyTarget = useIsEntryCopyTarget(data.id);
   const readIsActiveScope = useReadIsActiveRundownScope();
 
@@ -39,10 +45,11 @@ export default function RundownDelay({ data, hasCursor }: RundownDelayProps) {
       type: 'delay',
     },
     animateLayoutChanges: () => false,
+    disabled: { draggable: !isEditMode },
   });
 
   const dragStyle = {
-    zIndex: isDragging ? 2 : 'inherit',
+    zIndex: isDragging ? 2 : undefined,
     opacity: isDragging ? 0.5 : undefined,
     transform: CSS.Translate.toString(transform),
     transition,
@@ -50,37 +57,62 @@ export default function RundownDelay({ data, hasCursor }: RundownDelayProps) {
 
   // the row also mounts when scrolled into view: only the rundown the user works in may take the focus
   useEffect(() => {
-    if (hasCursor && readIsActiveScope()) {
-      handleRef?.current?.focus();
-    }
+    const handle = handleRef.current;
+    // a click in the input selects the row, and keeps the focus where it is
+    if (!hasCursor || !handle || handle.parentElement?.contains(document.activeElement)) return;
+    if (readIsActiveScope()) handle.focus();
   }, [hasCursor, readIsActiveScope]);
 
-  const applyDelayHandler = () => {
-    applyDelay(data.id);
+  const handleClick = (event: MouseEvent) => {
+    event.stopPropagation();
+    selectSingleEntry({ id: data.id });
   };
 
-  const cancelDelayHandler = () => {
-    deleteEntry([data.id]);
+  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    // the menu acts on this entry alone, so the selection should show that
+    selectSingleEntry({ id: data.id });
+    onMenu(event, data.id);
   };
 
   return (
     <div
-      className={cx([style.delay, hasCursor && style.hasCursor, isCopyTarget && style.copyTarget])}
+      className={cx([style.delay, hasCursor && style.selected, isCopyTarget && style.copyTarget])}
       ref={setNodeRef}
       style={dragStyle}
+      onClick={handleClick}
+      onContextMenu={handleContextMenu}
       data-testid='rundown-delay'
     >
-      <span className={style.drag} ref={handleRef} {...dragAttributes} {...dragListeners}>
-        <IoReorderTwo />
-      </span>
-      <DelayInput eventId={data.id} duration={data.duration} />
-      <Button onClick={applyDelayHandler} variant='ghosted-white'>
-        <IoCheckmarkDone /> Make permanent
-      </Button>
-      <Button onClick={cancelDelayHandler} variant='ghosted-white'>
-        <IoClose />
-        Cancel
-      </Button>
+      <div className={style.handle} ref={handleRef} {...(isEditMode ? { ...dragAttributes, ...dragListeners } : {})}>
+        <IoReorderTwo className={style.grip} />
+      </div>
+      <div className={style.content}>
+        <span className={style.label}>Delay</span>
+        {isEditMode ? (
+          <DelayInput eventId={data.id} duration={data.duration} />
+        ) : (
+          <span>{millisToString(data.duration)}</span>
+        )}
+        {isEditMode && (
+          <div className={style.actions}>
+            <Button size='small' variant='ghosted-white' onClick={() => applyDelay(data.id)}>
+              Make permanent
+            </Button>
+            <Button
+              size='small'
+              variant='ghosted-white'
+              onClick={(event) => {
+                // the row is gone after this, it should not become the selection
+                event.stopPropagation();
+                deleteEntry([data.id]);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
+      </div>
+      {quickAdd}
     </div>
   );
 }

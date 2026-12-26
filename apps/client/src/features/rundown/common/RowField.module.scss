@@ -1,0 +1,71 @@
+.text {
+  display: flex;
+  min-width: 0;
+}
+
+.value {
+  @include ellipsis-overflow;
+}
+
+.empty {
+  color: $gray-700;
+}
+
+// the background of a field, drawn around the value so that nothing moves
+.editing .value,
+.editingTime .value {
+  background-color: var(--row-field, #{$gray-1050});
+  box-shadow: 0 0 0 2px var(--row-field, #{$gray-1050});
+  border-radius: 1px;
+}
+
+// Lies over the value, as wide as the positioned parent, and shows once someone types in it
+.field {
+  position: absolute;
+  inset: -2px auto -2px -4px;
+  height: auto;
+  width: calc(100% + 8px);
+  padding: 0 4px;
+  font-size: inherit;
+  opacity: 0;
+  z-index: 2;
+
+  &:focus {
+    opacity: 1;
+    outline-offset: 0;
+    outline-width: 1px;
+  }
+}
+
+.time {
+  position: relative;
+  display: block;
+  text-align: right;
+  line-height: 1.25rem;
+}
+
+// the input sets its width inline
+.timeField {
+  position: absolute;
+  inset: -2px -2px -2px auto;
+  height: auto;
+  width: calc(100% + 4px) !important;
+  padding: 0 2px;
+  font-size: inherit;
+  opacity: 0;
+  z-index: 2;
+
+  &:focus {
+    // the field shows the full time, which needs more room than the column has
+    width: var(--time-field) !important;
+    opacity: 1;
+    outline-offset: 0;
+    outline-width: 1px;
+  }
+
+  // a click on a time which Ontime works out selects the row
+  &:disabled {
+    pointer-events: none;
+    opacity: 0;
+  }
+}
