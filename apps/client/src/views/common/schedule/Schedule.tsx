@@ -33,7 +33,6 @@ export default function Schedule({ className }: ScheduleProps) {
             colour={event.colour}
             skip={event.skip}
             title={event.title}
-            timeEnd={event.timeEnd}
             cue={event.cue}
           />
         );
