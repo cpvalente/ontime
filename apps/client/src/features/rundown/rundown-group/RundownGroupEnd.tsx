@@ -5,7 +5,7 @@ import style from './RundownGroupEnd.module.scss';
 
 interface RundownGroupEndProps {
   id: string;
-  colour?: string;
+  colour: string;
 }
 
 export default function RundownGroupEnd({ id, colour }: RundownGroupEndProps) {
@@ -37,7 +37,7 @@ export default function RundownGroupEnd({ id, colour }: RundownGroupEndProps) {
       {...dragListeners}
       style={{
         ...dragStyle,
-        ...(colour ? { '--user-bg': colour } : {}),
+        '--group-colour': colour,
       }}
       tabIndex={-1}
     />

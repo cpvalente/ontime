@@ -3,7 +3,6 @@ import { EntryId, type OntimeEntry, SupportedEntry } from 'ontime-types';
 
 import { useEntryCopy } from '../../../common/stores/entryCopyStore';
 import { AppMode } from '../../../ontimeConfig';
-import { useEditEntry } from '../useEditEntry';
 import { useEditorFollowMode } from '../useEditorFollowMode';
 import { useEventSelection } from '../useEventSelection';
 
@@ -26,6 +25,8 @@ interface UseRundownKeyboardOptions {
   setEntryCopyIds: (ids: EntryId[], mode?: 'copy' | 'cut') => void;
   jumpToCurrent: () => void;
   followMove: (cursor: EntryId | null, move: Promise<void>) => void;
+  /** opens an entry for editing, in Run */
+  editEntry: (id: EntryId) => void;
 }
 
 /**
@@ -50,12 +51,11 @@ export function useRundownKeyboard({
   setEntryCopyIds,
   jumpToCurrent,
   followMove,
+  editEntry,
 }: UseRundownKeyboardOptions) {
   const scrollToEntry = useEventSelection((state) => state.scrollToEntry);
   const getCopyIds = useEventSelection((state) => state.getCopyIds);
-  const anchoredIndex = useEventSelection((state) => state.anchoredIndex);
   const { editorMode } = useEditorFollowMode();
-  const editEntry = useEditEntry();
 
   const moveAndFollow = (direction: 'up' | 'down') => {
     followMove(cursor, commands.moveEntry(cursor, direction));
@@ -280,7 +280,7 @@ export function useRundownKeyboard({
         }
         if (cursor === null) return;
         event.preventDefault();
-        editEntry(cursor, anchoredIndex ?? 0);
+        editEntry(cursor);
       },
       { usePhysicalKeys: true },
     ],

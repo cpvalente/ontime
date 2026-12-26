@@ -2,10 +2,13 @@ import { expect, test } from '../fixtures/override';
 
 test('time until follows the plan', async ({ context }) => {
   const editor = await context.newPage();
+  // time until start shows on the rows of the rundown view
+  const rundown = await context.newPage();
   const op = await context.newPage();
   const timeline = await context.newPage();
   const countdown = await context.newPage();
   await editor.goto('editor');
+  await rundown.goto('rundown');
   await op.goto('op');
   await timeline.goto('timeline');
 
@@ -17,11 +20,11 @@ test('time until follows the plan', async ({ context }) => {
 
   await editor.getByRole('button', { name: 'Create Event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(1);
-  await editor.getByRole('button', { name: 'Event', exact: true }).nth(1).click();
+  await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(2);
-  await editor.getByRole('button', { name: 'Event', exact: true }).nth(1).click();
+  await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(3);
-  await editor.getByRole('button', { name: 'Event', exact: true }).nth(1).click();
+  await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(4);
 
   await editor.getByTestId('entry-1').getByTestId('rundown-event').click();
@@ -37,7 +40,7 @@ test('time until follows the plan', async ({ context }) => {
 
   // Create reusable locator references for different elements
   const entry2 = {
-    editorEvent: editor.getByTestId('entry-2').getByTestId('rundown-event'),
+    rundownEvent: rundown.getByTestId('entry-2').getByTestId('rundown-event'),
     opTimeUntil: op.getByTestId('2').getByTestId('time-until'),
     timelineItem: timeline.getByTestId('2'),
     timelineNext: timeline.getByTestId('next'),
@@ -45,7 +48,7 @@ test('time until follows the plan', async ({ context }) => {
   };
 
   const entry3 = {
-    editorEvent: editor.getByTestId('entry-3').getByTestId('rundown-event'),
+    rundownEvent: rundown.getByTestId('entry-3').getByTestId('rundown-event'),
     opTimeUntil: op.getByTestId('3').getByTestId('time-until'),
     timelineItem: timeline.getByTestId('3'),
     timelineFollowedBy: timeline.getByTestId('followedBy'),
@@ -53,7 +56,7 @@ test('time until follows the plan', async ({ context }) => {
   };
 
   const entry4 = {
-    editorEvent: editor.getByTestId('entry-4').getByTestId('rundown-event'),
+    rundownEvent: rundown.getByTestId('entry-4').getByTestId('rundown-event'),
     opTimeUntil: op.getByTestId('4').getByTestId('time-until'),
     timelineItem: timeline.getByTestId('4'),
     countdownItem: countdown.getByTestId('4'),
@@ -67,19 +70,19 @@ test('time until follows the plan', async ({ context }) => {
   await expect(editor.getByTestId('entry-1').getByLabel('Start event')).toBeVisible();
 
   // 1. initial check
-  await expect(entry2.editorEvent).toContainText('9m');
+  await expect(entry2.rundownEvent).toContainText('9m');
   await expect(entry2.opTimeUntil).toContainText('9m');
   await expect(entry2.timelineItem).toContainText('9m59s');
   await expect(entry2.timelineNext).toContainText('9m59s');
   await expect(entry2.countdownItem).toContainText('10:00');
 
-  await expect(entry3.editorEvent).toContainText('19m');
+  await expect(entry3.rundownEvent).toContainText('19m');
   await expect(entry3.opTimeUntil).toContainText('19m');
   await expect(entry3.timelineItem).toContainText('19m');
   await expect(entry3.timelineFollowedBy).toContainText('19m');
   await expect(entry3.countdownItem).toContainText('19m');
 
-  await expect(entry4.editorEvent).toContainText('29m');
+  await expect(entry4.rundownEvent).toContainText('29m');
   await expect(entry4.opTimeUntil).toContainText('29m');
   await expect(entry4.timelineItem).toContainText('29m');
   await expect(entry4.countdownItem).toContainText('29m');
@@ -89,19 +92,19 @@ test('time until follows the plan', async ({ context }) => {
   await editor.getByTestId('entry-1').getByTestId('time-input-duration').press('Enter');
 
   // 2. check after duration change
-  await expect(entry2.editorEvent).toContainText('5h59m');
+  await expect(entry2.rundownEvent).toContainText('5h59m');
   await expect(entry2.opTimeUntil).toContainText('5h59m');
   await expect(entry2.timelineItem).toContainText('5h59m');
   await expect(entry2.timelineNext).toContainText('5h59m');
   await expect(entry2.countdownItem).toContainText('5h59m');
 
-  await expect(entry3.editorEvent).toContainText('6h9m');
+  await expect(entry3.rundownEvent).toContainText('6h9m');
   await expect(entry3.opTimeUntil).toContainText('6h9m');
   await expect(entry3.timelineItem).toContainText('6h9m');
   await expect(entry3.timelineFollowedBy).toContainText('6h9m');
   await expect(entry3.countdownItem).toContainText('6h9m');
 
-  await expect(entry4.editorEvent).toContainText('6h19m');
+  await expect(entry4.rundownEvent).toContainText('6h19m');
   await expect(entry4.opTimeUntil).toContainText('6h19m');
   await expect(entry4.timelineItem).toContainText('6h19m');
   await expect(entry4.countdownItem).toContainText('6h19m');
@@ -110,32 +113,33 @@ test('time until follows the plan', async ({ context }) => {
   await editor.getByTestId('entry-1').getByTestId('time-input-duration').fill('30s');
   await editor.getByTestId('entry-1').getByTestId('time-input-duration').press('Enter');
 
-  await expect(editor.getByTestId('entry-2').getByTestId('rundown-event')).toContainText('30s');
-  await expect(editor.getByTestId('entry-3').getByTestId('rundown-event')).toContainText('10m');
-  await expect(editor.getByTestId('entry-4').getByTestId('rundown-event')).toContainText('20m');
+  await expect(rundown.getByTestId('entry-2').getByTestId('rundown-event')).toContainText('30s');
+  await expect(rundown.getByTestId('entry-3').getByTestId('rundown-event')).toContainText('10m');
+  await expect(rundown.getByTestId('entry-4').getByTestId('rundown-event')).toContainText('20m');
 
   // 3. check after final duration change
-  await expect(entry2.editorEvent).toContainText('30s');
+  await expect(entry2.rundownEvent).toContainText('30s');
   await expect(entry2.opTimeUntil).toContainText('30s');
   await expect(entry2.timelineItem).toContainText('30s');
   await expect(entry2.timelineNext).toContainText('30s');
   await expect(entry2.countdownItem).toContainText('0:30');
 
-  await expect(entry3.editorEvent).toContainText('10m');
+  await expect(entry3.rundownEvent).toContainText('10m');
   await expect(entry3.opTimeUntil).toContainText('10m');
   await expect(entry3.timelineItem).toContainText('10m');
   await expect(entry3.timelineFollowedBy).toContainText('10m');
   await expect(entry3.countdownItem).toContainText('10m');
 
-  await expect(entry4.editorEvent).toContainText('20m');
+  await expect(entry4.rundownEvent).toContainText('20m');
   await expect(entry4.opTimeUntil).toContainText('20m');
   await expect(entry4.timelineItem).toContainText('20m');
   await expect(entry4.countdownItem).toContainText('20m');
 });
 
 test('time until after an offset reset', async ({ context }) => {
+  // time until start and over / under show in the rundown view
   const editor = await context.newPage();
-  await editor.goto('editor');
+  await editor.goto('rundown');
 
   await editor.getByRole('button', { name: 'Edit' }).click();
   await editor.getByRole('button', { name: 'Rundown menu' }).click();
@@ -145,11 +149,11 @@ test('time until after an offset reset', async ({ context }) => {
 
   await editor.getByRole('button', { name: 'Create Event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(1);
-  await editor.getByRole('button', { name: 'Event', exact: true }).nth(1).click();
+  await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(2);
-  await editor.getByRole('button', { name: 'Event', exact: true }).nth(1).click();
+  await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(3);
-  await editor.getByRole('button', { name: 'Event', exact: true }).nth(1).click();
+  await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(4);
 
   await editor.getByTestId('entry-1').getByLabel('Start event').click();

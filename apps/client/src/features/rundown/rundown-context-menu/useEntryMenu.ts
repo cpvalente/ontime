@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { EntryId, Playback, Rundown, isOntimeEvent } from 'ontime-types';
-import { MouseEvent, useCallback, useContext } from 'react';
+import { MouseEvent, useCallback } from 'react';
 
 import { getRundownCacheKey } from '../../../common/api/constants';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
@@ -11,10 +11,10 @@ import { useEntryCopy } from '../../../common/stores/entryCopyStore';
 import { getSelectionIndex } from '../../../common/stores/eventSelectionStore';
 import { runtimeStore } from '../../../common/stores/runtime';
 import { AppMode } from '../../../ontimeConfig';
-import { useEditModal } from '../../../views/cuesheet/cuesheet-edit-modal/useEditModal';
+import { useSidePanel } from '../../../views/editor/useSidePanel';
+import { useSplitRundown } from '../../../views/editor/useSplitRundown';
 import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
 import { pasteClipboard } from '../rundownClipboard';
-import { EditInModalContext } from '../split/EditInModalContext';
 import { useEditEntry } from '../useEditEntry';
 import { useEditorFollowMode } from '../useEditorFollowMode';
 import { selectSwapEventId, useEventIdSwapping } from '../useEventIdSwapping';
@@ -32,7 +32,8 @@ export function useEntryMenu() {
   const entryActions = useEntryActionsContext();
   const editEntry = useEditEntry();
   const { editorMode, setEditorMode } = useEditorFollowMode();
-  const isEditInModal = useContext(EditInModalContext);
+  const { hasSplit } = useSplitRundown();
+  const { isOpen: isSideOpen, open: openSide } = useSidePanel(AppMode.Edit);
   const addEntry = useAddEntry();
   const setContextMenu = useContextMenuStore((state) => state.setContextMenu);
 
@@ -49,14 +50,7 @@ export function useEntryMenu() {
       const isMulti = selectedEvents.size > 1 && selectedEvents.has(entryId);
       const selectedIds = () => Array.from(selectedEvents);
       const isEditing = editorMode === AppMode.Edit;
-      // titles stand outside the split context, so the url tells whether the side editor gave way to a split
-      const opensInModal = isEditInModal || new URLSearchParams(window.location.search).has('split');
-
-      const edit = (() => {
-        if (!isEditing) return () => editEntry(entryId, getSelectionIndex(entries, flatOrder, entryId));
-        if (!opensInModal) return null;
-        return () => useEditModal.getState().setEditableEntry(entryId, rundownId, scopeId);
-      })();
+      const isEditorOpen = isEditing && isSideOpen && !hasSplit;
 
       const { swap, markForSwap } = (() => {
         const store = useEventIdSwapping.getState();
@@ -83,8 +77,11 @@ export function useEntryMenu() {
         selectedEvents,
         isEditing,
         actions: {
-          edit,
-          editSelection: () => setEditorMode(AppMode.Edit),
+          edit: isEditorOpen ? null : () => editEntry(entryId, getSelectionIndex(entries, flatOrder, entryId)),
+          editSelection: () => {
+            setEditorMode(AppMode.Edit);
+            openSide();
+          },
           playback:
             isLoaded && followsLoaded
               ? {
@@ -129,6 +126,18 @@ export function useEntryMenu() {
       if (options.length === 0) return;
       setContextMenu(getMenuPosition(event), options, scopeId);
     },
-    [addEntry, editEntry, editorMode, entryActions, isEditInModal, queryClient, scope, setContextMenu, setEditorMode],
+    [
+      addEntry,
+      editEntry,
+      editorMode,
+      entryActions,
+      hasSplit,
+      isSideOpen,
+      openSide,
+      queryClient,
+      scope,
+      setContextMenu,
+      setEditorMode,
+    ],
   );
 }

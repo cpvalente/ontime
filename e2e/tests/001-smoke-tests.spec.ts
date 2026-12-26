@@ -7,10 +7,14 @@ test.describe('pages routes are available', () => {
       await page.goto('editor');
 
       await expect(page).toHaveTitle(/ontime/i);
-      await expect(page.getByTestId('editor-container')).toBeVisible();
       await expect(page.getByTestId('panel-rundown')).toBeVisible();
       await expect(page.getByTestId('panel-timer-control')).toBeVisible();
+
+      // Run controls the screens, Edit has the entry editor in its place
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
       await expect(page.getByTestId('panel-messages-control')).toBeVisible();
+      await page.getByRole('button', { name: 'Edit' }).click();
+      await expect(page.getByTestId('editor-container')).toBeVisible();
     });
 
     test('cuesheet', async ({ page }) => {

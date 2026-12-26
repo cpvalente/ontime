@@ -125,8 +125,14 @@ function Offset() {
           {getOffsetText(activeOffset)}
         </span>
       </div>
-      <Button variant='subtle' size='small' onClick={resetOffset} disabled={!canReset || offset === 0}>
-        {isReset ? 'Reset' : 'Reset offset'}
+      <Button
+        variant='subtle'
+        size='small'
+        aria-label='Reset offset'
+        onClick={resetOffset}
+        disabled={!canReset || offset === 0}
+      >
+        Reset
       </Button>
       {isReset && (
         <Button variant='subtle' size='small' onClick={clearOffsetReset}>
