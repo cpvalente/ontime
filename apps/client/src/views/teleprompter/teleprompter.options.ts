@@ -4,12 +4,10 @@ import {
   type TeleprompterMode,
   type TeleprompterSettings,
 } from 'ontime-types';
-import { use, useMemo } from 'react';
-import { useSearchParams } from 'react-router';
 
 import { OptionTitle } from '../../common/components/view-params-editor/constants';
 import type { ViewOption } from '../../common/components/view-params-editor/viewParams.types';
-import { PresetContext } from '../../common/context/PresetContext';
+import { useOptionsFromParams } from '../../common/hooks/useOptionsFromParams';
 import { getScriptSourceLabel, makeScriptSourceOptions } from '../../common/utils/teleprompterScriptSource';
 import { isStringBoolean } from '../common/viewUtils';
 import PlaybackOptions from './playback-options/PlaybackOptions';
@@ -217,11 +215,5 @@ export function getOptionsFromParams(
 }
 
 export function useTeleprompterOptions(): TeleprompterOptions {
-  const [searchParams] = useSearchParams();
-  const maybePreset = use(PresetContext);
-
-  return useMemo(() => {
-    const defaultValues = maybePreset ? new URLSearchParams(maybePreset.search) : undefined;
-    return getOptionsFromParams(searchParams, defaultValues);
-  }, [maybePreset, searchParams]);
+  return useOptionsFromParams(getOptionsFromParams);
 }

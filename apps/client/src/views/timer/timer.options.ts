@@ -1,10 +1,10 @@
 import { CustomFields, OntimeEvent, TimerType } from 'ontime-types';
 import { validateTimerType } from 'ontime-utils';
-import { use, useMemo } from 'react';
-import { useSearchParams } from 'react-router';
 
 import type { SelectOption } from '../../common/components/select/Select';
 import {
+  getMainTextOption,
+  getSecondaryTextOption,
   getTimeOption,
   getTimeOptionsFromParams,
   hideTimerSeconds,
@@ -13,8 +13,7 @@ import {
 } from '../../common/components/view-params-editor/common.options';
 import { OptionTitle } from '../../common/components/view-params-editor/constants';
 import { ViewOption } from '../../common/components/view-params-editor/viewParams.types';
-import { makeOptionsFromCustomFields } from '../../common/components/view-params-editor/viewParams.utils';
-import { PresetContext } from '../../common/context/PresetContext';
+import { useOptionsFromParams } from '../../common/hooks/useOptionsFromParams';
 import { isStringBoolean, makeColourString } from '../common/viewUtils';
 import { endSoundOptions, isEndSound, type EndSound } from './timer.sound';
 
@@ -27,17 +26,6 @@ const timerDisplayOptions: SelectOption[] = [
 ];
 
 export const getTimerOptions = (timeFormat: string, customFields: CustomFields): ViewOption[] => {
-  const mainOptions = makeOptionsFromCustomFields(customFields, [
-    { value: 'none', label: 'None' },
-    { value: 'title', label: 'Title' },
-  ]);
-  const secondaryOptions = makeOptionsFromCustomFields(customFields, [
-    { value: 'none', label: 'None' },
-    { value: 'title', label: 'Title' },
-    { value: 'note', label: 'Note' },
-    { value: 'parent', label: 'Group Title' },
-  ]);
-
   return [
     { title: OptionTitle.ClockOptions, collapsible: true, options: [getTimeOption(timeFormat)] },
     {
@@ -91,22 +79,11 @@ export const getTimerOptions = (timeFormat: string, customFields: CustomFields):
       title: OptionTitle.DataSources,
       collapsible: true,
       options: [
-        {
-          id: 'main',
-          title: 'Main text',
-          description: 'Select the data source for the main text',
-          type: 'option',
-          values: mainOptions,
-          defaultValue: 'title',
-        },
-        {
-          id: 'secondary-src',
-          title: 'Secondary text',
-          description: 'Select the data source for the secondary text',
-          type: 'option',
-          values: secondaryOptions,
-          defaultValue: 'none',
-        },
+        getMainTextOption(customFields, [
+          { value: 'none', label: 'None' },
+          { value: 'title', label: 'Title' },
+        ]),
+        getSecondaryTextOption(customFields),
       ],
     },
     {
@@ -251,13 +228,5 @@ function getOptionsFromParams(searchParams: URLSearchParams, defaultValues?: URL
  * Hook exposes the timer view options
  */
 export function useTimerOptions(): TimerOptions {
-  const [searchParams] = useSearchParams();
-  const maybePreset = use(PresetContext);
-
-  const options = useMemo(() => {
-    const defaultValues = maybePreset ? new URLSearchParams(maybePreset.search) : undefined;
-    return getOptionsFromParams(searchParams, defaultValues);
-  }, [maybePreset, searchParams]);
-
-  return options;
+  return useOptionsFromParams(getOptionsFromParams);
 }
