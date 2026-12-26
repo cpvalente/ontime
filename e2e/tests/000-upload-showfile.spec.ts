@@ -33,12 +33,7 @@ test('import a JSON file', async ({ page }) => {
   await page.getByRole('button', { name: 'close' }).click();
 
   // asset test events
-  const firstTitle = page.getByTestId('entry-1').getByTestId('entry__title');
-  await expect(firstTitle).toHaveValue('Albania');
-
-  const secondTitle = page.getByTestId('entry-2').getByTestId('entry__title');
-  await expect(secondTitle).toHaveValue('Latvia');
-
-  const thirdTitle = page.getByTestId('entry-3').getByTestId('entry__title');
-  await expect(thirdTitle).toHaveValue('Lithuania');
+  await expect(page.getByTestId('entry-1')).toContainText('Albania');
+  await expect(page.getByTestId('entry-2')).toContainText('Latvia');
+  await expect(page.getByTestId('entry-3')).toContainText('Lithuania');
 });

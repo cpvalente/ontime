@@ -27,6 +27,7 @@ function Panel({ enabled }: { enabled: boolean }) {
     setEntryCopyIds: vi.fn(),
     jumpToCurrent: vi.fn(),
     followMove: vi.fn(),
+    editEntry: vi.fn(),
   });
   return null;
 }

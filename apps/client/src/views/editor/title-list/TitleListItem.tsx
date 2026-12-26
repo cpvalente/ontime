@@ -1,6 +1,6 @@
 import { OntimeEvent, Playback, RuntimeStore, TimerPhase, isOntimeGroup } from 'ontime-types';
 import { MILLIS_PER_MINUTE, MILLIS_PER_SECOND, getEventVariance, isPlaybackActive, millisToString } from 'ontime-utils';
-import { MouseEvent, memo, useEffect, useRef } from 'react';
+import { MouseEvent, memo, useLayoutEffect, useRef } from 'react';
 import { TbFlagFilled } from 'react-icons/tb';
 
 import useReport from '../../../common/hooks-query/useReport';
@@ -45,13 +45,19 @@ function TitleListItem({
   const itemRef = useRef<HTMLDivElement>(null);
 
   // tells the list whether this title is on screen, a title which is not rendered is not
-  useEffect(() => {
-    if (!visibilityRoot || !itemRef.current) return;
-    const observer = new IntersectionObserver(([item]) => onVisibilityChange(item.isIntersecting), {
+  useLayoutEffect(() => {
+    const item = itemRef.current;
+    if (!visibilityRoot || !item) return;
+    // the observer reports after a paint, by then the pinned title would have flashed
+    const { top, bottom } = item.getBoundingClientRect();
+    const root = visibilityRoot.getBoundingClientRect();
+    onVisibilityChange(top >= root.top && bottom <= root.bottom);
+
+    const observer = new IntersectionObserver(([itemEntry]) => onVisibilityChange(itemEntry.isIntersecting), {
       root: visibilityRoot,
       threshold: 0.9,
     });
-    observer.observe(itemRef.current);
+    observer.observe(item);
     return () => {
       observer.disconnect();
       onVisibilityChange(false);
@@ -119,9 +125,17 @@ interface EventInfoProps {
 
 /** How a finished event did, or how long until the next ones */
 function EventInfo({ entry, isActive }: EventInfoProps) {
-  if (entry.isLoaded) return <span>{isActive ? 'Live' : 'Loaded'}</span>;
+  if (entry.isLoaded) return isActive ? <LiveWord /> : <span>Loaded</span>;
   if (!isActive || entry.isPast) return <EventReport id={entry.id} />;
   return <TimeUntil entry={entry} />;
+}
+
+const selectIsWaiting = (state: RuntimeStore) => state.timer.phase === TimerPhase.Pending;
+
+function LiveWord() {
+  // roll loads the next event before its start
+  const isWaiting = useRuntimeStore(selectIsWaiting);
+  return <span>{isWaiting ? 'Waiting' : 'Live'}</span>;
 }
 
 function EventReport({ id }: { id: string }) {
