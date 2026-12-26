@@ -55,16 +55,6 @@
     gap: 1.5rem;
   }
 
-  .empty-state__content {
-    max-width: 32rem;
-  }
-
-  .empty-state__description {
-    margin: 0;
-    color: var(--label-color-override, $viewer-label-color);
-    line-height: 1.4;
-  }
-
   .list-container {
     display: flex;
     flex-direction: column;
@@ -236,8 +226,7 @@
       $blue-700;
 
     .sub__schedule,
-    .sub__status,
-    .sub__eyebrow {
+    .sub__status {
       color: $ui-white;
     }
   }
@@ -246,8 +235,7 @@
     background-color: rgba($blue-700, 0.18);
     background-image: none;
 
-    .sub__schedule,
-    .sub__eyebrow {
+    .sub__schedule {
       color: inherit;
     }
   }

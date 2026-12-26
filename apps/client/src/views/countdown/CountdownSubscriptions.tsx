@@ -155,10 +155,7 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
                   />
                   {!event.skip && <ScheduleTime event={countdownEvent} showExpected={showExpected} />}
                   <SubscriptionStatus event={countdownEvent} />
-                  <div className={cx(['sub__title', !displayTitle && 'subdued'])}>
-                    {event.isGroup && <span className='sub__eyebrow'>{getLocalizedString('countdown.group')}</span>}
-                    {displayTitle}
-                  </div>
+                  <div className={cx(['sub__title', !displayTitle && 'subdued'])}>{displayTitle}</div>
                   {secondaryData && <div className='sub__secondary'>{secondaryData}</div>}
                 </div>
               );
