@@ -11,6 +11,7 @@ import useProjectData from '../../common/hooks-query/useProjectData';
 import { useIsOnline } from '../../common/hooks/useSocket';
 import { useRuntimeStore } from '../../common/stores/runtime';
 import { AppMode } from '../../ontimeConfig';
+import { useSidePanel } from '../../views/editor/useSidePanel';
 import { getShowMessage } from '../../views/timer/timer.utils';
 import { useEditorFollowMode } from '../rundown/useEditorFollowMode';
 import { ClockOverview } from './composite/TimeElements';
@@ -100,10 +101,12 @@ const selectOnScreen = ({ message }: RuntimeStore) => {
 function OnScreenNotice() {
   const notice = useRuntimeStore(selectOnScreen);
   const [, setSearchParams] = useSearchParams();
+  const { open: openControls } = useSidePanel(AppMode.Run);
 
   if (notice === null) return null;
 
   const goToControls = () => {
+    openControls();
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.set('mode', AppMode.Run);

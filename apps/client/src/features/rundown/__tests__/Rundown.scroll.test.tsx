@@ -1,4 +1,3 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 // @vitest-environment happy-dom
 import { Playback } from 'ontime-types';
 import { createEvent, createGroup } from 'ontime-utils';
@@ -12,6 +11,7 @@ import type { EntryActions } from '../../../common/hooks/useEntryAction';
 import { createEventSelectionStore } from '../../../common/stores/eventSelectionStore';
 import { AppMode } from '../../../ontimeConfig';
 import Rundown from '../Rundown';
+import * as entryMenuHook from '../rundown-context-menu/useEntryMenu';
 import * as editEntryHook from '../useEditEntry';
 import * as followMode from '../useEditorFollowMode';
 import { useSelectAndRevealEntry } from '../useSelectAndRevealEntry';
@@ -50,7 +50,6 @@ vi.mock('../../../common/hooks-query/useAutomationSettings', () => ({
   default: () => ({ data: { enabledAutomations: false }, status: 'success' }),
 }));
 
-const queryClient = new QueryClient();
 let scope: rundownScope.RundownScopeValue;
 let mode: AppMode;
 let props: ComponentProps<typeof Rundown>;
@@ -77,13 +76,7 @@ function collapseGroups(groupIds: string[]) {
 }
 
 async function render() {
-  await act(async () =>
-    root.render(
-      <QueryClientProvider client={queryClient}>
-        <Harness />
-      </QueryClientProvider>,
-    ),
-  );
+  await act(async () => root.render(<Harness />));
 }
 
 beforeEach(() => {
@@ -98,6 +91,7 @@ beforeEach(() => {
   vi.spyOn(followMode, 'useEditorFollowMode').mockImplementation(
     () => ({ editorMode: mode }) as ReturnType<typeof followMode.useEditorFollowMode>,
   );
+  vi.spyOn(entryMenuHook, 'useEntryMenu').mockReturnValue(vi.fn());
   vi.spyOn(editEntryHook, 'useEditEntry').mockReturnValue(vi.fn());
   scope = {
     scopeId: 'scope',

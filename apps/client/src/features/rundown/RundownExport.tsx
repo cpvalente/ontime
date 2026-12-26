@@ -24,7 +24,6 @@ import RundownSummary from './rundown-header/RundownSummary';
 import RundownTable from './rundown-table/RundownTable';
 import { RundownViewMode } from './rundown.options';
 import RundownList from './RundownList';
-import { EditInModalContext } from './split/EditInModalContext';
 import { useEditorFollowMode } from './useEditorFollowMode';
 
 import style from './RundownExport.module.scss';
@@ -85,14 +84,7 @@ function RundownExport({ isSplit }: RundownExportProps) {
         <div className={style.rundown}>
           <div className={style.list}>
             <ErrorBoundary>
-              <EditInModalContext.Provider value={Boolean(isSplit)}>
-                <RundownRoot
-                  isExtracted={isExtracted}
-                  isSplit={isSplit}
-                  viewMode={viewMode}
-                  setViewMode={setViewMode}
-                />
-              </EditInModalContext.Provider>
+              <RundownRoot isExtracted={isExtracted} viewMode={viewMode} setViewMode={setViewMode} />
               <RundownContextMenu />
             </ErrorBoundary>
           </div>
@@ -112,12 +104,11 @@ function RundownExport({ isSplit }: RundownExportProps) {
 interface RundownRootProps {
   isSmallDevice?: boolean;
   isExtracted?: boolean;
-  isSplit?: boolean;
   viewMode: RundownViewMode;
   setViewMode: (mode: RundownViewMode) => void;
 }
 
-function RundownRoot({ isSmallDevice, isExtracted, isSplit, viewMode, setViewMode }: RundownRootProps) {
+function RundownRoot({ isSmallDevice, isExtracted, viewMode, setViewMode }: RundownRootProps) {
   return (
     <div className={style.rundownRoot}>
       {isSmallDevice ? (
@@ -127,7 +118,7 @@ function RundownRoot({ isSmallDevice, isExtracted, isSplit, viewMode, setViewMod
       )}
       <RundownSummary showOffset={isExtracted} />
       {viewMode === RundownViewMode.List ? <RundownList /> : <RundownTable />}
-      {(viewMode === RundownViewMode.Table || isSplit) && <EntryEditModal />}
+      <EntryEditModal />
       <RenumberCuesDialog />
     </div>
   );

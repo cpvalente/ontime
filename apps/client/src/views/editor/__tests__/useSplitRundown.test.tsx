@@ -41,13 +41,15 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it('shows a split only in planning, and only for a rundown of the project', async () => {
+it('shows a split only in Edit, and only for a rundown of the project', async () => {
   await render('layout=planning&split=day-2');
   expect(split.splitRundownId).toBe('day-2');
   await render('layout=control&split=day-2');
   expect(split.splitRundownId).toBeNull();
+  expect(split.hasSplit).toBe(true);
   await render('layout=planning&split=deleted');
   expect(split.splitRundownId).toBeNull();
+  expect(split.hasSplit).toBe(false);
 });
 
 it.each([

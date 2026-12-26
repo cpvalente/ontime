@@ -85,6 +85,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
 
   // cursor
   const { editorMode } = useEditorFollowMode();
+  const isEditMode = editorMode === AppMode.Edit;
 
   const clearSelectedEvents = useEventSelection((state) => state.clearSelectedEvents);
   const cursor = useEventSelection((state) => state.cursor);
@@ -178,6 +179,18 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
     }
   }, [editorMode, liveParentId, cursor, expandGroup, resume, reveal]);
 
+  const editEntry = useEditEntry();
+  // nothing is edited in Run, so a double click takes the entry to Edit
+  const handleEdit = useCallback(
+    (entryId: EntryId) => {
+      if (isEditMode) return;
+      const { eventIndex } = metadata[entryId];
+      // the index of an event counts itself
+      editEntry(entryId, isOntimeEvent(entries[entryId]) ? eventIndex - 1 : eventIndex);
+    },
+    [isEditMode, editEntry, entries, metadata],
+  );
+
   // Keyboard shortcuts
   useRundownKeyboard({
     // behind the edit modal, a shortcut would change the rundown out of sight
@@ -188,6 +201,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
     setEntryCopyIds,
     jumpToCurrent,
     followMove,
+    editEntry: handleEdit,
   });
 
   // The selection and, in Run, the live event stay visible when they move into a collapsed group.
@@ -210,7 +224,6 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
   }, [isRunMode, liveParentId, expandGroup, dnd.isDraggingRef]);
 
   // gather presentation options
-  const isEditMode = editorMode === AppMode.Edit;
   const showFollow = isRunMode && Boolean(featureData.selectedEventId) && userScrolled;
 
   const draggedEntry = dnd.activeId ? entries[dnd.activeId] : undefined;
@@ -224,17 +237,6 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
   const hasSeconds = useMemo(() => hasTimesWithSeconds(entries), [entries]);
 
   const openMenu = useEntryMenu();
-  const editEntry = useEditEntry();
-  // nothing is edited in Run, so a double click takes the entry to Edit
-  const handleEdit = useCallback(
-    (entryId: EntryId) => {
-      if (isEditMode) return;
-      const { eventIndex } = metadata[entryId];
-      // the index of an event counts itself
-      editEntry(entryId, isOntimeEvent(entries[entryId]) ? eventIndex - 1 : eventIndex);
-    },
-    [isEditMode, editEntry, entries, metadata],
-  );
 
   // iOS sends no contextmenu event for a long press, other browsers have opened the menu by then
   const longPress = useLongPress(
