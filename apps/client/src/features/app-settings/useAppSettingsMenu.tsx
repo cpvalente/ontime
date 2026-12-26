@@ -96,7 +96,7 @@ export const staticOptions = [
         keywords: [
           'language',
           'translation',
-          'custom translation',
+          'texts',
           'time format',
           '12 hour',
           '24 hour',

@@ -1,12 +1,12 @@
-import { TranslationObject, langEn } from 'ontime-types';
-import { useEffect, useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { type TranslationObject, langEn } from 'ontime-types';
+import { Suspense, lazy, useState } from 'react';
 
 import { postUserTranslation } from '../../../../../common/api/assets';
 import { maybeAxiosError } from '../../../../../common/api/utils';
 import Button from '../../../../../common/components/buttons/Button';
+import Dialog from '../../../../../common/components/dialog/Dialog';
 import Info from '../../../../../common/components/info/Info';
-import Input from '../../../../../common/components/input/input/Input';
+import ExternalLink from '../../../../../common/components/link/external-link/ExternalLink';
 import Modal from '../../../../../common/components/modal/Modal';
 import { useCustomTranslation } from '../../../../../common/hooks-query/useCustomTranslation';
 import { useOnLoadedProjectChange } from '../../../../../common/hooks-query/useProjectList';
@@ -15,135 +15,147 @@ import OtherProjectWarning from './OtherProjectWarning';
 
 import style from './CustomTranslationModal.module.scss';
 
-interface CustomTranslationModalProps {
+const CodeEditor = lazy(() => import('./CodeEditor'));
+
+const languagesUrl = 'https://github.com/cpvalente/ontime/tree/master/apps/client/src/translation/languages';
+
+/**
+ * The texts which are not the English ones, so the others keep following Ontime
+ * @throws in words for the user, with what to fix
+ */
+function parseTexts(draft: string): TranslationObject {
+  let texts: unknown;
+  try {
+    texts = JSON.parse(draft);
+  } catch (error) {
+    throw new Error(`The JSON is not complete, check for a missing quote or comma. ${maybeAxiosError(error)}`);
+  }
+  if (typeof texts !== 'object' || texts === null || Array.isArray(texts)) {
+    throw new Error('Keep the texts between { and }');
+  }
+  const unknownKey = Object.keys(texts).find((key) => !Object.hasOwn(langEn, key));
+  if (unknownKey !== undefined) throw new Error(`Ontime has no text called "${unknownKey}"`);
+  return Object.fromEntries(Object.entries(texts).filter(([key, text]) => text !== langEn[key as keyof typeof langEn]));
+}
+
+interface TranslationModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-export default function CustomTranslationModal({ isOpen, onClose }: CustomTranslationModalProps) {
-  const { data: userTranslation } = useCustomTranslation();
+export default function CustomTranslationModal({ isOpen, onClose }: TranslationModalProps) {
+  const { data: customTexts, status } = useCustomTranslation();
+  // null until the user edits, so the editor follows what is saved
+  const [draft, setDraft] = useState<string | null>(null);
   const [isOtherProject, setIsOtherProject] = useState(false);
-  const customTranslationFormValues = useMemo(() => toFormValues(userTranslation), [userTranslation]);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
-  const {
-    handleSubmit,
-    register,
-    reset,
-    formState: { isSubmitting, isDirty, errors, isValid },
-    setError,
-  } = useForm({
-    defaultValues: customTranslationFormValues,
-    mode: 'onChange',
-  });
-
-  // the translations belong to the project, edits of the previous one are not saved into the next
-  // unsaved ones stay on screen, so they can be copied
-  useOnLoadedProjectChange(() => {
-    if (!isOpen) return;
-    if (isDirty) {
-      setIsOtherProject(true);
-    } else {
-      onClose();
-    }
-  });
-
-  // keep data up to date, the translations of the next project can arrive before we know it was loaded
-  useEffect(() => {
-    if (isOpen) {
-      reset(customTranslationFormValues, { keepDirtyValues: true });
-    }
-  }, [customTranslationFormValues, isOpen, reset]);
-
-  const handleClose = () => {
+  const close = () => {
+    setConfirmDiscard(false);
+    setDraft(null);
     setIsOtherProject(false);
-    reset(customTranslationFormValues);
+    setError(null);
     onClose();
   };
 
-  const onSubmit = async (formData: Record<string, string>) => {
-    if (isOtherProject) return;
-    try {
-      const translationData: Record<string, string> = {};
-      Object.keys(formData).forEach((key) => {
-        translationData[toApiKey(key)] = formData[key];
-      });
-
-      await postUserTranslation(translationData as TranslationObject);
-      reset(formData);
-    } catch (error) {
-      setError('root', { message: maybeAxiosError(error) });
+  const handleClose = () => {
+    if (isSaving) return;
+    if (draft === null) {
+      close();
+    } else {
+      setConfirmDiscard(true);
     }
   };
 
-  const resetToEnglish = () => {
-    reset(toFormValues(langEn), { keepDefaultValues: true });
+  // the texts belong to the project, edits of the previous one are not saved into the next
+  // unsaved ones stay on screen, so they can be copied
+  useOnLoadedProjectChange(() => {
+    if (!isOpen) return;
+    if (draft === null) {
+      close();
+    } else {
+      setIsOtherProject(true);
+    }
+  });
+
+  const handleSave = async () => {
+    if (draft === null || isOtherProject) return;
+    try {
+      setError(null);
+      setIsSaving(true);
+      await postUserTranslation(parseTexts(draft));
+      setDraft(null);
+    } catch (saveError) {
+      setError(maybeAxiosError(saveError));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
+  const isDisabled = isOtherProject || isSaving || status !== 'success';
+
   return (
-    <Modal
-      title='Edit custom translations'
-      isOpen={isOpen}
-      onClose={handleClose}
-      showCloseButton
-      showBackdrop
-      bodyElements={
-        <Panel.Section as='form' onSubmit={handleSubmit(onSubmit)} id='custom-translations-form'>
-          <Info>Select &quot;Custom&quot; as the views language to use these translations.</Info>
-          <Panel.ListGroup>
-            {Object.entries(langEn).map(([key, value]) => (
-              <Panel.ListItem key={key}>
-                <Panel.Field title={value} description='' error={errors[toFormKey(key)]?.message} />
-                <Input
-                  maxLength={150}
-                  {...register(toFormKey(key), {
-                    required: 'This field is required',
-                  })}
-                  placeholder={value}
-                />
-              </Panel.ListItem>
-            ))}
-          </Panel.ListGroup>
-        </Panel.Section>
-      }
-      footerElements={
-        <div className={style.footer}>
-          {isOtherProject && <OtherProjectWarning />}
-          {errors?.root && <Panel.Error>{errors.root.message}</Panel.Error>}
-          <Panel.InlineElements align='apart'>
-            <Button variant='ghosted' onClick={resetToEnglish} disabled={isOtherProject || isSubmitting}>
-              Reset to English
-            </Button>
-            <Panel.InlineElements>
-              <Button onClick={handleClose}>Cancel</Button>
-              <Button
-                variant='primary'
-                type='submit'
-                form='custom-translations-form'
-                disabled={isOtherProject || isSubmitting || !isDirty || !isValid}
-                loading={isSubmitting}
-              >
+    <>
+      <Modal
+        title='Edit custom language'
+        isOpen={isOpen}
+        onClose={handleClose}
+        showCloseButton
+        showBackdrop
+        bodyElements={
+          <div className={style.editor}>
+            <Suspense fallback={<Panel.Loader isLoading />}>
+              <CodeEditor
+                language='json'
+                value={draft ?? JSON.stringify({ ...langEn, ...customTexts }, null, 2)}
+                onChange={setDraft}
+              />
+            </Suspense>
+          </div>
+        }
+        footerElements={
+          <div className={style.footer}>
+            {isOtherProject ? (
+              <OtherProjectWarning />
+            ) : (
+              <Info>
+                Change the texts on the right of each line, then choose Custom as the language of the views. Remove a
+                line to go back to English.
+                <ExternalLink href={languagesUrl}>Help translate Ontime</ExternalLink>
+              </Info>
+            )}
+            {error && <Panel.Error>{error}</Panel.Error>}
+            <Panel.InlineElements align='end'>
+              <Button onClick={handleClose} disabled={isSaving}>
+                Cancel
+              </Button>
+              <Button variant='primary' onClick={handleSave} disabled={isDisabled || draft === null} loading={isSaving}>
                 Save changes
               </Button>
             </Panel.InlineElements>
-          </Panel.InlineElements>
-        </div>
-      }
-    />
+          </div>
+        }
+      />
+      <Dialog
+        isOpen={confirmDiscard}
+        onClose={() => setConfirmDiscard(false)}
+        title='Discard changes'
+        showBackdrop
+        showCloseButton
+        bodyElements='You have unsaved changes to the custom language. Close the editor and discard them?'
+        footerElements={
+          <>
+            <Button size='large' onClick={() => setConfirmDiscard(false)}>
+              Cancel
+            </Button>
+            <Button variant='destructive' size='large' onClick={close}>
+              Discard changes
+            </Button>
+          </>
+        }
+      />
+    </>
   );
-}
-
-function toFormValues(translation: Partial<TranslationObject>) {
-  const values: Record<string, string> = {};
-  Object.keys(langEn).forEach((key) => {
-    values[toFormKey(key)] = translation[key as keyof TranslationObject] || '';
-  });
-  return values;
-}
-
-function toFormKey(key: string) {
-  return key.replace('.', '_');
-}
-
-function toApiKey(key: string) {
-  return key.replace('_', '.');
 }

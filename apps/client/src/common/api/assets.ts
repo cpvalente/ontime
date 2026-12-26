@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { TranslationObject } from 'ontime-types';
+import type { TranslationObject } from 'ontime-types';
 
 import { ontimeQueryClient } from '../../common/queryClient';
 import { TRANSLATION, apiEntryUrl } from './constants';
@@ -34,7 +34,7 @@ export async function getCSSExample(): Promise<string> {
 }
 
 /**
- * HTTP request to get user translation
+ * HTTP request to get the custom language of the loaded project
  */
 export async function getUserTranslation(options?: RequestOptions): Promise<TranslationObject> {
   const res = await axios.get(`${assetsPath}/translations`, { signal: options?.signal });
@@ -42,11 +42,9 @@ export async function getUserTranslation(options?: RequestOptions): Promise<Tran
 }
 
 /**
- * HTTP request to post user translation
+ * HTTP request to replace the custom language of the loaded project
  */
 export async function postUserTranslation(translation: TranslationObject): Promise<void> {
-  await axios.post(`${assetsPath}/translations`, {
-    translation,
-  });
+  await axios.post(`${assetsPath}/translations`, { translation });
   await ontimeQueryClient.invalidateQueries({ queryKey: TRANSLATION });
 }
