@@ -12,7 +12,7 @@ import {
   isOntimeGroup,
   isPlayableEvent,
 } from 'ontime-types';
-import { MILLIS_PER_MINUTE, getExpectedEnd, getExpectedStart, millisToString, removeLeadingZero } from 'ontime-utils';
+import { MILLIS_PER_MINUTE, getExpectedScheduleTimes, millisToString, removeLeadingZero } from 'ontime-utils';
 
 import { useCountdownSocket } from '../../common/hooks/useSocket';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
@@ -187,7 +187,7 @@ export type CountdownTarget = ExtendedEntry<OntimeEvent> & {
   liveEntry?: ExtendedEntry<OntimeEvent> | null; // the running child while a group is live
 };
 
-export type CountdownEvent = CountdownTarget & { expectedStart: number; endedAt: MaybeNumber; expectedEnd: number };
+export type CountdownEvent = CountdownTarget & ReturnType<typeof getExpectedScheduleTimes> & { endedAt: MaybeNumber };
 
 /**
  * Resolves a subscription (event or group) into an event-shaped countdown target.
@@ -285,20 +285,8 @@ export function extendEventData(
   offset: number,
   reportData: OntimeReport,
 ): CountdownEvent {
-  if (event.skip) {
-    return { ...event, expectedStart: event.timeStart, expectedEnd: event.timeEnd, endedAt: null };
-  }
-
-  const { totalGap, overlapPush, isLinkedToLoaded } = event;
-  const expectedStart = getExpectedStart(event, {
-    currentDay,
-    totalGap,
-    overlapPush,
-    scheduleShift,
-    isLinkedToLoaded,
-    offset,
-  });
-  const expectedEnd = getExpectedEnd(event, expectedStart, currentDay, event.isLoaded);
+  const state = { currentDay, scheduleShift, offset };
+  const times = getExpectedScheduleTimes(event, state);
   const { endedAt } = reportData[event.reportId ?? event.id] ?? { endedAt: null };
-  return { ...event, expectedStart, endedAt, expectedEnd };
+  return { ...event, ...times, endedAt };
 }

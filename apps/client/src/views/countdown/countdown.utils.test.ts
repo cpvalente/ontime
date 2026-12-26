@@ -337,6 +337,19 @@ describe('extendEventData()', () => {
     // an event which is not loaded keeps its planned end
     expect(extendWithOffset(makeEvent({ ...countToEnd, isLoaded: false })).expectedEnd).toBe(start + hour);
   });
+
+  it.each([
+    ['before midnight', 0, 25 * hour],
+    ['after midnight', 1, 1 * hour],
+  ])('plans and expects an event of the next day at the same time, %s', (_when, currentDay, time) => {
+    const event = makeEvent({ id: 'b', timeStart: hour, duration: hour, delay: 60, dayOffset: 1 });
+    const planned = { plannedStart: time + 60, plannedEnd: time + hour + 60 };
+    const expected = { expectedStart: time + 60, expectedEnd: time + hour + 60 };
+    expect(extendEventData(event, currentDay, 0, 0, report)).toMatchObject({ ...planned, ...expected });
+    // a delay does not move a deadline
+    const deadline = extendEventData({ ...event, countToEnd: true }, currentDay, 0, 0, report);
+    expect(deadline).toMatchObject({ plannedStart: time + 60, plannedEnd: time + hour });
+  });
 });
 
 vi.mock('../../common/hooks/useSocket', () => ({
