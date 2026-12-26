@@ -5,6 +5,7 @@ import { IoPencil } from 'react-icons/io5';
 
 import Button from '../../common/components/buttons/Button';
 import FollowButton from '../../common/components/follow-button/FollowButton';
+import { useLoadedRundown } from '../../common/hooks-query/useLoadedRundown';
 import useReport from '../../common/hooks-query/useReport';
 import { useFadeOutOnInactivity } from '../../common/hooks/useFadeOutOnInactivity';
 import useFollowComponent from '../../common/hooks/useFollowComponent';
@@ -40,6 +41,7 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
   const selectedEventId = useSelectedEventId();
   const showFab = useFadeOutOnInactivity(true);
 
+  const { data: rundown } = useLoadedRundown();
   const { data: reportData } = useReport();
   const { offset, currentDay, scheduleShift } = useExpectedScheduleData();
 
@@ -120,7 +122,7 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
             {rows.map((event) => {
               // while a group is live, surface the running event's title as the secondary line
               const liveTitle = event.isGroup && event.liveEntry ? event.liveEntry.title : undefined;
-              const secondaryData = liveTitle ?? getPropertyValue(event, secondarySource);
+              const secondaryData = liveTitle ?? getPropertyValue(event, secondarySource, rundown.entries);
               const isGroupedEvent = !event.isGroup && section.group !== null;
               const activeEntryId = event.isGroup ? (event.liveEntry?.id ?? event.targetId) : event.id;
               // a subscribed group is live when any of its children is the selected/running event

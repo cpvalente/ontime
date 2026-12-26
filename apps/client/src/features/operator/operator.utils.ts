@@ -1,4 +1,4 @@
-import { CustomField, CustomFieldKey, MaybeString, OntimeEvent } from 'ontime-types';
+import { CustomField, CustomFieldKey, MaybeString, OntimeEvent, RundownEntries } from 'ontime-types';
 
 import { getMainText, getPropertyValue } from '../../views/common/viewUtils';
 import type { Subscribed } from './operator.types';
@@ -18,9 +18,10 @@ export function getEventData(
   main: MaybeString,
   secondary: MaybeString,
   subscribedFields: CustomField[],
+  entries: RundownEntries,
 ) {
   const mainField = getMainText(event, main) ?? '';
-  const secondaryField = getPropertyValue(event, secondary) ?? '';
+  const secondaryField = getPropertyValue(event, secondary, entries) ?? '';
 
   const subscribedData: Subscribed = subscribedFields.map((field) => ({
     id: field.key,

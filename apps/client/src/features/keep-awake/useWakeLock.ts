@@ -1,7 +1,7 @@
-import { use, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { PresetContext } from '../../common/context/PresetContext';
+import { useOptionsFromParams } from '../../common/hooks/useOptionsFromParams';
 import { isStringBoolean } from '../../views/common/viewUtils';
 
 // wakelock is only available in secure contexts
@@ -75,13 +75,8 @@ export function getKeepAwake(searchParams: URLSearchParams, defaultValues?: URLS
  * Hook exposes the keep awake options
  */
 export function useKeepAwakeOptions() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const maybePreset = use(PresetContext);
-
-  const keepAwake = useMemo(() => {
-    const defaultValues = maybePreset ? new URLSearchParams(maybePreset.search) : undefined;
-    return getKeepAwake(searchParams, defaultValues);
-  }, [maybePreset, searchParams]);
+  const [, setSearchParams] = useSearchParams();
+  const keepAwake = useOptionsFromParams(getKeepAwake);
 
   const toggleKeepAwake = useCallback(() => {
     setSearchParams((searchParams) => {

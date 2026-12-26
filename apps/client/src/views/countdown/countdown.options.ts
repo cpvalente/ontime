@@ -1,16 +1,17 @@
 import { CustomFields, EntryId, OntimeEvent } from 'ontime-types';
-import { use, useMemo } from 'react';
-import { useSearchParams } from 'react-router';
 
 import {
+  getMainTextOption,
+  getSecondaryTextOption,
+  hidePast,
+  showExpected,
   getTimeOption,
   getTimeOptionsFromParams,
   TimeOptions,
 } from '../../common/components/view-params-editor/common.options';
 import { OptionTitle } from '../../common/components/view-params-editor/constants';
 import { ViewOption } from '../../common/components/view-params-editor/viewParams.types';
-import { makeOptionsFromCustomFields } from '../../common/components/view-params-editor/viewParams.utils';
-import { PresetContext } from '../../common/context/PresetContext';
+import { useOptionsFromParams } from '../../common/hooks/useOptionsFromParams';
 import { isStringBoolean } from '../common/viewUtils';
 
 export const getCountdownOptions = (
@@ -18,61 +19,17 @@ export const getCountdownOptions = (
   customFields: CustomFields,
   persistedSubscriptions: EntryId[],
 ): ViewOption[] => {
-  const mainOptions = makeOptionsFromCustomFields(customFields, [{ value: 'title', label: 'Title' }]);
-  const secondaryOptions = makeOptionsFromCustomFields(customFields, [
-    { value: 'none', label: 'None' },
-    { value: 'note', label: 'Note' },
-  ]);
-
   return [
     { title: OptionTitle.ClockOptions, collapsible: true, options: [getTimeOption(timeFormat)] },
     {
       title: OptionTitle.DataSources,
       collapsible: true,
-      options: [
-        {
-          id: 'main',
-          title: 'Main text',
-          description: 'Select the data source for the main text',
-          type: 'option',
-          values: mainOptions,
-          defaultValue: 'title',
-        },
-        {
-          id: 'secondary-src',
-          title: 'Event secondary text',
-          description: 'Select the data source for auxiliary text shown in the card',
-          type: 'option',
-          values: secondaryOptions,
-          defaultValue: 'none',
-        },
-      ],
-    },
-    {
-      title: OptionTitle.BehaviourOptions,
-      collapsible: true,
-      options: [
-        {
-          id: 'showExpected',
-          title: 'Show expected time',
-          description: 'Whether the times shown should account for the runtime offset.',
-          type: 'boolean',
-          defaultValue: false,
-        },
-      ],
+      options: [getMainTextOption(customFields), getSecondaryTextOption(customFields)],
     },
     {
       title: OptionTitle.ElementVisibility,
       collapsible: true,
-      options: [
-        {
-          id: 'hidePast',
-          title: 'Hide Past Events',
-          description: 'Whether to hide events that have passed',
-          type: 'boolean',
-          defaultValue: false,
-        },
-      ],
+      options: [hidePast, showExpected],
     },
     {
       title: OptionTitle.Hidden,
@@ -133,13 +90,5 @@ export function getCountdownOptionsFromParams(
  * Hook exposes the countdown view options
  */
 export function useCountdownOptions(): CountdownOptions {
-  const [searchParams] = useSearchParams();
-  const maybePreset = use(PresetContext);
-
-  const options = useMemo(() => {
-    const defaultValues = maybePreset ? new URLSearchParams(maybePreset.search) : undefined;
-    return getCountdownOptionsFromParams(searchParams, defaultValues);
-  }, [maybePreset, searchParams]);
-
-  return options;
+  return useOptionsFromParams(getCountdownOptionsFromParams);
 }

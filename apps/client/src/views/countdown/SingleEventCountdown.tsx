@@ -1,6 +1,7 @@
 import { IoPencil } from 'react-icons/io5';
 
 import Button from '../../common/components/buttons/Button';
+import { useLoadedRundown } from '../../common/hooks-query/useLoadedRundown';
 import useReport from '../../common/hooks-query/useReport';
 import { useFadeOutOnInactivity } from '../../common/hooks/useFadeOutOnInactivity';
 import { useExpectedScheduleData } from '../../common/hooks/useSocket';
@@ -23,6 +24,7 @@ export default function SingleEventCountdown({ subscribedEvent, goToEditMode }: 
   const { getLocalizedString } = useTranslation();
   const { mainSource, secondarySource, showExpected, canChoose } = useCountdownOptions();
   const showFab = useFadeOutOnInactivity(true);
+  const { data: rundown } = useLoadedRundown();
   const { data: reportData } = useReport();
 
   const { offset, currentDay, scheduleShift } = useExpectedScheduleData();
@@ -31,7 +33,7 @@ export default function SingleEventCountdown({ subscribedEvent, goToEditMode }: 
   const title = titleTmp?.length ? titleTmp : ' '; // insert utf-8 empty space to avoid the line collapsing;
   // while a group is live, surface the running event's title as the secondary line
   const liveTitle = subscribedEvent.isGroup && subscribedEvent.liveEntry ? subscribedEvent.liveEntry.title : undefined;
-  const secondaryData = liveTitle ?? getPropertyValue(subscribedEvent, secondarySource);
+  const secondaryData = liveTitle ?? getPropertyValue(subscribedEvent, secondarySource, rundown.entries);
 
   return (
     <div className='single-container' data-testid='countdown-event'>

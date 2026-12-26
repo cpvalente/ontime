@@ -1,10 +1,8 @@
-import { use, useMemo } from 'react';
-import { useSearchParams } from 'react-router';
-
 import { SelectOption } from '../../../common/components/select/Select';
+import { showExpected } from '../../../common/components/view-params-editor/common.options';
 import { OptionTitle } from '../../../common/components/view-params-editor/constants';
 import type { ViewOption } from '../../../common/components/view-params-editor/viewParams.types';
-import { PresetContext } from '../../../common/context/PresetContext';
+import { useOptionsFromParams } from '../../../common/hooks/useOptionsFromParams';
 import { isStringBoolean } from '../viewUtils';
 
 export const getScheduleOptions = (customFieldOptions: SelectOption[]): ViewOption => ({
@@ -13,33 +11,27 @@ export const getScheduleOptions = (customFieldOptions: SelectOption[]): ViewOpti
   options: [
     {
       id: 'filter',
-      title: 'Filter',
-      description: 'Hide events without data in the selected custom field',
+      title: 'Show only events with',
+      description: 'Hides the events where this custom field is empty',
       type: 'option',
       values: customFieldOptions,
       defaultValue: 'none',
     },
     {
       id: 'stopCycle',
-      title: 'Stop cycling through event pages',
-      description: 'Schedule will not auto-cycle through events',
+      title: 'Stay on the first page',
+      description: 'The schedule does not go through its pages',
       type: 'boolean',
       defaultValue: false,
     },
     {
       id: 'cycleInterval',
-      title: 'Cycle interval',
-      description: 'How long (in seconds) should each schedule page be shown.',
+      title: 'Time per page',
+      description: 'In seconds',
       type: 'number',
       defaultValue: 10,
     },
-    {
-      id: 'showExpected',
-      title: 'Show expected time',
-      description: 'Whether the times shown should account for the runtime offset.',
-      type: 'boolean',
-      defaultValue: false,
-    },
+    showExpected,
   ],
 });
 
@@ -70,13 +62,5 @@ export function getScheduleOptionsFromParams(
  * Hook exposes the schedule component options
  */
 export function useScheduleOptions() {
-  const [searchParams] = useSearchParams();
-  const maybePreset = use(PresetContext);
-
-  const options = useMemo(() => {
-    const defaultValues = maybePreset ? new URLSearchParams(maybePreset.search) : undefined;
-    return getScheduleOptionsFromParams(searchParams, defaultValues);
-  }, [maybePreset, searchParams]);
-
-  return options;
+  return useOptionsFromParams(getScheduleOptionsFromParams);
 }

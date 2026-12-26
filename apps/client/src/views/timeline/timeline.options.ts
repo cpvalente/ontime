@@ -1,67 +1,35 @@
 import { CustomFields, OntimeEvent } from 'ontime-types';
-import { use, useMemo } from 'react';
-import { useSearchParams } from 'react-router';
 
 import {
+  getMainTextOption,
+  getSecondaryTextOption,
+  hidePast,
   getTimeOption,
   getTimeOptionsFromParams,
   TimeOptions,
 } from '../../common/components/view-params-editor/common.options';
 import { OptionTitle } from '../../common/components/view-params-editor/constants';
 import { ViewOption } from '../../common/components/view-params-editor/viewParams.types';
-import { makeOptionsFromCustomFields } from '../../common/components/view-params-editor/viewParams.utils';
-import { PresetContext } from '../../common/context/PresetContext';
+import { useOptionsFromParams } from '../../common/hooks/useOptionsFromParams';
 import { isStringBoolean } from '../common/viewUtils';
 
 export const getTimelineOptions = (timeFormat: string, customFields: CustomFields): ViewOption[] => {
-  const mainOptions = makeOptionsFromCustomFields(customFields, [{ value: 'title', label: 'Title' }]);
-
-  const secondaryOptions = makeOptionsFromCustomFields(customFields, [
-    { value: 'none', label: 'None' },
-    { value: 'title', label: 'Title' },
-    { value: 'note', label: 'Note' },
-    { value: 'parent', label: 'Group Title' },
-  ]);
-
   return [
     { title: OptionTitle.ClockOptions, collapsible: true, options: [getTimeOption(timeFormat)] },
     {
       title: OptionTitle.DataSources,
       collapsible: true,
-      options: [
-        {
-          id: 'main',
-          title: 'Main text',
-          description: 'Select the data source for the main text',
-          type: 'option',
-          values: mainOptions,
-          defaultValue: 'title',
-        },
-        {
-          id: 'secondary-src',
-          title: 'Secondary text',
-          description: 'Select the data source for the secondary text',
-          type: 'option',
-          values: secondaryOptions,
-          defaultValue: 'none',
-        },
-      ],
+      options: [getMainTextOption(customFields), getSecondaryTextOption(customFields)],
     },
     {
       title: OptionTitle.ElementVisibility,
       collapsible: true,
       options: [
-        {
-          id: 'hidePast',
-          title: 'Hide Past Events',
-          description: 'Whether to hide events that have passed',
-          type: 'boolean',
-          defaultValue: false,
-        },
+        hidePast,
         {
           id: 'fixedSize',
-          title: 'Fixed timeline size',
-          description: 'Timeline will have a fixed size to prevent scrolling',
+          title: 'Fit to screen',
+          description: 'Shows all the events at once, without scrolling',
           type: 'boolean',
           defaultValue: false,
         },
@@ -98,13 +66,5 @@ function getOptionsFromParams(searchParams: URLSearchParams, defaultValues?: URL
  * Hook exposes the timeline view options
  */
 export function useTimelineOptions(): TimelineOptions {
-  const [searchParams] = useSearchParams();
-  const maybePreset = use(PresetContext);
-
-  const options = useMemo(() => {
-    const defaultValues = maybePreset ? new URLSearchParams(maybePreset.search) : undefined;
-    return getOptionsFromParams(searchParams, defaultValues);
-  }, [maybePreset, searchParams]);
-
-  return options;
+  return useOptionsFromParams(getOptionsFromParams);
 }

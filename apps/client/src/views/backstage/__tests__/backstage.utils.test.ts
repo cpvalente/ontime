@@ -9,7 +9,7 @@ const next = { title: 'Panel', note: 'Four chairs' } as OntimeEvent;
 
 describe('getCardData()', () => {
   it('shows the now and next events with the chosen sources', () => {
-    expect(getCardData(now, next, 'title', 'note', Playback.Play)).toStrictEqual({
+    expect(getCardData(now, next, 'title', 'note', {}, Playback.Play)).toStrictEqual({
       showNow: true,
       nowMain: 'Keynote',
       nowSecondary: 'Lapel mic',
@@ -20,16 +20,19 @@ describe('getCardData()', () => {
   });
 
   it('hides both cards when playback is stopped', () => {
-    expect(getCardData(now, next, 'title', 'note', Playback.Stop)).toMatchObject({ showNow: false, showNext: false });
+    expect(getCardData(now, next, 'title', 'note', {}, Playback.Stop)).toMatchObject({
+      showNow: false,
+      showNext: false,
+    });
   });
 
   it('hides the next card after the last event', () => {
-    expect(getCardData(now, null, null, null, Playback.Play)).toMatchObject({ showNow: true, showNext: false });
+    expect(getCardData(now, null, null, null, {}, Playback.Play)).toMatchObject({ showNow: true, showNext: false });
   });
 
   it('shows a dash for an untitled event', () => {
     const untitled = { title: '' } as OntimeEvent;
-    expect(getCardData(untitled, null, null, null, Playback.Play).nowMain).toBe(enDash);
+    expect(getCardData(untitled, null, null, null, {}, Playback.Play).nowMain).toBe(enDash);
   });
 });
 

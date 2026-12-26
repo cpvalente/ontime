@@ -1,4 +1,4 @@
-import { OntimeEvent, Playback, TimerPhase } from 'ontime-types';
+import { OntimeEvent, Playback, RundownEntries, TimerPhase } from 'ontime-types';
 
 import { enDash } from '../../common/utils/styleUtils';
 import { getMainText, getPropertyValue } from '../common/viewUtils';
@@ -25,6 +25,7 @@ export function getCardData(
   eventNext: OntimeEvent | null,
   mainSource: keyof OntimeEvent | null,
   secondarySource: keyof OntimeEvent | null,
+  entries: RundownEntries,
   playback: Playback,
 ) {
   if (playback === Playback.Stop) {
@@ -40,9 +41,9 @@ export function getCardData(
 
   // if we are loaded, we show the upcoming event as next
   const nowMain = getMainText(eventNow, mainSource) || enDash;
-  const nowSecondary = getPropertyValue(eventNow, secondarySource);
+  const nowSecondary = getPropertyValue(eventNow, secondarySource, entries);
   const nextMain = getMainText(eventNext, mainSource) || enDash;
-  const nextSecondary = getPropertyValue(eventNext, secondarySource);
+  const nextSecondary = getPropertyValue(eventNext, secondarySource, entries);
 
   return {
     showNow: eventNow !== null,

@@ -8,6 +8,7 @@ import QRCode from '../../common/components/qr-code/QrCode';
 import Empty from '../../common/components/state/Empty';
 import TitleCard from '../../common/components/title-card/TitleCard';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
+import { useLoadedRundown } from '../../common/hooks-query/useLoadedRundown';
 import { useBackstageSocket } from '../../common/hooks/useSocket';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { cx, timerPlaceholderMin } from '../../common/utils/styleUtils';
@@ -46,6 +47,7 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
   const { getLocalizedString } = useTranslation();
   const { mainSource, secondarySource, extraInfo, timeformat } = useBackstageOptions();
   const { eventNext, eventNow, rundown, selectedEventId, time } = useBackstageSocket();
+  const { data: loadedRundown } = useLoadedRundown();
   const [blinkClass, setBlinkClass] = useState(false);
   const { height: screenHeight } = useViewportSize();
 
@@ -67,6 +69,7 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
     eventNext,
     mainSource,
     secondarySource,
+    loadedRundown.entries,
     time.playback,
   );
 

@@ -169,6 +169,7 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
                 mainSource,
                 secondarySource,
                 subscribedFields,
+                rundown.entries,
               );
 
               return (
@@ -232,6 +233,7 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
                       mainSource,
                       secondarySource,
                       subscribedFields,
+                      rundown.entries,
                     );
 
                     return (
