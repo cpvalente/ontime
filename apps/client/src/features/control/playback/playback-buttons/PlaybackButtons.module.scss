@@ -1,27 +1,6 @@
-.buttonContainer {
-  padding-top: $element-spacing;
-  display: grid;
-  grid-template-areas:
-    'go playPause stop'
-    'go roll roll';
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(2, 2rem);
-  gap: $element-spacing;
-}
-
 .go {
-  grid-area: go;
-  font-size: 5rem;
-}
-
-.playPause {
-  grid-area: playPause;
-}
-
-.stop {
-  grid-area: stop;
-}
-
-.roll {
-  grid-area: roll;
+  grid-column: span 2;
+  grid-auto-flow: column;
+  gap: 0.5rem;
+  align-items: center;
 }

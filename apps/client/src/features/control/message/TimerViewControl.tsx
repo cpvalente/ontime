@@ -1,45 +1,61 @@
-import { LuArrowUpDown, LuMonitorOff, LuZap } from 'react-icons/lu';
-
 import Button from '../../../common/components/buttons/Button';
 import { setMessage, useTimerViewControl } from '../../../common/hooks/useSocket';
-import TimerPreview from './TimerPreview';
+import PipRoot from '../../../views/editor/pip-timer/PipRoot';
+import { PipTimer } from '../../../views/editor/pip-timer/PipTimer';
+import ControlSection from '../control-section/ControlSection';
+import ExtractButton from '../control-section/ExtractButton';
+import TimerPreviewState from './TimerPreviewState';
 
 import style from './TimerViewControl.module.scss';
 
-export default function TimerControlsPreview() {
+export default function TimerViewControl() {
   const { blackout, blink, swap, hasSecondary } = useTimerViewControl();
 
   return (
-    <div className={style.previewContainer}>
-      <TimerPreview />
+    <ControlSection
+      title='Screens'
+      actions={
+        <>
+          <TimerPreviewState />
+          <PipRoot />
+          <ExtractButton subject='timer' location='timer' />
+        </>
+      }
+    >
+      <div className={style.preview}>
+        <PipTimer inline />
+      </div>
       <div className={style.toggles}>
         <Button
-          variant={blink ? 'primary' : 'subtle'}
+          variant={blink ? 'primary' : 'subtle-white'}
           fluid
+          aria-pressed={blink}
           onClick={() => setMessage.timerBlink(!blink)}
           data-testid='toggle timer blink'
         >
-          <LuZap /> Blink
+          Blink
         </Button>
         <Button
-          variant={blackout ? 'primary' : 'subtle'}
+          variant={blackout ? 'primary' : 'subtle-white'}
           fluid
+          aria-pressed={blackout}
           onClick={() => setMessage.timerBlackout(!blackout)}
           data-testid='toggle timer blackout'
         >
-          <LuMonitorOff /> Blackout
+          Blackout
         </Button>
         <Button
-          variant={swap ? 'primary' : 'subtle'}
+          variant={swap ? 'primary' : 'subtle-white'}
           fluid
+          aria-pressed={swap}
           disabled={!hasSecondary}
           title={hasSecondary ? 'Swap the timer and the secondary' : 'Swap needs a secondary source on screen'}
           onClick={() => setMessage.timerSwap(!swap)}
           data-testid='toggle timer swap'
         >
-          <LuArrowUpDown /> Swap
+          Swap
         </Button>
       </div>
-    </div>
+    </ControlSection>
   );
 }

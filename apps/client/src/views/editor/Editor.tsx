@@ -1,6 +1,9 @@
 import { lazy } from 'react';
 
 import { RundownScopeProvider, useActivateRundownScopeProps } from '../../common/context/RundownScopeContext';
+import AppSettings from '../../features/app-settings/AppSettings';
+import useAppSettingsNavigation from '../../features/app-settings/useAppSettingsNavigation';
+import { usePlaybackKeys } from '../../features/control/playback/usePlaybackKeys';
 import RundownEntryEditor from '../../features/rundown/entry-editor/RundownEntryEditor';
 import { useEditorFollowMode } from '../../features/rundown/useEditorFollowMode';
 import { AppMode } from '../../ontimeConfig';
@@ -15,15 +18,17 @@ const TimerControl = lazy(() => import('../../features/control/playback/TimerCon
 const MessageControl = lazy(() => import('../../features/control/message/MessageControlExport'));
 
 /**
- * The left side and the rundown are the same elements in both modes, so nothing moves or remounts on a mode change.
- * Only the right side changes: the screens in Run, the entry editor or a second rundown in Edit
+ * The left side is the same element in both modes and beside the settings, so the timer never moves or remounts.
+ * The rundown stays between modes too, only the right side changes: the screens in Run,
+ * the entry editor or a second rundown in Edit
  */
 export default function Editor() {
   const { editorMode } = useEditorFollowMode();
-  const { splitRundownId } = useSplitRundown();
-  const { isOpen: isSideOpen } = useSidePanel();
+  const { isOpen: isSettingsOpen } = useAppSettingsNavigation();
   // the titles belong to the scope, so clicking them gives it the keyboard as the rundown does
   const activateProps = useActivateRundownScopeProps();
+
+  usePlaybackKeys(editorMode === AppMode.Run && !isSettingsOpen);
 
   return (
     <div id='panels' className={styles.panels}>
@@ -31,6 +36,19 @@ export default function Editor() {
         <TimerControl />
         <TitleList />
       </div>
+      {isSettingsOpen ? <AppSettings /> : <RundownPanels />}
+    </div>
+  );
+}
+
+function RundownPanels() {
+  const { editorMode } = useEditorFollowMode();
+  const { splitRundownId } = useSplitRundown();
+  const { isOpen: isSideOpen } = useSidePanel();
+  const activateProps = useActivateRundownScopeProps();
+
+  return (
+    <>
       <div className={styles.rundown}>
         <Rundown isSplit={splitRundownId !== null} />
       </div>
@@ -46,6 +64,6 @@ export default function Editor() {
           {editorMode === AppMode.Edit ? <RundownEntryEditor /> : <MessageControl />}
         </div>
       )}
-    </div>
+    </>
   );
 }

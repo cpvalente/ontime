@@ -1,19 +1,20 @@
-import { OntimeEvent } from 'ontime-types';
+import { OntimeEvent, OntimeGroup, Rundown, isOntimeEvent, isOntimeGroup } from 'ontime-types';
 
-import { ExtendedEntry } from '../../../common/utils/rundownMetadata';
+import { ExtendedEntry, getFlatRundownMetadata } from '../../../common/utils/rundownMetadata';
 
-// Display time chips for current + next 5 upcoming events
-const UPCOMING_CHIP_COUNT = 5;
+export type TitleEntry = ExtendedEntry<OntimeEvent | OntimeGroup> & {
+  /** leaves space above, where a group begins or ends */
+  isApart: boolean;
+};
 
-export function getCurrentEventInfo(data: ExtendedEntry<OntimeEvent>[]) {
-  const index = data.findIndex((entry) => entry.isLoaded);
-  const event = index !== -1 ? data[index] : null;
-  const eventIndex = event?.eventIndex ?? 0;
-
-  return {
-    index,
-    id: event?.id ?? null,
-    eventIndex,
-    upcomingChipLimit: eventIndex > 0 ? eventIndex + UPCOMING_CHIP_COUNT : UPCOMING_CHIP_COUNT,
-  };
+/** The groups and events of a rundown, as the list of titles shows them */
+export function getTitles(rundown: Pick<Rundown, 'entries' | 'flatOrder'>, liveId: string | null): TitleEntry[] {
+  const titles: TitleEntry[] = [];
+  for (const entry of getFlatRundownMetadata(rundown, liveId)) {
+    if (!isOntimeEvent(entry) && !isOntimeGroup(entry)) continue;
+    const previous = titles.at(-1);
+    const isApart = previous !== undefined && previous.groupId !== entry.groupId;
+    titles.push({ ...entry, isApart } as TitleEntry);
+  }
+  return titles;
 }

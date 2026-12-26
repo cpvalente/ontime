@@ -1,0 +1,29 @@
+.track {
+  position: relative;
+  height: 5px;
+  overflow: hidden;
+  background-color: $gray-1000;
+
+  > * {
+    position: absolute;
+    inset-block: 0;
+  }
+}
+
+.warning,
+.danger {
+  right: 0;
+}
+
+.warning {
+  background-color: $orange-1000;
+}
+
+.danger {
+  background-color: $red-900;
+}
+
+.elapsed {
+  left: 0;
+  background-color: $ui-white;
+}

@@ -9,7 +9,6 @@ import ProtectRoute from '../../common/components/protect-route/ProtectRoute';
 import { RundownScopeProvider } from '../../common/context/RundownScopeContext';
 import { useElectronListener } from '../../common/hooks/useElectronEvent';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
-import AppSettings from '../../features/app-settings/AppSettings';
 import useAppSettingsNavigation from '../../features/app-settings/useAppSettingsNavigation';
 import EditorOverview from '../../features/overview/EditorOverview';
 import Editor from './Editor';
@@ -52,17 +51,19 @@ export default function ProtectedEditor() {
         <WelcomePlacement />
         <IncompleteProject />
         <NavigationMenu isOpen={isOpen} onClose={handler.close} />
-        {/* the titles and the rundown share a scope, so they follow one cursor,
-            it sits above the settings so the selection survives opening them and changing layout */}
-        <RundownScopeProvider rundownId={null}>{isSettingsOpen ? <AppSettings /> : <Editor />}</RundownScopeProvider>
         <EditorOverview>
-          <IconButton aria-label='Toggle navigation' variant='subtle-white' size='xlarge' onClick={handler.open}>
+          <IconButton aria-label='Toggle navigation' variant='ghosted-white' size='large' onClick={handler.open}>
             <IoApps />
           </IconButton>
-          <IconButton aria-label='Toggle settings' variant='subtle-white' size='xlarge' onClick={toggleSettings}>
+          <IconButton aria-label='Toggle settings' variant='ghosted-white' size='large' onClick={toggleSettings}>
             {isSettingsOpen ? <IoClose /> : <IoSettingsOutline />}
           </IconButton>
         </EditorOverview>
+        {/* the titles, the rundown and the entry editor share a scope, so they follow one cursor,
+            it sits above the settings so the selection survives opening them */}
+        <RundownScopeProvider rundownId={null}>
+          <Editor />
+        </RundownScopeProvider>
       </div>
     </ProtectRoute>
   );

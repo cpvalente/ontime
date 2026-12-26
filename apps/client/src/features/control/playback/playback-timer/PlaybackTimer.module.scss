@@ -1,201 +1,147 @@
-// the timer block sizes itself to the panel, not the viewport:
-// the same panel lives in the editor, the detached window and on phones
-.container {
+.running {
+  --state: #{$gray-700};
+  --tint: 0%;
   container-type: inline-size;
-}
+  padding: 0.75rem 1rem 0.375rem;
+  background-color: color-mix(in srgb, var(--state) var(--tint), $gray-1250);
 
-// [indicators + timer] [add time]
-// [Started | Offset | Expected end] [add time]
-.timeContainer {
-  --addtime-width: 6.5rem;
-  --indicators-width: 1.25rem;
+  &[data-state='playing'] {
+    --state: #{$playback-start};
+    --tint: 20%;
+  }
 
-  display: grid;
-  grid-template-areas:
-    'timer  addtime'
-    'status addtime';
-  grid-template-columns: minmax(0, 1fr) var(--addtime-width);
-  grid-template-rows: 1fr auto;
-  gap: $element-inner-spacing;
-}
+  &[data-state='paused'] {
+    --state: #{$ontime-paused};
+    --tint: 20%;
 
-// ---------> TIMER: the indicators share the timer row and stretch to its height
+    .digits {
+      opacity: 0.6;
+    }
+  }
 
-.timerRow {
-  grid-area: timer;
-  align-self: center;
-  display: grid;
-  grid-template-columns: var(--indicators-width) minmax(0, 1fr);
-  gap: $element-inner-spacing;
-  min-width: 0;
-}
+  &[data-state='roll'],
+  &[data-state='waiting'] {
+    --state: #{$ontime-roll};
+    --tint: 20%;
+  }
 
-.timeContainer .timerDisplay {
-  min-width: 0;
-  max-width: 18.75rem;
-  text-align: center;
-  // shrink the digits before they push the add time column out of a narrow panel
-  // 8 glyphs with 0.1em tracking measure about 5.3em
-  font-size: clamp(
-    1.5rem,
-    calc((100cqi - var(--addtime-width) - var(--indicators-width) - 3 * #{$element-inner-spacing}) / 5.3),
-    3.5rem
-  );
-}
+  &[data-state='overtime'] {
+    --state: #{$red-600};
+    --tint: 20%;
 
-// ---------> INDICATORS
+    .digits {
+      color: $playback-negative;
+    }
+  }
 
-.indicators {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-evenly;
-}
-
-.indicatorRoll,
-.indicatorDelay,
-.indicatorNegative {
-  background-color: $black-10;
-}
-
-.indicatorRoll,
-.indicatorDelay {
-  margin: 0 auto;
-  border-radius: 5px;
-  width: 10px;
-  height: 10px;
-}
-
-.indicatorRoll[data-active='true'] {
-  background-color: $ontime-roll;
-}
-
-.indicatorDelay[data-active='true'] {
-  background-color: $ontime-delay;
-}
-
-.indicatorNegative {
-  margin: 0 auto;
-  width: 90%;
-  height: 0.25rem;
-
-  &[data-active='true'] {
-    background-color: $playback-negative;
+  &[data-state='loaded'] .digits {
+    color: $gray-500;
   }
 }
 
-// ---------> STATUS: Started | Offset | Expected end, label above value
-
-.status {
-  grid-area: status;
-  align-self: end;
-  min-width: 0;
-  // in wide panels the times stay under the timer
-  max-width: calc(var(--indicators-width) + #{$element-inner-spacing} + 18.75rem + 0.5rem);
-  padding-right: 0.5rem;
-  display: grid;
-  grid-template-columns: minmax(max-content, 1fr) max-content minmax(max-content, 1fr);
-  column-gap: 0.75rem;
-  align-items: end;
-}
-
-.cell {
-  grid-row: 1;
+.heading {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.2;
-  white-space: nowrap;
-
-  &[data-covered] {
-    visibility: hidden;
-  }
-}
-
-.cellOffset {
   align-items: center;
+  height: 1.5rem;
+  font-weight: 600;
 }
 
-.cellEnd {
-  align-items: flex-end;
+.title {
+  @include ellipsis-text;
+  flex: 1;
+  color: $ui-white;
+  font-size: $text-body-size;
 }
 
-.tag {
-  color: $label-gray;
+.state {
+  flex-shrink: 0;
+  margin-inline: $element-spacing $element-inner-spacing;
+  color: color-mix(in srgb, var(--state) 65%, $ui-white);
   font-size: $text-caption-size;
 }
 
-.tagOvertime {
-  color: $playback-over;
+.digits,
+.empty {
+  height: 5.5rem;
 }
 
-.resetDot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-inline-start: 0.25rem;
-  border-radius: 50%;
-  background-color: $blue-500;
-  vertical-align: middle;
+.digits {
+  // a semi bold glyph is about 0.58em wide
+  font-size: min(5.375rem, calc(100cqi / (var(--glyphs) * 0.58)));
+  line-height: 5.5rem;
+  color: $ui-white;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.time {
-  color: $section-white;
+.empty {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  i {
+    width: 2.5rem;
+    height: 0.4rem;
+    border-radius: $component-border-radius-md;
+    background-color: $gray-900;
+  }
+
+  b {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 2rem;
+    margin-inline: 0.25rem;
+
+    &::before,
+    &::after {
+      content: '';
+      width: 0.4rem;
+      height: 0.4rem;
+      border-radius: 50%;
+      background-color: $gray-900;
+    }
+  }
+}
+
+.times {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr auto;
+  gap: $element-spacing;
+  padding: 0.75rem 1rem;
+}
+
+.field {
+  min-width: 0;
+  color: $ui-white;
   font-size: $text-body-size;
   font-variant-numeric: tabular-nums;
-
-  &[data-state='muted'] {
-    color: $muted-gray;
-  }
-
-  &[data-state='over'] {
-    color: $playback-over;
-  }
-
-  &[data-state='under'] {
-    color: $playback-under;
-  }
-}
-
-// the roll tag and the report link take the times' place in the same grid cell:
-// the hidden times keep the row's height and widths, so nothing moves when they swap
-.overlay {
-  grid-row: 1;
-  grid-column: 1 / -1;
-  align-self: end;
-  min-width: 0;
-  overflow: hidden;
+  line-height: 1.4;
   white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: $text-body-size;
-  line-height: 1.2;
 
-  &[data-tone='roll'] {
-    color: $ontime-roll;
+  &:nth-child(3) {
+    min-width: 3.5rem;
   }
 }
 
-// ---------> NARROW: below about 23rem the three times do not fit beside add time
-// timer, then the times, then add time at full width
+.label {
+  display: block;
+  color: $gray-400;
+  font-size: $text-caption-size;
+}
 
-@container (max-width: 23rem) {
-  .timeContainer {
-    grid-template-areas:
-      'timer'
-      'status'
-      'addtime';
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
-    row-gap: 0.5rem;
-  }
+.none {
+  color: $gray-700;
+}
 
-  .status {
-    max-width: none;
-    padding: 0;
-  }
-
-  .timeContainer .timerDisplay {
-    max-width: none;
-    font-size: clamp(1.5rem, calc((100cqi - var(--indicators-width) - #{$element-inner-spacing}) / 5.3), 3.5rem);
-  }
+// covers the times rather than replacing them, so nothing moves
+.report {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-inline: 1rem;
+  background-color: $gray-1325;
 }

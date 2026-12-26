@@ -1,27 +1,10 @@
-.growPanel {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
 .extracted {
-  height: 100%;
-}
+  // the picture leaves room for the fields below it, whatever the shape of the window
+  --preview-max-height: max(6rem, 100vh - 24rem);
 
-.contentLayout {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: $section-spacing;
-  color: $ui-white;
-  padding-top: $panel-top-padding;
-  container-type: inline-size;
-  // the last resort on very short screens, rather than overlapping fields
+  height: 100%;
+  // clears the navigation button
+  padding-top: 3rem;
   overflow-y: auto;
-  // a scroll container clips its children, this leaves room for their focus rings
-  padding-inline: 4px;
-  padding-bottom: 4px;
-  margin-inline: -4px;
+  background-color: $gray-1325;
 }

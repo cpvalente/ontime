@@ -1,0 +1,112 @@
+.overview {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding-inline: 0.75rem 1.25rem;
+  border-bottom: 1px solid $white-10;
+  white-space: nowrap;
+
+  &[data-offline] :is(.titles, .clock) {
+    opacity: 0.5;
+    filter: saturate(0.5);
+  }
+}
+
+.nav {
+  display: flex;
+}
+
+// takes the free space, so what comes and goes beside the switch does not move it
+.titles {
+  flex: 1;
+  min-width: 0;
+  margin-left: -0.5rem;
+  line-height: 1.35;
+}
+
+.project,
+.rundown {
+  @include ellipsis-text;
+}
+
+.project {
+  color: $gray-400;
+  font-size: $text-caption-size;
+}
+
+.rundown,
+.project:only-child {
+  color: $ui-white;
+  font-size: $text-body-size;
+  font-weight: 600;
+}
+
+.titles,
+.clock {
+  transition:
+    opacity $transition-time-feedback,
+    filter $transition-time-feedback;
+}
+
+.notice {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid $ui-white;
+  border-radius: $component-border-radius-md;
+  color: $ui-white;
+  font-size: $text-body-size;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $gray-1050;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+    outline-offset: 2px;
+  }
+}
+
+.modes {
+  display: flex;
+  padding: 3px;
+  border-radius: $component-border-radius-md;
+  background-color: $gray-1200;
+}
+
+.mode {
+  display: grid;
+  place-content: center;
+  width: 4.75rem;
+  height: 2.125rem;
+  border-radius: $component-border-radius-md;
+  color: $gray-400;
+  font-size: $text-body-size;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $gray-1000;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+  }
+
+  &[data-pressed] {
+    background-color: $blue-600;
+    color: $ui-white;
+  }
+}
+
+.overview .clock {
+  height: auto;
+  align-items: flex-end;
+  gap: 0.25rem;
+
+  > * {
+    width: auto;
+    line-height: 1.1;
+    text-align: right;
+  }
+}
