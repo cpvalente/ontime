@@ -16,7 +16,7 @@ import { MILLIS_PER_MINUTE, getExpectedScheduleTimes, millisToString, removeLead
 
 import { useCountdownSocket } from '../../common/hooks/useSocket';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
-import { formatDuration, formatTime } from '../../common/utils/time';
+import { formatDuration, formatScheduleTime } from '../../common/utils/time';
 import { type TranslationKey, useTranslation } from '../../translation/TranslationProvider';
 
 /**
@@ -24,16 +24,6 @@ import { type TranslationKey, useTranslation } from '../../translation/Translati
  */
 export function sanitiseTitle(title: string | null) {
   return title ?? '{no title}';
-}
-
-export const preferredFormat12 = 'h:mm a';
-export const preferredFormat24 = 'HH:mm';
-
-/**
- * Whether the current event is live
- */
-export function getIsLive(currentId: EntryId, selectedId: EntryId | null, playback: Playback): boolean {
-  return currentId === selectedId && playback !== Playback.Armed;
 }
 
 export type ProgressStatus = 'future' | 'due' | 'live' | 'done' | 'pending' | 'loaded' | 'skipped';
@@ -56,7 +46,7 @@ export const timerProgress: TimerMessage = {
 export function useSubscriptionDisplayData(
   subscribedEvent: CountdownTarget & { endedAt: MaybeNumber; expectedStart: number },
 ): { status: ProgressStatus; statusDisplay: string; timeDisplay: string } {
-  const { playback, current, clock } = useCountdownSocket();
+  const { playback, isLive, current, clock } = useCountdownSocket();
   const { getLocalizedString } = useTranslation();
 
   if (subscribedEvent.skip) {
@@ -74,7 +64,7 @@ export function useSubscriptionDisplayData(
   };
 
   if (subscribedEvent.isLoaded) {
-    if (playback === Playback.Armed) {
+    if (!isLive) {
       return {
         status: 'loaded',
         statusDisplay: getLocalizedString(timerProgress['loaded']),
@@ -101,7 +91,8 @@ export function useSubscriptionDisplayData(
     return {
       status: 'done',
       statusDisplay: getLocalizedString(timerProgress['done']),
-      timeDisplay: formatTime(subscribedEvent.endedAt, { format12: preferredFormat12, format24: preferredFormat24 }),
+      // an event which was jumped over never ran, so there is no time to show
+      timeDisplay: subscribedEvent.endedAt === null ? '' : formatScheduleTime(subscribedEvent.endedAt),
     };
   }
 

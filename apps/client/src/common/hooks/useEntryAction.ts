@@ -356,8 +356,10 @@ export function useEntryActions(scopedRundownId: string) {
         if (entry.id && !rundown.entries[entry.id]) return;
 
         await updateEntryMutation([rundownId, entry]);
+        return true;
       } catch (error) {
         logAxiosError('Error updating event', error);
+        return false;
       }
     },
     [getCurrentRundownData, updateEntryMutation],

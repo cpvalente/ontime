@@ -5,7 +5,7 @@ import MultiPartProgressBar from '../../../common/components/multi-part-progress
 import { useTimerSocket } from '../../../common/hooks/useSocket';
 import { useAutoTickingClock } from '../../../common/stores/clockStore';
 import { cx } from '../../../common/utils/styleUtils';
-import { getFormattedTimer, getTimerByType } from '../../common/viewUtils';
+import { getFormattedTimer, getTimerByType, getTotalTime } from '../../common/viewUtils';
 import {
   getCurrentAux,
   getEstimatedFontSize,
@@ -15,7 +15,6 @@ import {
   getShowModifiers,
   getShowProgressBar,
   getTimerSpots,
-  getTotalTime,
 } from '../../timer/timer.utils';
 
 import './PipTimer.scss';

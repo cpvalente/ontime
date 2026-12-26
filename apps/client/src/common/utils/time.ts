@@ -1,4 +1,4 @@
-import { MaybeNumber, MaybeString, OntimeEvent, Settings, TimeFormat } from 'ontime-types';
+import { MaybeNumber, MaybeString, OntimeEvent, Settings, TimeFormat, URLPreset } from 'ontime-types';
 import {
   MILLIS_PER_HOUR,
   MILLIS_PER_MINUTE,
@@ -10,9 +10,10 @@ import {
 } from 'ontime-utils';
 
 import { FORMAT_12, FORMAT_24 } from '../../viewerConfig';
-import { APP_SETTINGS } from '../api/constants';
+import { APP_SETTINGS, URL_PRESETS } from '../api/constants';
 import { useExpectedStartData } from '../hooks/useSocket';
 import { ontimeQueryClient } from '../queryClient';
+import { getLockedPresetAlias } from './urlPresets';
 
 /**
  * Returns current time in milliseconds from midnight
@@ -36,12 +37,20 @@ export function normaliseWallClock(time: number): number {
 }
 
 /**
- * @description Resolves format from url and store
+ * @description Resolves format from the preset the page is locked to, or the url
  * @return {string|null} A format string like "hh:mm:ss a" or null
  */
-function getFormatFromParams() {
-  const params = new URL(document.location.href).searchParams;
-  return params.get('timeformat');
+function getFormatFromParams(): MaybeString {
+  const { pathname, search } = document.location;
+  const params = new URLSearchParams(search);
+
+  // the parameters of a locked preset are not in the url
+  const alias = getLockedPresetAlias(pathname);
+  if (alias === null) return params.get('timeformat');
+
+  const presets: URLPreset[] | undefined = ontimeQueryClient.getQueryData(URL_PRESETS);
+  const preset = presets?.find((preset) => preset.enabled && preset.alias === alias);
+  return new URLSearchParams(preset?.search).get('timeformat') ?? params.get('timeformat');
 }
 
 /**
@@ -120,6 +129,22 @@ export const formatTime = (
   const isNegative = milliseconds < 0;
   return `${isNegative ? '-' : ''}${display}`;
 };
+
+/** Removes the seconds, and what separates them, from a format string */
+export function removeSecondsFromFormat(format: string): string {
+  return format.replace(/[^a-zA-Z]*s{1,2}(?:[^a-zA-Z]*S+)?/g, '');
+}
+
+/**
+ * Formats a time of day in the schedule, eg: in lists, where seconds are noise
+ * It follows the time format of the view and the settings, clocks and timers show the format as it is
+ */
+export function formatScheduleTime(milliseconds: MaybeNumber): string {
+  const timeOfDay = milliseconds === null ? null : normaliseWallClock(milliseconds);
+  return formatTime(timeOfDay, { format12: 'h:mm a', format24: 'HH:mm' }, (format12, format24) =>
+    removeSecondsFromFormat(resolveTimeFormat(format12, format24)),
+  );
+}
 
 /**
  * Handles case for formatting a duration time

@@ -95,36 +95,27 @@ interface CountdownContentsProps {
 
 function CountdownContents({ candidates, rundownData, subscriptions, goToEditMode }: CountdownContentsProps) {
   const { getLocalizedString } = useTranslation();
-  const { hidePast } = useCountdownOptions();
-
-  if (subscriptions.length === 0) {
-    return (
-      <CountdownEmptyState
-        action={
-          <Button variant='primary' size='large' onClick={goToEditMode}>
-            <IoAdd /> {getLocalizedString('countdown.choose_events')}
-          </Button>
-        }
-      />
-    );
-  }
+  const { hidePast, canChoose } = useCountdownOptions();
 
   const subscribedEvents = getOrderedSubscriptions(subscriptions, candidates)
     .map((entry) => resolveSubscriptionTarget(entry, rundownData))
     .filter((target): target is NonNullable<typeof target> => target !== null);
-  const eventsToShow = !hidePast ? subscribedEvents : subscribedEvents.filter((event) => event.skip || !event.isPast);
 
   if (subscribedEvents.length === 0) {
     return (
       <CountdownEmptyState
         action={
-          <Button variant='primary' size='xlarge' onClick={goToEditMode}>
-            <IoAdd /> {getLocalizedString('countdown.choose_events')}
-          </Button>
+          canChoose && (
+            <Button variant='primary' size='large' onClick={goToEditMode}>
+              <IoAdd /> {getLocalizedString('countdown.choose_events')}
+            </Button>
+          )
         }
       />
     );
   }
+
+  const eventsToShow = !hidePast ? subscribedEvents : subscribedEvents.filter((event) => event.skip || !event.isPast);
 
   if (subscribedEvents.length === 1 && eventsToShow.length === 1) {
     const event = subscribedEvents.at(0);
