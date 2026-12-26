@@ -17,6 +17,12 @@ export const langDe: TranslationObject = {
   'common.data_error_hint': 'Versuchen Sie, die Seite neu zu laden.',
   'countdown.skipped': 'Übersprungen',
   'countdown.choose_events': 'Inhalt auswählen',
+  'countdown.choose_hint':
+    'Eine Gruppe ist eine Zeile und zählt bis zu ihrem ersten Punkt. Wählen Sie die Punkte aus, um sie auch zu zeigen.',
+  'countdown.search': 'Titel oder Cue suchen',
+  'countdown.no_match': 'Keine Treffer',
+  'countdown.tick_events': 'Punkte auswählen',
+  'countdown.untick_events': 'Punkte abwählen',
   'countdown.cancel_selection': 'Abbrechen',
   'countdown.clear': 'Leeren',
   'countdown.selected': 'ausgewählt',

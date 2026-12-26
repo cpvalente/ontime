@@ -18,6 +18,12 @@ export const langFi: TranslationObject = {
   'common.data_error_hint': 'Yritä päivittää sivu',
   'countdown.skipped': 'Ohitettu',
   'countdown.choose_events': 'Valitse näytettävät',
+  'countdown.choose_hint':
+    'Ryhmä on yksi rivi, joka laskee ensimmäiseen kohtaansa. Valitse kohdat, jos haluat näyttää myös ne.',
+  'countdown.search': 'Hae otsikolla tai cuella',
+  'countdown.no_match': 'Ei tuloksia',
+  'countdown.tick_events': 'Valitse kohdat',
+  'countdown.untick_events': 'Poista valinnat',
   'countdown.cancel_selection': 'Peruuta',
   'countdown.clear': 'Tyhjennä',
   'countdown.selected': 'valittu',
