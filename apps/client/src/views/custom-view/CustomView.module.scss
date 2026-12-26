@@ -4,8 +4,17 @@
   width: 100%;
   height: 100%;
   border: none;
-  // a page without a background is white on its own, in a frame it would show the background of Ontime
+}
+
+// a page without a background is white on its own, in a frame it would show the background of Ontime
+// only once loaded, or a dark stage would flash white
+.loaded {
   background-color: white;
+}
+
+// the shared rule is only loaded along with the built-in views
+.mirrored {
+  transform: rotate(180deg);
 }
 
 // the frame keeps pointer events to itself, so the menu button would not come back after it fades

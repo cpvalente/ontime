@@ -187,7 +187,7 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     const question = await callTool('ontime_update_url_preset', { alias, search: 'main=Ready?&hideclock=true' });
     expect(question.search).toBe('main=Ready?&hideclock=true');
 
-    const target = 'custom/demo';
+    const target = 'external/demo';
     expect(await callTool('ontime_update_url_preset', { alias, target })).toMatchObject({ target });
 
     expect((await callTool('ontime_update_url_preset', { alias: 'gone', enabled: false })).code).toBe('not_found');

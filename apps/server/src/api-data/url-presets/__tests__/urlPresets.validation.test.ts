@@ -28,8 +28,8 @@ it.each([
 });
 
 it.each([
-  ['custom/my-view', true],
-  ['custom/../data', false],
+  ['external/my-view', true],
+  ['external/../data', false],
   ['my-view', false],
 ])('a preset can target %s: %s', async (target, isAccepted) => {
   const req = { body: { alias: 'main', target, enabled: true, displayInNav: false, search: '' } } as Request;
