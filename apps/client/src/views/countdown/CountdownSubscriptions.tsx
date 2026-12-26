@@ -1,6 +1,4 @@
-import { useThrottledCallback } from '@tanstack/react-pacer';
-import { MaybeNumber, OntimeEvent } from 'ontime-types';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PropsWithChildren, useCallback, useMemo, useRef } from 'react';
 import { IoPencil } from 'react-icons/io5';
 
 import Button from '../../common/components/buttons/Button';
@@ -8,13 +6,12 @@ import FollowButton from '../../common/components/follow-button/FollowButton';
 import { useLoadedRundown } from '../../common/hooks-query/useLoadedRundown';
 import useReport from '../../common/hooks-query/useReport';
 import { useFadeOutOnInactivity } from '../../common/hooks/useFadeOutOnInactivity';
-import useFollowComponent from '../../common/hooks/useFollowComponent';
+import { useFollowLoaded } from '../../common/hooks/useFollowLoaded';
 import { useExpectedScheduleData, useIsLive, useSelectedEventId } from '../../common/hooks/useSocket';
-import { getOffsetState } from '../../common/utils/offset';
-import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
 import { useTranslation } from '../../translation/TranslationProvider';
-import ClockTime from '../common/clock-time/ClockTime';
+import EventTimes from '../common/event-times/EventTimes';
+import { getGroupColours } from '../common/group-colours/groupColours';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
 import { getMainText, getPropertyValue } from '../common/viewUtils';
 import { useCountdownOptions } from './countdown.options';
@@ -23,7 +20,6 @@ import {
   CountdownTarget,
   extendEventData,
   groupSubscriptionTargets,
-  isOutsideRange,
   useSubscriptionDisplayData,
 } from './countdown.utils';
 
@@ -45,10 +41,6 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
   const { data: reportData } = useReport();
   const { offset, currentDay, scheduleShift } = useExpectedScheduleData();
 
-  const timeoutId = useRef<NodeJS.Timeout | null>(null);
-  const [lockAutoScroll, setLockAutoScroll] = useState(false);
-  const selectedRef = useRef<HTMLDivElement | null>(null);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
 
   const sections = useMemo(() => groupSubscriptionTargets(subscribedEvents), [subscribedEvents]);
@@ -56,61 +48,17 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
   // Responsive sizing and wrapped titles make the sticky header height variable, so measure it at scroll time.
   const getStickyOffset = useCallback(() => {
     const header = stickyHeaderRef.current;
-    // Preserve the combined margins between the header and running event.
-    return header ? header.offsetHeight + 4 : 0;
+    // Preserve the gap between the header and running event.
+    return header ? header.offsetHeight + 2 : 0;
   }, []);
 
-  const scrollToComponent = useFollowComponent({
-    followRef: selectedRef,
-    scrollRef,
-    doFollow: !lockAutoScroll,
+  const { scrollRef, selectedRef, isPaused, handleUserScroll, follow } = useFollowLoaded({
+    selectedEventId,
     getTopOffset: getStickyOffset,
-    followTrigger: selectedEventId,
   });
 
-  // reset scroll if nothing is selected
-  useEffect(() => {
-    if (!selectedEventId) {
-      if (!lockAutoScroll) {
-        scrollRef.current?.scrollTo(0, 0);
-      }
-    }
-  }, [selectedEventId, lockAutoScroll, scrollRef]);
-
-  // scroll to component if user clicks the Follow button
-  const handleOffset = () => {
-    if (selectedEventId) {
-      scrollToComponent();
-    }
-    setLockAutoScroll(false);
-  };
-
-  // prevent considering automated scrolls as user scrolls
-  const handleUserScroll = () => {
-    if (!selectedRef.current || !scrollRef.current) {
-      return;
-    }
-
-    const selectedRect = selectedRef.current.getBoundingClientRect();
-    const scrollerRect = scrollRef.current.getBoundingClientRect();
-    // Keep the threshold relative to the visible rows below the sticky header.
-    const distanceFromTop = selectedRect.top - scrollerRect.top - getStickyOffset();
-    const hasScrolledOutOfThreshold = distanceFromTop < -8 || distanceFromTop > 50;
-    setLockAutoScroll(hasScrolledOutOfThreshold);
-  };
-  const throttledHandleScroll = useThrottledCallback(handleUserScroll, { wait: 1000, leading: false });
-
-  // when the user scrolls we check if we need to show the button
-  const handleScroll = () => {
-    if (timeoutId.current) {
-      clearTimeout(timeoutId.current);
-    }
-
-    throttledHandleScroll();
-  };
-
   return (
-    <div className='list-container' onWheel={handleScroll} onTouchMove={handleScroll} ref={scrollRef}>
+    <div className='list-container' onWheel={handleUserScroll} onTouchMove={handleUserScroll} ref={scrollRef}>
       {sections.map((section) => {
         const rows = section.group ? [section.group, ...section.events] : section.events;
         // the running event anchors the scroll, the group header stays pinned above it
@@ -118,20 +66,26 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
           section.events.find((event) => !event.skip && isPlaying && event.id === selectedEventId)?.id ?? null;
 
         return (
-          <div key={section.group?.id ?? rows[0].id} className='sub-section'>
+          <div
+            key={section.group?.id ?? rows[0].id}
+            className={cx(['sub-section', section.group && 'sub-section--group'])}
+            style={section.group ? getGroupColours(section.group.colour) : undefined}
+          >
             {rows.map((event) => {
               // while a group is live, surface the running event's title as the secondary line
-              const liveTitle = event.isGroup && event.liveEntry ? event.liveEntry.title : undefined;
+              const liveTitle = event.isGroup && event.liveEntry && !anchorId ? event.liveEntry.title : undefined;
               const secondaryData = liveTitle ?? getPropertyValue(event, secondarySource, rundown.entries);
               const isGroupedEvent = !event.isGroup && section.group !== null;
               const activeEntryId = event.isGroup ? (event.liveEntry?.id ?? event.targetId) : event.id;
               // a subscribed group is live when any of its children is the selected/running event
               const isLoaded = !event.skip && activeEntryId === selectedEventId;
-              const isLive = isLoaded && isPlaying;
+              // only one row is filled, the group says it is live but leaves the fill to its event
+              const isLiveInRow = event.isGroup === true && anchorId !== null;
+              const isLive = isLoaded && isPlaying && !isLiveInRow;
               const isArmed = isLoaded && !isPlaying;
               // only ever hand the ref to a single row, sharing it would null it out on the next commit
               const isAnchor = isLive && (anchorId === null || event.id === anchorId);
-              const rowRef = isAnchor ? selectedRef : event.isGroup && anchorId ? stickyHeaderRef : undefined;
+              const rowRef = isAnchor ? selectedRef : isLiveInRow ? stickyHeaderRef : undefined;
               const countdownEvent = extendEventData(event, currentDay, scheduleShift, offset, reportData);
               const displayTitle = getMainText(event, mainSource);
 
@@ -144,17 +98,24 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
                     event.skip && 'sub--skipped',
                     isLive && 'sub--live',
                     isArmed && 'sub--armed',
+                    event.isPast && isPlaying && 'sub--done',
                     event.isGroup && 'sub--group',
                     isGroupedEvent && 'sub--in-group',
                   ])}
                   data-testid={event.cue}
                 >
-                  <div
-                    className='sub__binder'
-                    style={{ '--user-color': event.colour, '--group-color': event.groupColour ?? 'transparent' }}
-                  />
-                  {!event.skip && <ScheduleTime event={countdownEvent} showExpected={showExpected} />}
-                  <SubscriptionStatus event={countdownEvent} />
+                  <div className='sub__binder' style={{ '--user-color': event.colour }} />
+                  {!event.skip && (
+                    <ScheduleTime event={countdownEvent} showExpected={showExpected}>
+                      {!event.isGroup && !isGroupedEvent && event.parent && (
+                        <GroupName
+                          title={getPropertyValue(event, 'parent', rundown.entries)}
+                          colour={event.groupColour}
+                        />
+                      )}
+                    </ScheduleTime>
+                  )}
+                  <SubscriptionStatus event={countdownEvent} hideTimer={isLiveInRow} />
                   <div className={cx(['sub__title', !displayTitle && 'subdued'])}>{displayTitle}</div>
                   {secondaryData && <div className='sub__secondary'>{secondaryData}</div>}
                 </div>
@@ -170,8 +131,23 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
           </Button>
         </div>
       )}
-      <FollowButton isVisible={lockAutoScroll} onClickHandler={handleOffset} />
+      <FollowButton isVisible={isPaused} onClickHandler={follow} />
     </div>
+  );
+}
+
+interface GroupNameProps {
+  title?: string;
+  colour?: string;
+}
+
+/** An event which is not under its group says which one it belongs to */
+function GroupName({ title, colour }: GroupNameProps) {
+  if (!title) return null;
+  return (
+    <span className='sub__group' style={getGroupColours(colour ?? '')}>
+      {title}
+    </span>
   );
 }
 
@@ -179,46 +155,33 @@ type ScheduleTimeProps = {
   event: CountdownEvent;
   showExpected: boolean;
 };
-export function ScheduleTime(props: ScheduleTimeProps) {
-  const { event, showExpected } = props;
-  const { delay, plannedStart, plannedEnd, expectedStart, expectedEnd } = event;
-
-  // only show new exacted value if outside  range of the planned value
-  const isExpectedValueShow = showExpected && isOutsideRange(plannedStart, expectedStart);
-
-  const plannedStateClass = isExpectedValueShow ? 'sub__schedule--strike' : delay !== 0 ? 'sub__schedule--delayed' : '';
-
-  const expectedStateClass = `sub__schedule--${getOffsetState(expectedStart - plannedStart)}`;
-  const expectedEndClass = `sub__schedule--${getOffsetState(expectedEnd - plannedEnd)}`;
-
+export function ScheduleTime({ event, showExpected, children }: PropsWithChildren<ScheduleTimeProps>) {
   return (
     <div className='sub__schedule'>
-      <ClockTime value={plannedStart} className={plannedStateClass} />
-      {!isExpectedValueShow && (
-        <>
-          →
-          <ClockTime value={plannedEnd} className={plannedStateClass} />
-        </>
-      )}
-      {isExpectedValueShow && (
-        <>
-          <ClockTime value={expectedStart} className={expectedStateClass} />
-          →
-          <ClockTime value={expectedEnd} className={expectedEndClass} />
-        </>
-      )}
+      {children}
+      <EventTimes
+        times={event}
+        showExpected={showExpected}
+        classNames={{
+          replaced: 'sub__schedule--strike',
+          delay: 'sub__schedule--delayed',
+          over: 'sub__schedule--over',
+          under: 'sub__schedule--under',
+        }}
+      />
     </div>
   );
 }
 
 interface SubscriptionStatusProps {
-  event: ExtendedEntry<OntimeEvent> & { endedAt: MaybeNumber; expectedStart: number };
+  event: CountdownEvent;
+  hideTimer: boolean;
 }
 
-function SubscriptionStatus({ event }: SubscriptionStatusProps) {
+function SubscriptionStatus({ event, hideTimer }: SubscriptionStatusProps) {
   const { status, statusDisplay, timeDisplay } = useSubscriptionDisplayData(event);
 
-  if (status === 'skipped') {
+  if (status === 'skipped' || hideTimer) {
     return <div className='sub__status'>{statusDisplay}</div>;
   }
 

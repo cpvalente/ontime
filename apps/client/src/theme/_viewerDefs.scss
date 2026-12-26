@@ -25,6 +25,9 @@ $viewer-background-color: $ui-black; // --background-color-override
 $viewer-color: rgba(white, 80%); // --color-override
 $viewer-secondary-color: rgba(white, 45%); // --secondary-color-override
 $viewer-card-bg-color: rgba(white, 5%); // --card-background-color-override
+$viewer-row-bg-color: #1c1c1c; // --card-background-color-override, for rows which cover others
+$viewer-live-color: $active-green; // --live-color-override
+$viewer-live-text-color: rgba(white, 95%);
 $element-border-radius: 4px;
 
 // Generic element sizes

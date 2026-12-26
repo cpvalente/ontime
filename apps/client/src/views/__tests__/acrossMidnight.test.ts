@@ -78,7 +78,7 @@ describe.each([
 
   it('shows its expected times in the backstage schedule', () => {
     const markup = renderToStaticMarkup(createElement(ScheduleItem, event));
-    expect(readTimes(markup)).toEqual([expected.start, expected.end]);
+    expect(readTimes(markup)).toEqual(['00:30', expected.start, expected.end]);
     expect(readStates(markup)).toEqual([expected.state, expected.state]);
   });
 
@@ -104,7 +104,7 @@ it('shows the time of day of an event from before midnight, after midnight', () 
 it('marks a delayed event which is on time as delayed in the backstage schedule', () => {
   Object.assign(runtime, { clock: 23.5 * hour, currentDay: 0, offset: 0 });
   const delayed = { ...event, delay: 10 * minute };
-  const readDelays = (markup: string) => markup.match(/entry-times--delay/g);
+  const readDelays = (markup: string) => markup.match(/entry-times--delay\b/g);
 
   expect(readDelays(renderToStaticMarkup(createElement(ScheduleItem, delayed)))).toHaveLength(2);
   // a delay does not move a deadline

@@ -8,10 +8,11 @@ import { getCountdownOptionsFromParams } from './countdown.options';
 import {
   CountdownTarget,
   extendEventData,
+  filterCandidates,
+  getCandidateSections,
   getCountdownCandidates,
   getOrderedSubscriptions,
   groupSubscriptionTargets,
-  isOutsideRange,
   makeSubscriptionsUrl,
   resolveSubscriptionTarget,
   useSubscriptionDisplayData,
@@ -258,18 +259,6 @@ describe('getOrderedSubscriptions()', () => {
   });
 });
 
-describe('isOutsideRange()', () => {
-  it('tolerates a difference of up to a minute', () => {
-    expect(isOutsideRange(0, MILLIS_PER_MINUTE)).toBe(false);
-    expect(isOutsideRange(MILLIS_PER_MINUTE, 0)).toBe(false);
-  });
-
-  it('flags differences larger than a minute in either direction', () => {
-    expect(isOutsideRange(0, MILLIS_PER_MINUTE + 1)).toBe(true);
-    expect(isOutsideRange(MILLIS_PER_MINUTE + 1, 0)).toBe(true);
-  });
-});
-
 describe('extendEventData()', () => {
   const start = 10 * MILLIS_PER_HOUR;
   const hour = MILLIS_PER_HOUR;
@@ -434,4 +423,46 @@ it.each([
     preset ? new URLSearchParams(preset) : undefined,
   );
   expect(options.canChoose).toBe(canChoose);
+});
+
+describe('filterCandidates()', () => {
+  const group = makeGroup({ id: 'evening', title: 'Evening' });
+  const inGroup = makeEvent({ id: 'dj', title: 'DJ set', cue: 'A4', parent: 'evening' });
+  const alsoInGroup = makeEvent({ id: 'change', title: 'Changeover', cue: 'CO3', parent: 'evening' });
+  const ungrouped = makeEvent({ id: 'end', title: 'Curfew', cue: 'END' });
+  const candidates = [group, inGroup, alsoInGroup, ungrouped];
+  const search = (query: string) => filterCandidates(candidates, query).map(({ id }) => id);
+
+  it('shows everything without a search', () => {
+    expect(search('  ')).toStrictEqual(['evening', 'dj', 'change', 'end']);
+  });
+
+  it('finds events by title or cue, along with their group', () => {
+    expect(search('dj')).toStrictEqual(['evening', 'dj']);
+    expect(search('co3')).toStrictEqual(['evening', 'change']);
+    expect(search('curfew')).toStrictEqual(['end']);
+  });
+
+  it('shows the events of a group found by its title', () => {
+    expect(search('evening')).toStrictEqual(['evening', 'dj', 'change']);
+  });
+
+  it('is empty when nothing matches', () => {
+    expect(search('nothing')).toStrictEqual([]);
+  });
+});
+
+describe('getCandidateSections()', () => {
+  it('puts events under their group', () => {
+    const group = makeGroup({ id: 'evening' });
+    const inGroup = makeEvent({ id: 'dj', parent: 'evening' });
+    const first = makeEvent({ id: 'first' });
+    const last = makeEvent({ id: 'last' });
+
+    expect(getCandidateSections([first, group, inGroup, last])).toStrictEqual([
+      { group: null, events: [first] },
+      { group, events: [inGroup] },
+      { group: null, events: [last] },
+    ]);
+  });
 });

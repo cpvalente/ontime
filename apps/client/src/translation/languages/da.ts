@@ -18,6 +18,12 @@ export const langDa: TranslationObject = {
   'common.data_error_hint': 'Prøv at genindlæse siden',
   'countdown.skipped': 'Sprunget over',
   'countdown.choose_events': 'Vælg hvad der vises',
+  'countdown.choose_hint':
+    'En gruppe er én række, der tæller ned til sit første punkt. Markér punkterne for også at vise dem.',
+  'countdown.search': 'Søg efter titel eller cue',
+  'countdown.no_match': 'Ingen resultater',
+  'countdown.tick_events': 'Markér punkter',
+  'countdown.untick_events': 'Fjern markering',
   'countdown.cancel_selection': 'Annuller',
   'countdown.clear': 'Ryd',
   'countdown.selected': 'valgt',

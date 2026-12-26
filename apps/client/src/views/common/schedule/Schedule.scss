@@ -34,16 +34,9 @@ $indeterminate-width: clamp(32px, 3vw, 48px);
     align-items: center;
     gap: 0.2rem;
 
-    &--delayed,
-    &--delay {
-      display: flex;
-      align-items: center;
-      gap: 0.25rem;
-    }
-
     &--delayed {
       text-decoration: line-through;
-      text-decoration-color: $ontime-delay;
+      opacity: 0.8;
     }
 
     &--delay {

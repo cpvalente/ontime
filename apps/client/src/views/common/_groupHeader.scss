@@ -1,0 +1,16 @@
+@use '../../theme/viewerDefs' as *;
+
+// Expects the variables from getGroupColours()
+@mixin group-header {
+  color: var(--color-override, white);
+  /* opaque, the events of the group scroll behind it */
+  background-color: color-mix(
+    in srgb,
+    var(--group-color, transparent) 22%,
+    var(--card-background-color-override, $viewer-row-bg-color)
+  );
+}
+
+@mixin group-line($width) {
+  border-left: $width solid var(--group-line-color, transparent);
+}
