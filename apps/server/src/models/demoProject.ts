@@ -61,7 +61,7 @@ export const demoDb: Omit<DatabaseModel, 'projectId'> = {
       alias: 'minimal',
       target: OntimeView.Timer,
       search:
-        'hideclock=true&hidecards=true&hideprogress=true&hidemessage=true&hidesecondary=true&hidelogo=true&font=arial+black&keycolour=00ff00',
+        'hideClock=true&hideCards=true&hideProgress=true&hideMessage=true&hideSecondary=true&hideLogo=true&font=arial+black&keyColour=00ff00',
       displayInNav: false,
     },
   ],

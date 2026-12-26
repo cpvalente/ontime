@@ -8,9 +8,9 @@ import {
   TimerPhase,
   TimerType,
 } from 'ontime-types';
-import { isPlaybackActive } from 'ontime-utils';
 
-import { getFormattedTimer, getPropertyValue } from '../common/viewUtils';
+import { getIsLive } from '../../common/utils/eventStatus';
+import { getFormattedTimer, getMainText, getPropertyValue } from '../common/viewUtils';
 
 /**
  * Whether a message should be shown
@@ -24,13 +24,6 @@ export function getShowMessage(message: TimerMessage): boolean {
  */
 export function getIsPlaying(playback: Playback): boolean {
   return playback === Playback.Play || playback === Playback.Roll;
-}
-
-/**
- * Gets the total time from the duration and added time of an event
- */
-export function getTotalTime(duration: MaybeNumber, addedTime: MaybeNumber): number {
-  return (duration ?? 0) + (addedTime ?? 0);
 }
 
 /**
@@ -87,15 +80,6 @@ export function getShowModifiers(
   freezeMessage: string,
   hidePhase: boolean,
 ) {
-  if (hidePhase) {
-    return {
-      showEndMessage: false,
-      showFinished: false,
-      showWarning: false,
-      showDanger: false,
-    };
-  }
-
   const showModifiers = timerType === TimerType.CountDown || countToEnd;
   if (!showModifiers) {
     return {
@@ -108,9 +92,9 @@ export function getShowModifiers(
 
   return {
     showEndMessage: phase === TimerPhase.Overtime && freezeOvertime && freezeMessage !== '',
-    showFinished: phase === TimerPhase.Overtime,
-    showWarning: phase === TimerPhase.Warning,
-    showDanger: phase === TimerPhase.Danger,
+    showFinished: !hidePhase && phase === TimerPhase.Overtime,
+    showWarning: !hidePhase && phase === TimerPhase.Warning,
+    showDanger: !hidePhase && phase === TimerPhase.Danger,
   };
 }
 
@@ -201,14 +185,12 @@ export function getCardData(
   }
 
   // pending roll timers would be classified as active
-  const hasActiveTimer = isPlaybackActive(playback) && phase !== TimerPhase.Pending;
+  const hasActiveTimer = getIsLive(playback, phase);
 
   // if we are loaded, we show the upcoming event as next
-  const nowMain = hasActiveTimer ? getPropertyValue(eventNow, mainSource ?? 'title') : undefined;
+  const nowMain = hasActiveTimer ? getMainText(eventNow, mainSource) : undefined;
   const nowSecondary = hasActiveTimer ? getPropertyValue(eventNow, secondarySource, entries) : undefined;
-  const nextMain = hasActiveTimer
-    ? getPropertyValue(eventNext, mainSource ?? 'title')
-    : getPropertyValue(eventNow, mainSource ?? 'title');
+  const nextMain = hasActiveTimer ? getMainText(eventNext, mainSource) : getMainText(eventNow, mainSource);
   const nextSecondary = hasActiveTimer
     ? getPropertyValue(eventNext, secondarySource, entries)
     : getPropertyValue(eventNow, secondarySource, entries);

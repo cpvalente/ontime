@@ -85,6 +85,8 @@ type FieldMetadata = {
   defaultValues: Record<string, string>;
   colorFields: Set<string>;
   booleanFields: Set<string>;
+  /** hold a list of values, joined with commas in the form */
+  listFields: Set<string>;
   isPersistedField: Set<string>;
   persistedValues: Record<string, string[]>;
 };
@@ -100,6 +102,7 @@ function collectFieldMetadata(paramFields: ViewOption[]): FieldMetadata {
     defaultValues: {},
     colorFields: new Set(),
     booleanFields: new Set(),
+    listFields: new Set(),
     isPersistedField: new Set(),
     persistedValues: {},
   };
@@ -108,6 +111,7 @@ function collectFieldMetadata(paramFields: ViewOption[]): FieldMetadata {
     section.options.forEach((option) => {
       if (option.type === 'persist') {
         metadata.isPersistedField.add(option.id);
+        metadata.listFields.add(option.id);
         if (option.values) {
           metadata.persistedValues[option.id] = option.values;
         }
@@ -119,6 +123,8 @@ function collectFieldMetadata(paramFields: ViewOption[]): FieldMetadata {
         metadata.colorFields.add(option.id);
       } else if (option.type === 'boolean') {
         metadata.booleanFields.add(option.id);
+      } else if (option.type === 'multi-option') {
+        metadata.listFields.add(option.id);
       }
     });
   });
@@ -169,8 +175,9 @@ export function getURLSearchParamsFromObj(paramsObj: ViewParamsObj, paramFields:
         newSearchParams.delete(id);
       }
 
-      // Process and add new values
-      value.split(',').forEach((v) => {
+      // Process and add new values, a comma in any other field is part of its text
+      const values = metadata.listFields.has(id) ? value.split(',') : [value];
+      values.forEach((v) => {
         // some field types need extra processing
         const processedValue = (() => {
           if (metadata.colorFields.has(id)) {

@@ -37,7 +37,7 @@ export default function TimelinePageLoader() {
   return <TimelinePage {...data} />;
 }
 
-function TimelinePage({ events, customFields, projectData, settings }: TimelineData) {
+function TimelinePage({ events, customFields, projectData, settings, isMirrored }: TimelineData) {
   const selectedEventId = useSelectedEventId();
   const { mainSource, secondarySource, timeformat } = useTimelineOptions();
   const { getLocalizedString } = useTranslation();
@@ -57,7 +57,7 @@ function TimelinePage({ events, customFields, projectData, settings }: TimelineD
   const hasContent = totalDuration > 0;
 
   return (
-    <div className='timeline' data-testid='timeline-view'>
+    <div className={cx(['timeline', isMirrored && 'mirror'])} data-testid='timeline-view'>
       <ViewParamsEditor target={OntimeView.Timeline} viewOptions={progressOptions} />
       <div className='project-header'>
         <div className={cx(['project-header__brand', !projectData?.logo && 'project-header__brand--without-logo'])}>

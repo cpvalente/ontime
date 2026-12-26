@@ -91,6 +91,8 @@ export const getCountdownOptions = (
 
 type CountdownOptions = {
   subscriptions: EntryId[];
+  /** a locked preset has chosen what to show, a selection in the URL would do nothing */
+  canChoose: boolean;
   mainSource: keyof OntimeEvent | null;
   secondarySource: keyof OntimeEvent | null;
   showExpected: boolean;
@@ -101,7 +103,10 @@ type CountdownOptions = {
  * Utility extract the view options from URL Params
  * the names and fallback are manually matched with timerOptions
  */
-function getOptionsFromParams(searchParams: URLSearchParams, defaultValues?: URLSearchParams): CountdownOptions {
+export function getCountdownOptionsFromParams(
+  searchParams: URLSearchParams,
+  defaultValues?: URLSearchParams,
+): CountdownOptions {
   // Helper to get single value from either source, prioritizing defaultValues
   const getValue = (key: string) => defaultValues?.get(key) ?? searchParams.get(key);
 
@@ -115,6 +120,7 @@ function getOptionsFromParams(searchParams: URLSearchParams, defaultValues?: URL
 
   return {
     subscriptions: getArrayValues('sub'),
+    canChoose: !defaultValues?.has('sub'),
     mainSource: getValue('main') as keyof OntimeEvent | null,
     secondarySource: getValue('secondary-src') as keyof OntimeEvent | null,
     showExpected: isStringBoolean(getValue('showExpected')),
@@ -132,7 +138,7 @@ export function useCountdownOptions(): CountdownOptions {
 
   const options = useMemo(() => {
     const defaultValues = maybePreset ? new URLSearchParams(maybePreset.search) : undefined;
-    return getOptionsFromParams(searchParams, defaultValues);
+    return getCountdownOptionsFromParams(searchParams, defaultValues);
   }, [maybePreset, searchParams]);
 
   return options;

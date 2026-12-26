@@ -3,7 +3,7 @@ import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, MILLIS_PER_SECOND } from 'ontime-ut
 import { describe, expect, it } from 'vitest';
 
 import { timerPlaceholder, timerPlaceholderMin } from '../../../common/utils/styleUtils';
-import { getFormattedTimer, getPropertyValue, getTimerByType } from '../viewUtils';
+import { getFormattedTimer, getMainText, getPropertyValue, getTimerByType, getTotalTime } from '../viewUtils';
 
 describe('getTimerByType()', () => {
   const clock = 10 * MILLIS_PER_HOUR;
@@ -70,5 +70,32 @@ describe('getPropertyValue()', () => {
     expect(getPropertyValue(event, 'none')).toBeUndefined();
     expect(getPropertyValue(null, 'title')).toBeUndefined();
     expect(getPropertyValue(event, 'parent')).toBeUndefined();
+  });
+});
+
+describe('getMainText()', () => {
+  const event = { title: 'Keynote', custom: { speaker: 'Alex', room: '' } } as unknown as OntimeEvent;
+
+  it('shows the chosen field, or the title when that is empty', () => {
+    expect(getMainText(event, 'custom-speaker')).toBe('Alex');
+    expect(getMainText(event, 'custom-room')).toBe('Keynote');
+    expect(getMainText(event, null)).toBe('Keynote');
+  });
+
+  it('shows nothing when the main text is turned off or there is no event', () => {
+    expect(getMainText(event, 'none')).toBeUndefined();
+    expect(getMainText(null, 'title')).toBeUndefined();
+  });
+});
+
+describe('getTotalTime()', () => {
+  it('adds the time added by the operator to the planned duration', () => {
+    expect(getTotalTime(60000, 5000)).toBe(65000);
+    expect(getTotalTime(60000, -10000)).toBe(50000);
+  });
+
+  it('treats missing values as zero', () => {
+    expect(getTotalTime(null, null)).toBe(0);
+    expect(getTotalTime(60000, null)).toBe(60000);
   });
 });

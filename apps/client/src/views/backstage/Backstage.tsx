@@ -13,14 +13,15 @@ import { useBackstageSocket } from '../../common/hooks/useSocket';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { useAutoTickingClock } from '../../common/stores/clockStore';
 import { cx, timerPlaceholderMin } from '../../common/utils/styleUtils';
-import { formatTime, getDefaultFormat } from '../../common/utils/time';
+import { formatScheduleTime, formatTime, getDefaultFormat } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
 import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
 import ScheduleExport from '../common/schedule/ScheduleExport';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
+import { getTotalTime, isOvertime } from '../common/viewUtils';
 import { getBackstageOptions, useBackstageOptions } from './backstage.options';
-import { getCardData, getIsPendingStart, getShowProgressBar, isOvertime } from './backstage.utils';
+import { getCardData, getIsPendingStart, getShowProgressBar } from './backstage.utils';
 
 import './Backstage.scss';
 import { BackstageData, useBackstageData } from './useBackstageData';
@@ -78,13 +79,13 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
   const scheduledStart = (() => {
     if (showNow) return undefined;
     if (!hasEvents) return undefined;
-    return formatTime(rundown.plannedStart, { format12: 'h:mm a', format24: 'HH:mm', override: timeformat });
+    return formatScheduleTime(rundown.plannedStart);
   })();
 
   const scheduledEnd = (() => {
     if (showNow) return undefined;
     if (!hasEvents) return undefined;
-    return formatTime(rundown.plannedEnd, { format12: 'h:mm a', format24: 'HH:mm', override: timeformat });
+    return formatScheduleTime(rundown.plannedEnd);
   })();
 
   let displayTimer = millisToString(time.current, { fallback: timerPlaceholderMin });
@@ -118,7 +119,7 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
         <ProgressBar
           className='progress-container'
           current={time.current}
-          duration={time.duration}
+          duration={getTotalTime(time.duration, time.addedTime)}
           eventId={selectedEventId}
         />
       )}
