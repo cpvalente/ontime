@@ -14,7 +14,7 @@ The server and temporary data directory are cleaned up when the command finishes
 Set `CAPTURE_SCALE=2` for 3840 × 2160 images, the size of the documentation view screenshots.
 
 Outputs go to `automated-screenshots/demo/` (ignored by Git): fifteen numbered PNGs, an HTML gallery,
-an overview image, and a JSON report. Editor Control, Planning, and Tracking each have a capture.
+an overview image, and a JSON report. The editor has a capture for Run, for Edit and for Run with the table.
 On failure, the last browser screen is saved as `failure.png`.
 
 ## Keep the demo as the source
@@ -24,11 +24,11 @@ content. The capture script must not patch the demo project or rundown. It verif
 leaves those unchanged. Only runtime controls and supported view options are configured:
 
 - Playback history starts with Pre-show Countdown and Welcome, followed by Session 1.
-- Session 2 is the next flagged event; Control and Tracking show its flag countdown.
+- Session 2 is the next flagged event; the titles in the editor show the time until it.
 - Auxiliary timers use short names: Q&A, Break and Reset. Only Q&A runs; Break and Reset are ready but stopped.
-- Planning and Tracking use Table view; Control uses List view.
+- Run and Edit use List view; Run table and Run delayed use Table view.
 - Each editor capture reveals the current event through the app's navigation and checks it sits near the top.
-  Planning also scrolls the table, since navigation leaves an event which is already in view where it is.
+  Edit also scrolls the list, since navigation leaves an event which is already in view where it is.
 - Operator shows notes and the Video Notes custom field; Countdown subscribes to the upcoming demo events, and the single-event capture only to Lunch.
 - Every table hides the Script custom field, whose presenter scripts would stretch its rows; the teleprompter reads it.
 - The shared teleprompter script is built while staging, so its reading position sits at the loaded event before the runtime baseline is taken. Teleprompter uses the default local role, paused on the Session 1 script.
@@ -55,7 +55,7 @@ view screenshots; no second set is needed for documentation. Keep existing filen
 | ------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | 01–11: standard views           | Website view gallery and unannotated documentation view pages | Approved on-time demo profile                                                                                      |
 | 12: Cuesheet — Video department | Website collaboration example                                 | Edit mode; schedule, notes and Video Notes visible; Audio Notes and PowerPoint fields hidden through table options |
-| 13: Editor — Tracking delayed   | Website delay-management example                              | Tracking Table with Show delayed times enabled and five minutes added to Session 1                                 |
+| 13: Editor — Run delayed        | Website delay-management example                              | Run table with Show delayed times enabled and five minutes added to Session 1                                      |
 | 14: Teleprompter                | Documentation view page                                       | Local role showing only the loaded event, the Session 1 script paused with the reading marker on its first line    |
 | 15: Countdown — single event    | Documentation view page                                       | Countdown subscribed to Lunch only, with no secondary text                                                         |
 

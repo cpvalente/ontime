@@ -6,7 +6,7 @@
 
 .inputItems {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: $element-spacing;
 }
 
@@ -15,18 +15,15 @@
   min-width: 0;
   border-radius: $component-border-radius-md;
 
-  // joins the secondary source and its text
+  gap: $element-spacing;
+
+  // the source keeps its size, its text takes the rest
   > :first-child:not(:last-child) {
     flex-shrink: 0;
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-    border-right: 1px solid $ui-black;
   }
 
-  > :last-child:not(:first-child) {
+  > :last-child {
     min-width: 0;
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
   }
 }
 

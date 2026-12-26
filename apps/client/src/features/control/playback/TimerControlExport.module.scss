@@ -1,3 +1,11 @@
-.content {
-  padding-top: $panel-top-padding;
+.embedded {
+  flex-shrink: 0;
+}
+
+.extracted {
+  height: 100%;
+  // clears the navigation button
+  padding-top: 3rem;
+  overflow-y: auto;
+  background-color: $gray-1325;
 }

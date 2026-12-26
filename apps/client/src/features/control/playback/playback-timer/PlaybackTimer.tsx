@@ -1,149 +1,130 @@
-import { MaybeNumber, Playback, TimerPhase } from 'ontime-types';
-import { millisToString } from 'ontime-utils';
-import { PropsWithChildren } from 'react';
+import { MaybeNumber, Playback, RuntimeStore } from 'ontime-types';
+import { millisToString, removeLeadingZero } from 'ontime-utils';
+import { CSSProperties } from 'react';
 
 import AppLink from '../../../../common/components/link/app-link/AppLink';
-import Tooltip from '../../../../common/components/tooltip/Tooltip';
 import useReport from '../../../../common/hooks-query/useReport';
-import { useOffsetOverview, useTimerProgress } from '../../../../common/hooks/useSocket';
-import { getOffsetState, getOffsetText } from '../../../../common/utils/offset';
-import { cx, enDash } from '../../../../common/utils/styleUtils';
-import { formatDuration, normaliseWallClock } from '../../../../common/utils/time';
-import TimerDisplay from '../timer-display/TimerDisplay';
+import { useTimerProgress } from '../../../../common/hooks/useSocket';
+import { useRuntimeStore } from '../../../../common/stores/runtime';
+import { getOffsetText } from '../../../../common/utils/offset';
+import { enDash } from '../../../../common/utils/styleUtils';
+import { formatTime, normaliseWallClock } from '../../../../common/utils/time';
+import SuperscriptPeriod from '../../../../views/common/superscript-time/SuperscriptPeriod';
+import ExtractButton from '../../control-section/ExtractButton';
+import { getTimerState, TimerState } from './playbackTimer.utils';
+import TimerProgress from './TimerProgress';
 
 import style from './PlaybackTimer.module.scss';
 
-function resolveAddedTimeLabel(addedTime: number) {
-  if (addedTime > 0) {
-    return `Added ${formatDuration(addedTime, false)}`;
-  }
+const stateLabel: Record<TimerState, string> = {
+  playing: 'Playing',
+  paused: 'Paused',
+  overtime: 'Overtime',
+  roll: 'Roll',
+  waiting: 'Roll, starts in',
+  loaded: 'Loaded',
+  stopped: 'Stopped',
+};
 
-  if (addedTime < 0) {
-    return `Removed ${formatDuration(Math.abs(addedTime), false)}`;
-  }
+const selectEventNow = (state: RuntimeStore) =>
+  state.eventNow && {
+    title: state.eventNow.title,
+    scheduledStart: state.eventNow.timeStart + state.eventNow.delay,
+    duration: state.eventNow.duration,
+  };
 
-  return '';
-}
-
-export default function PlaybackTimer({ children }: PropsWithChildren) {
+/** The running event: what it is, its timer and its times. It keeps its size in every state */
+export default function PlaybackTimer() {
   'use memo';
   const timer = useTimerProgress();
-  const { offset, isReset } = useOffsetOverview();
+  const eventNow = useRuntimeStore(selectEventNow);
 
-  const isRolling = timer.playback === Playback.Roll;
-  const isWaiting = timer.phase === TimerPhase.Pending;
-  const isOvertime = timer.phase === TimerPhase.Overtime;
-  const hasAddedTime = Boolean(timer.addedTime);
-  const rollLabel = isRolling ? 'Roll mode active' : '';
-  const addedTimeLabel = resolveAddedTimeLabel(timer.addedTime);
+  const state = getTimerState(timer.playback, timer.phase);
+  const isPausedOvertime = state === 'overtime' && timer.playback === Playback.Pause;
+  const isWaiting = state === 'waiting';
+  const isIdle = state === 'stopped' || state === 'loaded';
+  const title = eventNow ? eventNow.title || 'Untitled' : 'Nothing loaded';
 
   return (
-    <div className={style.container}>
-      <div className={style.timeContainer}>
-        <div className={style.timerRow}>
-          <div className={style.indicators}>
-            <Tooltip text={rollLabel} render={<div />} className={style.indicatorRoll} data-active={isRolling} />
-            <div className={style.indicatorNegative} data-active={isOvertime} />
-            <Tooltip
-              text={addedTimeLabel}
-              render={<div />}
-              className={style.indicatorDelay}
-              data-active={hasAddedTime}
-            />
-          </div>
-          <TimerDisplay
-            className={style.timerDisplay}
-            time={isWaiting ? timer.secondaryTimer : timer.current}
-            phase={timer.phase}
-          />
+    <>
+      <div className={style.running} data-state={state}>
+        <div className={style.heading}>
+          <span className={style.title} title={title}>
+            {title}
+          </span>
+          <span className={style.state}>{isPausedOvertime ? 'Overtime, paused' : stateLabel[state]}</span>
+          {!window.location.pathname.includes('/timercontrol') && (
+            <ExtractButton subject='playback' location='timercontrol' />
+          )}
         </div>
-        <div className={style.status}>
-          <RunningStatus
-            startedAt={timer.startedAt}
-            expectedFinish={timer.expectedFinish}
-            offset={offset}
-            isReset={isReset}
-            isStopped={timer.playback === Playback.Stop}
-            isCountToEnd={timer.isCountToEnd}
-            isOvertime={isOvertime}
-            isWaiting={isWaiting}
-          />
-        </div>
-        {children}
+        <TimerDigits time={isWaiting ? timer.secondaryTimer : timer.current} />
       </div>
+      <TimerProgress hasZones={!isWaiting} />
+      <div className={style.times}>
+        {isWaiting && eventNow ? (
+          <>
+            <TimeField label='Starts' time={eventNow.scheduledStart} />
+            <TimeField label='Scheduled end' time={eventNow.scheduledStart + eventNow.duration} />
+          </>
+        ) : (
+          <>
+            <TimeField label='Started' time={isIdle ? null : timer.startedAt} />
+            <TimeField
+              label={timer.isCountToEnd ? 'Scheduled end' : 'Expected end'}
+              time={isIdle ? null : timer.expectedFinish}
+            />
+          </>
+        )}
+        <Field label='Added' value={isIdle ? null : timer.addedTime === 0 ? '0:00' : getOffsetText(timer.addedTime)} />
+        {state === 'stopped' && <ReportLink />}
+      </div>
+    </>
+  );
+}
+
+function TimerDigits({ time }: { time: MaybeNumber }) {
+  if (time === null) {
+    return (
+      <div className={style.empty} role='img' aria-label='No timer'>
+        <i />
+        <i />
+        <b />
+        <i />
+        <i />
+      </div>
+    );
+  }
+
+  const display = removeLeadingZero(millisToString(time));
+  return (
+    // a longer time gets smaller digits, so it fits the column
+    <div className={style.digits} style={{ '--glyphs': display.length } as CSSProperties}>
+      {display}
     </div>
   );
 }
 
-interface RunningStatusProps {
-  startedAt: MaybeNumber;
-  expectedFinish: MaybeNumber;
-  offset: number;
-  isReset: boolean;
-  isStopped: boolean;
-  isCountToEnd: boolean;
-  isOvertime: boolean;
-  isWaiting: boolean;
+function TimeField({ label, time }: { label: string; time: MaybeNumber }) {
+  return <Field label={label} value={time === null ? null : formatTime(normaliseWallClock(time))} />;
 }
 
-function RunningStatus({
-  startedAt,
-  expectedFinish,
-  offset,
-  isReset,
-  isStopped,
-  isCountToEnd,
-  isOvertime,
-  isWaiting,
-}: RunningStatusProps) {
-  const { data } = useReport();
-  const hasReport = Object.keys(data).length > 0;
-  const showReportLink = isStopped && hasReport;
-  // the roll tag and the report link sit over the times, which stay in place and keep the row's size
-  const isCovered = isWaiting || showReportLink;
+function Field({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className={style.field}>
+      <span className={style.label}>{label}</span>
+      {value === null ? <span className={style.none}>{enDash}</span> : <SuperscriptPeriod time={value} />}
+    </div>
+  );
+}
 
-  const started = isStopped ? enDash : millisToString(startedAt);
-  const finish = isStopped
-    ? enDash
-    : millisToString(expectedFinish === null ? null : normaliseWallClock(expectedFinish));
-  const offsetValue = isStopped ? null : offset;
-  const offsetText = offsetValue === 0 ? '0:00' : getOffsetText(offsetValue);
+/** After a show, the empty times make place for its report */
+function ReportLink() {
+  const { data } = useReport();
+  if (Object.keys(data).length === 0) return null;
 
   return (
-    <>
-      {isWaiting && (
-        <span className={style.overlay} data-tone='roll'>
-          Roll: Countdown to start
-        </span>
-      )}
-      {showReportLink && (
-        <span className={style.overlay}>
-          <AppLink search='settings=rundown__report'>Go to report management</AppLink>
-        </span>
-      )}
-      <div className={style.cell} data-covered={isCovered || undefined}>
-        <span className={style.tag}>Started</span>
-        <span className={style.time} data-state={isStopped ? 'muted' : undefined}>
-          {started}
-        </span>
-      </div>
-      <div className={cx([style.cell, style.cellOffset])} data-covered={isCovered || undefined}>
-        <span className={style.tag}>
-          Offset
-          {isReset && <span className={style.resetDot} />}
-        </span>
-        <span className={style.time} data-state={getOffsetState(offsetValue)}>
-          {offsetText}
-        </span>
-      </div>
-      <div className={cx([style.cell, style.cellEnd])} data-covered={isCovered || undefined}>
-        <span className={cx([style.tag, isOvertime && style.tagOvertime])}>
-          {isCountToEnd ? 'Scheduled end' : 'Expected end'}
-        </span>
-        <span className={style.time} data-state={isStopped ? 'muted' : undefined}>
-          {finish}
-        </span>
-      </div>
-    </>
+    <div className={style.report}>
+      <AppLink search='settings=rundown__report'>Go to report management</AppLink>
+    </div>
   );
 }
