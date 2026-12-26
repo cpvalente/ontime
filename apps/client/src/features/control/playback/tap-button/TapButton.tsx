@@ -7,21 +7,23 @@ import style from './TapButton.module.scss';
 
 interface TapButtonProps {
   disabled?: boolean;
-  aspect?: 'normal' | 'square' | 'fill' | 'tight';
-  free?: boolean;
   onClick: () => void;
-  theme?: Playback | 'neutral';
+  theme?: Playback | 'neutral' | 'start' | 'next';
   active?: boolean;
   className?: string;
+  /** names a button which only has an icon */
+  label?: string;
 }
 
 const TapButton = forwardRef((props: PropsWithChildren<TapButtonProps>, ref: ForwardedRef<HTMLButtonElement>) => {
-  const { children, disabled, onClick, theme = 'neutral', aspect = 'normal', active, className } = props;
+  const { children, disabled, onClick, theme = 'neutral', active, className, label } = props;
 
   return (
     <button
-      className={cx([style.tapButton, className, style[theme], style[aspect], active && style.active])}
+      className={cx([style.tapButton, className, style[theme], active && style.active])}
       disabled={disabled}
+      aria-label={label}
+      title={label}
       type='button'
       onClick={onClick}
       ref={ref}

@@ -1,20 +1,25 @@
-@use '../../../theme/ontimeColours' as *;
-
-.container {
-  height: 100%;
-  width: 100%;
-  background: $bg-container-l1;
-  padding-top: 1rem;
+.titles {
+  flex: 1;
+  min-height: 0;
+  position: relative;
 }
 
 .list {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
+  height: 100%;
+  padding: 0.75rem 1rem;
 }
 
-.bottomSpacer {
-  width: 100%;
-  flex-shrink: 0;
-  height: 70vh;
+// lies over the last title, so nothing moves when it comes and goes
+.pinned {
+  position: absolute;
+  inset: auto 1rem 0;
+  padding-block: 0.5rem 0.75rem;
+  border-top: 1px solid $white-10;
+  background-color: $gray-1325;
+}
+
+.empty {
+  padding: 1rem;
+  color: $gray-400;
+  font-size: $text-caption-size;
 }

@@ -114,10 +114,8 @@ try {
   const current = events.find((event) => event.cue === '1.2');
   assert.ok(current, 'Demo must include the Session 1 event at cue 1.2');
   const upcoming = events.filter((event) => event.timeStart > current.timeStart);
-  assert.ok(
-    upcoming.some((event) => event.flag),
-    'Demo needs an upcoming flagged event',
-  );
+  const nextFlag = upcoming.find((event) => event.flag);
+  assert.ok(nextFlag, 'Demo needs an upcoming flagged event');
 
   // Stage real playback history without changing any of the demo project or rundown data.
   for (const event of events.slice(0, events.indexOf(current) + 1)) {
@@ -145,7 +143,7 @@ try {
   // The shared teleprompter reader starts at the loaded event once the script is first built: build it here
   await request('/data/teleprompter/script');
   const before = await poll();
-  assert.equal(before.eventFlag?.id, upcoming.find((event) => event.flag).id);
+  assert.equal(before.eventFlag?.id, nextFlag.id);
   assert.deepEqual(
     [before.auxtimer1.playback, before.auxtimer2.playback, before.auxtimer3.playback],
     ['start', 'stop', 'stop'],
@@ -158,9 +156,9 @@ try {
   const countdown = new URLSearchParams({ 'secondary-src': 'note' });
   for (const event of upcoming) countdown.append('sub', event.id);
   const views = [
-    ['Editor — Control', '/editor?layout=control'],
-    ['Editor — Planning', '/editor?layout=planning'],
-    ['Editor — Tracking', '/editor?layout=tracking'],
+    ['Editor — Run', '/editor?mode=run'],
+    ['Editor — Edit', '/editor?mode=edit'],
+    ['Editor — Run table', '/editor?mode=run'],
     ['Cuesheet', '/cuesheet'],
     ['Operator', '/op?secondary-src=note&subscribe=Video_Notes&showStart=true'],
     ['Timer', '/timer'],
@@ -170,7 +168,7 @@ try {
     ['Countdown', `/countdown?${countdown}`],
     ['Project Info', '/info'],
     ['Cuesheet — Video department', '/cuesheet'],
-    ['Editor — Tracking delayed', '/editor?layout=tracking'],
+    ['Editor — Run delayed', '/editor?mode=run'],
     ['Teleprompter', '/teleprompter?onlyLoaded=true'],
     ['Countdown — single event', `/countdown?sub=${lunch.id}`],
   ];
@@ -186,7 +184,8 @@ try {
   const captures = [];
   for (const [index, [label, path]] of views.entries()) {
     const name = `${String(index + 1).padStart(2, '0')}-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`;
-    const delayed = label === 'Editor — Tracking delayed';
+    const delayed = label === 'Editor — Run delayed';
+    const table = delayed || label === 'Editor — Run table';
     const department = label === 'Cuesheet — Video department';
     if (delayed) {
       await request('/api/addtime/add/300000');
@@ -233,20 +232,13 @@ try {
       await expect(page.getByTestId('rundown-event').first()).toBeVisible();
       const welcome = page.getByRole('button', { name: 'close welcome modal' });
       if (await welcome.isVisible()) await welcome.click();
-      if (path.includes('control')) {
-        await page.getByRole('button', { name: 'Run', exact: true }).click();
-        await page
-          .getByTestId('rundown-event')
-          .filter({ has: page.locator(`input[value="${current.title}"]`) })
-          .click();
-      } else {
+      if (table) {
         await page.getByRole('button', { name: 'Table', exact: true }).click();
         await expect(page.getByRole('columnheader', { name: 'Video Notes', exact: true })).toBeVisible();
         await hideScriptColumn(page);
       }
-      if (!path.includes('planning')) {
-        await expect(page.getByTestId('flag-plannedStart')).not.toContainText('––');
-      }
+      // the titles count down to the next flag
+      await expect(page.getByRole('listitem').filter({ hasText: nextFlag.title }).first()).toContainText(/\d+m/);
     }
     if (label.startsWith('Cuesheet')) {
       // entering Run scrolls to the live event, so the rows get their final height first
@@ -288,25 +280,18 @@ try {
       await page.getByRole('button', { name: 'Table options' }).click();
       await page.getByRole('checkbox', { name: 'Show delayed times', exact: true }).check();
       await page.keyboard.press('Escape');
-      await expect(page.getByTestId('flag-expectedStart')).not.toHaveText(
-        await page.getByTestId('flag-plannedStart').innerText(),
-      );
+      await expect(page.getByTestId('panel-timer-control')).toContainText('+5:00');
     }
     if (path.startsWith('/editor')) {
-      if (path.includes('control')) {
-        await page.evaluate(() => document.activeElement?.blur());
-        await page.keyboard.press('Alt+KeyL');
-      } else {
-        await page
-          .getByRole('listitem')
-          .filter({ has: page.getByText(current.title, { exact: true }) })
-          .click();
-      }
-      const currentRow = path.includes('control')
-        ? page.getByTestId('rundown-event').filter({ has: page.locator(`input[value="${current.title}"]`) })
-        : page.locator(`[data-testid="cuesheet-event"][data-entry-id="${current.id}"]`);
-      if (path.includes('planning')) {
-        // navigation leaves a row which is already in view where it is, so the table is scrolled to bring it near the top
+      await page
+        .getByRole('listitem')
+        .filter({ has: page.getByText(current.title, { exact: true }) })
+        .click();
+      const currentRow = table
+        ? page.locator(`[data-testid="cuesheet-event"][data-entry-id="${current.id}"]`)
+        : page.getByTestId(`entry-${events.indexOf(current) + 1}`).getByTestId('rundown-event');
+      if (path.includes('mode=edit')) {
+        // navigation leaves a row which is already in view where it is, so the list is scrolled to bring it near the top
         const { y } = await currentRow.boundingBox();
         await currentRow.hover();
         await page.mouse.wheel(0, y - 250);
@@ -350,7 +335,7 @@ try {
     if (!['Project Info', 'Teleprompter'].includes(label))
       await expect(page.getByText('11:32:45', { exact: true }).first()).toBeVisible();
     await expect.poll(async () => (await poll()).auxtimer1.current).toBe(before.auxtimer1.current);
-    if (['Editor — Control', 'Editor — Tracking', 'Studio Clock'].includes(label)) {
+    if (['Editor — Run', 'Editor — Run table', 'Studio Clock'].includes(label)) {
       await expect(page.getByText('00:07:15', { exact: true }).first()).toBeVisible();
     }
     // Closing a menu can restore focus after its transition; clear it after all waits.
