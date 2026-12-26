@@ -11,15 +11,15 @@ import IdentifyOverlay from './common/components/identify-overlay/IdentifyOverla
 import { AppContextProvider } from './common/context/AppContext';
 import { prefetchViewData } from './common/hooks-query/prefetchViewData';
 import { ontimeQueryClient } from './common/queryClient';
-import { importOpenedProjects } from './common/utils/openedProjects';
+import { closeWelcomeOnOpenedProject } from './common/utils/openedProjects';
 import { connectSocket } from './common/utils/socket';
 import { baseURI } from './externals';
 import KeepAwake from './features/keep-awake/KeepAwake';
 import { TranslationProvider } from './translation/TranslationProvider';
 
 connectSocket();
+closeWelcomeOnOpenedProject();
 prefetchViewData(ontimeQueryClient);
-importOpenedProjects();
 
 function App() {
   return (
