@@ -2,6 +2,7 @@
  * Gathers possible titles for view options
  */
 export enum OptionTitle {
+  Language = 'Language',
   ClockOptions = 'Clock Options',
   TimerOptions = 'Timer Options',
   DataSources = 'Data sources',

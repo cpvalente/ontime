@@ -73,6 +73,22 @@ describe('getRouteFromPreset()', () => {
     expect(getRouteFromPreset(location, presets)).toStrictEqual('timer?user=guest&alias=demopage');
   });
 
+  it.each(['/demopage?lang=de', '/timer?user=guest&lang=de&alias=demopage'])(
+    'keeps the language of %s, and settles there',
+    (url) => {
+      const destination = 'timer?user=guest&lang=de&alias=demopage';
+      expect(getRouteFromPreset(resolvePath(url), presets) ?? url.substring(1)).toBe(destination);
+      expect(getRouteFromPreset(resolvePath(`/${destination}`), presets)).toBeNull();
+    },
+  );
+
+  it('uses the language of the preset over the one in the url', () => {
+    const [preset] = presets;
+    expect(getRouteFromPreset(resolvePath('/demopage?lang=de'), [{ ...preset, search: 'lang=nl' }])).toBe(
+      'timer?lang=nl&alias=demopage',
+    );
+  });
+
   it('does not redirect disabled presets', () => {
     const location = resolvePath('/demopage');
     expect(getRouteFromPreset(location, disabledPresets)).toBeNull();
