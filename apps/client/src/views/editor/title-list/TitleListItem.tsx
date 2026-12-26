@@ -119,9 +119,17 @@ interface EventInfoProps {
 
 /** How a finished event did, or how long until the next ones */
 function EventInfo({ entry, isActive }: EventInfoProps) {
-  if (entry.isLoaded) return <span>{isActive ? 'Live' : 'Loaded'}</span>;
+  if (entry.isLoaded) return isActive ? <LiveWord /> : <span>Loaded</span>;
   if (!isActive || entry.isPast) return <EventReport id={entry.id} />;
   return <TimeUntil entry={entry} />;
+}
+
+const selectIsWaiting = (state: RuntimeStore) => state.timer.phase === TimerPhase.Pending;
+
+function LiveWord() {
+  // roll loads the next event before its start
+  const isWaiting = useRuntimeStore(selectIsWaiting);
+  return <span>{isWaiting ? 'Waiting' : 'Live'}</span>;
 }
 
 function EventReport({ id }: { id: string }) {
