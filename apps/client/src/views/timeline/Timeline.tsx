@@ -1,6 +1,6 @@
 import { useViewportSize } from '@mantine/hooks';
 import { OntimeEntry, isOntimeEvent, isPlayableEvent } from 'ontime-types';
-import { MILLIS_PER_HOUR, dayInMs, getLastEvent } from 'ontime-utils';
+import { MILLIS_PER_HOUR, getLastEvent } from 'ontime-utils';
 import { memo, useMemo, useRef } from 'react';
 
 import useHorizontalFollowComponent from '../../common/hooks/useHorizontalFollowComponent';
@@ -88,7 +88,7 @@ function Timeline({ firstStart, rundown, selectedEventId, totalDuration }: Timel
               hasLink={Boolean(event.linkStart)}
               left={position.left}
               status={statusMap[event.id]}
-              start={event.timeStart + (event.dayOffset ?? 0) * dayInMs}
+              start={event.timeStart}
               totalGap={event.totalGap}
               overlapPush={event.overlapPush}
               isLinkedToLoaded={event.isLinkedToLoaded}

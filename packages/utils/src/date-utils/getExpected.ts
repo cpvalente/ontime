@@ -90,7 +90,10 @@ export function getExpectedEnd(
   return expectedStart + event.duration;
 }
 
-/** When an event is expected to start and end, and when it would end on the delayed plan */
+/**
+ * When an event is expected to start and end, and when it would on the delayed plan
+ * All are counted from midnight of the current day, so they can be compared
+ */
 export function getExpectedScheduleTimes(
   event:
     | (Pick<OntimeEvent, 'timeStart' | 'dayOffset' | 'delay' | 'countToEnd' | 'duration'> &
@@ -98,7 +101,7 @@ export function getExpectedScheduleTimes(
     | null,
   state: Pick<Parameters<typeof getExpectedStart>[1], 'currentDay' | 'offset' | 'scheduleShift'>,
 ) {
-  if (event === null) return { expectedStart: 0, expectedEnd: 0, plannedEnd: 0 };
+  if (event === null) return { expectedStart: 0, expectedEnd: 0, plannedStart: 0, plannedEnd: 0 };
 
   const expectedStart = getExpectedStart(
     { timeStart: event.timeStart, delay: event.delay, dayOffset: event.dayOffset },
@@ -110,12 +113,15 @@ export function getExpectedScheduleTimes(
     },
   );
   const expectedEnd = getExpectedEnd(event, expectedStart, state.currentDay, event.isLoaded);
+  const midnight = (event.dayOffset - state.currentDay) * dayInMs;
+  const plannedStart = midnight + getDelayedStart(event);
   // a delay moves the end, but never a count to end deadline
-  const plannedEnd = event.timeStart + event.duration + (event.countToEnd ? 0 : event.delay);
+  const plannedEnd = (event.countToEnd ? midnight + event.timeStart : plannedStart) + event.duration;
 
   return {
     expectedStart,
     expectedEnd,
+    plannedStart,
     plannedEnd,
   };
 }
