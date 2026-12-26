@@ -29,6 +29,7 @@ import {
   createEvent,
   createGroup,
   createMilestone,
+  dayInMs,
   generateId,
   getCueCandidate,
   makeString,
@@ -654,6 +655,26 @@ export function calculateDayOffset(
   }
 
   return 0;
+}
+
+/**
+ * Whether an event without a duration starts after the midnight which the events before it run past
+ * It is then on the next day, the events after it still count their days from the last event with a duration
+ * One which starts after they end is left on their day, it may be a placeholder which was given no time
+ * @param days the rundown day of the previous event
+ * @param previous the last event before it which has a duration
+ * @param latest the event before it which ends last
+ */
+export function isCueAfterMidnight(
+  current: Pick<OntimeEvent, 'timeStart' | 'duration'>,
+  days: number,
+  previous: Pick<OntimeEvent, 'timeStart'> | null,
+  latest: Pick<OntimeEvent, 'timeStart' | 'duration' | 'dayOffset'> | null,
+): boolean {
+  if (current.duration !== 0 || previous === null || latest === null) return false;
+  if (current.timeStart > previous.timeStart) return false;
+  const latestEnd = latest.dayOffset * dayInMs + latest.timeStart + latest.duration;
+  return (days + 1) * dayInMs + current.timeStart <= latestEnd;
 }
 
 /**

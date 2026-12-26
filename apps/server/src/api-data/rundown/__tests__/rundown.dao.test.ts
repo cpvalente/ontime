@@ -616,6 +616,42 @@ describe('processRundown()', () => {
     expect(initResult.totalDays).toBe(0);
   });
 
+  it.each([
+    // [a from, to], cue at, b from: the days of the cue and of b
+    ['at the midnight an event ends on', 23, 24, 0, 0, 1, 1],
+    ['when an event from the day before ends', 23, 24.5, 0.5, 0.5, 1, 1],
+    ['during an event from the day before', 23, 25, 0.5, 1, 1, 1],
+    ['before midnight, during an event which crosses it', 23, 25, 23.5, 1, 0, 1],
+    ['which is a placeholder, before an event of the evening', 20, 25, 0, 21, 1, 0],
+  ])('an event without a duration %s is on the day it starts', (_, from, to, at, next, cueDay, nextDay) => {
+    const makeEvent = (id: string, start: number, end: number) =>
+      makeOntimeEvent({
+        id,
+        timeStart: start * MILLIS_PER_HOUR,
+        timeEnd: (end % 24) * MILLIS_PER_HOUR,
+        duration: (end - start) * MILLIS_PER_HOUR,
+      });
+    const process = (order: string[]) =>
+      processRundown(
+        makeRundown({
+          order,
+          entries: { a: makeEvent('a', from, to), cue: makeEvent('cue', at, at), b: makeEvent('b', next, next + 1) },
+        }),
+        [],
+      );
+
+    const { entries, totalDays, totalDuration } = process(['a', 'cue', 'b']);
+    expect(entries).toMatchObject({ cue: { dayOffset: cueDay }, b: { dayOffset: nextDay } });
+
+    // the events around it are as they would be without it
+    const without = process(['a', 'b']);
+    expect({ totalDays, totalDuration }).toEqual({
+      totalDays: without.totalDays,
+      totalDuration: without.totalDuration,
+    });
+    expect(entries.b).toEqual(without.entries.b);
+  });
+
   it('an event without a duration does not hide a day break from the events after it', () => {
     const rundown = makeRundown({
       order: ['a', 'cue', 'b'],
