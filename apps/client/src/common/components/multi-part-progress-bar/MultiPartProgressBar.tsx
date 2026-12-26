@@ -46,7 +46,7 @@ export default function MultiPartProgressBar({
     >
       {now !== null && (
         <>
-          <div className='multiprogress-bar__bg'>
+          <div className={cx(['multiprogress-bar__bg', showOvertime && 'multiprogress-bar__bg--overtime'])}>
             <div className='multiprogress-bar__bg-normal' />
             <div className='multiprogress-bar__bg-warning' style={{ width: `${warningWidth}%` }} />
             <div

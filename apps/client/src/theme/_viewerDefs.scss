@@ -47,3 +47,13 @@ $external-color: rgba(white, 85%); // --external-color-override
 
 // properties related to the studio clock
 $studio-breakpoint: 1300px;
+
+/** Marks what is playing with a small tag */
+@mixin live-tag {
+  padding: 0 0.5em;
+  border-radius: $element-border-radius;
+  background-color: var(--live-color-override, $viewer-live-color);
+  color: $viewer-live-text-color;
+  font-weight: 600;
+  line-height: 1.4;
+}

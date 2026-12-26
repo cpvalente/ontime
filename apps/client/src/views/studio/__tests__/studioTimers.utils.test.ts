@@ -15,4 +15,10 @@ describe('getFormattedEventData()', () => {
     expect(getFormattedEventData(event, timer, null).expectedEnd).toBe('01:00');
     expect(getFormattedEventData(event, { ...timer, current: -1000 }, null).expectedEnd).toBeNull();
   });
+
+  it('shows the timer without leading zeros', () => {
+    expect(getFormattedEventData(event, { ...timer, current: MILLIS_PER_HOUR / 2 }, null).timer).toBe('30:00');
+    expect(getFormattedEventData(event, { ...timer, current: MILLIS_PER_HOUR }, null).timer).toBe('01:00:00');
+    expect(getFormattedEventData(null, { ...timer, current: null }, null).timer).toBe('––:––');
+  });
 });
