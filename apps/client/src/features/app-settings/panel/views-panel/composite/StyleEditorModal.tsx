@@ -13,7 +13,7 @@ import OtherProjectWarning from './OtherProjectWarning';
 
 import style from './StyleEditorModal.module.scss';
 
-const CodeEditor = lazy(() => import('./StyleEditor'));
+const CodeEditor = lazy(() => import('./CodeEditor'));
 
 interface CodeEditorModalProps {
   isOpen: boolean;
@@ -160,7 +160,7 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
         bodyElements={
           <div className={style.editorBody}>
             <Suspense fallback={<Panel.Loader isLoading />}>
-              <CodeEditor value={draftCss} onChange={handleDraftChange} />
+              <CodeEditor language='css' value={draftCss} onChange={handleDraftChange} />
             </Suspense>
             <Panel.Loader isLoading={cssLoadStatus === 'loading'} />
           </div>

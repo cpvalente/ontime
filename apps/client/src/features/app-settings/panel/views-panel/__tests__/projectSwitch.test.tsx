@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { langEn } from 'ontime-types';
 import { type ReactNode, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
@@ -48,7 +47,7 @@ vi.mock('../../../../../common/hooks-query/useSettings', () => ({
   default: () => ({ data: settings, status: 'success' }),
   useUpdateSettings: () => ({ updateSettings: vi.fn() }),
 }));
-vi.mock('../composite/StyleEditor', () => ({
+vi.mock('../composite/CodeEditor', () => ({
   default: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
     <textarea value={value} onChange={(event) => onChange(event.target.value)} />
   ),
@@ -135,44 +134,69 @@ describe('the CSS editor when another project is loaded', () => {
 });
 
 describe('the translation editor when another project is loaded', () => {
-  const field = () => document.querySelector('form input') as HTMLInputElement;
-  const [firstKey] = Object.keys(langEn);
+  const editor = () => document.querySelector('textarea') as HTMLTextAreaElement;
   const renderEditor = (isOpen: boolean, onClose: () => void) =>
-    render(
-      <TranslationProvider>
-        <CustomTranslationModal isOpen={isOpen} onClose={onClose} />
-      </TranslationProvider>,
-    );
+    render(<CustomTranslationModal isOpen={isOpen} onClose={onClose} />);
 
   it.each(['before', 'after'])(
     'keeps edits on screen when the next translations arrive %s the project, and drops them once closed',
     async (order) => {
-      vi.mocked(getUserTranslation).mockResolvedValue({ ...langEn, [firstKey]: 'first project' });
+      vi.mocked(getUserTranslation).mockResolvedValue({ 'common.now': 'first project' });
       const onClose = vi.fn();
       await renderEditor(true, onClose);
-      await vi.waitFor(() => expect(field().value).toBe('first project'));
-      await type(field(), 'edited');
+      await vi.waitFor(() => expect(editor().value).toContain('first project'));
+      await type(editor(), 'edited');
 
       const receiveTranslations = () =>
-        receive(() => queryClient.setQueryData(TRANSLATION, { ...langEn, [firstKey]: 'second project' }));
+        receive(() => queryClient.setQueryData(TRANSLATION, { 'common.now': 'second project' }));
       if (order === 'before') await receiveTranslations();
       await loadAnotherProject();
       if (order === 'after') await receiveTranslations();
 
       expect(onClose).not.toHaveBeenCalled();
-      expect(field().value).toBe('edited');
+      expect(editor().value).toBe('edited');
       expect(document.body.textContent).toContain(warning);
       expect(getButton('Save changes').disabled).toBe(true);
       expect(postUserTranslation).not.toHaveBeenCalled();
 
       await act(async () => getButton('Cancel').click());
+      await act(async () => getButton('Discard changes').click());
       expect(onClose).toHaveBeenCalledOnce();
-      await renderEditor(false, onClose);
-      await renderEditor(true, onClose);
-      expect(field().value).toBe('second project');
+      expect(editor().value).toContain('second project');
       expect(document.body.textContent).not.toContain(warning);
     },
   );
+});
+
+describe('the translation editor', () => {
+  const editor = () => document.querySelector('textarea') as HTMLTextAreaElement;
+
+  beforeEach(async () => {
+    vi.mocked(getUserTranslation).mockResolvedValue({ 'common.now': 'Nu' });
+    await render(<CustomTranslationModal isOpen onClose={vi.fn()} />);
+    await vi.waitFor(() => expect(editor().value).toContain('Nu'));
+  });
+
+  it('shows all the texts, and only saves those which are not in English', async () => {
+    const texts = JSON.parse(editor().value);
+    expect(texts['common.next']).toBe('Next');
+
+    await type(editor(), JSON.stringify({ ...texts, 'countdown.save': 'Spara' }));
+    await act(async () => getButton('Save changes').click());
+
+    expect(postUserTranslation).toHaveBeenCalledWith({ 'common.now': 'Nu', 'countdown.save': 'Spara' });
+  });
+
+  it.each([
+    ['{ "common.now": ', 'The JSON is not complete'],
+    ['[]', 'Keep the texts between { and }'],
+    ['{ "common.nwo": "Nu" }', 'no text called "common.nwo"'],
+  ])('does not send %s, and says what to fix', async (draft, message) => {
+    await type(editor(), draft);
+    await act(async () => getButton('Save changes').click());
+    expect(postUserTranslation).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain(message);
+  });
 });
 
 describe('the view settings when another project is loaded', () => {

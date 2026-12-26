@@ -17,6 +17,13 @@ Behaviour specs (rundown lists, teleprompter, reports, projects, roll, custom fi
   ungroup) only advance the rundown revision. Delays carry no revision. Optimistic client edits apply
   the same bump the server does, so an unchanged entry keeps its identity.
 
+## Translations
+
+- English (`langEn`) is the only complete language. The others may lack texts, which show in English: a new text only needs English to ship.
+- The languages Ontime ships are changed in this repo, not by users. A project has one language of its own, `custom`, which stores only what is not English.
+- Name the item of a rundown in a view text only when needed: words for "event" translate poorly. A state has one word in every view.
+- Keep the view texts few and short, so that the data stands out. "Live", "On air" and "Over / under" are terms of the trade and stay in English in the western languages.
+
 ## Persistence, realtime, cache
 
 - No partial commit on failure.

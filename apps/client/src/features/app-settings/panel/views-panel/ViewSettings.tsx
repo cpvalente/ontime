@@ -108,33 +108,6 @@ export default function ViewSettings() {
             <Panel.Loader isLoading={isLoading} />
             <Panel.ListGroup>
               <Panel.ListItem>
-                <Panel.Field
-                  title={
-                    <>
-                      <span>Override CSS styles</span>
-                      {overrideStylesEnabled && <Tag variant='warning'>ON</Tag>}
-                    </>
-                  }
-                  description={
-                    overrideStylesEnabled ? (
-                      'Views use the custom stylesheet'
-                    ) : (
-                      <ExternalLink href={cssOverrideDocsUrl}>See the docs</ExternalLink>
-                    )
-                  }
-                  descriptionTone={overrideStylesEnabled ? 'warning' : 'default'}
-                />
-                <Switch
-                  size='large'
-                  className={Panel.pendingClass(dirtyFields.overrideStyles)}
-                  checked={overrideStylesEnabled}
-                  onCheckedChange={(value: boolean) => setValue('overrideStyles', value, { shouldDirty: true })}
-                />
-                <Button onClick={codeEditorHandler.open} disabled={isLoading || isSubmitting}>
-                  Edit CSS override
-                </Button>
-              </Panel.ListItem>
-              <Panel.ListItem>
                 <Panel.Field title='Time format' error={errors.timeFormat?.message} />
                 <Select
                   triggerClassName={Panel.pendingClass(dirtyFields.timeFormat)}
@@ -163,7 +136,41 @@ export default function ViewSettings() {
                   defaultValue='en'
                   options={languageOptions}
                 />
-                <Button onClick={translationHandler.open}>Edit custom translations</Button>
+              </Panel.ListItem>
+              <Panel.ListItem>
+                <Panel.Field title='Custom language' description='Write your own texts for the views' />
+                <Button onClick={translationHandler.open} disabled={isLoading || isSubmitting}>
+                  Edit texts
+                </Button>
+              </Panel.ListItem>
+              <Panel.ListItem>
+                <Panel.Field
+                  title={
+                    <>
+                      <span>CSS override</span>
+                      {overrideStylesEnabled && <Tag variant='warning'>ON</Tag>}
+                    </>
+                  }
+                  description={
+                    overrideStylesEnabled ? (
+                      'Views use the custom stylesheet'
+                    ) : (
+                      <ExternalLink href={cssOverrideDocsUrl}>See the docs</ExternalLink>
+                    )
+                  }
+                  descriptionTone={overrideStylesEnabled ? 'warning' : 'default'}
+                />
+                <Panel.InlineElements>
+                  <Button onClick={codeEditorHandler.open} disabled={isLoading || isSubmitting}>
+                    Edit CSS
+                  </Button>
+                  <Switch
+                    size='large'
+                    className={Panel.pendingClass(dirtyFields.overrideStyles)}
+                    checked={overrideStylesEnabled}
+                    onCheckedChange={(value: boolean) => setValue('overrideStyles', value, { shouldDirty: true })}
+                  />
+                </Panel.InlineElements>
               </Panel.ListItem>
             </Panel.ListGroup>
           </Panel.Section>

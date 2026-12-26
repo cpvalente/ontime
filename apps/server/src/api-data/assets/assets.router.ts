@@ -1,5 +1,6 @@
 import express from 'express';
 import type { Request, Response, Router } from 'express';
+import type { TranslationObject } from 'ontime-types';
 
 import { defaultCss } from '../../bundle/bundledCss.js';
 import { setOverrideStyles } from '../view-settings/viewSettings.dao.js';
@@ -31,7 +32,7 @@ router.post('/css/restore', async (_req: Request, res: Response<string>) => {
   res.status(200).send(defaultCss);
 });
 
-router.get('/translations', async (_req: Request, res: Response<Record<string, string>>) => {
+router.get('/translations', async (_req: Request, res: Response<TranslationObject>) => {
   const data = await readUserTranslation();
   res.status(200).json(data);
 });
