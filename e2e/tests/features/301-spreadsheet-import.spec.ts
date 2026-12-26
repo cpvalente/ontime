@@ -44,29 +44,29 @@ test('imports spreadsheet and applies imported rundown to editor', async ({ page
 
   await expectGroupSummary(page, {
     title: 'Morning Sessions',
-    entries: '5',
-    start: '10:00:00',
-    end: '12:00:00',
+    entries: '5 entries',
+    start: '10:00',
+    end: '12:00',
     duration: '2h',
   });
   await expectGroupSummary(page, {
     title: 'Lunch',
-    entries: '1',
-    start: '12:00:00',
-    end: '13:00:00',
+    entries: '1 entry',
+    start: '12:00',
+    end: '13:00',
     duration: '1h',
   });
   await expectGroupSummary(page, {
     title: 'Afternoon Sessions',
-    entries: '4',
-    start: '13:00:00',
-    end: '14:00:00',
+    entries: '4 entries',
+    start: '13:00',
+    end: '14:00',
     duration: '1h',
   });
 
-  await expectInputValue(page, 'Lunch / Countdown to next session');
+  await expectTitle(page, 'Lunch / Countdown to next session');
 
-  await expectInputValue(page, '11:30 - House staff setup lunch in lobby');
+  await expectTitle(page, '11:30 - House staff setup lunch in lobby');
 });
 
 async function expectGroupSummary(
@@ -79,19 +79,19 @@ async function expectGroupSummary(
     duration,
   }: { title: string; entries: string; start: string; end: string; duration: string },
 ) {
-  const group = page.getByTestId('rundown-group').filter({ has: page.locator(`input[value="${title}"]`) });
+  const group = page.getByTestId('rundown-group').filter({ has: page.getByText(title, { exact: true }) });
 
   await expect(group).toHaveCount(1);
-  await expect(group).toContainText('Entries');
-  await expect(group).toContainText(entries);
-  await expect(group).toContainText('Start');
   await expect(group).toContainText(start);
-  await expect(group).toContainText('End');
   await expect(group).toContainText(end);
-  await expect(group).toContainText('Duration');
   await expect(group).toContainText(duration);
+
+  // a collapsed group says how many entries it holds
+  await group.getByRole('button', { name: 'Collapse' }).click();
+  await expect(group).toContainText(entries);
+  await group.getByRole('button', { name: 'Expand' }).click();
 }
 
-async function expectInputValue(page: Page, value: string) {
-  await expect(page.locator(`input[value="${value}"]`)).toHaveCount(1);
+async function expectTitle(page: Page, value: string) {
+  await expect(page.getByTestId('rundown').getByText(value, { exact: true })).toHaveCount(1);
 }

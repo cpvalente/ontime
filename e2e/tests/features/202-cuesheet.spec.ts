@@ -129,7 +129,7 @@ test('cuesheet background edit from empty state', async ({ page }) => {
   await page.goto('editor');
   await page.getByRole('button', { name: 'Toggle settings' }).click();
   await page.getByRole('button', { name: 'Rundowns', exact: true }).click();
-  await page.getByRole('button', { name: 'New' }).first().click();
+  await page.getByRole('heading', { name: 'Rundowns' }).getByRole('button', { name: 'New' }).click();
   const emptyName = `empty-${Date.now()}`;
   await page.getByRole('textbox', { name: 'Rundown title' }).fill(emptyName);
   await page.getByRole('button', { name: 'Create rundown' }).click();
