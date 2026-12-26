@@ -64,6 +64,11 @@ export const PROMPT_DEFINITIONS: ListPromptsResult['prompts'] = [
       },
     ],
   },
+  {
+    name: 'translate_views',
+    description: 'Translate the texts of the views into a language, or review a translation',
+    arguments: [{ name: 'language', description: 'Language to translate to, e.g. "Swedish"', required: true }],
+  },
 ];
 
 /** The prompts which only read */
@@ -339,6 +344,27 @@ Deleting a field:
 After any mutation, show the user the returned field list with their keys.
 
 When a field was created for a department (camera, graphics, audio…), read ontime://views and offer the views that surface it: the cuesheet shows the field as a column for cross-department editing, and the operator view can display or highlight it for that department, e.g. /op?main=title&secondary-src=custom-<key>&subscribe=<key>. Offer to save that view as a preset with ontime_create_url_preset.`,
+    );
+  }
+
+  if (name === 'translate_views') {
+    return userPrompt(
+      'Translate the texts of the views',
+      `Translate the texts of the Ontime views to ${args.language}. Presenters, crew and audience read them from a distance during a live show.
+
+Steps:
+1. Ask the user whether Ontime already has the language, in Editor → Settings → View settings → Views language. If it does, it only needs to be chosen there. A project has one custom language: call ontime_get_custom_language, and if it holds another language, ask before replacing it.
+2. Translate what is missing. Review what exists, and change it only when it is wrong or inconsistent.
+   - Labels sit in narrow boxes: stay close to the length of the English and use the terms show crews use.
+   - "common.now", "common.next" and "timeline.followedby" label the current item, the one after it, and the one after that.
+   - "common.started_at" is a label above a time of day, not a date.
+   - These are the state of one item of the show, not of the whole show. "countdown.loaded": ready but not started. "timeline.due": should have started by now, not a deadline and not soon. "countdown.overtime": runs longer than planned. "timeline.done": may be followed by the time it ended.
+   - "countdown.selected" follows a number, e.g. "3 selected".
+   - "studio.over_under" labels how far the show is behind (over) or ahead of (under) its plan.
+3. Show the user the translation next to the English, point out words you are unsure of, and WAIT for approval. Suggest that a fluent speaker who works on shows reads it.
+4. Send only the new and changed texts with one call to ontime_set_custom_language.
+5. Tell the user how to see it: add lang=custom to the URL of a view (e.g. /timer?lang=custom), or choose Custom for every screen in Editor → Settings → View settings.
+6. Suggest sharing a finished translation with everyone, as a pull request to https://github.com/cpvalente/ontime (apps/client/src/translation/languages).`,
     );
   }
 

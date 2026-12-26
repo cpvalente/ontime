@@ -61,6 +61,7 @@ import { liveStatusTools } from './tools/liveStatus.tools.js';
 import { operationsTools } from './tools/operations.tools.js';
 import { projectionTools } from './tools/projection.tools.js';
 import { reportTools } from './tools/report.tools.js';
+import { translationTools } from './tools/translations.tools.js';
 import { urlPresetTools } from './tools/urlPresets.tools.js';
 
 const fieldOptions = z
@@ -471,6 +472,7 @@ const tools: readonly Tool[] = [
   ...reportTools,
   ...projectionTools,
   ...urlPresetTools,
+  ...translationTools,
   ...customViewTools,
   ...operationsTools,
 ];
