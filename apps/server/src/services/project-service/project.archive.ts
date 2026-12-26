@@ -3,11 +3,11 @@ import { join, relative, sep } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { crc32 } from 'node:zlib';
 
+import { isValidCustomViewSlug } from 'ontime-utils';
 import sanitize from 'sanitize-filename';
 import { type Entry, type ZipFile, fromBuffer } from 'yauzl';
 import { ZipFile as ZipWriter } from 'yazl';
 
-import { isValidCustomViewSlug } from '../../api-data/custom-views/customViews.utils.js';
 import { isImageFileName } from '../../api-data/project-data/projectData.parser.js';
 import { InvalidProjectArchive, ProjectTooLarge, TooManyProjectFiles } from './project.errors.js';
 import { type ProjectFiles, layout } from './project.store.js';

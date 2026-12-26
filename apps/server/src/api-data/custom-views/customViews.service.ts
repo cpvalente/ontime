@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 import { type CustomViewSummary } from 'ontime-types';
+import { isValidCustomViewSlug } from 'ontime-utils';
 
 import { defaultDemoHtml, demoViewSlug } from '../../bundle/bundledDemoHtml.js';
 import { assertFileFits } from '../../services/project-service/project.archive.js';
@@ -22,7 +23,7 @@ import {
   CustomViewNameError,
   CustomViewNotFoundError,
 } from './customViews.errors.js';
-import { customViewIndexFilename, isValidCustomViewSlug } from './customViews.utils.js';
+import { customViewIndexFilename } from './customViews.utils.js';
 
 /**
  * Patterns that indicate external resource loading.

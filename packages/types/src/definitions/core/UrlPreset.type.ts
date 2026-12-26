@@ -16,8 +16,11 @@ export enum OntimeView {
 
 export type OntimeViewPresettable = Exclude<OntimeView, OntimeView.Editor>;
 
+/** A custom view of the loaded project, by its name */
+export type CustomViewTarget = `custom/${string}`;
+
 type BaseURLPreset = {
-  target: OntimeViewPresettable;
+  target: OntimeViewPresettable | CustomViewTarget;
   enabled: boolean;
   alias: string;
   search: string;
