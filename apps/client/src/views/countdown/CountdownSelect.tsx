@@ -59,7 +59,7 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
         const title = event.title || getLocalizedString('countdown.no_title');
         const isSelected = selectedIds.has(event.id);
         const isGroup = isOntimeGroup(event);
-        const isGroupedEvent = !isGroup && event.parent !== null && selectedIds.has(event.parent);
+        const isGroupedEvent = !isGroup && event.parent !== null;
 
         return (
           <button
@@ -86,7 +86,6 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
               <ClockTime value={event.timeEnd} preferredFormat12='h:mm a' preferredFormat24='HH:mm' />
             </div>
             <div className='sub__title'>
-              {isGroup && <span className='sub__eyebrow'>{getLocalizedString('countdown.group')}</span>}
               {!isGroup && event.skip && (
                 <span className='sub__eyebrow'>{getLocalizedString('countdown.skipped')}</span>
               )}
