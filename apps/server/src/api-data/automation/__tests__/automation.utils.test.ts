@@ -114,6 +114,12 @@ describe('parseNestedTemplate() -> resolveAliasData()', () => {
     const easyParse = parseTemplateNested('{{other.value}} to {{human.easy}} {{human.not.found}}', data, aliases);
     expect(easyParse).toBe('5 to testing-3 {{human.not.found}}');
   });
+  it('shows a placeholder for a human time which does not exist, and zero for one which is zero', () => {
+    const template = '{{human.runningTimer}} {{human.expectedEnd}}';
+
+    expect(parseTemplateNested(template, { timer: { current: null, expectedFinish: null } })).toBe('--:-- --:--:--');
+    expect(parseTemplateNested(template, { timer: { current: 0, expectedFinish: 0 } })).toBe('0:00 00:00:00');
+  });
 });
 
 describe('parseNestedTemplate() -> stringToOSCArgs()', () => {
