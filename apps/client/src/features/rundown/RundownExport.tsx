@@ -16,7 +16,6 @@ import { cx } from '../../common/utils/styleUtils';
 import { getIsNavigationLocked } from '../../externals';
 import { AppMode } from '../../ontimeConfig';
 import EntryEditModal from '../../views/cuesheet/cuesheet-edit-modal/EntryEditModal';
-import { EditorLayoutMode, useEditorLayout } from '../../views/editor/useEditorLayout';
 import RundownEntryEditor from './entry-editor/RundownEntryEditor';
 import FinderPlacement from './placements/FinderPlacement';
 import RenumberCuesDialog from './renumber-cues-dialog/RenumberCuesDialog';
@@ -40,7 +39,6 @@ interface RundownExportProps {
 function RundownExport({ isSplit }: RundownExportProps) {
   const isExtracted = window.location.pathname.includes('/rundown');
   const { editorMode } = useEditorFollowMode();
-  const { layoutMode } = useEditorLayout();
   const { followsLoaded } = useRundownScope();
   const [viewMode, setViewMode] = useSessionStorage<RundownViewMode>({
     key: followsLoaded ? 'rundown-view-mode' : 'rundown-view-mode-split',
@@ -72,12 +70,8 @@ function RundownExport({ isSplit }: RundownExportProps) {
     );
   }
 
-  // a split has no room for the side editor, rows edit in the entry edit modal instead
-  const hideSideBar =
-    isSplit ||
-    layoutMode === EditorLayoutMode.TRACKING ||
-    (isExtracted && editorMode === AppMode.Run) ||
-    viewMode === RundownViewMode.Table;
+  // inside the editor, the side belongs to the editor. In its own window the rundown brings the entry editor along
+  const showSide = isExtracted && editorMode === AppMode.Edit && viewMode === RundownViewMode.List;
 
   return (
     <ProtectRoute permission='editor'>
@@ -106,7 +100,7 @@ function RundownExport({ isSplit }: RundownExportProps) {
               <RundownContextMenu />
             </ErrorBoundary>
           </Editor.Panel>
-          {!hideSideBar && (
+          {showSide && (
             <div className={style.side}>
               <ErrorBoundary>
                 <RundownEntryEditor />

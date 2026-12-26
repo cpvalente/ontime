@@ -5,6 +5,7 @@ import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 import ScrollArea from '../../../common/components/scroll-area/ScrollArea';
 import useRundown, { useScopedSelectedEventId } from '../../../common/hooks-query/useRundown';
 import { ExtendedEntry, getFlatRundownMetadata } from '../../../common/utils/rundownMetadata';
+import { useEditorFollowMode } from '../../../features/rundown/useEditorFollowMode';
 import { useEventSelection } from '../../../features/rundown/useEventSelection';
 import { useSelectAndRevealEntry } from '../../../features/rundown/useSelectAndRevealEntry';
 import { AppMode } from '../../../ontimeConfig';
@@ -14,11 +15,8 @@ import TitleListItem from './TitleListItem';
 
 import style from './TitleList.module.scss';
 
-interface TitleListProps {
-  mode: AppMode;
-}
-
-export default function TitleList({ mode }: TitleListProps) {
+export default function TitleList() {
+  const { editorMode: mode } = useEditorFollowMode();
   const { data: rundown } = useRundown();
   const selectedEventId = useScopedSelectedEventId();
   const cursor = useEventSelection((state) => state.cursor);

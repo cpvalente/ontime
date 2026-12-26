@@ -9,9 +9,10 @@ import IconButton from '../../../common/components/buttons/IconButton';
 import Dialog from '../../../common/components/dialog/Dialog';
 import { DropdownMenu } from '../../../common/components/dropdown-menu/DropdownMenu';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
-import { EditorLayoutMode, useEditorLayout } from '../../../views/editor/useEditorLayout';
+import { AppMode } from '../../../ontimeConfig';
 import { useSplitRundown } from '../../../views/editor/useSplitRundown';
 import useAppSettingsNavigation from '../../app-settings/useAppSettingsNavigation';
+import { useEditorFollowMode } from '../useEditorFollowMode';
 import { useEventSelection } from '../useEventSelection';
 
 import style from './RundownHeader.module.scss';
@@ -27,7 +28,7 @@ function RundownMenu({ allowNavigation }: RundownMenuProps) {
   const clearSelectedEvents = useEventSelection((state) => state.clearSelectedEvents);
   const { deleteAllEntries } = useEntryActionsContext();
   const { setLocation } = useAppSettingsNavigation();
-  const { layoutMode } = useEditorLayout();
+  const { editorMode } = useEditorFollowMode();
   const { splitRundownId, openSplit } = useSplitRundown();
 
   const deleteAll = useCallback(() => {
@@ -50,7 +51,7 @@ function RundownMenu({ allowNavigation }: RundownMenuProps) {
               disabled: !allowNavigation,
             },
             // the split side closes with its own button
-            ...(layoutMode === EditorLayoutMode.PLANNING && allowNavigation && !splitRundownId
+            ...(editorMode === AppMode.Edit && allowNavigation && !splitRundownId
               ? [{ type: 'item' as const, label: 'Split with another rundown', icon: LuColumns2, onClick: openSplit }]
               : []),
             { type: 'divider' },
