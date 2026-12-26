@@ -1,4 +1,4 @@
-import { useThrottledCallback } from '@tanstack/react-pacer';
+import { useDebouncer } from '@tanstack/react-pacer';
 import { useCallback, useRef, useState } from 'react';
 
 import { clamp } from '../../common/utils/math';
@@ -41,23 +41,26 @@ export function useFollowPosition({ isEnabled, leadingSpace }: UseFollowPosition
     [isEnabled, isPaused, scrollToTarget],
   );
 
-  const follow = () => {
-    setIsPaused(false);
-    scrollToTarget();
-  };
-
   const pauseIfDrifted = () => {
     if (!scrollRef.current) return;
     setIsPaused(Math.abs(scrollRef.current.scrollLeft - getTarget()) > driftTolerance);
   };
-  const checkDrift = useThrottledCallback(pauseIfDrifted, { wait: 1000, leading: false });
+  // once scrolling stops, a smooth scroll has not moved the view when it starts
+  const driftCheck = useDebouncer(pauseIfDrifted, { wait: 1000 });
+
+  const follow = () => {
+    // a check from an earlier scroll would pause again
+    driftCheck.cancel();
+    setIsPaused(false);
+    scrollToTarget();
+  };
 
   const pause = () => setIsPaused(true);
 
   const handleUserScroll = () => {
     // stop right away, following would fight with whoever scrolls
     pause();
-    checkDrift();
+    driftCheck.maybeExecute();
   };
 
   return { scrollRef, isPaused, followPosition, follow, pause, handleUserScroll };

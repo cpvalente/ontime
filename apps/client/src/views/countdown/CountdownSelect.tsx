@@ -8,6 +8,7 @@ import Input from '../../common/components/input/input/Input';
 import { useIsLive } from '../../common/hooks/useSocket';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
+import { isTouchDevice } from '../../externals';
 import { useTranslation } from '../../translation/TranslationProvider';
 import ClockTime from '../common/clock-time/ClockTime';
 import { getGroupColours } from '../common/group-colours/groupColours';
@@ -56,12 +57,22 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
   const selectedIds = new Set(selected);
 
   return (
-    <div className='countdown-select'>
+    <div
+      className='countdown-select'
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        // the first press clears the search, closing would lose the selection
+        if (query) setQuery('');
+        else disableEdit();
+      }}
+    >
       <div className='countdown-select__header'>
         <h2 className='countdown-select__title'>{getLocalizedString('countdown.choose_events')}</h2>
         <p className='countdown-select__hint'>{getLocalizedString('countdown.choose_hint')}</p>
         <Input
           type='search'
+          // on a touch screen, its keyboard would cover the list
+          autoFocus={!isTouchDevice}
           height='large'
           fluid
           value={query}
@@ -71,7 +82,7 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
         />
       </div>
 
-      <div className='list-container list-container--select'>
+      <div className='list-container'>
         {sections.length === 0 && <p className='countdown-select__hint'>{getLocalizedString('countdown.no_match')}</p>}
         {sections.map(({ group, events: sectionEvents }) => (
           <div
@@ -90,6 +101,7 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
               >
                 {isOntimeGroup(entry) && (
                   <TickEvents
+                    group={entry.title}
                     areSelected={sectionEvents.every(({ id }) => selectedIds.has(id))}
                     onToggle={(areSelected) =>
                       toggleSelect(
@@ -109,10 +121,10 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
         <div className='selection-count'>
           {selected.length} {getLocalizedString('countdown.selected')}
         </div>
-        <Button variant='subtle' size='large' onClick={() => setSelected([])} disabled={selected.length === 0}>
+        <Button variant='subtle-white' size='large' onClick={() => setSelected([])} disabled={selected.length === 0}>
           {getLocalizedString('countdown.clear')}
         </Button>
-        <Button variant='subtle' size='large' onClick={disableEdit}>
+        <Button variant='subtle-white' size='large' onClick={disableEdit}>
           {getLocalizedString('countdown.cancel_selection')}
         </Button>
         <Button variant='primary' size='large' disabled={events.length < 1} onClick={applySelection}>
@@ -146,7 +158,6 @@ function SelectableEntry({
     <div
       className={cx([
         'sub',
-        'sub--selectable',
         isSelected && 'sub--selected',
         !isGroup && entry.skip && 'sub--skipped',
         isGroup && 'sub--group',
@@ -178,15 +189,22 @@ function SelectableEntry({
 }
 
 interface TickEventsProps {
+  group: string;
   areSelected: boolean;
   onToggle: (areSelected: boolean) => void;
 }
 
-function TickEvents({ areSelected, onToggle }: TickEventsProps) {
+function TickEvents({ group, areSelected, onToggle }: TickEventsProps) {
   const { getLocalizedString } = useTranslation();
+  const label = getLocalizedString(areSelected ? 'countdown.untick_events' : 'countdown.tick_events');
   return (
-    <button type='button' className='sub__select-events' onClick={() => onToggle(!areSelected)}>
-      {getLocalizedString(areSelected ? 'countdown.untick_events' : 'countdown.tick_events')}
+    <button
+      type='button'
+      className='sub__select-events'
+      aria-label={`${label}: ${group}`}
+      onClick={() => onToggle(!areSelected)}
+    >
+      {label}
     </button>
   );
 }

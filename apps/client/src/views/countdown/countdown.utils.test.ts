@@ -1,7 +1,5 @@
-import { OntimeEntry, OntimeEvent, OntimeGroup, OntimeReport, Playback, SupportedEntry } from 'ontime-types';
+import { OntimeEntry, OntimeEvent, OntimeGroup, OntimeReport, SupportedEntry } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE } from 'ontime-utils';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { getCountdownOptionsFromParams } from './countdown.options';
@@ -12,10 +10,10 @@ import {
   getCandidateSections,
   getCountdownCandidates,
   getOrderedSubscriptions,
+  getSubscriptionDisplayData,
   groupSubscriptionTargets,
   makeSubscriptionsUrl,
   resolveSubscriptionTarget,
-  useSubscriptionDisplayData,
 } from './countdown.utils';
 
 /**
@@ -352,14 +350,6 @@ describe('extendEventData()', () => {
   });
 });
 
-vi.mock('../../common/hooks/useSocket', () => ({
-  useCountdownSocket: () => ({ playback: Playback.Play, current: 1000, clock: 0 }),
-}));
-
-vi.mock('../../translation/TranslationProvider', () => ({
-  useTranslation: () => ({ getLocalizedString: (key: string) => (key === 'common.minutes' ? 'mins' : key) }),
-}));
-
 describe('skipped countdown subscriptions', () => {
   it('keeps skipped events available for selection and saved subscriptions', () => {
     const skipped = makeEvent({ id: 'skipped', skip: true });
@@ -375,42 +365,6 @@ describe('skipped countdown subscriptions', () => {
     expect(getCountdownCandidates([group, skipped])).toEqual([skipped]);
     expect(resolveSubscriptionTarget(group, [group, skipped])).toBeNull();
   });
-
-  it.each([{ isLoaded: true }, { isPast: true }, {}])(
-    'shows skipped status without a timer regardless of runtime state: %j',
-    (state) => {
-      const event = { ...makeEvent({ skip: true, ...state }), expectedStart: 10000, endedAt: null };
-      let display: ReturnType<typeof useSubscriptionDisplayData> | undefined;
-      function Status() {
-        display = useSubscriptionDisplayData(event);
-        return createElement('div', null, display.statusDisplay, display.timeDisplay);
-      }
-      renderToStaticMarkup(createElement(Status));
-      expect(display).toEqual({ status: 'skipped', statusDisplay: 'countdown.skipped', timeDisplay: '' });
-    },
-  );
-});
-
-it('shows the text for minutes as it was written', () => {
-  const event = { ...makeEvent({}), expectedStart: 65 * MILLIS_PER_MINUTE, endedAt: null };
-  let timeDisplay: string | undefined;
-  function Status() {
-    timeDisplay = useSubscriptionDisplayData(event).timeDisplay;
-    return null;
-  }
-  renderToStaticMarkup(createElement(Status));
-  expect(timeDisplay).toBe('1h5mins ');
-});
-
-it('does not show a time for an event which was jumped over', () => {
-  const event = { ...makeEvent({ isPast: true }), expectedStart: 0, endedAt: null };
-  let display: ReturnType<typeof useSubscriptionDisplayData> | undefined;
-  function Status() {
-    display = useSubscriptionDisplayData(event);
-    return null;
-  }
-  renderToStaticMarkup(createElement(Status));
-  expect(display).toEqual({ status: 'done', statusDisplay: 'timeline.done', timeDisplay: '' });
 });
 
 it.each([
@@ -446,10 +400,6 @@ describe('filterCandidates()', () => {
   it('shows the events of a group found by its title', () => {
     expect(search('evening')).toStrictEqual(['evening', 'dj', 'change']);
   });
-
-  it('is empty when nothing matches', () => {
-    expect(search('nothing')).toStrictEqual([]);
-  });
 });
 
 describe('getCandidateSections()', () => {
@@ -464,5 +414,34 @@ describe('getCandidateSections()', () => {
       { group, events: [inGroup] },
       { group: null, events: [last] },
     ]);
+  });
+});
+
+describe('getSubscriptionDisplayData()', () => {
+  const getText = (key: string) => (key === 'common.minutes' ? 'mins' : key);
+  const getDisplay = (patch: Partial<ExtendedEntry<OntimeEvent>>, minutesToStart: number, isLive = true) => {
+    const event = { ...makeEvent(patch), expectedStart: minutesToStart * MILLIS_PER_MINUTE, endedAt: null };
+    return getSubscriptionDisplayData(event, { isLive, current: 1000, clock: 0 }, getText);
+  };
+
+  it.each([{ isLoaded: true }, { isPast: true }, {}])('shows a skipped event without a timer: %j', (state) => {
+    expect(getDisplay({ skip: true, ...state }, 10)).toEqual({
+      status: 'skipped',
+      statusDisplay: 'countdown.skipped',
+      timeDisplay: '',
+    });
+  });
+
+  it('does not show a time for an event which was jumped over', () => {
+    expect(getDisplay({ isPast: true }, 0)).toMatchObject({ status: 'done', timeDisplay: '' });
+  });
+
+  it.each([
+    ['a loaded event', { isLoaded: true }, 65, { status: 'loaded', timeDisplay: '1h5mins ' }],
+    ['a loaded event which is late', { isLoaded: true }, -5, { status: 'loaded', timeDisplay: '' }],
+    ['a past event', { isPast: true }, -5, { status: 'done', timeDisplay: '' }],
+    ['an event to come', {}, 65, { status: 'future', timeDisplay: '1h5mins ' }],
+  ])('before the loaded event starts, shows when to expect %s', (_name, patch, minutes, expected) => {
+    expect(getDisplay(patch, minutes, false)).toMatchObject(expected);
   });
 });

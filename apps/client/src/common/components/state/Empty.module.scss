@@ -8,6 +8,7 @@
   .empty {
     display: block;
     width: min(100%, 14rem);
+    max-height: 40vh;
     margin: 0 auto -1.5rem;
     opacity: 0.6;
   }

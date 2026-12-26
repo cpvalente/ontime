@@ -11,7 +11,6 @@ import {
 import { dayInMs, getDelayedStart, getEventWithId, getFirstEvent, getNextEvent } from 'ontime-utils';
 
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
-import type { EventTimesData } from '../common/event-times/eventTimes.utils';
 
 export type CSSPosition = {
   left: number;
@@ -213,7 +212,6 @@ export function getLanes(events: Pick<TimelineEvent, 'start' | 'duration'>[]): L
   return result;
 }
 
-/** Variables used by the styles to place an event in its lane */
 export function laneToStyle({ lane, lanes }: Lane) {
   return { '--lane': lane, '--lanes': lanes };
 }
@@ -223,9 +221,6 @@ export interface GroupBand extends CSSPosition {
   colour: string;
 }
 
-/**
- * Finds where to draw each group, from its first to its last event
- */
 export function getGroupBands(events: Pick<TimelineEvent, 'event'>[], positions: CSSPosition[]): GroupBand[] {
   const bands = new Map<EntryId, GroupBand>();
   events.forEach(({ event }, index) => {
@@ -252,11 +247,14 @@ interface BlockSizeOptions {
   isDelayed: boolean;
 }
 
-interface BlockSize {
+export interface BlockSize {
   size: 'empty' | 'sideways' | 'medium' | 'full';
   /** whether the time fits next to the time until */
   hasTimes: boolean;
 }
+
+/** Spaces and hyphens, and any place in scripts which have no spaces */
+const wordBreaks = /[\s-]|(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/u;
 
 /**
  * As a block gets narrower it loses its end time, then its start time, then turns its text sideways
@@ -268,8 +266,8 @@ export function getBlockSize(
 ): BlockSize {
   if (width < (isSmall ? 28 : 40)) return { size: 'empty', hasTimes: false };
 
-  // the longest word needs to fit in a line
-  const longestWord = Math.max(...title.split(/\s/).map((word) => word.length));
+  // the longest word needs to fit in a line, except for those which are so long that they break anyway
+  const longestWord = Math.min(Math.max(...title.split(wordBreaks).map((word) => word.length)), 14);
   const wordWidth = isSmall ? 18 + longestWord * 10.5 : 30 + longestWord * 16.5;
   if (width < Math.max(isSmall ? 74 : 122, wordWidth)) return { size: 'sideways', hasTimes: false };
 
@@ -279,23 +277,6 @@ export function getBlockSize(
     return { size: 'medium', hasTimes: width >= (isSmall ? 67 : 115) + timeWidth + extraWidth };
   }
   return { size: 'full', hasTimes: true };
-}
-
-/**
- * The times in the plan, moved by any delays
- */
-export function getPlannedTimes(event: OntimeEvent): EventTimesData {
-  const plannedStart = event.timeStart + event.delay;
-  // a delay does not move a deadline
-  const plannedEnd = event.countToEnd ? event.timeEnd : event.timeEnd + event.delay;
-  return {
-    plannedStart,
-    plannedEnd,
-    expectedStart: plannedStart,
-    expectedEnd: plannedEnd,
-    delay: event.delay,
-    countToEnd: event.countToEnd,
-  };
 }
 
 interface RunningPositionOptions {
