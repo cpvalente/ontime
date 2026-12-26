@@ -211,15 +211,9 @@
   &--inline {
     height: auto;
     aspect-ratio: 16 / 9;
-    // keeps the overlay below the controls drawn over the preview
     isolation: isolate;
 
-    // the preview draws its tags and buttons over the top edge
-    .message-overlay {
-      padding-top: min(2rem, 10cqw);
-    }
-
-    // the preview's own tags show blackout
+    // the heading of the preview says blackout
     .blackout-label {
       display: none;
     }
@@ -260,10 +254,6 @@
 
     .message-overlay {
       padding: 2vw;
-    }
-
-    &--inline .message-overlay {
-      padding-top: min(2rem, 10vw);
     }
   }
 }

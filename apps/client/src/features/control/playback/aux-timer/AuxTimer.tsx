@@ -1,12 +1,11 @@
-import { Playback, SimpleDirection, SimplePlayback } from 'ontime-types';
+import { SimpleDirection, SimplePlayback } from 'ontime-types';
 import { millisToString, parseUserTime } from 'ontime-utils';
 import { IoArrowDown, IoArrowUp, IoPause, IoPlay, IoStop } from 'react-icons/io5';
 
+import IconButton from '../../../../common/components/buttons/IconButton';
 import TimeInput from '../../../../common/components/input/time-input/TimeInput';
-import Tooltip from '../../../../common/components/tooltip/Tooltip';
 import { setAuxTimer, useAuxTimerControl, useAuxTimerTime } from '../../../../common/hooks/useSocket';
 import { getAuxTimerIndexedLabel } from '../../../../common/utils/auxTimerUtils';
-import TapButton from '../tap-button/TapButton';
 
 import style from './AuxTimer.module.scss';
 
@@ -17,37 +16,63 @@ interface AuxTimerProps {
 export function AuxTimer({ index }: AuxTimerProps) {
   const { playback, direction, name } = useAuxTimerControl(index);
 
-  const { stop, setDirection } = setAuxTimer;
+  const { start, pause, stop, setDirection } = setAuxTimer;
 
   const label = getAuxTimerIndexedLabel(name, index);
-
-  const toggleDirection = () => {
-    const newDirection = direction === SimpleDirection.CountDown ? SimpleDirection.CountUp : SimpleDirection.CountDown;
-    setDirection(index, newDirection);
-  };
-
   const isActive = playback !== SimplePlayback.Stop;
-  const playbackAction = playback === SimplePlayback.Start ? 'pause' : 'play';
+  const isCountingDown = direction === SimpleDirection.CountDown;
 
   return (
-    <label className={style.label}>
-      <Tooltip text={label} render={<span />} className={style.labelText}>
+    <div className={style.timer} data-active={isActive || undefined}>
+      <label className={style.name} htmlFor={`aux${index}`} title={label}>
         {label}
-      </Tooltip>
-      <div className={style.controls}>
-        <AuxTimerInput index={index} isActive={isActive} />
-        <div className={style.buttons}>
-          <TapButton onClick={toggleDirection} disabled={isActive}>
-            {direction === SimpleDirection.CountDown && <IoArrowDown data-testid={`aux-timer-direction-${index}`} />}
-            {direction === SimpleDirection.CountUp && <IoArrowUp data-testid={`aux-timer-direction-${index}`} />}
-          </TapButton>
-          <AuxTogglePlay index={index} action={playbackAction} />
-          <TapButton onClick={() => stop(index)} theme={Playback.Stop} disabled={!isActive}>
-            <IoStop data-testid={`aux-timer-stop-${index}`} />
-          </TapButton>
-        </div>
-      </div>
-    </label>
+      </label>
+      <AuxTimerInput index={index} isActive={isActive} />
+      <IconButton
+        size='small'
+        variant='ghosted-white'
+        aria-label={`${label}: counts ${isCountingDown ? 'down' : 'up'}`}
+        disabled={isActive}
+        onClick={() => setDirection(index, isCountingDown ? SimpleDirection.CountUp : SimpleDirection.CountDown)}
+      >
+        {isCountingDown ? (
+          <IoArrowDown data-testid={`aux-timer-direction-${index}`} />
+        ) : (
+          <IoArrowUp data-testid={`aux-timer-direction-${index}`} />
+        )}
+      </IconButton>
+      {playback === SimplePlayback.Start ? (
+        <IconButton
+          size='small'
+          variant='ghosted-white'
+          aria-label={`${label}: pause`}
+          className={style.pause}
+          onClick={() => pause(index)}
+        >
+          <IoPause data-testid={`aux-timer-pause-${index}`} />
+        </IconButton>
+      ) : (
+        <IconButton
+          size='small'
+          variant='ghosted-white'
+          aria-label={`${label}: start`}
+          className={style.start}
+          onClick={() => start(index)}
+        >
+          <IoPlay data-testid={`aux-timer-start-${index}`} />
+        </IconButton>
+      )}
+      <IconButton
+        size='small'
+        variant='ghosted-white'
+        aria-label={`${label}: stop`}
+        className={style.stop}
+        disabled={!isActive}
+        onClick={() => stop(index)}
+      >
+        <IoStop data-testid={`aux-timer-stop-${index}`} />
+      </IconButton>
+    </div>
   );
 }
 
@@ -57,46 +82,25 @@ interface AuxTimerInputProps {
 }
 
 function AuxTimerInput({ index, isActive }: AuxTimerInputProps) {
-  const newTimeInMs = useAuxTimerTime(index);
+  const time = useAuxTimerTime(index);
   const { setDuration } = setAuxTimer;
-
-  const handleTimeUpdate = (_field: string, value: string) => {
-    const newTimeInMs = parseUserTime(value);
-    setDuration(index, newTimeInMs);
-  };
 
   if (isActive) {
     return (
-      <div className={style.fakeInput} data-testid={`time-label-aux${index}`}>
-        {millisToString(newTimeInMs)}
+      <div className={style.time} data-testid={`time-label-aux${index}`}>
+        {millisToString(time)}
       </div>
     );
   }
 
   return (
-    <TimeInput submitHandler={handleTimeUpdate} name={`aux${index}`} time={newTimeInMs} placeholder={`Aux ${index}`} />
-  );
-}
-
-interface AuxTogglePlayProps {
-  index: number;
-  action: 'play' | 'pause';
-}
-
-function AuxTogglePlay({ index, action }: AuxTogglePlayProps) {
-  const { start, pause } = setAuxTimer;
-
-  if (action === 'play') {
-    return (
-      <TapButton onClick={() => start(index)} theme={Playback.Play}>
-        <IoPlay data-testid={`aux-timer-start-${index}`} />
-      </TapButton>
-    );
-  }
-
-  return (
-    <TapButton onClick={() => pause(index)} theme={Playback.Pause}>
-      <IoPause data-testid={`aux-timer-pause-${index}`} />
-    </TapButton>
+    <TimeInput
+      id={`aux${index}`}
+      name={`aux${index}`}
+      submitHandler={(_field, value) => setDuration(index, parseUserTime(value))}
+      time={time}
+      placeholder={`Aux ${index}`}
+      className={style.input}
+    />
   );
 }

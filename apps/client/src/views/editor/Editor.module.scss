@@ -1,9 +1,8 @@
-$left-width: 17.875rem;
-$side-width: 19.75rem;
+$left-width: 22rem;
+$side-width: 24.25rem;
 $hairline: 1px solid $white-10;
 
 .panels {
-  grid-area: main;
   display: flex;
   overflow: hidden;
   height: 100%;

@@ -1,37 +1,15 @@
 .addTime {
-  grid-area: addtime;
-  display: flex;
-  flex-direction: column;
-  gap: $element-inner-spacing;
+  grid-column: span 3;
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+  background-color: $gray-1050;
+  border-radius: $component-border-radius-md;
 }
 
 .addTime .amount {
+  // the input sets its own width inline
   width: 100% !important;
+  height: 100%;
   max-width: none;
-}
-
-.addButtons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: $element-inner-spacing;
-}
-
-.tallButtons {
-  height: 2rem;
-}
-
-// same height as the -/+ buttons above it, smaller text so the label fits the column
-.addTime .reset {
-  height: 2rem;
-  font-size: $text-caption-size;
-  letter-spacing: 0;
-  white-space: nowrap;
-}
-
-// after a reset, Plan sits beside it
-.resetRow {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: $element-inner-spacing;
+  background-color: transparent;
 }

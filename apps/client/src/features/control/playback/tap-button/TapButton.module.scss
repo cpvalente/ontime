@@ -40,14 +40,18 @@ $button-color-white: $gray-50;
 
 .tapButton {
   font-family: $ontime-font-family;
-  font-size: $text-heading-size;
+  font-size: $text-body-size;
+  font-weight: 600;
   border-radius: $component-border-radius-md;
   width: 100%;
   transition-property: color, background-color;
   transition-duration: $transition-time-feedback;
   display: grid;
   place-content: center;
-  letter-spacing: 0.5px;
+
+  svg {
+    font-size: $text-heading-size;
+  }
 }
 
 .tapButton.neutral {
@@ -66,6 +70,26 @@ $button-color-white: $gray-50;
   }
 }
 
+.tapButton.start {
+  @include tap-factory($gray-50);
+  background-color: $playback-start;
+
+  &:hover:not(:disabled) {
+    background-color: $green-500;
+  }
+}
+
+.tapButton.next {
+  @include tap-factory($gray-50);
+  background-color: $gray-50;
+  color: $text-black;
+
+  &:hover:not(:disabled) {
+    background-color: $gray-300;
+    color: $text-black;
+  }
+}
+
 .tapButton.play {
   @include tap-factory($playback-start);
 }
@@ -78,26 +102,6 @@ $button-color-white: $gray-50;
   @include tap-factory($ontime-paused);
 }
 
-.tapButton.ontime {
-  @include tap-factory($ontime-color);
-}
-
 .tapButton.stop {
   @include tap-factory($ontime-stop);
-}
-
-.tapButton.square {
-  aspect-ratio: 1;
-  font-size: $text-caption-size;
-}
-
-.tapButton.tight {
-  padding-inline: 0.5rem;
-  width: fit-content;
-}
-
-.tapButton.fill {
-  aspect-ratio: unset;
-  height: 100%;
-  font-size: $text-title-size;
 }
