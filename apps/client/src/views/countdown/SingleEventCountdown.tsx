@@ -4,7 +4,7 @@ import Button from '../../common/components/buttons/Button';
 import { useLoadedRundown } from '../../common/hooks-query/useLoadedRundown';
 import useReport from '../../common/hooks-query/useReport';
 import { useFadeOutOnInactivity } from '../../common/hooks/useFadeOutOnInactivity';
-import { useExpectedScheduleData } from '../../common/hooks/useSocket';
+import { useExpectedScheduleData, useIsLive } from '../../common/hooks/useSocket';
 import { cx } from '../../common/utils/styleUtils';
 import { useTranslation } from '../../translation/TranslationProvider';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
@@ -26,6 +26,7 @@ export default function SingleEventCountdown({ subscribedEvent, goToEditMode }: 
   const showFab = useFadeOutOnInactivity(true);
   const { data: rundown } = useLoadedRundown();
   const { data: reportData } = useReport();
+  const isLive = useIsLive() && subscribedEvent.isLoaded && !subscribedEvent.skip;
 
   const { offset, currentDay, scheduleShift } = useExpectedScheduleData();
   const countdownEvent = extendEventData(subscribedEvent, currentDay, scheduleShift, offset, reportData);
@@ -39,7 +40,11 @@ export default function SingleEventCountdown({ subscribedEvent, goToEditMode }: 
     <div className='single-container' data-testid='countdown-event'>
       <SubscriptionStatus event={countdownEvent} />
       <div
-        className={cx(['event__title', subscribedEvent.skip && 'event__title--skipped'])}
+        className={cx([
+          'event__title',
+          subscribedEvent.skip && 'event__title--skipped',
+          isLive && 'event__title--live',
+        ])}
         style={{ borderColor: countdownEvent.colour }}
       >
         {!subscribedEvent.skip && <ScheduleTime event={countdownEvent} showExpected={showExpected} />}
