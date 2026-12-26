@@ -138,7 +138,7 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
               </div>
               <div className='timer-gap' />
               <div className='time-entry'>
-                <div className='time-entry__label'>{getLocalizedString('common.expected_finish')}</div>
+                <div className='time-entry__label'>{getLocalizedString('common.expected_end')}</div>
                 {isOvertime(time.current) ? (
                   <div className='time-entry__value'>{getLocalizedString('countdown.overtime')}</div>
                 ) : (

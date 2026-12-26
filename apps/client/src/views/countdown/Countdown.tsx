@@ -41,7 +41,6 @@ export default function CountdownLoader() {
 }
 
 function Countdown({ customFields, rundownData, projectData, isMirrored, settings }: CountdownData) {
-  const { getLocalizedString } = useTranslation();
   const { subscriptions } = useCountdownOptions();
 
   const [editMode, setEditMode] = useState(false);
@@ -69,7 +68,7 @@ function Countdown({ customFields, rundownData, projectData, isMirrored, setting
         <CountdownClock />
       </div>
 
-      {!hasEvents && <CountdownEmptyState description={getLocalizedString('countdown.no_events_description')} />}
+      {!hasEvents && <CountdownEmptyState />}
 
       {hasEvents && editMode && (
         <CountdownSelect events={candidates} subscriptions={subscriptions} disableEdit={() => setEditMode(false)} />
@@ -101,7 +100,6 @@ function CountdownContents({ candidates, rundownData, subscriptions, goToEditMod
   if (subscriptions.length === 0) {
     return (
       <CountdownEmptyState
-        description={getLocalizedString('countdown.empty_description')}
         action={
           <Button variant='primary' size='large' onClick={goToEditMode}>
             <IoAdd /> {getLocalizedString('countdown.choose_events')}
@@ -119,7 +117,6 @@ function CountdownContents({ candidates, rundownData, subscriptions, goToEditMod
   if (subscribedEvents.length === 0) {
     return (
       <CountdownEmptyState
-        description={getLocalizedString('countdown.empty_description')}
         action={
           <Button variant='primary' size='xlarge' onClick={goToEditMode}>
             <IoAdd /> {getLocalizedString('countdown.choose_events')}
@@ -147,17 +144,16 @@ function CountdownContents({ candidates, rundownData, subscriptions, goToEditMod
 }
 
 interface CountdownEmptyStateProps {
-  description: string;
   action?: ReactNode;
 }
 
-function CountdownEmptyState({ description, action }: CountdownEmptyStateProps) {
+function CountdownEmptyState({ action }: CountdownEmptyStateProps) {
+  const { getLocalizedString } = useTranslation();
+
+  // with an action there is data, it is only not chosen yet
   return (
     <div className='empty-state'>
-      <Empty />
-      <div className='empty-state__content'>
-        <p className='empty-state__description'>{description}</p>
-      </div>
+      <Empty text={action ? undefined : getLocalizedString('common.no_data')} />
       {action}
     </div>
   );
