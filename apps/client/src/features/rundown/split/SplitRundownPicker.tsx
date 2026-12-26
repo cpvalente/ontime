@@ -24,17 +24,15 @@ export default function SplitRundownPicker() {
   );
 }
 
-export function SplitCloseButton({ className }: { className?: string }) {
+export function SplitCloseButton() {
   const { setSplitRundownId } = useSplitRundown();
 
   return (
-    <div className={className}>
-      <Toolbar.Button
-        render={<IconButton variant='subtle-white' aria-label='Close split' />}
-        onClick={() => setSplitRundownId(null)}
-      >
-        <IoClose />
-      </Toolbar.Button>
-    </div>
+    <Toolbar.Button
+      render={<IconButton variant='subtle-white' aria-label='Close split' />}
+      onClick={() => setSplitRundownId(null)}
+    >
+      <IoClose />
+    </Toolbar.Button>
   );
 }
