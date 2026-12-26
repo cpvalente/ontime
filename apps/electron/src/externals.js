@@ -39,6 +39,8 @@ const getClientUrl = (port) =>
 /** where the server writes crash reports */
 const crashLogPath = path.join(getAppDataPath(), 'crash logs');
 
+/** path to tray icon */
+const trayIcon = path.join(__dirname, electronConfig.assets.pathToAssets, 'background.png');
 /** path to app icon directory */
 const appIcon = path.join(__dirname, electronConfig.assets.pathToAssets, 'icon.png');
 
@@ -57,5 +59,6 @@ module.exports = {
   serverEntryPath,
   getClientUrl,
   crashLogPath,
+  trayIcon,
   appIcon,
 };

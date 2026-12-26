@@ -8,12 +8,14 @@ const {
   ipcMain,
   shell,
   Notification,
+  Tray,
   nativeTheme,
 } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
 const { getApplicationMenu } = require('./menu/applicationMenu.js');
+const { getTrayMenu } = require('./menu/trayMenu.js');
 const { getNetworkAddresses } = require('./networkAddresses.js');
 const { createOpenProject, getProjectFiles } = require('./openProject.js');
 const { getUnavailablePort } = require('./portWarning.js');
@@ -29,6 +31,7 @@ const {
   serverEntryPath,
   getClientUrl,
   appIcon,
+  trayIcon,
   linkToDocs,
   linkToGitHub,
   linkToDiscord,
@@ -74,6 +77,9 @@ let openProject;
 /** @type {BrowserWindow} */
 let win;
 
+/** @type {Tray} */
+let tray;
+
 /** @type {ReturnType<typeof createServerProcess> | null} */
 let serverProcess = null;
 
@@ -104,12 +110,15 @@ const launcherState = {
  */
 function updateLauncher(changes) {
   Object.assign(launcherState, changes);
-  if (!win || win.isDestroyed()) return;
+  if (isQuitting || !win) return;
 
   const hasBanner = launcherState.unavailablePort !== null || launcherState.status === 'failed';
   const height = hasBanner ? launcherSize.heightWithBanner : launcherSize.height;
   win.setContentSize(launcherSize.width, height);
   win.webContents.send('launcher:state', launcherState);
+
+  const isRunning = launcherState.status === 'running';
+  tray.setToolTip(isRunning ? `Ontime is running on port ${launcherState.port}` : 'Ontime is not running');
 }
 
 /**
@@ -247,6 +256,7 @@ async function appShutdown() {
 
   // the server saves its state before exiting, the window goes away while it does
   win.hide();
+  tray.destroy();
   await serverProcess?.stop(electronConfig.appIni.shutdownCode);
 
   win.destroy();
@@ -422,6 +432,8 @@ app.whenReady().then(() => {
 
   Menu.setApplicationMenu(getApplicationMenu(askToQuit));
   createWindow();
+  tray = new Tray(trayIcon);
+  tray.setContextMenu(getTrayMenu(bringToFront, askToQuit));
   startBackend();
 
   app.on('activate', () => {
@@ -460,8 +472,11 @@ ipcMain.on('launcher:open-link', (_event, name) => {
   });
 });
 
-// without a tray, hiding minimises: the window stays one click away in the dock or taskbar
-ipcMain.on('launcher:hide', () => win?.minimize());
+// some Linux desktops show no tray, there opening Ontime again brings the launcher back
+ipcMain.on('launcher:hide', () => {
+  win.hide();
+  showNotification('Launcher hidden', 'Ontime is still running, open it from the tray icon', bringToFront);
+});
 
 ipcMain.on('launcher:set-port', (_event, port) => {
   if (Number.isInteger(port)) {
