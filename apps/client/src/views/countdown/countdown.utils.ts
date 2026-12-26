@@ -43,10 +43,10 @@ export const timerProgress: TimerMessage = {
   skipped: 'countdown.skipped',
   future: 'countdown.to_start',
   due: 'timeline.due',
-  live: 'countdown.running',
+  live: 'timeline.live',
   pending: 'countdown.waiting',
   loaded: 'countdown.loaded',
-  done: 'countdown.ended',
+  done: 'timeline.done',
 };
 
 /**
@@ -69,9 +69,8 @@ export function useSubscriptionDisplayData(
       return removeLeadingZero(millisToString(value));
     }
 
-    return formatDuration(value, value > MILLIS_PER_MINUTE * 10)
-      .replace('m', `${getLocalizedString('common.minutes')} `)
-      .replace('s', getLocalizedString('common.seconds'));
+    // the text comes from the user, a function keeps replacement patterns in it from being applied
+    return formatDuration(value).replace('m', () => `${getLocalizedString('common.minutes')} `);
   };
 
   if (subscribedEvent.isLoaded) {
@@ -85,11 +84,7 @@ export function useSubscriptionDisplayData(
 
     return {
       status: 'live',
-      statusDisplay: getLocalizedString(
-        subscribedEvent.parent || (subscribedEvent.isGroup && subscribedEvent.liveEntry)
-          ? 'countdown.group_running'
-          : timerProgress['live'],
-      ),
+      statusDisplay: getLocalizedString(timerProgress['live']),
       timeDisplay: bigDuration(current ?? 0),
     };
   }

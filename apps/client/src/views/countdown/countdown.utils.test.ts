@@ -381,7 +381,7 @@ vi.mock('../../common/hooks/useSocket', () => ({
 }));
 
 vi.mock('../../translation/TranslationProvider', () => ({
-  useTranslation: () => ({ getLocalizedString: (key: string) => key }),
+  useTranslation: () => ({ getLocalizedString: (key: string) => (key === 'common.minutes' ? 'mins' : key) }),
 }));
 
 describe('skipped countdown subscriptions', () => {
@@ -413,4 +413,15 @@ describe('skipped countdown subscriptions', () => {
       expect(display).toEqual({ status: 'skipped', statusDisplay: 'countdown.skipped', timeDisplay: '' });
     },
   );
+});
+
+it('shows the text for minutes as it was written', () => {
+  const event = { ...makeEvent({}), expectedStart: 65 * MILLIS_PER_MINUTE, endedAt: null };
+  let timeDisplay: string | undefined;
+  function Status() {
+    timeDisplay = useSubscriptionDisplayData(event).timeDisplay;
+    return null;
+  }
+  renderToStaticMarkup(createElement(Status));
+  expect(timeDisplay).toBe('1h5mins ');
 });

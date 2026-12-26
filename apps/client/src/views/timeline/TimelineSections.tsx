@@ -57,7 +57,7 @@ export default function TimelineSections({
   return (
     <div className='title-grid'>
       <TimelineSection
-        title={getLocalizedString('timeline.live')}
+        title={getLocalizedString('common.now')}
         content={titleNow}
         secondary={getPropertyValue(now, secondarySource, rundown.entries)}
         category='now'

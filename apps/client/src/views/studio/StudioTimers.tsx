@@ -42,7 +42,7 @@ export default function StudioTimers() {
             <div className='runtime-timer'>{schedule.actualStart}</div>
           </div>
           <div>
-            <div className='label center'>Over / under</div>
+            <div className='label center'>{getLocalizedString('studio.over_under')}</div>
             <div className={cx(['runtime-timer', 'center', !eventNow && 'muted', offsetState])}>{schedule.offset}</div>
           </div>
           <div>
