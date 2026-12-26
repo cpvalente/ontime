@@ -17,10 +17,10 @@ test('operator runs a show from the editor and the output views follow', async (
   await editor.getByRole('button', { name: 'Create Event' }).click();
   await editor.getByTestId('entry-1').getByTestId('entry__title').fill('Opening');
   await editor.getByTestId('entry-1').getByTestId('entry__title').press('Enter');
-  await editor.getByRole('button', { name: 'Event', exact: true }).nth(1).click();
+  await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await editor.getByTestId('entry-2').getByTestId('entry__title').fill('Keynote');
   await editor.getByTestId('entry-2').getByTestId('entry__title').press('Enter');
-  await editor.getByRole('button', { name: 'Event', exact: true }).nth(1).click();
+  await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await editor.getByTestId('entry-3').getByTestId('entry__title').fill('Closing');
   await editor.getByTestId('entry-3').getByTestId('entry__title').press('Enter');
   await expect(editor.getByTestId('rundown-event')).toHaveCount(3);

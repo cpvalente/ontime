@@ -12,7 +12,7 @@ test('the split pastes into the loaded rundown and keeps the reference as it is'
   await page.goto(`editor?layout=planning&split=${reference.id}`);
   const left = page.getByTestId('panel-rundown').first();
   const right = page.getByTestId('panel-rundown').last();
-  const copied = right.getByTestId('rundown-event').getByText('1', { exact: true });
+  const copied = right.getByTestId('rundown-event').getByTitle('1', { exact: true });
   await expect(copied).toBeVisible();
 
   // before any click the shortcuts belong to the loaded rundown
@@ -25,12 +25,12 @@ test('the split pastes into the loaded rundown and keeps the reference as it is'
   const leftEvents = left.getByTestId('rundown-event');
   await leftEvents.first().click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('ControlOrMeta+v');
-  await expect(left.locator('input[value="from the reference"]')).toHaveCount(1);
+  await expect(leftEvents.filter({ hasText: 'from the reference' })).toHaveCount(1);
   await expect(right.getByTestId('rundown-event')).toHaveCount(1);
 
   // a shortcut does not reach the rundown behind the edit modal
   await copied.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Edit...' }).click();
+  await page.getByRole('menuitem', { name: 'Edit event' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Alt+Backspace');
   await page.keyboard.press('Escape');

@@ -7,7 +7,7 @@ test('switching rundowns preserves edits per rundown', async ({ page }) => {
 
   await page.goto('editor');
 
-  await expect(page.getByTestId('editor-container')).toBeVisible();
+  await expect(page.getByTestId('panel-rundown')).toBeVisible();
 
   const editButton = page.getByRole('button', { name: 'Edit' }).first();
   await editButton.click();
@@ -63,7 +63,7 @@ test('switching rundowns preserves edits per rundown', async ({ page }) => {
   await page.getByRole('button', { name: 'Load rundown' }).click();
   await page.getByRole('button', { name: 'Close settings' }).click();
 
-  await expect(page.getByTestId('entry-1').getByTestId('entry__title')).toHaveValue('Event in rundown A');
+  await expect(page.getByTestId('entry-1')).toContainText('Event in rundown A');
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
 
   // switch back to Rundown B and verify its event is preserved
@@ -74,6 +74,6 @@ test('switching rundowns preserves edits per rundown', async ({ page }) => {
   await page.getByRole('button', { name: 'Load rundown' }).click();
   await page.getByRole('button', { name: 'Close settings' }).click();
 
-  await expect(page.getByTestId('entry-1').getByTestId('entry__title')).toHaveValue('Event in rundown B');
+  await expect(page.getByTestId('entry-1')).toContainText('Event in rundown B');
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
 });
