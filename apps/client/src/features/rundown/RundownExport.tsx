@@ -1,7 +1,6 @@
 import { useSessionStorage } from '@mantine/hooks';
 import { memo } from 'react';
 
-import * as Editor from '../../common/components/editor-utils/EditorUtils';
 import ErrorBoundary from '../../common/components/error-boundary/ErrorBoundary';
 import ViewNavigationMenu from '../../common/components/navigation-menu/ViewNavigationMenu';
 import ProtectRoute from '../../common/components/protect-route/ProtectRoute';
@@ -11,7 +10,6 @@ import {
   useRundownScope,
 } from '../../common/context/RundownScopeContext';
 import { useIsSmallDevice } from '../../common/hooks/useIsSmallDevice';
-import { handleLinks } from '../../common/utils/linkUtils';
 import { cx } from '../../common/utils/styleUtils';
 import { getIsNavigationLocked } from '../../externals';
 import { AppMode } from '../../ontimeConfig';
@@ -22,6 +20,7 @@ import RenumberCuesDialog from './renumber-cues-dialog/RenumberCuesDialog';
 import { RundownContextMenu } from './rundown-context-menu/RundownContextMenu';
 import RundownHeader from './rundown-header/RundownHeader';
 import RundownHeaderMobile from './rundown-header/RundownHeaderMobile';
+import RundownSummary from './rundown-header/RundownSummary';
 import RundownTable from './rundown-table/RundownTable';
 import { RundownViewMode } from './rundown.options';
 import RundownList from './RundownList';
@@ -76,7 +75,7 @@ function RundownExport({ isSplit }: RundownExportProps) {
   return (
     <ProtectRoute permission='editor'>
       <div
-        className={cx([style.rundownExport, isExtracted && style.extracted, isSplit && style.split])}
+        className={cx([style.rundownExport, isExtracted && style.extracted])}
         data-testid='panel-rundown'
         data-keyboard={isSplit && isActiveScope ? 'active' : undefined}
         {...activateProps}
@@ -84,11 +83,8 @@ function RundownExport({ isSplit }: RundownExportProps) {
         <FinderPlacement />
         {isExtracted && <ViewNavigationMenu suppressSettings isNavigationLocked={getIsNavigationLocked()} />}
         <div className={style.rundown}>
-          <Editor.Panel className={style.list}>
+          <div className={style.list}>
             <ErrorBoundary>
-              {!isExtracted && followsLoaded && (
-                <Editor.CornerExtract onClick={(event) => handleLinks('rundown', event)} />
-              )}
               <EditInModalContext.Provider value={Boolean(isSplit)}>
                 <RundownRoot
                   isExtracted={isExtracted}
@@ -99,7 +95,7 @@ function RundownExport({ isSplit }: RundownExportProps) {
               </EditInModalContext.Provider>
               <RundownContextMenu />
             </ErrorBoundary>
-          </Editor.Panel>
+          </div>
           {showSide && (
             <div className={style.side}>
               <ErrorBoundary>
@@ -129,6 +125,7 @@ function RundownRoot({ isSmallDevice, isExtracted, isSplit, viewMode, setViewMod
       ) : (
         <RundownHeader isExtracted={isExtracted} viewMode={viewMode} setViewMode={setViewMode} />
       )}
+      <RundownSummary showOffset={isExtracted} />
       {viewMode === RundownViewMode.List ? <RundownList /> : <RundownTable />}
       {(viewMode === RundownViewMode.Table || isSplit) && <EntryEditModal />}
       <RenumberCuesDialog />
