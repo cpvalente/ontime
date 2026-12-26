@@ -3,17 +3,18 @@ import { OntimeView, ProjectData } from 'ontime-types';
 import { millisToString, removeLeadingZero } from 'ontime-utils';
 import { useEffect, useMemo, useState } from 'react';
 
-import ProgressBar from '../../common/components/progress-bar/ProgressBar';
+import MultiPartProgressBar from '../../common/components/multi-part-progress-bar/MultiPartProgressBar';
 import QRCode from '../../common/components/qr-code/QrCode';
 import Empty from '../../common/components/state/Empty';
 import TitleCard from '../../common/components/title-card/TitleCard';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
 import { useLoadedRundown } from '../../common/hooks-query/useLoadedRundown';
-import { useBackstageSocket } from '../../common/hooks/useSocket';
+import { useBackstageSocket, useIsLive } from '../../common/hooks/useSocket';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { cx, timerPlaceholderMin } from '../../common/utils/styleUtils';
 import { formatScheduleTime, formatTime, getDefaultFormat } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
+import ClockTime from '../common/clock-time/ClockTime';
 import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
 import ScheduleExport from '../common/schedule/ScheduleExport';
@@ -22,7 +23,7 @@ import ViewClock from '../common/view-header/ViewClock';
 import ViewHeader from '../common/view-header/ViewHeader';
 import { getTotalTime, isOvertime } from '../common/viewUtils';
 import { getBackstageOptions, useBackstageOptions } from './backstage.options';
-import { getCardData, getIsPendingStart, getShowProgressBar } from './backstage.utils';
+import { getCardData, getEventColour, getIsPendingStart, getShowProgressBar } from './backstage.utils';
 
 import './Backstage.scss';
 import { BackstageData, useBackstageData } from './useBackstageData';
@@ -48,6 +49,7 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
   const { mainSource, secondarySource, extraInfo, timeformat } = useBackstageOptions();
   const { eventNext, eventNow, rundown, selectedEventId, time } = useBackstageSocket();
   const { data: loadedRundown } = useLoadedRundown();
+  const isLive = useIsLive();
   const [blinkClass, setBlinkClass] = useState(false);
   const { height: screenHeight } = useViewportSize();
 
@@ -77,7 +79,7 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
   const isPendingStart = getIsPendingStart(time.playback, time.phase);
   const startedAt = isPendingStart
     ? formatTime(time.secondaryTimer, { override: timeformat })
-    : formatTime(time.startedAt, { override: timeformat });
+    : formatScheduleTime(time.startedAt);
 
   const scheduledStart = (() => {
     if (showNow) return undefined;
@@ -115,11 +117,13 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
       </ViewHeader>
 
       {showProgress && (
-        <ProgressBar
+        <MultiPartProgressBar
           className='progress-container'
-          current={time.current}
-          duration={getTotalTime(time.duration, time.addedTime)}
+          now={time.current}
+          complete={getTotalTime(time.duration, time.addedTime)}
           eventId={selectedEventId}
+          warning={time.timeWarning}
+          danger={time.timeDanger}
         />
       )}
 
@@ -127,7 +131,10 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
 
       <div className='card-container'>
         {showNow && (
-          <div className={cx(['event', 'now', blinkClass && 'blink'])}>
+          <div
+            className={cx(['event', 'now', 'event--coloured', isLive && 'event--live', blinkClass && 'blink'])}
+            style={getEventColour(eventNow)}
+          >
             <TitleCard title={nowMain} secondary={nowSecondary} />
             <div className='timer-group'>
               <div className='time-entry'>
@@ -142,10 +149,7 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
                 {isOvertime(time.current) ? (
                   <div className='time-entry__value'>{getLocalizedString('countdown.overtime')}</div>
                 ) : (
-                  <SuperscriptTime
-                    time={formatTime(time.expectedFinish, { override: timeformat })}
-                    className='time-entry__value'
-                  />
+                  <ClockTime value={time.expectedFinish} className='time-entry__value' />
                 )}
               </div>
               <div className='timer-gap' />
@@ -177,7 +181,13 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
         )}
 
         {showNext && hasEvents && (
-          <TitleCard className='event' label='next' title={nextMain} secondary={nextSecondary} />
+          <TitleCard
+            className='event event--coloured'
+            style={getEventColour(eventNext)}
+            label='next'
+            title={nextMain}
+            secondary={nextSecondary}
+          />
         )}
       </div>
 

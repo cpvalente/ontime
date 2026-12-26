@@ -1,7 +1,8 @@
 import { MaybeNumber, OntimeEvent, TimerState } from 'ontime-types';
-import { millisToString } from 'ontime-utils';
+import { millisToString, removeLeadingZero } from 'ontime-utils';
 
 import { getOffsetText } from '../../common/utils/offset';
+import { timerPlaceholderMin } from '../../common/utils/styleUtils';
 import { formatScheduleTime } from '../../common/utils/time';
 import { getMainText, isOvertime } from '../common/viewUtils';
 
@@ -27,6 +28,6 @@ export function getFormattedEventData(
     startedAt: formatScheduleTime(timer.startedAt),
     // the expected finish has passed, the event ends when it is stopped
     expectedEnd: isOvertime(timer.current) ? null : formatScheduleTime(timer.expectedFinish),
-    timer: millisToString(timer.current),
+    timer: removeLeadingZero(millisToString(timer.current, { fallback: timerPlaceholderMin })),
   };
 }

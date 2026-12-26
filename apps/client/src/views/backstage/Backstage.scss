@@ -47,7 +47,17 @@
   .progress-container {
     grid-area: progress;
     width: 100%;
-    margin: 0 auto -8px;
+    height: 12px;
+    margin: 0;
+  }
+
+  /* here the progress override paints what has passed, and the background override what is left */
+  .multiprogress-bar__bg:not(.multiprogress-bar__bg--overtime) .multiprogress-bar__bg-normal {
+    background-color: var(--timer-progress-override, $viewer-color);
+  }
+
+  .multiprogress-bar__indicator-bar {
+    background-color: var(--timer-progress-bg-override, $viewer-background-color);
   }
 
   .card-container {
@@ -58,7 +68,8 @@
   }
 
   .event {
-    background-color: var(--card-background-color-override, $viewer-card-bg-color);
+    --event-background: var(--card-background-color-override, #{$viewer-card-bg-color});
+    background-color: var(--event-background);
     padding: $view-card-padding;
     border-radius: $element-border-radius;
 
@@ -70,10 +81,25 @@
     }
   }
 
+  .event--coloured {
+    border-radius: 0;
+    border-left: clamp(8px, 0.7vw, 12px) solid var(--user-color, transparent);
+  }
+
+  .event--live {
+    --event-background: var(--live-color-override, #{$viewer-live-color});
+    color: $viewer-live-text-color;
+
+    .title-card__title,
+    .title-card__secondary,
+    .time-entry__label,
+    .time-entry__value {
+      color: inherit;
+    }
+  }
+
   .timer-group {
-    border-top: 2px solid var(--background-color-override, $viewer-background-color);
     margin-top: max(1vh, 16px);
-    padding-top: max(1vh, 16px);
     display: flex;
     row-gap: 0.5em;
   }
@@ -91,14 +117,14 @@
     }
 
     &__value {
-      font-size: $base-font-size;
-      color: var(--secondary-color-override, $viewer-secondary-color);
-      letter-spacing: 0.05em;
-      line-height: 0.95em;
+      font-size: clamp(18px, 1.8vw, 34px);
+      font-weight: 600;
+      color: var(--secondary-color-override, $viewer-color);
+      line-height: 1.2;
     }
 
     &--pending {
-      color: var(--timer-pending-color-override, $ontime-roll);
+      color: var(--timer-pending-color-override, var(--label-color-override, $viewer-label-color));
     }
   }
 
@@ -198,12 +224,12 @@
 
 @keyframes blink {
   0% {
-    background-color: var(--card-background-color-override, $viewer-card-bg-color);
+    background-color: var(--event-background);
   }
   50% {
     background-color: var(--card-background-color-blink-override, $playback-start);
   }
   100% {
-    background-color: var(--card-background-color-override, $viewer-card-bg-color);
+    background-color: var(--event-background);
   }
 }

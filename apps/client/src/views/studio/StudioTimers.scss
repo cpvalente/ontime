@@ -11,7 +11,7 @@
   .card {
     background-color: var(--card-background-color-override, $viewer-card-bg-color);
     padding: $view-card-padding;
-    border-radius: 8px;
+    border-radius: $element-border-radius;
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -20,7 +20,7 @@
   .card__row {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-end;
   }
 
   .card__row--event-text {
@@ -28,8 +28,12 @@
     gap: 1rem;
 
     > div {
-      flex: 1;
+      flex: 2;
       min-width: 0;
+    }
+
+    > div:first-child {
+      flex: 3;
     }
   }
 
@@ -43,6 +47,10 @@
     }
   }
 
+  .label--live {
+    @include live-tag;
+  }
+
   .runtime-timer {
     font-size: $base-font-size;
     line-height: 1;
@@ -53,7 +61,8 @@
     text-align: center;
     line-height: 1;
     letter-spacing: 0.05em;
-    font-size: $timer-value-size;
+    font-size: var(--viewer-timer-size, clamp(32px, 3.75vw, 72px));
+    font-weight: 600;
     color: var(--timer-color-override, $timer-color);
 
     &--paused {
@@ -92,7 +101,23 @@
   }
 
   .title {
-    margin-bottom: 0.25em;
+    margin-block: 0.25em;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .title--now {
+    font-size: $title-font-size;
+    font-weight: 600;
+  }
+
+  .title__colour {
+    display: inline-block;
+    width: clamp(8px, 0.75vw, 14px);
+    height: clamp(8px, 0.75vw, 14px);
+    margin-right: 0.4em;
+    border-radius: 50%;
+    vertical-align: middle;
   }
 
   .secondary {
