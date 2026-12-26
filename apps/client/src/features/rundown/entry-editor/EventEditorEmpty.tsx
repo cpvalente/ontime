@@ -14,6 +14,9 @@ import style from './EventEditorEmpty.module.scss';
 export default memo(EventEditorEmpty);
 
 function EventEditorEmpty() {
+  // its own window has no settings and no playback keys
+  const isExtracted = window.location.pathname.includes('/rundown');
+
   return (
     <div className={style.entryEditor} data-testid='editor-container'>
       <p className={style.prompt}>Select an entry to edit it</p>
@@ -22,9 +25,11 @@ function EventEditorEmpty() {
           <Shortcut label='Find in rundown'>
             <Combo keys={[deviceMod, 'F']} />
           </Shortcut>
-          <Shortcut label='Open settings'>
-            <Combo keys={[deviceMod, ',']} />
-          </Shortcut>
+          {!isExtracted && (
+            <Shortcut label='Open settings'>
+              <Combo keys={[deviceMod, ',']} />
+            </Shortcut>
+          )}
         </ShortcutGroup>
 
         <ShortcutGroup title='Navigation'>
@@ -105,14 +110,16 @@ function EventEditorEmpty() {
           </Shortcut>
         </ShortcutGroup>
 
-        <ShortcutGroup title='In Run'>
-          <Shortcut label='Go'>
-            <Combo keys={['Space']} />
-          </Shortcut>
-          <Shortcut label='Next'>
-            <Combo keys={['N']} />
-          </Shortcut>
-        </ShortcutGroup>
+        {!isExtracted && (
+          <ShortcutGroup title='In Run'>
+            <Shortcut label='Go'>
+              <Combo keys={['Space']} />
+            </Shortcut>
+            <Shortcut label='Next'>
+              <Combo keys={['N']} />
+            </Shortcut>
+          </ShortcutGroup>
+        )}
       </ShortcutGroups>
     </div>
   );

@@ -37,7 +37,8 @@
 
 .cue {
   position: relative;
-  min-width: 3rem;
+  // titles line up with the ones of the events, a longer cue pushes its own
+  min-width: var(--cue-column);
   max-width: 40%;
   font-weight: 600;
   // the colour of the user, light enough to read

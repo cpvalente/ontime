@@ -12,8 +12,8 @@
 .table {
   --row-gap: 0.75rem;
   --row-cue: 3.5rem;
-  --row-title: 7.25rem;
-  --cue-column: 3rem;
+  --row-title: 7.875rem;
+  --cue-column: 3.625rem;
   --playback-column: 5.875rem;
   --time-column: 3rem;
   --time-field: 5.25rem;
@@ -51,8 +51,8 @@
   @container (max-width: 42rem) {
     --row-gap: 0.5rem;
     --row-cue: 3.25rem;
-    --row-title: 6.25rem;
-    --cue-column: 2.5rem;
+    --row-title: 7.25rem;
+    --cue-column: 3.5rem;
   }
 }
 

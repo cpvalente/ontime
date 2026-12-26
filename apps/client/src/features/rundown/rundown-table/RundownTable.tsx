@@ -13,7 +13,7 @@ function RundownTable() {
   const setPermissions = useCuesheetPermissions((state) => state.setPermissions);
   const { editorMode } = useEditorFollowMode();
 
-  // Editor always has full permissions
+  // the mode decides what can be edited, the editor has full permissions
   useEffect(() => {
     setPermissions({
       canChangeMode: true,
@@ -24,7 +24,7 @@ function RundownTable() {
     });
   }, [setPermissions]);
 
-  const columns = useMemo(() => makeRundownColumns(customFields), [customFields]);
+  const columns = useMemo(() => makeRundownColumns(customFields, editorMode), [customFields, editorMode]);
 
   return (
     <CuesheetDnd columns={columns} tableRoot='editor'>
