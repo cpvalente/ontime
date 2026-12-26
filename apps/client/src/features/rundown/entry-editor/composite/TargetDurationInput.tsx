@@ -5,7 +5,7 @@ import IconButton from '../../../../common/components/buttons/IconButton';
 import * as Editor from '../../../../common/components/editor-utils/EditorUtils';
 import NullableTimeInput from '../../../../common/components/input/time-input/NullableTimeInput';
 import Tooltip from '../../../../common/components/tooltip/Tooltip';
-import { cx, enDash } from '../../../../common/utils/styleUtils';
+import { enDash } from '../../../../common/utils/styleUtils';
 import TimeInputGroup from '../../time-input-flow/TimeInputGroup';
 
 import style from '../EntryEditor.module.scss';
@@ -22,7 +22,7 @@ export default function TargetDurationInput({ duration, targetDuration, submitHa
   return (
     <div>
       <Editor.Label htmlFor='targetDuration'>Target duration</Editor.Label>
-      <TimeInputGroup hasDelay={isLocked && targetDuration !== duration}>
+      <TimeInputGroup filled hasDelay={isLocked && targetDuration !== duration}>
         <NullableTimeInput
           name='targetDuration'
           time={targetDuration}
@@ -32,7 +32,6 @@ export default function TargetDurationInput({ duration, targetDuration, submitHa
         />
         <Tooltip
           text='Lock to target duration'
-          className={cx([style.timeAction, isLocked && style.active])}
           onClick={() => submitHandler('targetDuration', isLocked ? null : duration)}
           data-testid='lock__duration'
           render={<IconButton variant='subtle-white' className={isLocked ? style.active : style.inactive} />}

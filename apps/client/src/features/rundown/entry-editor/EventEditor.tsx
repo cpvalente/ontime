@@ -1,16 +1,15 @@
 import { MaybeNumber, OntimeEvent } from 'ontime-types';
+import { ReactNode } from 'react';
 
-import * as Editor from '../../../common/components/editor-utils/EditorUtils';
 import AppLink from '../../../common/components/link/app-link/AppLink';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
-import useCustomFields from '../../../common/hooks-query/useCustomFields';
-import EntryEditorCustomFields from './composite/EventEditorCustomFields';
+import CustomFieldsSection from './composite/CustomFieldsSection';
+import EditorSection from './composite/EditorSection';
+import EventEditorFooter from './composite/EventEditorFooter';
 import EventEditorTimes from './composite/EventEditorTimes';
 import EventEditorTitles from './composite/EventEditorTitles';
 import EventEditorTriggers from './composite/EventEditorTriggers';
 import { getEntriesKey } from './entryEditor.utils';
-
-import style from './EntryEditor.module.scss';
 
 // any of the titles + colour + custom field labels
 export type EventEditorUpdateFields = 'cue' | 'title' | 'note' | 'colour' | string;
@@ -20,15 +19,16 @@ export type EventEditorSubmit = (field: EventEditorUpdateFields, value: string |
 interface EventEditorProps {
   /** edited together: fields show what the events share, a change reaches all of them */
   events: OntimeEvent[];
+  menu?: ReactNode;
 }
 
-export default function EventEditor({ events }: EventEditorProps) {
-  const { data: customFields } = useCustomFields();
+export default function EventEditor({ events, menu }: EventEditorProps) {
   const { updateEntry, batchUpdateEvents } = useEntryActionsContext();
 
   const isEditor = window.location.pathname.includes('editor');
-
   const entriesKey = getEntriesKey(events);
+  // automations and load commands belong to one event
+  const event = events.length === 1 ? events[0] : null;
 
   const handleSubmit: EventEditorSubmit = (field, value) => {
     const patch: Partial<OntimeEvent> = field.startsWith('custom-')
@@ -46,26 +46,21 @@ export default function EventEditor({ events }: EventEditorProps) {
   };
 
   return (
-    <div className={style.content}>
+    <>
+      <EventEditorTitles key={`${entriesKey}-titles`} events={events} handleSubmit={handleSubmit} menu={menu} />
       <EventEditorTimes key={`${entriesKey}-times`} events={events} handleSubmit={handleSubmit} />
-      <EventEditorTitles key={`${entriesKey}-titles`} events={events} handleSubmit={handleSubmit} />
-      <div className={style.column}>
-        <Editor.Title>
-          Custom Fields
-          {isEditor && <AppLink search='settings=rundown__custom'>Manage Custom Fields</AppLink>}
-        </Editor.Title>
-        <EntryEditorCustomFields customFields={customFields} handleSubmit={handleSubmit} entries={events} />
-      </div>
-      <div className={style.column}>
-        <Editor.Title>
-          Automations
-          {isEditor && <AppLink search='settings=integrations'>Manage Automations</AppLink>}
-        </Editor.Title>
-        {/* automations are a list, which several events cannot be given one change of, so none are listed */}
-        <fieldset className={style.singleOnly} disabled={events.length > 1}>
-          <EventEditorTriggers triggers={events.length === 1 ? events[0].triggers : []} eventId={events[0].id} />
-        </fieldset>
-      </div>
-    </div>
+      <CustomFieldsSection entries={events} handleSubmit={handleSubmit} />
+      {event && (
+        <>
+          <EditorSection
+            title='Automations'
+            action={isEditor && <AppLink search='settings=integrations'>Manage</AppLink>}
+          >
+            <EventEditorTriggers triggers={event.triggers} eventId={event.id} />
+          </EditorSection>
+          <EventEditorFooter event={event} />
+        </>
+      )}
+    </>
   );
 }

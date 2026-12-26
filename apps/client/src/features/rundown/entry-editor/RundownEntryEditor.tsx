@@ -3,7 +3,8 @@ import { useMemo } from 'react';
 
 import useRundown from '../../../common/hooks-query/useRundown';
 import { useEventSelection } from '../useEventSelection';
-import EventEditorFooter from './composite/EventEditorFooter';
+import EntryMenuButton from './composite/EntryMenuButton';
+import SeveralEventsActions from './composite/SeveralEventsActions';
 import { getEditTarget, getSelectedEvents } from './entryEditor.utils';
 import EventEditor from './EventEditor';
 import EventEditorEmpty from './EventEditorEmpty';
@@ -31,30 +32,29 @@ export default function RundownEntryEditor() {
     return <EventEditorEmpty />;
   }
 
+  const menu = <EntryMenuButton entryId={entry.id} />;
+
   if (isOntimeEvent(entry)) {
     return (
-      <div className={style.rundownEditor} data-testid='editor-container'>
-        <div className={style.editTarget}>
-          {events.length > 1 ? `Editing ${events.length} events` : `Editing event ${entry.id}`}
-        </div>
-        <EventEditor events={events} />
-        <EventEditorFooter events={events} />
+      <div className={style.editor} data-testid='editor-container'>
+        <EventEditor events={events} menu={menu} />
+        {events.length > 1 && <SeveralEventsActions events={events} />}
       </div>
     );
   }
 
   if (isOntimeMilestone(entry)) {
     return (
-      <div className={style.rundownEditor} data-testid='editor-container'>
-        <MilestoneEditor milestone={entry} />
+      <div className={style.editor} data-testid='editor-container'>
+        <MilestoneEditor milestone={entry} menu={menu} />
       </div>
     );
   }
 
   if (isOntimeGroup(entry)) {
     return (
-      <div className={style.rundownEditor} data-testid='editor-container'>
-        <GroupEditor group={entry} />
+      <div className={style.editor} data-testid='editor-container'>
+        <GroupEditor group={entry} menu={menu} />
       </div>
     );
   }
