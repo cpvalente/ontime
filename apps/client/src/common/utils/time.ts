@@ -5,7 +5,6 @@ import {
   MILLIS_PER_SECOND,
   dayInMs,
   formatFromMillis,
-  getExpectedScheduleTimes,
   getExpectedStart,
 } from 'ontime-utils';
 
@@ -206,12 +205,4 @@ export function useTimeUntilExpectedStart(
 /** How a view counts to an event: with seconds in the last minutes */
 export function formatTimeUntil(timeToStart: number): string {
   return formatDuration(timeToStart, timeToStart > 10 * MILLIS_PER_MINUTE);
-}
-
-export function getExpectedTimesFromExtendedEvent(
-  event: Parameters<typeof getExpectedScheduleTimes>[0],
-  state: ReturnType<typeof useExpectedStartData>,
-) {
-  const times = getExpectedScheduleTimes(event, state);
-  return { ...times, timeToStart: event === null ? 0 : times.expectedStart - state.clock };
 }

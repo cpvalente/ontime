@@ -12,7 +12,8 @@ interface TimelineProgressProps {
   position: CSSPosition;
   lane: Lane;
   totalWidth: number;
-  isSmall: boolean;
+  /** along sideways text, the marker would hide it */
+  isTextUpright: boolean;
   onMove: (position: number) => void;
 }
 
@@ -22,7 +23,7 @@ export default function TimelineProgress({
   position,
   lane,
   totalWidth,
-  isSmall,
+  isTextUpright,
   onMove,
 }: TimelineProgressProps) {
   const { current, duration, addedTime } = useTimer();
@@ -31,18 +32,16 @@ export default function TimelineProgress({
   const isOver = isOvertime(current);
 
   const end = position.left + position.width;
-  const running = getRunningPosition({ position, progress, current, total, minOverrun: 14 });
+  // whole pixels, the progress changes every frame and each new position is a layout of the timeline
+  const running = Math.round(getRunningPosition({ position, progress, current, total, minOverrun: 14 }));
   // the last event has no space to run into
   const marker = Math.min(running, totalWidth - 8);
-  // along sideways text, the marker would hide it
-  const isMarkerShown = isOver || position.width >= (isSmall ? 40 : 72);
   const laneStyle = laneToStyle(lane) as CSSProperties;
 
-  // follow the running event by the pixel, instead of every frame
-  const followed = Math.round(running);
+  // keep the running event on screen
   useEffect(() => {
-    onMove(followed);
-  }, [followed, onMove]);
+    onMove(running);
+  }, [running, onMove]);
 
   return (
     <>
@@ -53,7 +52,7 @@ export default function TimelineProgress({
       {isOver && (
         <div className={style.overrun} style={{ ...laneStyle, left: end - 2, width: Math.max(marker - end + 2, 0) }} />
       )}
-      {isMarkerShown && (
+      {(isOver || isTextUpright) && (
         <div className={style.marker} style={{ ...laneStyle, left: marker }} data-testid='timeline-marker' />
       )}
     </>

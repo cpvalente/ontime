@@ -22,6 +22,7 @@ export default function Schedule({ className }: ScheduleProps) {
           <ScheduleItem
             key={event.id}
             timeStart={event.timeStart}
+            timeEnd={event.timeEnd}
             dayOffset={event.dayOffset}
             delay={event.delay}
             totalGap={event.totalGap}

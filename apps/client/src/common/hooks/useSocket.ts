@@ -145,7 +145,6 @@ export const setAuxTimer = {
 
 export const useSelectedEventId = createSelector((state: RuntimeStore) => state.eventNow?.id ?? null);
 
-/** Whether the loaded event has started */
 export const useIsLive = createSelector((state: RuntimeStore) => getIsLive(state.timer.playback, state.timer.phase));
 
 export const useCurrentGroupId = createSelector((state: RuntimeStore) => state.groupNow?.id ?? null);
@@ -274,7 +273,6 @@ export const useTimerSocket = createSelector((state: RuntimeStore) => ({
 }));
 
 export const useCountdownSocket = createSelector((state: RuntimeStore) => ({
-  playback: state.timer.playback,
   isLive: getIsLive(state.timer.playback, state.timer.phase),
   current: state.timer.current,
   clock: state.clock,
