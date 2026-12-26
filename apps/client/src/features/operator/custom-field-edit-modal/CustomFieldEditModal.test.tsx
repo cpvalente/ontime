@@ -10,6 +10,7 @@ const field = { key: 'audio', type: 'text', label: 'Audio', colour: '' } as cons
 const event: EditEvent = {
   id: 'a',
   cue: 'A2',
+  title: 'Mira Vale',
   subscriptions: [{ id: 'audio', label: 'Audio', colour: '', value: 'Lapel', field }],
 };
 

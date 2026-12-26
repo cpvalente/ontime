@@ -1,4 +1,5 @@
 @use '@/theme/safeArea' as *;
+@use '@/views/common/groupHeader' as *;
 
 .operatorContainer {
   width: 100vw;
@@ -16,7 +17,6 @@
   width: 100%;
   flex: 1;
   min-height: 0;
-  padding-top: 0.25rem;
 
   overflow: auto;
   display: flex;
@@ -26,24 +26,32 @@
 }
 
 .groupSection {
+  @include group-line(6px);
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.editPrompt {
-  position: fixed;
-  z-index: $zindex-dialog;
-  left: 50%;
-  transform: translate(-50%, 0);
-  text-align: center;
+/* the hint covers the list, without moving it */
+.editPromptAnchor {
+  position: relative;
+  z-index: $zindex-floating;
+}
 
-  background: $backdrop-color;
-  border-radius: $component-border-radius-sm;
-  padding: 0.5em 2em;
-  color: $orange-500;
+.editPrompt {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 0.5rem 1rem;
+  text-align: center;
+  font-weight: 600;
+
+  background: $blue-700;
+  color: $ui-white;
 
   opacity: 0;
+  pointer-events: none;
   transition-property: opacity;
   transition-duration: 0.3s;
 

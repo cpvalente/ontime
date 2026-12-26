@@ -76,8 +76,10 @@ export default function CustomFieldEditModal(props: CustomFieldEditModalProps) {
       <Dialog.Portal>
         <Dialog.Popup className={style.editModal}>
           <div className={style.title}>
-            {`Editing fields in cue ${event.cue}`}
-            <IconButton variant='subtle-white' onClick={onClose} disabled={loading}>
+            <Dialog.Title render={<span />}>
+              {['Edit', event.cue, event.title && `· ${event.title}`].filter(Boolean).join(' ')}
+            </Dialog.Title>
+            <IconButton variant='subtle-white' aria-label='Close' onClick={onClose} disabled={loading}>
               <IoClose />
             </IconButton>
           </div>
