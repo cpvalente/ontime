@@ -31,6 +31,9 @@ export const defaultCss = `
   /** Background for card elements on background */
   --card-background-color-override: #fff;
 
+  /** Background for the event which is playing */
+  --live-color-override: #339e4e;
+
   /** Font used for all text in views */
   --font-family-override: 'Open Sans';
 

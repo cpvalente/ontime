@@ -17,6 +17,12 @@ export const langEs: TranslationObject = {
   'common.data_error_hint': 'Prueba a actualizar la página.',
   'countdown.skipped': 'Omitido',
   'countdown.choose_events': 'Elegir qué mostrar',
+  'countdown.choose_hint':
+    'Un grupo es una fila que cuenta hasta su primer elemento. Marca sus elementos para mostrarlos también.',
+  'countdown.search': 'Buscar título o cue',
+  'countdown.no_match': 'Sin resultados',
+  'countdown.tick_events': 'Marcar elementos',
+  'countdown.untick_events': 'Desmarcar elementos',
   'countdown.cancel_selection': 'Cancelar',
   'countdown.clear': 'Limpiar',
   'countdown.selected': 'seleccionados',
