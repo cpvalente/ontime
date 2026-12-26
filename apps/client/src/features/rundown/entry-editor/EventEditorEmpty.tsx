@@ -105,14 +105,6 @@ function EventEditorEmpty() {
           </Shortcut>
         </ShortcutGroup>
 
-        <ShortcutGroup title='In Run'>
-          <Shortcut label='Go'>
-            <Combo keys={['Space']} />
-          </Shortcut>
-          <Shortcut label='Next'>
-            <Combo keys={['N']} />
-          </Shortcut>
-        </ShortcutGroup>
       </ShortcutGroups>
     </div>
   );

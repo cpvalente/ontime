@@ -4,7 +4,7 @@ import { MILLIS_PER_HOUR, parseUserTime } from 'ontime-utils';
 import { IoAdd, IoRemove } from 'react-icons/io5';
 
 import TimeInput from '../../../../common/components/input/time-input/TimeInput';
-import { clearOffsetReset, resetOffset, setPlayback, useOffsetOverview } from '../../../../common/hooks/useSocket';
+import { setPlayback } from '../../../../common/hooks/useSocket';
 import TapButton from '../tap-button/TapButton';
 
 import style from './AddTime.module.scss';
@@ -37,6 +37,9 @@ export default function AddTime(props: AddTimeProps) {
 
   return (
     <div className={style.addTime}>
+      <TapButton onClick={() => handleAddTime('remove')} disabled={doDisableButtons} label='Remove time'>
+        <IoRemove />
+      </TapButton>
       <TimeInput
         name='addtime'
         submitHandler={handleTimeChange}
@@ -44,33 +47,9 @@ export default function AddTime(props: AddTimeProps) {
         placeholder='Add time'
         className={style.amount}
       />
-      <div className={style.addButtons}>
-        <TapButton onClick={() => handleAddTime('remove')} disabled={doDisableButtons} className={style.tallButtons}>
-          <IoRemove />
-        </TapButton>
-        <TapButton onClick={() => handleAddTime('add')} disabled={doDisableButtons} className={style.tallButtons}>
-          <IoAdd />
-        </TapButton>
-      </div>
-      <ResetOffset canReset={canAddTime} />
-    </div>
-  );
-}
-
-/** A reset measures the offset from now, Plan measures it from the plan again */
-function ResetOffset({ canReset }: { canReset: boolean }) {
-  const { offset, isReset } = useOffsetOverview();
-
-  return (
-    <div className={style.resetRow}>
-      <TapButton onClick={resetOffset} disabled={!canReset || offset === 0} className={style.reset}>
-        {isReset ? 'Reset' : 'Reset offset'}
+      <TapButton onClick={() => handleAddTime('add')} disabled={doDisableButtons} label='Add time'>
+        <IoAdd />
       </TapButton>
-      {isReset && (
-        <TapButton onClick={clearOffsetReset} className={style.reset}>
-          Plan
-        </TapButton>
-      )}
     </div>
   );
 }

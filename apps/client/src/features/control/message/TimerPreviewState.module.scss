@@ -1,0 +1,20 @@
+.state {
+  margin-right: $element-inner-spacing;
+
+  &[data-state='onAir'] {
+    color: $green-500;
+  }
+
+  &[data-state='paused'] {
+    color: $playback-over;
+  }
+
+  &[data-state='overtime'] {
+    color: $playback-negative;
+  }
+
+  &[data-state='blackout'] {
+    color: $ui-white;
+    font-weight: 600;
+  }
+}

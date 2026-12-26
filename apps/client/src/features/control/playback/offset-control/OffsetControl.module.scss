@@ -1,0 +1,53 @@
+.offset {
+  display: flex;
+  align-items: center;
+  gap: $element-spacing;
+  height: 4rem;
+  padding-inline: 1rem;
+  border-block: 1px solid $white-10;
+}
+
+.value {
+  --state: #{$ui-white};
+  flex: 1;
+
+  &[data-state='over'] {
+    --state: #{$playback-over};
+  }
+
+  &[data-state='under'] {
+    --state: #{$playback-under};
+  }
+
+  &[data-state='muted'] {
+    --state: #{$gray-700};
+  }
+}
+
+.label {
+  color: $gray-400;
+  font-size: $text-caption-size;
+}
+
+.active {
+  color: var(--state);
+  font-weight: 600;
+}
+
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: 0.375rem;
+  border-radius: 50%;
+  background-color: $blue-500;
+  vertical-align: middle;
+}
+
+.time {
+  color: var(--state);
+  font-size: $text-heading-size;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
