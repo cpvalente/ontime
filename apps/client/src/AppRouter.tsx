@@ -11,6 +11,7 @@ import { getRouteFromPreset, parseUrlPresetAlias } from './common/utils/urlPrese
 import { getIsNavigationLocked, sessionScope } from './externals';
 import Log from './features/log/Log';
 import { initializeSentry } from './sentry.config';
+import { TranslationProvider } from './translation/TranslationProvider';
 import Loader from './views/common/loader/Loader';
 import NotFound from './views/common/not-found/NotFound';
 import ViewLoader from './views/ViewLoader';
@@ -238,7 +239,9 @@ function PresetView() {
   );
   return (
     <PresetContext value={preset}>
-      {preset.target === OntimeView.Cuesheet ? view : <ViewLoader>{view}</ViewLoader>}
+      <TranslationProvider>
+        {preset.target === OntimeView.Cuesheet ? view : <ViewLoader>{view}</ViewLoader>}
+      </TranslationProvider>
     </PresetContext>
   );
 }
