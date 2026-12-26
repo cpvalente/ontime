@@ -25,12 +25,13 @@
   line-height: 1.3;
 }
 
+// wide enough for the longest label, so nothing moves when the show starts
 .start {
-  min-width: 7rem;
+  min-width: 9.5rem;
 }
 
 .end {
-  min-width: 9.25rem;
+  min-width: 12rem;
 }
 
 .label {

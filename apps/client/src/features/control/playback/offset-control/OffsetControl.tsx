@@ -32,9 +32,7 @@ export default function OffsetControl() {
           {value === 0 ? '0:00' : getOffsetText(value)}
         </div>
       </div>
-      <Button size='small' variant='subtle-white' aria-label='Reset offset' disabled={!canReset} onClick={resetOffset}>
-        Reset
-      </Button>
+      {/* before Reset, which keeps its place: a second click on it must not undo the first */}
       {isReset && (
         <Button
           size='small'
@@ -45,6 +43,9 @@ export default function OffsetControl() {
           Plan
         </Button>
       )}
+      <Button size='small' variant='subtle-white' aria-label='Reset offset' disabled={!canReset} onClick={resetOffset}>
+        Reset
+      </Button>
     </div>
   );
 }
