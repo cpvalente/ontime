@@ -53,7 +53,7 @@ Build the client, then run `node e2e/screenshots/capture.mjs`; see [capture inst
 Use the built-in demo project as the source. Improve its models when content is missing, rather than patching a separate
 screenshot rundown. The capture command stages runtime controls on an isolated server and captures every navigation view,
 including all three editor layouts. The standard views serve the website and unannotated documentation
-view pages; supplemental captures show a department Cuesheet and a delayed show.
+view pages; supplemental captures show a department Cuesheet, a delayed show, the Teleprompter and a single-event Countdown.
 
 ## TypeScript and imports
 
@@ -69,6 +69,7 @@ view pages; supplemental captures show a department Cuesheet and a delayed show.
 - Oxfmt: two spaces, semicolons, single quotes, trailing commas, 120 columns.
 - Add dependencies only when platform/current stack cannot solve the need. Review `package.json` and `pnpm-lock.yaml` together.
 - Never hand-edit lockfile. No build output unless already tracked.
+- Release builds run with `NODE_ENV` unset or `production`: Vite and React only build for production then. Flag build variants with their own variable, as `build:docker` does with `IS_DOCKER`.
 
 ## Pull requests
 

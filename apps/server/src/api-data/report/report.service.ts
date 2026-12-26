@@ -1,9 +1,17 @@
-import type { OntimeEventReport, OntimeReport, PlayableEvent, ReportData, Rundown, ShowReport } from 'ontime-types';
+import type {
+  Day,
+  OntimeEventReport,
+  OntimeReport,
+  PlayableEvent,
+  ReportData,
+  Rundown,
+  ShowReport,
+} from 'ontime-types';
 import { RefetchKey, TimerLifeCycle } from 'ontime-types';
 import type { DeepReadonly } from 'ts-essentials';
 
 import { notifyChange } from '../../services/change-service/change.service.js';
-import type { RuntimeState } from '../../stores/runtimeState.js';
+import { type RuntimeState, startedAtDay } from '../../stores/runtimeState.js';
 import { getCurrentRundown } from '../rundown/rundown.dao.js';
 import { getActualShowTimes, getPlannedShowDuration } from './report.utils.js';
 
@@ -76,7 +84,8 @@ export function triggerReportEntry(
     report.set(eventId, {
       ...getScheduleSnapshot(state.eventNow),
       startedAt: state.timer.startedAt,
-      startedAtDay: state.rundown.currentDay ?? state.eventNow.dayOffset,
+      // roll may join an event which started before midnight
+      startedAtDay: startedAtDay(state) ?? state.eventNow.dayOffset,
       endedAt: null,
       endedAtDay: null,
     });
@@ -101,6 +110,24 @@ export function triggerReportEntry(
     formattedReport = null;
     notifyChange(RefetchKey.Report);
   }
+}
+
+/**
+ * Follows the run when an edit moves the rundown day it counts as today
+ * Entries recorded before and after the edit are compared, so they need to count days from the same day zero
+ */
+export function moveReportDays(days: Day) {
+  if (report.size === 0) return;
+  for (const [id, entry] of report) {
+    report.set(id, {
+      ...entry,
+      startedAtDay: entry.startedAtDay === null ? null : entry.startedAtDay + days,
+      endedAtDay: entry.endedAtDay === null ? null : entry.endedAtDay + days,
+      scheduledDay: entry.scheduledDay + days,
+    });
+  }
+  formattedReport = null;
+  notifyChange(RefetchKey.Report);
 }
 
 function getScheduleSnapshot(

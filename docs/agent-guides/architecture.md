@@ -68,7 +68,7 @@ Known gaps, not precedent: `runtimeState` reads the clock and mutates a module s
 
 Routers declare paths and middleware. Controllers map validated HTTP input to typed service arguments, then results to responses.
 
-`/data` handlers throw instead of catching. Each slice declares its errors in `<resource>.errors.ts`, extending a category from `middleware/errors.ts`; the error builds its own message. `middleware/errorHandler.ts` maps categories only: `NotFoundError` 404, `ConflictError` 409, `InvalidInputError` 422, anything else 500, all as `{ message }`. The domain never sees HTTP statuses. Request shape stays with express-validator (422).
+`/data` handlers throw instead of catching. Each slice declares its errors in `<resource>.errors.ts`, extending a category from `middleware/errors.ts`; the error builds its own message. `middleware/errorHandler.ts` maps categories only: `NotFoundError` 404, `ConflictError` 409, `InvalidInputError` 422, anything else 500, all as `{ message }`. The domain never sees HTTP statuses. Request shape is validated in middleware (422). New and migrated validators use zod via `validateBody` and `validateParams` in `middleware/validation.ts`; remaining routes still use express-validator.
 
 Keep reusable calculations, domain decisions, transformations, persistence workflows, and integration coordination out of handlers. Simple reads may stay direct when a service would only pass through.
 
@@ -110,9 +110,10 @@ Old layering exceptions are context, not precedent. Improve touched boundaries o
 
 Keep substantial rules out of JSX, effects, and handlers. Use tested, colocated pure utilities. TanStack Query owns server state; established Zustand/context owns local state. No parallel caches.
 
-Rundown data has two sources. Editing surfaces mount `RundownScopeProvider` and read data, selection, and entry actions from that scope (`useRundown`, `useEventSelection`, `useEntryActionsContext`). Runtime-only surfaces use the `useLoaded*` hooks. Runtime state (playing event, playback) applies only when the scope `isLoaded`. Mutations resolve their cache key from the rundown ID they were sent with, never from the current scope. Rows of virtualised lists receive entry data as props from the list and never call rundown query hooks, since each mount would refetch the rundown. Memoised rows must receive everything they render as props: the entry from the query cache, metadata as primitives, and table layout and options; they read handlers only when an event fires.
+Rundown data has two sources. Editing surfaces mount `RundownScopeProvider` and read data, selection, and entry actions from that scope (`useRundown`, `useEventSelection`, `useEntryActionsContext`). Runtime-only surfaces use the `useLoaded*` hooks. Runtime state (playing event, playback) applies only when the scope `isLoaded`. With more than one scope on screen, only the scope that owns the keyboard (`useIsActiveRundownScope`) handles rundown shortcuts or moves DOM focus; clicking or tabbing into a scope gives it the keyboard, focus moved by code never does. Mutations resolve their cache key from the rundown ID they were sent with, never from the current scope. Rows of virtualised lists receive entry data as props from the list and never call rundown query hooks, since each mount would refetch the rundown. Memoised rows must receive everything they render as props: the entry from the query cache, metadata as primitives, and table layout and options; they read handlers only when an event fires.
 
 Limit subscriptions with selectors. Keep effect dependencies stable. Clean up listeners, intervals, external resources.
+Components that call `useEffectEvent`, directly or through Mantine hooks such as `useHotkeys`, `useWindowEvent` or `useClickOutside`, are plain function components, never `memo` or `forwardRef`: React 19 production builds update effect events only in plain function components, so the others keep their first handlers. Use `'use memo'` for memoisation there.
 Preserve previous Zustand snapshots when patching state so selectors and subscriptions can detect changes.
 
 ## Shared packages

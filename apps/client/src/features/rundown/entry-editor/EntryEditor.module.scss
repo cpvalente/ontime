@@ -26,6 +26,24 @@
   gap: 1.5rem;
 }
 
+.editTarget {
+  padding: 0 0.5rem 1rem;
+  font-size: $text-caption-size;
+  color: $label-gray;
+}
+
+.singleOnly {
+  display: contents;
+
+  &:disabled {
+    pointer-events: none;
+  }
+}
+
+.labelNote {
+  margin-left: 0.5rem;
+}
+
 .timeSettings {
   display: flex;
   flex-direction: column;
@@ -51,12 +69,18 @@
 }
 
 .delayLabel {
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
   color: $ontime-delay-text;
 
   &::after {
     content: '\200b';
   }
+}
+
+.phaseIssue {
+  min-height: 1lh;
+  font-size: $text-caption-size;
+  color: $warning-orange;
 }
 
 .switchLabel {
@@ -94,12 +118,6 @@
   display: inline-block;
   font-size: 1.25em;
   margin-left: 0.25em;
-}
-
-.customImage {
-  display: grid;
-  grid-template-columns: 1fr 72px;
-  gap: 1rem;
 }
 
 /* approximating the style of a disabled input */

@@ -68,7 +68,7 @@ $timeline-color: color-mix(in srgb, transparent 60%, var(--background-color-over
 
 .smallArea {
   .content {
-    gap: 0rem;
+    gap: 0;
     writing-mode: vertical-rl;
     align-items: start;
     justify-content: center;
@@ -116,20 +116,20 @@ $timeline-color: color-mix(in srgb, transparent 60%, var(--background-color-over
 
   &[data-status='live'] {
     box-shadow: 0 0.25rem 0 0 $active-red;
-    .status {
-      padding: 0.125rem 0.25rem;
-      border-radius: $component-border-radius-sm;
-      background: $active-red;
-      text-transform: uppercase;
-    }
   }
 
-  &[data-status='future'] {
-    .status {
-      padding: 0.125rem 0.25rem;
-      border-radius: $component-border-radius-sm;
-      background: $green-500;
-    }
+  &[data-status='live'] .status,
+  &[data-status='future'] .status {
+    padding: 0.125rem 0.25rem;
+    border-radius: $component-border-radius-sm;
+  }
+
+  &[data-status='live'] .status {
+    background: $active-red;
+  }
+
+  &[data-status='future'] .status {
+    background: $green-500;
   }
 
   .status {
@@ -148,6 +148,13 @@ $timeline-color: color-mix(in srgb, transparent 60%, var(--background-color-over
   overflow: hidden;
   word-break: break-word;
   overflow-wrap: anywhere;
+}
+
+@media screen and (min-width: 1920px) {
+  .title {
+    font-size: clamp(1rem, calc(15 * var(--viewer-font-unit, 1px)), 2rem);
+    line-height: 1;
+  }
 }
 
 .delay {

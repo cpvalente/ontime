@@ -5,19 +5,11 @@
 
   margin-block: 0.5rem;
   display: grid;
-  grid-template-columns: 2rem 1fr;
+  grid-template-columns: $block-binder-width 1fr;
   grid-template-areas: 'binder header';
   align-items: center;
 
-  &.hasCursor {
-    outline: 1px solid $block-cursor-color;
-    outline-offset: -1px;
-  }
-
-  &.copyTarget {
-    outline: 2px dashed $block-cursor-color;
-    outline-offset: -2px;
-  }
+  @include block-outlines;
 
   &.expanded {
     margin-block: 0.5rem 0;
@@ -32,7 +24,7 @@
     height: 100%;
     background-color: var(--user-bg, $gray-1050);
     color: $section-white;
-    font-size: 1rem;
+    font-size: $text-body-size;
     display: grid;
     place-content: center;
     position: relative;
@@ -72,7 +64,7 @@
 
   .metaLabel {
     color: $muted-gray;
-    font-size: calc(1rem - 3px);
+    font-size: $text-caption-size;
     display: flex;
     align-items: center;
     gap: 0.25rem;
@@ -87,7 +79,6 @@
 
   &.warning {
     .strike {
-      // color: $playback-over;
       text-decoration: wavy underline;
       text-decoration-color: $playback-over;
     }

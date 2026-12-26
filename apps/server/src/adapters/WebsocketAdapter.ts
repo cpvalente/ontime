@@ -17,6 +17,8 @@
 import type { Server } from 'http';
 
 import {
+  Access,
+  AccessScope,
   Client,
   LogOrigin,
   MaybeNumber,
@@ -31,10 +33,11 @@ import { WebSocket, WebSocketServer } from 'ws';
 
 import * as logger from '../api-data/logs/logs.service.js';
 import { dispatchFromAdapter } from '../api-integration/integration.controller.js';
-import { timeOfDayNow } from '../lib/time-core/timeCore.js';
+import { now } from '../lib/time-core/timeCore.js';
 import { authenticateSocket } from '../middleware/authenticate.js';
 import { eventStore } from '../stores/EventStore.js';
 import getRandomName from '../utils/getRandomName.js';
+import { removeTokenFromPath } from '../utils/urlToken.js';
 import type { IAdapter } from './IAdapter.js';
 
 type ClientId = string;
@@ -48,6 +51,8 @@ class SocketServer implements IAdapter {
   private lastConnection: Date | null = null;
   /** sent once, to the first editor which connects */
   private welcome: ProjectStartup | null = null;
+  /** whether v4 left projects behind, which only a write client is told since only it can import */
+  private showLegacyHint = false;
 
   constructor() {
     if (instance) {
@@ -60,24 +65,18 @@ class SocketServer implements IAdapter {
     this.wss = null;
   }
 
-  init(server: Server, welcome: ProjectStartup | null, prefix?: string) {
+  init(server: Server, welcome: ProjectStartup | null, prefix?: string, showLegacyHint = false) {
     this.welcome = welcome;
+    this.showLegacyHint = showLegacyHint;
     this.wss = new WebSocketServer({ path: `${prefix}/ws`, server, maxPayload: this.MAX_PAYLOAD });
 
     this.wss.on('connection', (ws, req) => {
       // Rejected sockets can emit an error while their close handshake is in progress.
       ws.on('error', console.error);
 
-      let isAuthenticated = false;
-      authenticateSocket(ws, req, (error) => {
-        if (error) {
-          ws.close(1008, 'Unauthorized');
-          return;
-        }
-        isAuthenticated = true;
-      });
-
-      if (!isAuthenticated) {
+      const connectionScope = authenticateSocket(req);
+      if (!connectionScope) {
+        ws.close(1008, 'Unauthorized');
         return;
       }
 
@@ -101,7 +100,7 @@ class SocketServer implements IAdapter {
       this.lastConnection = new Date();
       logger.info(LogOrigin.Client, 'Client connected', { client: clientName, clients: this.clients.size });
 
-      sendPacket(MessageTag.ClientInit, { clientId, clientName });
+      sendPacket(MessageTag.ClientInit, { clientId, clientName, access: connectionScope });
 
       this.sendClientList();
 
@@ -121,16 +120,17 @@ class SocketServer implements IAdapter {
 
           switch (tag) {
             case MessageTag.Ping: {
-              const pong: WsPacketToClient = { tag: MessageTag.Pong, payload, clock: timeOfDayNow() };
+              const pong: WsPacketToClient = { tag: MessageTag.Pong, payload, epoch: now() };
               ws.send(JSON.stringify(pong));
               break;
             }
             case MessageTag.ClientSet: {
               const previousData = this.getOrCreateClient(clientId);
               const updatedClient = { ...previousData, ...payload };
+              updatedClient.path = removeTokenFromPath(updatedClient.path);
               this.clients.set(clientId, updatedClient);
               if (this.welcome && updatedClient.path?.toLowerCase().includes('editor')) {
-                sendPacket(MessageTag.Dialog, { dialog: 'welcome', ...this.welcome });
+                sendPacket(MessageTag.Dialog, this.getWelcomePayload(this.welcome, connectionScope));
                 this.welcome = null;
               }
               this.sendClientList();
@@ -138,10 +138,10 @@ class SocketServer implements IAdapter {
             }
             case MessageTag.ClientSetPath: {
               const previousData = this.getOrCreateClient(clientId);
-              previousData.path = payload;
+              previousData.path = removeTokenFromPath(payload);
               this.clients.set(clientId, previousData);
-              if (this.welcome && payload.toLowerCase().includes('editor')) {
-                sendPacket(MessageTag.Dialog, { dialog: 'welcome', ...this.welcome });
+              if (this.welcome && previousData.path.toLowerCase().includes('editor')) {
+                sendPacket(MessageTag.Dialog, this.getWelcomePayload(this.welcome, connectionScope));
                 this.welcome = null;
               }
               this.sendClientList();
@@ -150,6 +150,14 @@ class SocketServer implements IAdapter {
             default: {
               tag satisfies never;
               // Protocol specific stuff handled above
+              // commands change things, so read sockets may not send them
+              if (connectionScope !== Access.write) {
+                logger.warning(LogOrigin.Client, 'Command not allowed', {
+                  tag,
+                  client: this.clients.get(clientId)?.name,
+                });
+                break;
+              }
               try {
                 const reply = await dispatchFromAdapter(tag, payload, 'ws', this.clients.get(clientId)?.name);
                 if (reply) {
@@ -177,6 +185,16 @@ class SocketServer implements IAdapter {
     return {
       connectedClients: this.clients.size,
       lastConnection: this.lastConnection,
+    };
+  }
+
+  /** importing the v4 projects is for a client which may write */
+  private getWelcomePayload(welcome: ProjectStartup, scope: AccessScope) {
+    const hasLegacyProjects = scope === Access.write && this.showLegacyHint;
+    return {
+      dialog: 'welcome' as const,
+      ...welcome,
+      ...(hasLegacyProjects ? { hasLegacyProjects: true as const } : {}),
     };
   }
 
@@ -218,7 +236,7 @@ class SocketServer implements IAdapter {
     if (!previousData) {
       throw new Error(`Client "${target}" not found`);
     }
-    this.sendAsJson(MessageTag.ClientRedirect, { target, path });
+    this.sendAsJson(MessageTag.ClientRedirect, { target, path: removeTokenFromPath(path) });
   }
 
   public identifyClient(target: ClientId, identify: boolean) {

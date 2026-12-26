@@ -2,12 +2,15 @@ import { Toolbar } from '@base-ui/react/toolbar';
 import { useDisclosure } from '@mantine/hooks';
 import { memo, useCallback } from 'react';
 import { IoEllipsisHorizontal, IoList, IoTrash } from 'react-icons/io5';
+import { LuColumns2 } from 'react-icons/lu';
 
 import Button from '../../../common/components/buttons/Button';
 import IconButton from '../../../common/components/buttons/IconButton';
 import Dialog from '../../../common/components/dialog/Dialog';
 import { DropdownMenu } from '../../../common/components/dropdown-menu/DropdownMenu';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
+import { EditorLayoutMode, useEditorLayout } from '../../../views/editor/useEditorLayout';
+import { useSplitRundown } from '../../../views/editor/useSplitRundown';
 import useAppSettingsNavigation from '../../app-settings/useAppSettingsNavigation';
 import { useEventSelection } from '../useEventSelection';
 
@@ -24,6 +27,8 @@ function RundownMenu({ allowNavigation }: RundownMenuProps) {
   const clearSelectedEvents = useEventSelection((state) => state.clearSelectedEvents);
   const { deleteAllEntries } = useEntryActionsContext();
   const { setLocation } = useAppSettingsNavigation();
+  const { layoutMode } = useEditorLayout();
+  const { splitRundownId, openSplit } = useSplitRundown();
 
   const deleteAll = useCallback(() => {
     deleteAllEntries();
@@ -41,9 +46,13 @@ function RundownMenu({ allowNavigation }: RundownMenuProps) {
               type: 'item',
               label: 'Manage Rundowns...',
               icon: IoList,
-              onClick: () => setLocation('manage__rundowns'),
+              onClick: () => setLocation('rundown__rundowns'),
               disabled: !allowNavigation,
             },
+            // the split side closes with its own button
+            ...(layoutMode === EditorLayoutMode.PLANNING && allowNavigation && !splitRundownId
+              ? [{ type: 'item' as const, label: 'Split with another rundown', icon: LuColumns2, onClick: openSplit }]
+              : []),
             { type: 'divider' },
             {
               type: 'destructive',

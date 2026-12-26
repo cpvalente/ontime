@@ -4,9 +4,9 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useElectronEvent } from '../../../hooks/useElectronEvent';
 import {
+  getNavigationParams,
   hasCustomParams,
   reservedParams,
-  stripReservedParams,
   useSavedViewParams,
 } from '../../../stores/savedViewParams';
 import { handleLinks } from '../../../utils/linkUtils';
@@ -64,13 +64,13 @@ function BrowserNavigationItem({ current, to, postAction, children }: PropsWithC
 
   /**
    * Save the params of the view we are leaving and resolve the destination,
-   * restoring any params previously saved for the target view.
+   * restoring any params previously saved for the target view and keeping those which stay with navigation.
    */
   const resolveDestination = () => {
-    const currentView = location.pathname.replace(/^\//, '');
-    save(currentView, stripReservedParams(location.search));
-    const restored = savedParams[to];
-    return `${to}${restored ? `?${restored}` : ''}`;
+    const currentView = location.pathname.replace(/^\/|\/$/g, '');
+    const { leaving, destination } = getNavigationParams(location.search, savedParams[to]);
+    save(currentView, leaving);
+    return `${to}${destination ? `?${destination}` : ''}`;
   };
 
   const isCustomised = current ? hasCustomParams(searchParams) : Boolean(savedParams[to]);

@@ -4,10 +4,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  height: 2rem;
 
   background-color: $gray-1200;
-  font-size: 1rem;
+  font-size: $text-body-size;
   font-weight: 400;
   color: $gray-200;
   border-radius: $component-border-radius-md;
@@ -29,7 +28,7 @@
   }
 
   &[data-disabled] {
-    opacity: 0.4;
+    opacity: $opacity-disabled;
     cursor: not-allowed;
   }
 
@@ -45,6 +44,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.placeholder {
+  color: $gray-600;
 }
 
 .medium {
@@ -64,19 +67,13 @@
 }
 
 .popup {
-  font-size: 1rem;
+  font-size: $text-body-size;
   background-color: $gray-1200;
   box-sizing: border-box;
   padding: 2px;
   border-radius: $component-border-radius-md;
   color: $ui-white;
   border: 1px solid $gray-1000;
-
-  &[data-side='start'] {
-    transition: 50%;
-    transform: 100%;
-    opacity: 1;
-  }
 }
 
 .list {
@@ -121,6 +118,16 @@
 
 .itemLabel {
   grid-column-start: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.itemColour {
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: $component-border-radius-full;
 }
 
 .scrollArrow {
@@ -130,7 +137,6 @@
   width: 100%;
   z-index: 1;
   height: 1rem;
-  font-size: 0.5rem;
   display: grid;
   place-content: center;
   visibility: hidden;
@@ -148,7 +154,7 @@
   }
 
   &[data-direction='up'] {
-    border-radius: 3px 3px 0 0;
+    border-radius: $component-border-radius-md $component-border-radius-md 0 0;
     &::before {
       top: -100%;
     }
@@ -156,7 +162,7 @@
 
   &[data-direction='down'] {
     bottom: 0;
-    border-radius: 0 0 3px 3px;
+    border-radius: 0 0 $component-border-radius-md $component-border-radius-md;
 
     &::before {
       bottom: -100%;

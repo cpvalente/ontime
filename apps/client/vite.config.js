@@ -18,8 +18,8 @@ const compiler = {
 export default defineConfig({
   base: './', // Ontime cloud: we use relative paths to allow them to reference a dynamic base set at runtime
   define: {
-    // we pass along the NODE_ENV here in case it is a docker build
-    'import.meta.env.IS_DOCKER': process.env.NODE_ENV === 'docker',
+    // docker builds are flagged with IS_DOCKER, NODE_ENV must stay production so React and Sentry build for production
+    'import.meta.env.IS_DOCKER': process.env.IS_DOCKER === 'true',
   },
   plugins: [
     legacy({

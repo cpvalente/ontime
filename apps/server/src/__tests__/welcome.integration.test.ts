@@ -1,15 +1,10 @@
-import { rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { Playback, RuntimeStore } from 'ontime-types';
 
 import { publicFiles } from '../setup/index.js';
-import { type TestServer, editorWelcome, startTestServer } from './testServer.js';
-
-async function loadedProject(server: TestServer): Promise<string> {
-  const { lastLoadedProject } = await (await server.get('/data/db/all')).json();
-  return lastLoadedProject;
-}
+import { appDataDir, createDataDir, editorWelcome, loadedProject, startTestServer } from './testServer.js';
 
 async function serverPlayback(server: TestServer): Promise<Playback> {
   const { payload }: { payload: RuntimeStore } = await (await server.get('/api/poll')).json();
@@ -27,10 +22,54 @@ describe('welcome dialog', { timeout: 15_000 }, () => {
     expect(await editorWelcome(server)).toEqual({ dialog: 'welcome', reason: 'first-run', project: 'demo project' });
   });
 
+  test('a first start points at the v4 projects when the folder holds a project file', async () => {
+    const dataDir = await createDataDir();
+    await mkdir(join(dataDir, 'projects'));
+    // not a project: the files are never read
+    await writeFile(join(dataDir, 'projects', 'my show.json'), 'not json');
+    const server = await startTestServer({ dataDir });
+    onTestFinished(() => server.stop());
+
+    expect(await editorWelcome(server)).toEqual({
+      dialog: 'welcome',
+      reason: 'first-run',
+      project: 'demo project',
+      hasLegacyProjects: true,
+    });
+  });
+
+  test('a resumed start with only the demo still points at the v4 projects', async () => {
+    const dataDir = await createDataDir();
+    await mkdir(join(dataDir, 'projects'));
+    await writeFile(join(dataDir, 'projects', 'my show.json'), '{}');
+    const firstRun = await startTestServer({ dataDir });
+    onTestFinished(() => firstRun.stop());
+    await firstRun.stop();
+
+    const secondRun = await startTestServer({ dataDir });
+    onTestFinished(() => secondRun.stop());
+
+    expect(await editorWelcome(secondRun)).toEqual({
+      dialog: 'welcome',
+      reason: 'resumed',
+      project: 'demo project',
+      hasLegacyProjects: true,
+    });
+  });
+
+  test('a first start without v4 projects does not point at them', async () => {
+    const dataDir = await createDataDir();
+    await mkdir(join(dataDir, 'projects'));
+    const server = await startTestServer({ dataDir });
+    onTestFinished(() => server.stop());
+
+    expect(await editorWelcome(server)).toEqual({ dialog: 'welcome', reason: 'first-run', project: 'demo project' });
+  });
+
   test('a container stopped and started again with the show stopped greets the editor back', async () => {
     const firstRun = await startTestServer();
     onTestFinished(() => firstRun.stop());
-    const project = await loadedProject(firstRun);
+    const { name: project } = await loadedProject(firstRun);
     await firstRun.get('/api/start/index/1');
     expect(await serverPlayback(firstRun)).toBe(Playback.Play);
     await firstRun.get('/api/stop');
@@ -57,14 +96,14 @@ describe('welcome dialog', { timeout: 15_000 }, () => {
     expect(await editorWelcome(secondRun)).toBeNull();
   });
 
-  test('a project which fails to load is replaced, and the editor is told, even with the dialog turned off', async () => {
+  test('a project whose file cannot be read is replaced, and the editor is told, even with the dialog turned off', async () => {
     const firstRun = await startTestServer();
     onTestFinished(() => firstRun.stop());
-    await firstRun.send('POST', '/data/settings/welcomedialog', { show: false });
-    const project = await loadedProject(firstRun);
+    await firstRun.send('POST', '/data/session/welcome-dialog', { show: false });
+    const { id, name } = await loadedProject(firstRun);
     await firstRun.stop();
 
-    await writeFile(join(process.env.ONTIME_DATA!, 'projects', `${project}.json`), '{ not json');
+    await writeFile(join(appDataDir(), 'projects', id, 'project.json'), '{ not json');
 
     const secondRun = await startTestServer();
     onTestFinished(() => secondRun.stop());
@@ -72,16 +111,36 @@ describe('welcome dialog', { timeout: 15_000 }, () => {
     expect(await editorWelcome(secondRun)).toEqual({
       dialog: 'welcome',
       reason: 'recovered',
-      project: await loadedProject(secondRun),
-      failedProject: project,
+      project: (await loadedProject(secondRun)).name,
+      // the file is not listed, its name is still beside it
+      failedProject: name,
+    });
+  });
+
+  test('a project whose folder is gone is replaced, and the editor is told without a project name', async () => {
+    const firstRun = await startTestServer();
+    onTestFinished(() => firstRun.stop());
+    const { id } = await loadedProject(firstRun);
+    await firstRun.stop();
+
+    await rm(join(appDataDir(), 'projects', id), { recursive: true });
+
+    const secondRun = await startTestServer();
+    onTestFinished(() => secondRun.stop());
+
+    expect(await editorWelcome(secondRun)).toEqual({
+      dialog: 'welcome',
+      reason: 'recovered',
+      project: (await loadedProject(secondRun)).name,
+      failedProject: '',
     });
   });
 
   test('the startup preference is saved, and turned off hides the dialog on the next start', async () => {
     const firstRun = await startTestServer();
     onTestFinished(() => firstRun.stop());
-    await firstRun.send('POST', '/data/settings/welcomedialog', { show: false });
-    expect(await (await firstRun.get('/data/settings/welcomedialog')).json()).toEqual({ show: false });
+    await firstRun.send('POST', '/data/session/welcome-dialog', { show: false });
+    expect(await (await firstRun.get('/data/session/welcome-dialog')).json()).toEqual({ show: false });
     await firstRun.stop();
 
     const secondRun = await startTestServer();

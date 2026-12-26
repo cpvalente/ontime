@@ -1,10 +1,11 @@
-import { OffsetMode, Playback, type TimeOfDay, TimerPhase } from 'ontime-types';
-import { deepmerge } from 'ontime-utils';
+import { type Duration, type Instant, Playback, type TimeOfDay, TimerPhase } from 'ontime-types';
+import { deepmerge, defaultPhaseThresholds } from 'ontime-utils';
 
 import type { RuntimeState } from '../runtimeState.js';
 
 const baseState: RuntimeState = {
   clock: 0 as TimeOfDay,
+  _now: 0 as Instant,
   eventNow: null,
   eventNext: null,
   eventFlag: null,
@@ -21,7 +22,6 @@ const baseState: RuntimeState = {
   offset: {
     absolute: 0,
     relative: 0,
-    mode: OffsetMode.Absolute,
     expectedRundownEnd: null,
     expectedGroupEnd: null,
     expectedFlagStart: null,
@@ -36,12 +36,15 @@ const baseState: RuntimeState = {
     playback: Playback.Stop,
     secondaryTimer: null,
     startedAt: null,
+    timeWarning: null,
+    timeDanger: null,
   },
   _timer: {
     forceFinish: null,
+    startedAt: null,
     pausedAt: null,
-    pausedDuration: 0,
-    secondaryTarget: null,
+    pausedDuration: 0 as Duration,
+    rollStartsAt: null,
     hasFinished: false,
   },
   _rundown: {
@@ -50,8 +53,11 @@ const baseState: RuntimeState = {
   _group: null,
   _end: null,
   _flag: null,
-  _startDayOffset: null,
+  _phaseThresholds: defaultPhaseThresholds,
+  _dayZero: null,
   _startEpoch: null,
+  _offsetBaseline: null,
+  _groupStartedAt: null,
 };
 
 export function makeRuntimeStateData(patch?: Partial<RuntimeState> | Record<string, unknown>): RuntimeState {

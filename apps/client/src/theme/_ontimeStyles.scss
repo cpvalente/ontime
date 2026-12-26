@@ -29,6 +29,7 @@ $info-blue: $blue-500;
 $opacity-disabled: 0.4;
 $active-red: $red-700;
 $active-green: $green-700;
+$active-roll: #0e6f96;
 
 // playback colours
 $playback-start: $green-600;
@@ -44,6 +45,10 @@ $text-black: $gray-1350;
 
 $playback-over: #f57c13;
 $playback-under: $green-500;
+
+// timer phase colours
+$timer-warning-color: #ffa528; // --timer-warning-color-override
+$timer-danger-color: #ff7300; // --timer-danger-color-override
 
 // interface panels
 $bg-container-l1: $gray-1350;
@@ -72,9 +77,12 @@ $label-gray: $gray-600;
 $secondary-text-gray: $gray-400;
 $muted-gray: $gray-600;
 $section-white: $ui-white;
-$inner-section-text-size: calc(1rem - 2px);
-$text-body-size: calc(1rem - 1px);
-$aux-text-size: calc(1rem - 3px);
+// type scale for the editor interface, keep to these four sizes
+// large display numbers (timers, clocks) are the only exception
+$text-caption-size: 0.875rem; // labels, help text, table headers, badges
+$text-body-size: 1rem; // default text, navigation, inputs, buttons
+$text-heading-size: 1.25rem; // section and dialog headings
+$text-title-size: 1.5rem; // panel titles
 
 // media queries
 $min-tablet: 500px;

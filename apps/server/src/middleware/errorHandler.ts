@@ -3,11 +3,12 @@ import { LogOrigin, type ErrorResponse } from 'ontime-types';
 import { getErrorMessage } from 'ontime-utils';
 
 import * as logger from '../api-data/logs/logs.service.js';
-import { ConflictError, InvalidInputError, NotFoundError } from './errors.js';
+import { ConflictError, InvalidInputError, NotFoundError, PayloadTooLargeError } from './errors.js';
 
 function getStatusCode(error: unknown): number {
   if (error instanceof NotFoundError) return 404;
   if (error instanceof ConflictError) return 409;
+  if (error instanceof PayloadTooLargeError) return 413;
   if (error instanceof InvalidInputError) return 422;
   return 500;
 }

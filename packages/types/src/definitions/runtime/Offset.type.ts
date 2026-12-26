@@ -1,26 +1,22 @@
 import type { MaybeNumber } from '../../utils/utils.type.js';
 
-export enum OffsetMode {
-  Absolute = 'absolute',
-  Relative = 'relative',
-}
-
 /**
- * Offset represents our current position in relation to the planned time
- * a positive value means that we have added extra time to the expected end
- * aka behind schedule
+ * How far playback is from the delayed plan, in ms
+ * a positive value is behind schedule (over), a negative value is ahead (under)
  */
 export type Offset = {
-  /** Current absolute offset: accounts for planned times */
+  /** Current absolute offset: accounts for planned times, roll and hard outs follow it */
   absolute: number;
-  /** Current relative offset: only counts for generated offset since start */
+  /** Offset since the last reset, the absolute offset when there is none */
   relative: number;
-  /** Currently selected offset mode */
-  mode: OffsetMode;
-  /** Timestamp of the expected start of the next flag */
+  /*
+   * The expected times are in ms from midnight of the current day of the rundown,
+   * they go past 24h for a later day
+   */
+  /** Expected end of the current group */
   expectedGroupEnd: MaybeNumber;
-  /** Timestamp of the expected end of the current group */
+  /** Expected end of the loaded rundown */
   expectedRundownEnd: MaybeNumber;
-  /** Timestamp of the expected end of the loaded rundown */
+  /** Expected start of the next flag */
   expectedFlagStart: MaybeNumber;
 };

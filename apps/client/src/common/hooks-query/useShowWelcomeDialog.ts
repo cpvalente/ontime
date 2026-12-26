@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { WELCOME_DIALOG } from '../api/constants';
-import { getShowWelcomeDialog, postShowWelcomeDialog } from '../api/settings';
+import { getShowWelcomeDialog, postShowWelcomeDialog } from '../api/session';
 import { ontimeQueryClient } from '../queryClient';
 
 /**

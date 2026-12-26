@@ -1,43 +1,57 @@
-import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { basename } from 'node:path';
 
-import { RefetchKey, type TranslationObject } from 'ontime-types';
+import { RefetchKey, type TranslationObject, langEn } from 'ontime-types';
 
 import { defaultCss } from '../../bundle/bundledCss.js';
 import { notifyChange } from '../../services/change-service/change.service.js';
-import { publicFiles } from '../../setup/index.js';
+import { assertFileFits } from '../../services/project-service/project.archive.js';
+import { getLoadedProjectPaths } from '../../services/project-service/project.service.js';
+import { readTextIfExists, writeTextFile } from '../../utils/fileManagement.js';
 
 /**
- * Reads the user's css file
+ * Reads the css override of the loaded project
+ * A project without one gets the bundled default, which is not written until the user saves
  * @returns css contents in the file
  */
 export async function readCssFile(): Promise<string> {
-  const path = publicFiles.cssOverride;
-  if (!existsSync(path)) {
-    await writeFile(path, defaultCss, { encoding: 'utf8' });
-  }
-
-  const css = await readFile(path, { encoding: 'utf8' });
-
-  return css;
+  const css = await readTextIfExists(getLoadedProjectPaths().css);
+  return css ?? defaultCss;
 }
 
 /**
- * Writes the user's css file
+ * Writes the css override of the loaded project
  * @param css the updated css to write to file
+ * @throws {ProjectTooLarge} it can hold fonts and images, so it counts
  */
 export async function writeCssFile(css: string) {
-  await writeFile(publicFiles.cssOverride, css, { encoding: 'utf8' });
+  const { folder, css: filePath } = getLoadedProjectPaths();
+  // restoring the default must work on a project which is already at the limit
+  if (css !== defaultCss) await assertFileFits(folder, Buffer.byteLength(css), basename(filePath));
+  await writeTextFile(filePath, css);
   notifyChange(RefetchKey.CssOverride);
 }
 
 /**
- * Writes the user's custom translation file
- * @param translations the updated translations to write to file
+ * Reads the custom language of the loaded project
+ * Only texts which the views still have are kept, a file can be edited by hand or be from an older version
+ * A project without a file, or with one which is not a JSON object, has none
  */
-export async function writeUserTranslation(translations: TranslationObject) {
-  const path = publicFiles.translationsFile;
-  const translationsString = JSON.stringify(translations, null, 2);
-  await writeFile(path, translationsString, { encoding: 'utf8' });
+export async function readUserTranslation(): Promise<TranslationObject> {
+  const file = await readTextIfExists(getLoadedProjectPaths().translations);
+  if (file === null) return {};
+  try {
+    const texts = Object.entries(JSON.parse(file) ?? {});
+    return Object.fromEntries(texts.filter(([key, text]) => Object.hasOwn(langEn, key) && typeof text === 'string'));
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Replaces the custom language of the loaded project
+ * @param translation the texts which are not in English
+ */
+export async function writeUserTranslation(translation: TranslationObject) {
+  await writeTextFile(getLoadedProjectPaths().translations, JSON.stringify(translation, null, 2));
   notifyChange(RefetchKey.Translation);
 }

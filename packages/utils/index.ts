@@ -55,12 +55,24 @@ export {
   removeSeconds,
   removeTrailingZero,
 } from './src/date-utils/timeFormatting.js';
+export { getEventVariance, getReportTimePosition } from './src/report-utils/reportUtils.js';
 export { parseUserTime } from './src/date-utils/parseUserTime.js';
 export { checkRegex, regex } from './src/regex-utils/checkRegex.js';
 export { isColourHex } from './src/regex-utils/isColourHex.js';
 export { splitWhitespace } from './src/regex-utils/splitWhitespace.js';
 
-export { customFieldLabelToKey, customKeyFromLabel } from './src/customField-utils/customFieldUtils.js';
+export {
+  customFieldLabelToKey,
+  customFieldTypes,
+  findCustomField,
+  findCustomFieldOption,
+  getCustomFieldsByKey,
+  maxCustomFieldOptionLength,
+  sanitiseCustomFieldOptions,
+  sortCustomFields,
+  validateCustomFieldLabel,
+  validateCustomFieldOptions,
+} from './src/customField-utils/customFieldUtils.js';
 
 // helpers from externals
 export { deepmerge } from './src/externals/deepmerge.js';
@@ -80,7 +92,14 @@ export { validateEndAction, validateTimerType } from './src/validate-events/vali
 
 // feature business logic
 
-export { getExpectedStart, getExpectedEnd } from './src/date-utils/getExpected.js';
+export {
+  getDelayedEnd,
+  getDelayedStart,
+  getExpectedStart,
+  getExpectedEnd,
+  getExpectedScheduleTimes,
+  getScheduleShift,
+} from './src/date-utils/getExpected.js';
 export { getLinksToLoaded, type LinkToLoaded } from './src/date-utils/getLinksToLoaded.js';
 
 // feature business logic - rundown
@@ -88,6 +107,9 @@ export { checkIsNow } from './src/date-utils/checkIsNow.js';
 export { checkIsNextDay } from './src/date-utils/checkIsNextDay.js';
 export { getTimeFrom } from './src/date-utils/getTimeFrom.js';
 export { isNewLatest } from './src/date-utils/isNewLatest.js';
+
+// feature business logic - custom views
+export { getCustomViewSlug, isCustomViewTarget, isValidCustomViewSlug } from './src/custom-views/customViews.js';
 
 // feature business logic - spreadsheet import
 export {
@@ -102,6 +124,19 @@ export { isPlaybackActive } from './src/playback-utils/playbackstate.js';
 
 // aux timers
 export { auxTimerNameMaxLength, sanitiseAuxTimerNames } from './src/aux-timer-utils/auxTimerUtils.js';
+
+// timer phases
+export {
+  defaultPhaseThresholds,
+  formatPhaseThreshold,
+  parsePhaseOverride,
+  parsePhaseThresholdInput,
+  parsePhaseTimeInput,
+  parsePhaseThresholds,
+  resolvePhaseThresholds,
+} from './src/phase-thresholds/phaseThresholds.js';
+
+export { defaultRundownDefaults } from './src/rundown-defaults/rundownDefaults.js';
 
 // teleprompter
 export {

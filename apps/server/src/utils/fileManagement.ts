@@ -1,7 +1,8 @@
 import { type Dirent, PathLike, type Stats, constants, existsSync, mkdirSync } from 'fs';
-import { access, copyFile, mkdir, readdir, rm, stat, unlink, writeFile } from 'fs/promises';
-import { basename, join, parse } from 'path';
+import { access, copyFile, cp, mkdir, readFile, readdir, rename, rm, stat, unlink } from 'fs/promises';
+import { basename, dirname, join, parse } from 'path';
 
+import { TextFile } from 'lowdb/node';
 import { LogOrigin } from 'ontime-types';
 import { getErrorMessage } from 'ontime-utils';
 
@@ -24,36 +25,12 @@ export function ensureDirectory(directory: string): void {
 }
 
 /**
- * Ensures that a filename ends with .json extension
- */
-export function ensureJsonExtension(filename: string): string {
-  if (!filename) return filename;
-  return filename.endsWith('.json') ? filename : `${filename}.json`;
-}
-
-/**
- * Lists all files in a directory
- */
-export async function getFilesFromFolder(folderPath: string): Promise<string[]> {
-  return readdir(folderPath);
-}
-
-/**
  * @description Takes a filename and removes the extension
  * @param {string} filename - filename with extension
  */
 export const removeFileExtension = (filename: string): string => {
   return parse(filename).name;
 };
-
-/**
- * Appends a given string to a file name or path
- * @example appendToName('file.json', '(recovered)') => 'file (recovered).json'
- */
-export function appendToName(filePath: string, append: string): string {
-  const extension = filePath.split('.').pop();
-  return filePath.replace(`.${extension}`, ` ${append}.${extension}`);
-}
 
 /**
  * Generates a unique file name within the specified directory.
@@ -75,13 +52,6 @@ export function generateUniqueFileName(directory: string, filename: string): str
 }
 
 /**
- * retrieves the filename from a given path
- */
-export function getFileNameFromPath(filePath: string): string {
-  return basename(filePath);
-}
-
-/**
  * Utility naively checks for paths on whether it includes directories
  */
 export function isPath(filePath: string): boolean {
@@ -92,20 +62,10 @@ export function isPath(filePath: string): boolean {
  * Recursively copies a directory and its contents.
  * @param {string} src - The source directory.
  * @param {string} dest - The destination directory.
+ * @param {Function} filter - Called with each path, a path it answers false for is not copied.
  */
-export async function copyDirectory(src: string, dest: string) {
-  const entries = await readdir(src, { withFileTypes: true });
-
-  for (const entry of entries) {
-    const srcPath = join(src, entry.name);
-    const destPath = join(dest, entry.name);
-
-    if (entry.isDirectory()) {
-      await copyDirectory(srcPath, destPath);
-    } else {
-      await copyFile(srcPath, destPath);
-    }
-  }
+export async function copyDirectory(src: string, dest: string, filter?: (source: string) => boolean) {
+  await cp(src, dest, { recursive: true, filter });
 }
 
 /**
@@ -177,6 +137,30 @@ export async function statIfExists(filePath: string): Promise<Stats | null> {
 }
 
 /**
+ * Reads a text file, or returns null if the path does not exist.
+ * Re-throws any error that is not ENOENT.
+ */
+export async function readTextIfExists(filePath: string): Promise<string | null> {
+  try {
+    return await readFile(filePath, { encoding: 'utf8' });
+  } catch (error) {
+    if (isNodeError(error) && error.code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Writes a text file, creating the directory it lives in if needed.
+ * The write is atomic (temp file and rename), so a reader never sees half a file
+ */
+export async function writeTextFile(filePath: string, content: string): Promise<void> {
+  await mkdir(dirname(filePath), { recursive: true });
+  await new TextFile(filePath).write(content);
+}
+
+/**
  * Recursively deletes a directory and all its contents.
  * No-op if the directory does not exist.
  */
@@ -185,36 +169,10 @@ export async function deleteDirectory(directoryPath: string): Promise<void> {
 }
 
 /**
- * Removes a directory if it exists and creates it fresh.
- */
-export async function replaceDirectory(directoryPath: string): Promise<void> {
-  await rm(directoryPath, { recursive: true, force: true });
-  await mkdir(directoryPath, { recursive: true });
-}
-
-/**
- * Creates a directory. Throws if it already exists.
- */
-export async function createDirectory(directoryPath: string): Promise<void> {
-  await mkdir(directoryPath);
-}
-
-/**
  * Returns directory entries with file type information.
  */
 export async function readDirectoryEntries(directoryPath: string): Promise<Dirent[]> {
   return readdir(directoryPath, { withFileTypes: true });
-}
-
-/**
- * Writes content to a file, creating it if it does not exist.
- */
-export async function writeToFile(
-  filePath: string,
-  content: string | Buffer,
-  options?: { encoding?: BufferEncoding },
-): Promise<void> {
-  await writeFile(filePath, content, options);
 }
 
 /**
@@ -228,5 +186,28 @@ export async function fileIsReadable(filePath: string): Promise<boolean> {
   } catch (error) {
     if (isNodeError(error) && error.code === 'ENOENT') return false;
     throw error;
+  }
+}
+
+const retriedRenameCodes = new Set(['EPERM', 'EACCES', 'EBUSY']);
+/** about 1.5 s in all */
+const renameBackoffMs = [50, 100, 200, 400, 750];
+
+/**
+ * Renames a file or folder, retrying while another program holds a handle on it (antivirus and indexers on Windows)
+ * @throws the last error, when the rename still fails after the retries or for any other reason
+ */
+export async function renameWithRetry(
+  from: string,
+  to: string,
+  { renameFn = rename, backoff = renameBackoffMs }: { renameFn?: typeof rename; backoff?: number[] } = {},
+): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await renameFn(from, to);
+    } catch (error) {
+      if (!(isNodeError(error) && retriedRenameCodes.has(error.code ?? '')) || attempt >= backoff.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, backoff[attempt]));
+    }
   }
 }

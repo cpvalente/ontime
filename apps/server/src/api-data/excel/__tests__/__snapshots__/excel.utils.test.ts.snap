@@ -23,6 +23,7 @@ exports[`rundownToTabular() > returns an array of arrays describing a rundown 1`
     "Audio Notes",
     "PowerPoint Name",
     "PowerPoint Slide",
+    "Content Status",
     "Script",
   ],
   [
@@ -43,6 +44,7 @@ Speakers
 - Ethan Brooks
 - Lucas Bennett",
     "milestone",
+    "",
     "",
     "",
     "",
@@ -75,6 +77,7 @@ Speakers
     "",
     "",
     "",
+    "",
   ],
   [
     "9bf60f",
@@ -98,6 +101,7 @@ PowerPoint on screens",
     "2x Wireless Hand Helds",
     "HoldingSlide.pptx",
     "https://www.getontime.no/images/aux/demo-slide1.webp",
+    "Received",
     "",
   ],
   [
@@ -122,6 +126,7 @@ PowerPoint on screens",
     "",
     "",
     "",
+    "",
   ],
   [
     "c2697f",
@@ -137,27 +142,28 @@ PowerPoint on screens",
     "Emma Thompson",
     "count-down",
     "",
-    "00:02:00",
-    "00:01:00",
+    "",
+    "",
     "",
     "Cameras on stream
 PowerPoint on screens",
     "1x Wireless Hand Held",
     "HoldingSlide.pptx",
     "https://www.getontime.no/images/aux/demo-slide1.webp",
+    "Received",
     "Welcome to Ontime.
 
-Ontime is a rundown and event timer for live productions. It helps you plan the show and keep every department on the same time.
+Ontime is a rundown and event timer for live productions. It keeps every department on the same time.
 
 [PAUSE]
 
-The rundown is the source of truth. Timers, backstage displays, signage and operator views are all generated from it, so one change updates every screen at once.
+The rundown is the source of truth. One change updates every screen.
 
-Every department fills its own columns, and each can have its own cuesheet link. One document, not three spreadsheets.
+Every department fills its own columns. One document, not three spreadsheets.
 
-When the show runs late, Ontime makes the delay visible to the people who need to react, so the production can respond together.
+When the show runs late, the right people see it.
 
-And the words you are reading now come from the same rundown.",
+And these words? They come from the same rundown.",
   ],
   [
     "fa593e",
@@ -173,21 +179,24 @@ And the words you are reading now come from the same rundown.",
     "Liam Carter, Sophia Patel + PowerPoint",
     "count-down",
     "",
-    "00:02:00",
-    "00:01:00",
+    "",
+    "",
     "",
     "Camera + PowerPoint on stream
 PowerPoint on screens",
     "2x Wireless Hand Helds",
     "Session1.pptx",
     "https://www.getontime.no/images/aux/demo-slide2.webp",
+    "In review",
     "This is the Ontime teleprompter.
 
-The script lives in the rundown, next to everything else about the show. Each event keeps its own script, in a field of your choosing, so a change to the running order is a change to the script.
+The script lives in the rundown, beside the cues and the timings.
 
-The prompter can follow the show event by event, starting each script as its event is loaded, or read the whole script continuously.
+Start an event, and the timer, the backstage screens and the prompter move as one.
 
-Text width, line spacing, reading position and mirroring are set on each screen, so the same script works on a laptop, a monitor or behind a glass.",
+Move an event, and its script goes with it.
+
+Edit a line during the show, and the presenter keeps their place.",
   ],
   [
     "a8b0b3",
@@ -202,6 +211,7 @@ Text width, line spacing, reading position and mirroring are set on each screen,
     "",
     "",
     "milestone",
+    "",
     "",
     "",
     "",
@@ -252,6 +262,7 @@ Text width, line spacing, reading position and mirroring are set on each screen,
     "",
     "",
     "",
+    "",
   ],
   [
     "0aaa7d",
@@ -267,13 +278,14 @@ Text width, line spacing, reading position and mirroring are set on each screen,
     "Buffet in lobby",
     "count-down",
     "",
-    "00:02:00",
-    "00:01:00",
+    "",
+    "",
     "",
     "Holding slide on screens",
     "House music",
     "HoldingSlide.pptx",
     "https://www.getontime.no/images/aux/demo-slide1.webp",
+    "Not needed",
     "",
   ],
   [
@@ -316,6 +328,7 @@ Text width, line spacing, reading position and mirroring are set on each screen,
     "",
     "",
     "",
+    "",
   ],
   [
     "02afca",
@@ -330,6 +343,7 @@ Text width, line spacing, reading position and mirroring are set on each screen,
     "",
     "",
     "milestone",
+    "",
     "",
     "",
     "",
@@ -354,8 +368,8 @@ Text width, line spacing, reading position and mirroring are set on each screen,
     "Ethan Brooks + PowerPoint + Video playback",
     "count-down",
     "",
-    "00:02:00",
-    "00:01:00",
+    "",
+    "",
     "",
     "Camera + PPT + Video on stream
 PowerPoint + Video on screens
@@ -365,15 +379,16 @@ Video file: Session2.mp4",
 1x Video with audio",
     "Session2.pptx",
     "https://www.getontime.no/images/aux/demo-slide3.webp",
-    "A teleprompter is rarely a single screen.
+    "Missing",
+    "One script, many screens.
 
-In Ontime, one screen can be the controller. It moves every follower with it, so the presenter's prompter, the confidence monitor and the operator's laptop show the same line at the same moment.
+Linked screens share one clock with your timers.
 
-Line breaks are set once for the project, so every screen counts the same lines, whatever its size.
+Every screen, on the same line.
 
-The controller can be a person at a keyboard, or Companion and the integration APIs, so prompting sits alongside the rest of your show control.
+Run it by hand, or from Companion, next to the rest of your show.
 
-A screen can also play independently, for a rehearsal or a speaker who wants to read at their own pace.",
+Ontime keeps everyone in sync.",
   ],
   [
     "e10ed9",
@@ -389,20 +404,21 @@ A screen can also play independently, for a rehearsal or a speaker who wants to 
     "Lucas Bennett",
     "count-down",
     "",
-    "00:02:00",
-    "00:01:00",
+    "",
+    "",
     "",
     "Holding slide on screens",
     "1x Wireless Hand Held",
     "HoldingSlide.pptx",
     "https://www.getontime.no/images/aux/demo-slide1.webp",
+    "Received",
     "Thank you for trying Ontime.
 
-Run it locally, self-host it, or use Ontime Cloud. Ontime works on Windows, macOS, Linux and Docker, and your projects stay portable, so you can choose the setup that matches the show.
+Run it locally, self-host it, or use Ontime Cloud.
 
-Connect it to the rest of your production with OSC, HTTP and WebSocket APIs, or the Companion module.
+Connect it to your show with OSC, HTTP, WebSocket or Companion.
 
-You will find the documentation at docs.getontime.no, and our community on Discord and GitHub. Have an idea? Let us know.
+You will find the documentation at docs.getontime.no, and our community on Discord and GitHub.
 
 [PAUSE]
 
@@ -421,6 +437,7 @@ Have a great show.",
     "",
     "",
     "milestone",
+    "",
     "",
     "",
     "",

@@ -35,16 +35,33 @@ export interface GetUrl {
   url: string;
 }
 
-export type ProjectFile = {
-  filename: string;
+/** a project in the projects folder, which is its own folder `<id>/` */
+export type ProjectSummary = {
+  /** the name the user gave the project, unique whatever the case, never a path */
+  name: string;
   updatedAt: string;
+  id: string;
+  title: string;
+  revision: number;
 };
 
-export type ProjectFileList = ProjectFile[];
+export type ProjectListResponse = {
+  files: ProjectSummary[];
+  /** id of the loaded project, empty before one is loaded */
+  loadedProjectId: string;
+  /** how many projects the last scan did not list, since the disk refused to read them */
+  skipped: number;
+};
 
-export type ProjectFileListResponse = {
-  files: ProjectFileList;
-  lastLoadedProject: string;
+/** a project in the projects folder: its id and its name */
+export type ProjectRef = {
+  id: string;
+  name: string;
+};
+
+/** a project started from a JSON file, and what the file told of which the project does not have */
+export type ProjectFromJson = ProjectRef & {
+  leftOut: ('logo' | 'css' | 'translations' | 'unreadable')[];
 };
 
 export type MessageResponse = {

@@ -1,5 +1,5 @@
 import { Playback, TimerPhase } from 'ontime-types';
-import { IoPause, IoPlay, IoPlaySkipBack, IoPlaySkipForward, IoReload, IoStop } from 'react-icons/io5';
+import { IoPause, IoPlay, IoStop } from 'react-icons/io5';
 
 import { setPlayback } from '../../../../common/hooks/useSocket';
 import { getPlaybackControlState } from '../playbackControl.utils';
@@ -20,13 +20,10 @@ export default function PlaybackButtons({ playback, numEvents, selectedEventInde
     isPaused,
     isRolling,
     disableGo,
-    disableNext,
-    disablePrev,
-    disableStart,
-    disablePause,
+    disablePlayPause,
     disableRoll,
     disableStop,
-    disableReload,
+    playPauseAction,
     goAction,
     goLabel,
   } = getPlaybackControlState({
@@ -41,34 +38,28 @@ export default function PlaybackButtons({ playback, numEvents, selectedEventInde
       <TapButton disabled={disableGo} onClick={goAction} aspect='fill' className={style.go}>
         {goLabel}
       </TapButton>
-      <div className={style.playbackContainer}>
-        <TapButton onClick={setPlayback.start} disabled={disableStart} theme={Playback.Play} active={isPlaying}>
-          <IoPlay />
-        </TapButton>
-
-        <TapButton onClick={setPlayback.pause} disabled={disablePause} theme={Playback.Pause} active={isPaused}>
-          <IoPause />
-        </TapButton>
-      </div>
-      <div className={style.transportContainer}>
-        <TapButton onClick={setPlayback.previous} disabled={disablePrev}>
-          <IoPlaySkipBack />
-        </TapButton>
-        <TapButton onClick={setPlayback.next} disabled={disableNext}>
-          <IoPlaySkipForward />
-        </TapButton>
-      </div>
-      <div className={style.extra}>
-        <TapButton onClick={setPlayback.roll} disabled={disableRoll} theme={Playback.Roll} active={isRolling}>
-          Roll
-        </TapButton>
-        <TapButton onClick={setPlayback.reload} disabled={disableReload}>
-          <IoReload className={style.invertX} />
-        </TapButton>
-        <TapButton onClick={setPlayback.stop} disabled={disableStop} theme={Playback.Stop}>
-          <IoStop />
-        </TapButton>
-      </div>
+      <TapButton
+        onClick={playPauseAction}
+        disabled={disablePlayPause}
+        theme={isPaused ? Playback.Pause : Playback.Play}
+        active={isPlaying || isPaused}
+        className={style.playPause}
+      >
+        {/* the icon is what a press does, the fill is the current state */}
+        {isPlaying ? <IoPause /> : <IoPlay />}
+      </TapButton>
+      <TapButton onClick={setPlayback.stop} disabled={disableStop} theme={Playback.Stop} className={style.stop}>
+        <IoStop />
+      </TapButton>
+      <TapButton
+        onClick={setPlayback.roll}
+        disabled={disableRoll}
+        theme={Playback.Roll}
+        active={isRolling}
+        className={style.roll}
+      >
+        Roll
+      </TapButton>
     </div>
   );
 }

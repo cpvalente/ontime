@@ -1,9 +1,11 @@
+import { ProjectModified, ProjectName, dateCell } from '../../../../common/components/project-list/ProjectListCells';
 import { useOrderedProjectList } from '../../../../common/hooks-query/useProjectList';
+import { cx } from '../../../../common/utils/styleUtils';
 
 import style from '../Welcome.module.scss';
 
 interface WelcomeProjectListProps {
-  loadProject: (filename: string) => Promise<void>;
+  loadProject: (id: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -14,18 +16,27 @@ export default function WelcomeProjectList(props: WelcomeProjectListProps) {
   return (
     <tbody>
       {data.reorderedProjectFiles.map((project) => {
-        if (project.filename === data.lastLoadedProject) {
-          return (
-            <tr className={style.current} key={project.filename} onClick={onClose}>
-              <td>{project.filename}</td>
-              <td>Loaded from last session</td>
-            </tr>
-          );
-        }
+        const isLoaded = project.id === data.loadedProjectId;
+        // the loaded project is already there, choosing it closes the dialog
+        const choose = () => (isLoaded ? onClose() : loadProject(project.id));
+
         return (
-          <tr key={project.filename} onClick={() => loadProject(project.filename)}>
-            <td>{project.filename}</td>
-            <td>{new Date(project.updatedAt).toLocaleString()}</td>
+          <tr key={project.id} className={cx([style.row, isLoaded && style.current])} onClick={choose}>
+            <td>
+              <button
+                type='button'
+                className={style.nameButton}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  choose();
+                }}
+              >
+                <ProjectName name={project.name} title={project.title} />
+              </button>
+            </td>
+            <td className={dateCell}>
+              <ProjectModified updatedAt={project.updatedAt} isLoaded={isLoaded} />
+            </td>
           </tr>
         );
       })}

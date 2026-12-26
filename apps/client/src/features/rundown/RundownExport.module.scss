@@ -13,6 +13,17 @@
       max-width: none;
     }
   }
+
+  // two rundowns shrink with the window, or the close button of the right one ends up outside it
+  &.split .list {
+    min-width: 0;
+  }
+
+  // with two rundowns on screen, the one which takes the keyboard is outlined, an outline does not move the layout
+  &[data-keyboard='active'] .list {
+    outline: 1px solid $blue-400;
+    outline-offset: -1px;
+  }
 }
 
 .rundown {
@@ -48,7 +59,7 @@
   padding: 1rem;
   padding-right: 0;
   background-color: $gray-1325;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 $panel-border-radius $panel-border-radius 0;
 
   flex: 1 1 0; /* flex-grow: 1, flex-shrink: 1, flex-basis: 0 */
   // width is locked to swatch picker elements

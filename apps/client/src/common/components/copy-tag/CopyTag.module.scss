@@ -9,7 +9,7 @@
 }
 
 .label {
-  border-radius: 3px 0 0 3px;
+  border-radius: $component-border-radius-md 0 0 $component-border-radius-md;
   border: 1px solid $gray-1200;
   background-color: $white-3;
   padding-inline: 0.5rem 1rem;
@@ -21,12 +21,12 @@
 
 .small {
   height: 1.5rem;
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
 }
 
 .medium {
   height: 2rem;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
 }
 
 .large {

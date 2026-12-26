@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import FollowButton from '../../common/components/follow-button/FollowButton';
 import EmptyFill from '../../common/components/state/EmptyFill';
-import EmptyPage from '../../common/components/state/EmptyPage';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
 import useFollowComponent from '../../common/hooks/useFollowComponent';
 import { useSelectedEventId } from '../../common/hooks/useSocket';
@@ -13,13 +12,14 @@ import { cx } from '../../common/utils/styleUtils';
 import { getDefaultFormat } from '../../common/utils/time';
 import { isTouchDevice } from '../../externals';
 import { useTranslation } from '../../translation/TranslationProvider';
+import ViewLoadError from '../../views/common/load-error/ViewLoadError';
 import Loader from '../../views/common/loader/Loader';
 import CustomFieldEditModal from './custom-field-edit-modal/CustomFieldEditModal';
 import OperatorEvent from './operator-event/OperatorEvent';
 import OperatorGroup from './operator-group/OperatorGroup';
 import { getOperatorOptions, useOperatorOptions } from './operator.options';
 import type { EditEvent } from './operator.types';
-import { getEventData } from './operator.utils';
+import { getEventData, getSubscribedFields } from './operator.utils';
 import StatusBar from './status-bar/StatusBar';
 import { OperatorData, useOperatorData } from './useOperatorData';
 
@@ -32,7 +32,6 @@ const followTolerance = 50;
 
 export default function OperatorLoader() {
   const { data, status } = useOperatorData();
-  const { getLocalizedString } = useTranslation();
 
   useWindowTitle('Operator');
 
@@ -41,13 +40,13 @@ export default function OperatorLoader() {
   }
 
   if (status === 'error') {
-    return <EmptyPage variant='error' text={getLocalizedString('common.data_error')} />;
+    return <ViewLoadError />;
   }
 
   return <Operator {...data} />;
 }
 
-function Operator({ rundown, rundownMetadata, customFields, settings }: OperatorData) {
+function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, settings }: OperatorData) {
   const selectedEventId = useSelectedEventId();
   const { getLocalizedString } = useTranslation();
   const { subscribe, mainSource, secondarySource, shouldEdit, hidePast, showStart } = useOperatorOptions();
@@ -129,6 +128,11 @@ function Operator({ rundown, rundownMetadata, customFields, settings }: Operator
   const defaultFormat = getDefaultFormat(settings?.timeFormat);
   const operatorOptions = useMemo(() => getOperatorOptions(customFields, defaultFormat), [customFields, defaultFormat]);
 
+  const subscribedFields = useMemo(
+    () => getSubscribedFields(subscribe, customFieldsByKey),
+    [subscribe, customFieldsByKey],
+  );
+
   const canEdit = shouldEdit && subscribe.length;
   const hasEvents = rundown.order.length > 0;
 
@@ -152,7 +156,7 @@ function Operator({ rundown, rundownMetadata, customFields, settings }: Operator
           {rundown.order.map((entryId) => {
             const entry = rundown.entries[entryId];
             if (isOntimeEvent(entry)) {
-              const { isPast, isLinkedToLoaded, isLoaded, totalGap } = rundownMetadata[entryId];
+              const { isPast, isLinkedToLoaded, isLoaded, totalGap, overlapPush } = rundownMetadata[entryId];
               // hide past events (if setting) and skipped events
               if ((hidePast && isPast) || entry.skip) {
                 return null;
@@ -162,8 +166,7 @@ function Operator({ rundown, rundownMetadata, customFields, settings }: Operator
                 entry,
                 mainSource,
                 secondarySource,
-                subscribe,
-                customFields,
+                subscribedFields,
               );
 
               return (
@@ -185,6 +188,7 @@ function Operator({ rundown, rundownMetadata, customFields, settings }: Operator
                   showStart={showStart}
                   subscribed={subscribedData}
                   totalGap={totalGap}
+                  overlapPush={overlapPush}
                   onLongPress={canEdit ? handleEdit : () => undefined}
                 />
               );
@@ -205,7 +209,6 @@ function Operator({ rundown, rundownMetadata, customFields, settings }: Operator
                     ref={isCurrentParent ? stickyHeaderRef : undefined}
                     title={entry.title}
                     colour={entry.colour}
-                    count={entry.entries.length}
                     duration={entry.duration}
                   />
                   {entry.entries.map((nestedEntryId) => {
@@ -214,7 +217,8 @@ function Operator({ rundown, rundownMetadata, customFields, settings }: Operator
                       return null;
                     }
 
-                    const { isPast, isLoaded, isLinkedToLoaded, totalGap } = rundownMetadata[nestedEntryId];
+                    const { isPast, isLoaded, isLinkedToLoaded, totalGap, overlapPush } =
+                      rundownMetadata[nestedEntryId];
 
                     // hide past events (if setting) and skipped events
                     if ((hidePast && isPast) || nestedEntry.skip) {
@@ -225,8 +229,7 @@ function Operator({ rundown, rundownMetadata, customFields, settings }: Operator
                       nestedEntry,
                       mainSource,
                       secondarySource,
-                      subscribe,
-                      customFields,
+                      subscribedFields,
                     );
 
                     return (
@@ -249,6 +252,7 @@ function Operator({ rundown, rundownMetadata, customFields, settings }: Operator
                         showStart={showStart}
                         subscribed={subscribedData}
                         totalGap={totalGap}
+                        overlapPush={overlapPush}
                         onLongPress={canEdit ? handleEdit : () => undefined}
                       />
                     );

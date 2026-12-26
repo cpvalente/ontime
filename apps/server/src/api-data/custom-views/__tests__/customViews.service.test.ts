@@ -1,32 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CustomViewFileError, CustomViewNameError } from '../customViews.errors.js';
-import { isValidCustomViewSlug, resolveCustomViewDirectory, validateHtmlContent } from '../customViews.service.js';
-
-describe('isValidCustomViewSlug()', () => {
-  it('accepts valid slugs', () => {
-    expect(isValidCustomViewSlug('a')).toBe(true);
-    expect(isValidCustomViewSlug('my-view-1')).toBe(true);
-    expect(isValidCustomViewSlug('example123')).toBe(true);
-  });
-
-  it('rejects empty or too long', () => {
-    expect(isValidCustomViewSlug('')).toBe(false);
-    expect(isValidCustomViewSlug('a'.repeat(64))).toBe(false);
-  });
-
-  it('rejects invalid characters', () => {
-    expect(isValidCustomViewSlug('Hello')).toBe(false);
-    expect(isValidCustomViewSlug('my_view')).toBe(false);
-    expect(isValidCustomViewSlug('my view')).toBe(false);
-    expect(isValidCustomViewSlug('../escape')).toBe(false);
-  });
-
-  it('rejects leading or trailing hyphens', () => {
-    expect(isValidCustomViewSlug('-start')).toBe(false);
-    expect(isValidCustomViewSlug('end-')).toBe(false);
-  });
-});
+import { resolveCustomViewDirectory, validateHtmlContent } from '../customViews.service.js';
 
 describe('resolveCustomViewDirectory()', () => {
   it('rejects invalid slugs', () => {

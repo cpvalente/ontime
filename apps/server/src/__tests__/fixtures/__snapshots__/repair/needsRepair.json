@@ -1,0 +1,26 @@
+[
+  {
+    "context": "Rundowns",
+    "message": "Groups cannot be nested, removing from group outer: inner"
+  },
+  {
+    "context": "Rundowns",
+    "message": "Could not find referenced event in group outer, skipping: ghost"
+  },
+  {
+    "context": "Rundowns",
+    "message": "Could not find referenced event, skipping: missing"
+  },
+  {
+    "context": "Rundowns",
+    "message": "ID collision on event import, skipping: kept"
+  },
+  {
+    "context": "Rundowns",
+    "message": "Entry is not reachable from the rundown order, skipping: lost-child"
+  },
+  {
+    "context": "Rundowns",
+    "message": "Entry is not reachable from the rundown order, skipping: orphan"
+  }
+]

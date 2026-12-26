@@ -5,15 +5,14 @@ import {
   MILLIS_PER_SECOND,
   dayInMs,
   formatFromMillis,
-  getExpectedEnd,
+  getExpectedScheduleTimes,
   getExpectedStart,
 } from 'ontime-utils';
 
 import { FORMAT_12, FORMAT_24 } from '../../viewerConfig';
 import { APP_SETTINGS } from '../api/constants';
-import { useExpectedScheduleData, useExpectedStartData } from '../hooks/useSocket';
+import { useExpectedStartData } from '../hooks/useSocket';
 import { ontimeQueryClient } from '../queryClient';
-import { ExtendedEntry } from './rundownMetadata';
 
 /**
  * Returns current time in milliseconds from midnight
@@ -79,6 +78,16 @@ function resolveTimeFormat(fallback12: string, fallback24: string): string {
   }
 
   return fallback24;
+}
+
+/**
+ * Formats a time for a field where it is edited
+ * The format in the URL is for display, eg: one without seconds would lose them once the field is submitted
+ */
+export function formatTimeForInput(milliseconds: number): string {
+  return formatTime(milliseconds, undefined, (format12, format24) =>
+    getDefaultFormat(getFormatFromSettings(), format12, format24),
+  );
 }
 
 type FormatOptions = {
@@ -149,6 +158,7 @@ export function formatDuration(duration: number, hideSeconds = true): string {
 
 /**
  * @param totalGap accumulated gap from the current event
+ * @param overlapPush how late overlaps push the event, even when the loaded event is on time
  * @param isLinkedToLoaded is this event part of a chain linking back to the current loaded event
  * @returns
  */
@@ -157,13 +167,14 @@ export function useTimeUntilExpectedStart(
   event: Pick<OntimeEvent, 'timeStart' | 'dayOffset' | 'delay'> | null,
   state: {
     totalGap: number;
+    overlapPush: number;
     isLinkedToLoaded: boolean;
   },
 ): number {
-  const { offset, currentDay, mode, showStartOffset, clock } = useExpectedStartData();
+  const { offset, currentDay, scheduleShift, clock } = useExpectedStartData();
   if (event === null) return 0;
 
-  const expectedStart = getExpectedStart({ ...event }, { ...state, currentDay, offset, mode, showStartOffset });
+  const expectedStart = getExpectedStart({ ...event }, { ...state, currentDay, offset, scheduleShift });
   return expectedStart - clock;
 }
 
@@ -173,31 +184,4 @@ export function getExpectedTimesFromExtendedEvent(
 ) {
   const times = getExpectedScheduleTimes(event, state);
   return { ...times, timeToStart: event === null ? 0 : times.expectedStart - state.clock };
-}
-
-export function getExpectedScheduleTimes(
-  event: Pick<
-    ExtendedEntry<OntimeEvent>,
-    'timeStart' | 'dayOffset' | 'delay' | 'totalGap' | 'isLinkedToLoaded' | 'countToEnd' | 'duration'
-  > | null,
-  state: ReturnType<typeof useExpectedScheduleData>,
-) {
-  if (event === null) return { expectedStart: 0, expectedEnd: 0, plannedEnd: 0 };
-
-  const expectedStart = getExpectedStart(
-    { timeStart: event.timeStart, delay: event.delay, dayOffset: event.dayOffset },
-    {
-      totalGap: event.totalGap,
-      isLinkedToLoaded: event.isLinkedToLoaded,
-      ...state,
-    },
-  );
-  const expectedEnd = getExpectedEnd(event, expectedStart, state.currentDay);
-  const plannedEnd = event.timeStart + event.duration + event.delay;
-
-  return {
-    expectedStart,
-    expectedEnd,
-    plannedEnd,
-  };
 }

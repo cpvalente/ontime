@@ -1,12 +1,4 @@
-import {
-  OffsetMode,
-  OntimeEntry,
-  OntimeEvent,
-  OntimeGroup,
-  OntimeReport,
-  Playback,
-  SupportedEntry,
-} from 'ontime-types';
+import { OntimeEntry, OntimeEvent, OntimeGroup, OntimeReport, Playback, SupportedEntry } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE } from 'ontime-utils';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -49,6 +41,7 @@ function makeEvent(patch: Partial<ExtendedEntry<OntimeEvent>>): ExtendedEntry<On
     note: '',
     // metadata
     totalGap: 0,
+    overlapPush: 0,
     isLinkedToLoaded: false,
     isLoaded: false,
     isPast: false,
@@ -313,7 +306,7 @@ describe('extendEventData()', () => {
       scheduledDuration: hour,
     },
   };
-  const extend = (event: CountdownTarget) => extendEventData(event, 0, 0, 0, OffsetMode.Absolute, report);
+  const extend = (event: CountdownTarget) => extendEventData(event, 0, 0, 0, report);
 
   it('reports when the event ended, according to the report', () => {
     const event = makeEvent({ id: 'a', timeStart: start, timeEnd: start + hour, duration: hour });
@@ -334,6 +327,53 @@ describe('extendEventData()', () => {
     const event = makeEvent({ id: 'a', timeStart: start, timeEnd: start + hour, duration: hour });
     expect(extend(event)).toMatchObject({ expectedStart: start, expectedEnd: start + hour });
   });
+
+  it('moves the end of a loaded count to end event by the time given to it', () => {
+    const timeGiven = 5 * MILLIS_PER_MINUTE;
+    const countToEnd = { id: 'a', timeStart: start, timeEnd: start + hour, duration: hour, countToEnd: true };
+    const extendWithOffset = (event: CountdownTarget) => extendEventData(event, 0, 0, timeGiven, report);
+
+    expect(extendWithOffset(makeEvent({ ...countToEnd, isLoaded: true })).expectedEnd).toBe(start + hour + timeGiven);
+    // an event which is not loaded keeps its planned end
+    expect(extendWithOffset(makeEvent({ ...countToEnd, isLoaded: false })).expectedEnd).toBe(start + hour);
+  });
+
+  it.each([
+    ['before midnight', 0, 25 * hour],
+    ['after midnight', 1, 1 * hour],
+  ])('plans and expects an event of the next day at the same time, %s', (_when, currentDay, time) => {
+    const event = makeEvent({ id: 'b', timeStart: hour, duration: hour, delay: 60, dayOffset: 1 });
+    const planned = { plannedStart: time + 60, plannedEnd: time + hour + 60 };
+    const expected = { expectedStart: time + 60, expectedEnd: time + hour + 60 };
+    expect(extendEventData(event, currentDay, 0, 0, report)).toMatchObject({ ...planned, ...expected });
+    // a delay does not move a deadline
+    const deadline = extendEventData({ ...event, countToEnd: true }, currentDay, 0, 0, report);
+    expect(deadline).toMatchObject({ plannedStart: time + 60, plannedEnd: time + hour });
+  });
+
+  it('expects a late group to end on time when a gap before its last event absorbs the offset', () => {
+    const children = [
+      makeEvent({ id: 'a', parent: 'group', timeStart: start, duration: hour }),
+      makeEvent({ id: 'last', parent: 'group', timeStart: start + 2 * hour, duration: hour, totalGap: hour }),
+    ];
+    const group = resolveSubscriptionTarget(makeGroup({ duration: 3 * hour }), children) as CountdownTarget;
+    const late = extendEventData(group, 0, 0, 15 * MILLIS_PER_MINUTE, report);
+    expect(late.expectedStart).toBe(start + 15 * MILLIS_PER_MINUTE);
+    expect(late.expectedEnd).toBe(start + 3 * hour);
+  });
+
+  it.each([
+    ['is inside the group', 0, 10 * MILLIS_PER_MINUTE],
+    ['is absorbed by a gap inside the group', 10 * MILLIS_PER_MINUTE, 0],
+  ])('plans a group to end when its last event does, when a delay %s', (_when, firstDelay, lastDelay) => {
+    const children = [
+      makeEvent({ id: 'a', parent: 'group', timeStart: start, duration: hour, delay: firstDelay }),
+      makeEvent({ id: 'last', parent: 'group', timeStart: start + 2 * hour, duration: hour, delay: lastDelay }),
+    ];
+    const group = resolveSubscriptionTarget(makeGroup({ duration: 3 * hour }), children) as CountdownTarget;
+    const end = start + 3 * hour + lastDelay;
+    expect(extendEventData(group, 0, 0, 0, report)).toMatchObject({ plannedEnd: end, expectedEnd: end });
+  });
 });
 
 vi.mock('../../common/hooks/useSocket', () => ({
@@ -341,7 +381,7 @@ vi.mock('../../common/hooks/useSocket', () => ({
 }));
 
 vi.mock('../../translation/TranslationProvider', () => ({
-  useTranslation: () => ({ getLocalizedString: (key: string) => key }),
+  useTranslation: () => ({ getLocalizedString: (key: string) => (key === 'common.minutes' ? 'mins' : key) }),
 }));
 
 describe('skipped countdown subscriptions', () => {
@@ -373,4 +413,15 @@ describe('skipped countdown subscriptions', () => {
       expect(display).toEqual({ status: 'skipped', statusDisplay: 'countdown.skipped', timeDisplay: '' });
     },
   );
+});
+
+it('shows the text for minutes as it was written', () => {
+  const event = { ...makeEvent({}), expectedStart: 65 * MILLIS_PER_MINUTE, endedAt: null };
+  let timeDisplay: string | undefined;
+  function Status() {
+    timeDisplay = useSubscriptionDisplayData(event).timeDisplay;
+    return null;
+  }
+  renderToStaticMarkup(createElement(Status));
+  expect(timeDisplay).toBe('1h5mins ');
 });

@@ -1,7 +1,10 @@
+/** the name the demo view is served under, /external/demo/ */
+export const demoViewSlug = 'demo';
+
 export const defaultDemoHtml = `<!doctype html>
 <html lang="en">
   <head>
-    <!-- For detailed explanations and examples, refer to the README.md file in this directory -->
+    <!-- For detailed explanations and examples, see https://docs.getontime.no/features/custom-views/ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="X-UA-Compatible" content="ie=edge" />
@@ -116,7 +119,7 @@ export const defaultDemoHtml = `<!doctype html>
         <span id="clock">-</span>
       </div>
       <nav>
-        <a href="https://docs.getontime.no/api/data/runtime-data" target="_blank">Help? See docs</a>
+        <a href="https://docs.getontime.no/api/data/runtime-data">Help? See docs</a>
       </nav>
     </header>
 
@@ -203,8 +206,12 @@ export const defaultDemoHtml = `<!doctype html>
     </main>
 
     <script>
+      // custom views are sandboxed: the page cannot read the cookie, so Ontime gives it a token
+      // add it to the socket, and to any request to Ontime (eg: fetch(url, { headers: { Authorization: \`Bearer \${token}\` } }))
+      const token = window.ontimeToken;
       const isSecure = window.location.protocol === 'https:';
-      const userProvidedSocketUrl = \`\${isSecure ? 'wss' : 'ws'}://\${window.location.host}\${getStageHash()}/ws\`;
+      const basePath = window.location.pathname.split('/external/')[0]; // Ontime may be served under a path, as in Ontime Cloud
+      const userProvidedSocketUrl = \`\${isSecure ? 'wss' : 'ws'}://\${window.location.host}\${basePath}/ws?token=\${token}\`;
 
       connectSocket();
 
@@ -239,6 +246,10 @@ export const defaultDemoHtml = `<!doctype html>
           const { tag, payload } = JSON.parse(event.data);
           if (tag === 'runtime-data') {
             handleOntimePayload(payload);
+          }
+          // another project or rundown was loaded, a project may have its own version of this view
+          if (tag === 'refetch' && payload.target === 'all') {
+            window.location.reload();
           }
         };
       }
@@ -289,16 +300,6 @@ export const defaultDemoHtml = `<!doctype html>
 
       function formatObject(data) {
         return JSON.stringify(data, null, 2);
-      }
-
-      function getStageHash() {
-        const href = window.location.href;
-        if (!href.includes('getontime.no')) {
-          return '';
-        }
-        const hash = href.split('/');
-        const stageHash = hash.at(3);
-        return stageHash ? \`/\${stageHash}\` : '';
       }
     </script>
   </body>

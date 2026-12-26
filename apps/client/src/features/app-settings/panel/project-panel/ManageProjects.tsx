@@ -10,7 +10,9 @@ import ProjectList from './ProjectList';
 export default function ManageProjects() {
   const { setLocation } = useAppSettingsNavigation();
   const [error, setError] = useState('');
-  const { inputProps, selectFile, isImporting } = useProjectImport({ onError: setError });
+  const { inputProps, selectFile, isImporting } = useProjectImport({
+    onError: setError,
+  });
 
   const handleImport = () => {
     setError('');
@@ -22,10 +24,10 @@ export default function ManageProjects() {
       <input {...inputProps} />
       <Panel.Card>
         <Panel.SubHeader>
-          Manage projects
+          Projects
           <Panel.InlineElements>
             <Button onClick={handleImport} disabled={isImporting} loading={isImporting}>
-              Import
+              Import project
             </Button>
             <Button onClick={() => setLocation('project__create')} disabled={isImporting}>
               New <IoAdd />

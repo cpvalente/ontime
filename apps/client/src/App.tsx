@@ -9,13 +9,17 @@ import AppRouter from './AppRouter';
 import ErrorBoundary from './common/components/error-boundary/ErrorBoundary';
 import IdentifyOverlay from './common/components/identify-overlay/IdentifyOverlay';
 import { AppContextProvider } from './common/context/AppContext';
+import { prefetchViewData } from './common/hooks-query/prefetchViewData';
 import { ontimeQueryClient } from './common/queryClient';
+import { closeWelcomeOnOpenedProject } from './common/utils/openedProjects';
 import { connectSocket } from './common/utils/socket';
 import { baseURI } from './externals';
 import KeepAwake from './features/keep-awake/KeepAwake';
 import { TranslationProvider } from './translation/TranslationProvider';
 
 connectSocket();
+closeWelcomeOnOpenedProject();
+prefetchViewData(ontimeQueryClient);
 
 function App() {
   return (

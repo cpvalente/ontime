@@ -2,7 +2,7 @@ import { expect, test } from './fixtures/override';
 
 const fileToUpload = 'e2e/tests/fixtures/e2e-test-db.json';
 
-test('project file upload', async ({ page }) => {
+test('import a JSON file', async ({ page }) => {
   await page.goto('editor');
 
   // Try to close welcome modal if it appears (times out silently if not present)
@@ -21,12 +21,12 @@ test('project file upload', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete all' }).click();
 
   await page.getByRole('button', { name: 'toggle settings' }).click();
-  await page.getByRole('button', { name: 'Manage projects' }).click();
+  await page.getByRole('button', { name: 'Projects', exact: true }).click();
 
   // workaround to upload file on hidden input
   // https://playwright.dev/docs/api/class-filechooser
   const fileChooserPromise = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('button', { name: 'Import project', exact: true }).click();
   const fileChooser = await fileChooserPromise;
   await fileChooser.setFiles(fileToUpload);
 

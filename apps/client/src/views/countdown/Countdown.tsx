@@ -4,7 +4,6 @@ import { IoAdd } from 'react-icons/io5';
 
 import Button from '../../common/components/buttons/Button';
 import Empty from '../../common/components/state/Empty';
-import EmptyPage from '../../common/components/state/EmptyPage';
 import ViewLogo from '../../common/components/view-logo/ViewLogo';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
@@ -13,6 +12,7 @@ import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
 import { formatTime, getDefaultFormat } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
+import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
 import { getCountdownOptions, useCountdownOptions } from './countdown.options';
@@ -20,13 +20,12 @@ import { getCountdownCandidates, getOrderedSubscriptions, resolveSubscriptionTar
 import CountdownSelect from './CountdownSelect';
 import CountdownSubscriptions from './CountdownSubscriptions';
 import SingleEventCountdown from './SingleEventCountdown';
-import { CountdownData, useCountdownData } from './useCountdownData';
 
 import './Countdown.scss';
+import { CountdownData, useCountdownData } from './useCountdownData';
 
 export default function CountdownLoader() {
   const { data, status } = useCountdownData();
-  const { getLocalizedString } = useTranslation();
 
   useWindowTitle('Countdown');
 
@@ -35,14 +34,13 @@ export default function CountdownLoader() {
   }
 
   if (status === 'error') {
-    return <EmptyPage variant='error' text={getLocalizedString('common.data_error')} />;
+    return <ViewLoadError />;
   }
 
   return <Countdown {...data} />;
 }
 
 function Countdown({ customFields, rundownData, projectData, isMirrored, settings }: CountdownData) {
-  const { getLocalizedString } = useTranslation();
   const { subscriptions } = useCountdownOptions();
 
   const [editMode, setEditMode] = useState(false);
@@ -70,7 +68,7 @@ function Countdown({ customFields, rundownData, projectData, isMirrored, setting
         <CountdownClock />
       </div>
 
-      {!hasEvents && <CountdownEmptyState description={getLocalizedString('countdown.no_events_description')} />}
+      {!hasEvents && <CountdownEmptyState />}
 
       {hasEvents && editMode && (
         <CountdownSelect events={candidates} subscriptions={subscriptions} disableEdit={() => setEditMode(false)} />
@@ -102,7 +100,6 @@ function CountdownContents({ candidates, rundownData, subscriptions, goToEditMod
   if (subscriptions.length === 0) {
     return (
       <CountdownEmptyState
-        description={getLocalizedString('countdown.empty_description')}
         action={
           <Button variant='primary' size='large' onClick={goToEditMode}>
             <IoAdd /> {getLocalizedString('countdown.choose_events')}
@@ -120,7 +117,6 @@ function CountdownContents({ candidates, rundownData, subscriptions, goToEditMod
   if (subscribedEvents.length === 0) {
     return (
       <CountdownEmptyState
-        description={getLocalizedString('countdown.empty_description')}
         action={
           <Button variant='primary' size='xlarge' onClick={goToEditMode}>
             <IoAdd /> {getLocalizedString('countdown.choose_events')}
@@ -148,17 +144,16 @@ function CountdownContents({ candidates, rundownData, subscriptions, goToEditMod
 }
 
 interface CountdownEmptyStateProps {
-  description: string;
   action?: ReactNode;
 }
 
-function CountdownEmptyState({ description, action }: CountdownEmptyStateProps) {
+function CountdownEmptyState({ action }: CountdownEmptyStateProps) {
+  const { getLocalizedString } = useTranslation();
+
+  // with an action there is data, it is only not chosen yet
   return (
     <div className='empty-state'>
-      <Empty />
-      <div className='empty-state__content'>
-        <p className='empty-state__description'>{description}</p>
-      </div>
+      <Empty text={action ? undefined : getLocalizedString('common.no_data')} />
       {action}
     </div>
   );

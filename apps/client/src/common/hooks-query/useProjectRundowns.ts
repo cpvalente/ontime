@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ProjectRundownsList } from 'ontime-types';
 
 import { queryRefetchIntervalSlow } from '../../ontimeConfig';
@@ -12,16 +12,20 @@ import {
   renameRundown,
 } from '../api/rundown';
 
+export const projectRundownsQuery = queryOptions<ProjectRundownsList>({
+  queryKey: PROJECT_RUNDOWNS,
+  queryFn: ({ signal }) => fetchProjectRundownList({ signal }),
+  refetchInterval: queryRefetchIntervalSlow,
+});
+
 //TODO: make suspends so we don't have to deal with no value all over
 /**
  * Project rundowns
  */
 export function useProjectRundowns() {
-  const query = useQuery<ProjectRundownsList>({
-    queryKey: PROJECT_RUNDOWNS,
-    queryFn: ({ signal }) => fetchProjectRundownList({ signal }),
+  const query = useQuery({
+    ...projectRundownsQuery,
     placeholderData: (previousData, _previousQuery) => previousData,
-    refetchInterval: queryRefetchIntervalSlow,
   });
   // Scope providers only need the data; fetching flags should not invalidate their subtrees.
   return {

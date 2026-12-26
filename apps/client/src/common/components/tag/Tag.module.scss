@@ -1,7 +1,7 @@
 .tag {
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
   letter-spacing: 0.5px;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
   padding: 0 0.25rem;
   white-space: nowrap;
 }
@@ -19,4 +19,9 @@
 .warning {
   background-color: $orange-1300;
   color: $orange-300;
+}
+
+.danger {
+  background-color: $red-1300;
+  color: $red-300;
 }

@@ -10,7 +10,9 @@ import {
 } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from 'ontime-utils';
 
+import { stringifyProjectFile } from '../../../classes/data-provider/DataProvider.utils.js';
 import { demoDb } from '../../../models/demoProject.js';
+import { parseDatabaseModel } from '../../projects/projects.parser.js';
 import {
   makeCustomField,
   makeOntimeDelay,
@@ -23,6 +25,8 @@ import {
   createTransaction,
   customFieldMutation,
   getProcessedRundown,
+  getProjectCustomFields,
+  previewEdits,
   processRundown,
   rundownCache,
   rundownMutation,
@@ -41,7 +45,7 @@ vi.mock('../../../classes/data-provider/DataProvider.js', () => {
         setCustomFields: setCustomFieldsMock,
         getRundown: getRundownMock,
         getProjectRundowns: () => ({ background: {} }),
-        getCustomFields: () => ({}),
+        getCustomFields: () => [],
       };
     }),
   };
@@ -71,32 +75,88 @@ describe('createTransaction', () => {
   it('should return the updated data after commit is called and writes are scheduled', async () => {
     const { rundown, customFields, commit } = createTransaction({ mutableRundown: true, mutableCustomFields: true });
     rundown.title = 'Another Title';
-    customFields['newField'] = {
-      label: 'New Field',
-      type: 'text',
-      colour: 'blue',
-    };
+    customFields.push({ key: 'newField', label: 'New Field', type: 'text', colour: 'blue' });
 
     const updated = await commit();
 
     expect(updated.rundown.title).toBe('Another Title');
-    expect(updated.customFields).toHaveProperty('newField');
+    expect(updated.customFields).toEqual([expect.objectContaining({ key: 'newField' })]);
 
     expect(setRundownMock).toHaveBeenCalledOnce();
-    expect(setCustomFieldsMock).toHaveBeenCalledOnce();
+    expect(setCustomFieldsMock).toHaveBeenCalledExactlyOnceWith(updated.customFields);
+  });
+});
+
+describe('previewEdits()', () => {
+  it('processes the edits as a save would, and leaves the loaded rundown as it was', () => {
+    rundownCache.init(
+      makeRundown({
+        order: ['group'],
+        entries: {
+          group: makeOntimeGroup({ id: 'group', entries: ['1', '2'] }),
+          '1': makeOntimeEvent({ id: '1', timeStart: 0, timeEnd: 10, duration: 10, custom: {}, triggers: [] }),
+          '2': makeOntimeEvent({
+            id: '2',
+            timeStart: 10,
+            timeEnd: 20,
+            duration: 10,
+            linkStart: true,
+            timeStrategy: TimeStrategy.LockDuration,
+            custom: {},
+            triggers: [],
+          }),
+        },
+      }),
+      [],
+    );
+    const { rundown, metadata } = rundownCache.get();
+    const before = structuredClone({ rundown, metadata });
+    setRundownMock.mockClear();
+
+    const preview = previewEdits([{ id: '1', duration: 30 }]);
+
+    expect(preview.rundown.entries['2']).toMatchObject({ timeStart: 30, timeEnd: 40 });
+    expect(preview.rundown.entries.group).toMatchObject({ timeEnd: 40 });
+    expect(preview.metadata.totalDuration).toBe(40);
+    expect(rundownCache.get().metadata).toBe(metadata);
+    expect({ rundown, metadata }).toStrictEqual(before);
+    expect(setRundownMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('project file', () => {
+  it('derives the same rundown from the file it saves', () => {
+    rundownCache.init(demoDb.rundowns.default, demoDb.customFields);
+    const loaded = structuredClone(rundownCache.get().rundown);
+
+    const file = stringifyProjectFile({ ...demoDb, rundowns: { [loaded.id]: loaded } });
+    const { data } = parseDatabaseModel(JSON.parse(file));
+    rundownCache.init(data.rundowns[loaded.id], data.customFields);
+
+    expect(rundownCache.get().rundown).toStrictEqual(loaded);
+  });
+});
+
+describe('rundownCache.init()', () => {
+  it('keeps the custom fields in their given order, without holding on to the source', () => {
+    const customFields: CustomFields = [makeCustomField({ label: 'First' }), makeCustomField({ label: '2' })];
+    rundownCache.init(makeRundown({}), customFields);
+
+    expect(getProjectCustomFields().map((field) => field.key)).toEqual(['First', '2']);
+    expect(getProjectCustomFields()).not.toBe(customFields);
   });
 });
 
 describe('getProcessedRundown()', () => {
   it('serves the loaded rundown from cache', () => {
-    rundownCache.init(makeRundown({ id: 'loaded' }), {});
+    rundownCache.init(makeRundown({ id: 'loaded' }), []);
 
     expect(getProcessedRundown('loaded')).toBe(rundownCache.get().rundown);
     expect(getRundownMock).not.toHaveBeenCalled();
   });
 
   it('reads and processes a rundown which is not loaded', () => {
-    rundownCache.init(makeRundown({ id: 'loaded' }), {});
+    rundownCache.init(makeRundown({ id: 'loaded' }), []);
     getRundownMock.mockReturnValueOnce(
       makeRundown({
         id: 'background',
@@ -156,7 +216,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.order.length).toBe(3);
     expect(initResult.order).toStrictEqual(['1', '2', '3']);
     expect(initResult.entries['1'].type).toBe(SupportedEntry.Event);
@@ -174,7 +234,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const processed = processRundown(rundown, {});
+    const processed = processRundown(rundown, []);
 
     expect(processed.order).toEqual(['1', 'delay', '2']);
     expect(processed.flatEntryOrder).toEqual(['1', 'delay', '2']);
@@ -190,7 +250,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.order.length).toBe(2);
     expect((initResult.entries['2'] as OntimeEvent).delay).toBe(100);
     expect(initResult.totalDelay).toBe(100);
@@ -210,7 +270,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.order.length).toBe(7);
     expect((initResult.entries['1'] as OntimeEvent).delay).toBe(0);
     expect((initResult.entries['2'] as OntimeEvent).delay).toBe(200);
@@ -230,7 +290,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.totalDuration).toBe(10500 - 9000); // last end - first start
   });
 
@@ -245,7 +305,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.totalDuration).toBe(20000 - 9000); // last end - first start
   });
 
@@ -280,7 +340,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.totalDuration).toBe(dayInMs + MILLIS_PER_HOUR); // day + last end - first start
   });
 
@@ -294,13 +354,42 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.entries['2']).toMatchObject({
       gap: 400,
       delay: 500,
     });
     expect(initResult.totalDelay).toBe(500);
     expect(initResult.totalDuration).toBe(600);
+  });
+
+  it('a count to end event absorbs a delay, as its end is a deadline', () => {
+    const rundown = makeRundown({
+      order: ['delay', '1', '2'],
+      entries: {
+        delay: makeOntimeDelay({ id: 'delay', duration: 30 }),
+        '1': makeOntimeEvent({ id: '1', timeStart: 0, timeEnd: 100, duration: 100, countToEnd: true }),
+        '2': makeOntimeEvent({ id: '2', timeStart: 100, timeEnd: 200, duration: 100, linkStart: true }),
+      },
+    });
+
+    const initResult = processRundown(rundown, []);
+    expect(initResult.entries['1']).toMatchObject({ delay: 30 });
+    expect(initResult.entries['2']).toMatchObject({ delay: 0 });
+  });
+
+  it('a count to end event passes on only the delay longer than itself', () => {
+    const rundown = makeRundown({
+      order: ['delay', '1', '2'],
+      entries: {
+        delay: makeOntimeDelay({ id: 'delay', duration: 130 }),
+        '1': makeOntimeEvent({ id: '1', timeStart: 0, timeEnd: 100, duration: 100, countToEnd: true }),
+        '2': makeOntimeEvent({ id: '2', timeStart: 100, timeEnd: 200, duration: 100, linkStart: true }),
+      },
+    });
+
+    const initResult = processRundown(rundown, []);
+    expect(initResult.entries['2']).toMatchObject({ delay: 30 });
   });
 
   it('maintains delays over gaps when there are cumulative delays', () => {
@@ -314,7 +403,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.entries['1']).toMatchObject({
       gap: 0,
       delay: 100,
@@ -338,7 +427,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.entries['1']).toMatchObject({
       gap: 0,
       delay: -100,
@@ -365,7 +454,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.order.length).toBe(7);
     expect((initResult.entries['1'] as OntimeEvent).delay).toBe(0);
     expect((initResult.entries['2'] as OntimeEvent).delay).toBe(-200);
@@ -407,7 +496,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.order.length).toBe(5);
     expect((initResult.entries['2'] as OntimeEvent).timeStart).toBe(2);
     expect((initResult.entries['2'] as OntimeEvent).timeEnd).toBe(12);
@@ -428,7 +517,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.order.length).toBe(3);
     expect((initResult.entries['3'] as OntimeEvent).timeStart).toBe(2);
   });
@@ -444,7 +533,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.order.length).toBe(4);
     expect(initResult.totalDuration).toBe(500 - 100);
   });
@@ -460,7 +549,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.order.length).toBe(4);
     expect(initResult.totalDuration).toBe(500 - 100);
   });
@@ -491,12 +580,109 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
 
     expect((initResult.entries.skipped as OntimeEvent).dayOffset).toBe(0);
     expect((initResult.entries.skipped as OntimeEvent).gap).toBe(0);
     expect((initResult.entries['2'] as OntimeEvent).dayOffset).toBe(1);
     expect((initResult.entries['2'] as OntimeEvent).gap).toBe(0);
+  });
+
+  it('an event without a duration never moves the events after it to the next day', () => {
+    const rundown = makeRundown({
+      order: ['a', 'cue', 'b'],
+      entries: {
+        a: makeOntimeEvent({
+          id: 'a',
+          timeStart: 10 * MILLIS_PER_HOUR,
+          timeEnd: 11 * MILLIS_PER_HOUR,
+          duration: MILLIS_PER_HOUR,
+        }),
+        // an untimed placeholder at 00:00
+        cue: makeOntimeEvent({ id: 'cue', timeStart: 0, timeEnd: 0, duration: 0 }),
+        b: makeOntimeEvent({
+          id: 'b',
+          timeStart: 11 * MILLIS_PER_HOUR,
+          timeEnd: 12 * MILLIS_PER_HOUR,
+          duration: MILLIS_PER_HOUR,
+        }),
+      },
+    });
+
+    const initResult = processRundown(rundown, []);
+
+    expect((initResult.entries.cue as OntimeEvent).dayOffset).toBe(0);
+    expect((initResult.entries.b as OntimeEvent).dayOffset).toBe(0);
+    expect(initResult.totalDays).toBe(0);
+  });
+
+  it.each([
+    // [a from, to], cue at, b from: the days of the cue and of b
+    ['at the midnight an event ends on', 23, 24, 0, 0, 1, 1],
+    ['when an event from the day before ends', 23, 24.5, 0.5, 0.5, 1, 1],
+    ['during an event from the day before', 23, 25, 0.5, 1, 1, 1],
+    ['before midnight, during an event which crosses it', 23, 25, 23.5, 1, 0, 1],
+    ['which is a placeholder, before an event of the evening', 20, 25, 0, 21, 1, 0],
+  ])('an event without a duration %s is on the day it starts', (_, from, to, at, next, cueDay, nextDay) => {
+    const makeEvent = (id: string, start: number, end: number) =>
+      makeOntimeEvent({
+        id,
+        timeStart: start * MILLIS_PER_HOUR,
+        timeEnd: (end % 24) * MILLIS_PER_HOUR,
+        duration: (end - start) * MILLIS_PER_HOUR,
+      });
+    const process = (order: string[]) =>
+      processRundown(
+        makeRundown({
+          order,
+          entries: { a: makeEvent('a', from, to), cue: makeEvent('cue', at, at), b: makeEvent('b', next, next + 1) },
+        }),
+        [],
+      );
+
+    const { entries, totalDays, totalDuration } = process(['a', 'cue', 'b']);
+    expect(entries).toMatchObject({ cue: { dayOffset: cueDay }, b: { dayOffset: nextDay } });
+
+    // the events around it are as they would be without it
+    const without = process(['a', 'b']);
+    expect({ totalDays, totalDuration }).toEqual({
+      totalDays: without.totalDays,
+      totalDuration: without.totalDuration,
+    });
+    expect(entries.b).toEqual(without.entries.b);
+  });
+
+  it('an event without a duration does not hide a day break from the events after it', () => {
+    const rundown = makeRundown({
+      order: ['a', 'cue', 'b'],
+      entries: {
+        a: makeOntimeEvent({
+          id: 'a',
+          timeStart: 10 * MILLIS_PER_HOUR,
+          timeEnd: 11 * MILLIS_PER_HOUR,
+          duration: MILLIS_PER_HOUR,
+        }),
+        cue: makeOntimeEvent({
+          id: 'cue',
+          timeStart: 12 * MILLIS_PER_HOUR,
+          timeEnd: 12 * MILLIS_PER_HOUR,
+          duration: 0,
+        }),
+        // starts before a, so on the next day
+        b: makeOntimeEvent({
+          id: 'b',
+          timeStart: 9 * MILLIS_PER_HOUR,
+          timeEnd: 9 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE,
+          duration: 30 * MILLIS_PER_MINUTE,
+        }),
+      },
+    });
+
+    const initResult = processRundown(rundown, []);
+
+    expect((initResult.entries.cue as OntimeEvent).dayOffset).toBe(0);
+    expect((initResult.entries.b as OntimeEvent).dayOffset).toBe(1);
+    expect(initResult.totalDays).toBe(1);
   });
 
   it('calculates total duration across days with gap', () => {
@@ -524,7 +710,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.totalDuration).toBe((23 - 9 + 48) * MILLIS_PER_HOUR);
   });
 
@@ -547,7 +733,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     const expectedDuration = 8 * MILLIS_PER_HOUR + (dayInMs - 12 * MILLIS_PER_HOUR);
     expect(initResult.totalDuration).toBe(expectedDuration);
   });
@@ -583,7 +769,7 @@ describe('processRundown()', () => {
       },
     });
 
-    const initResult = processRundown(rundown, {});
+    const initResult = processRundown(rundown, []);
     expect(initResult.entries).toMatchObject({
       '1': {
         timeStart: 0,
@@ -611,18 +797,10 @@ describe('processRundown()', () => {
 
   describe('custom properties feature', () => {
     it('creates a map of custom properties', () => {
-      const customProperties: CustomFields = {
-        lighting: {
-          label: 'lighting',
-          type: 'text',
-          colour: 'red',
-        },
-        sound: {
-          label: 'sound',
-          type: 'text',
-          colour: 'red',
-        },
-      };
+      const customProperties: CustomFields = [
+        makeCustomField({ label: 'lighting', colour: 'red' }),
+        makeCustomField({ label: 'sound', colour: 'red' }),
+      ];
 
       const rundown = makeRundown({
         order: ['1', '2'],
@@ -662,7 +840,7 @@ describe('processRundown()', () => {
           '300': makeOntimeEvent({ id: '300', timeStart: 300, timeEnd: 400, duration: 100 }),
         },
       });
-      const generatedRundown = processRundown(rundown, {});
+      const generatedRundown = processRundown(rundown, []);
 
       expect(generatedRundown.order).toMatchObject(['1']);
       expect(generatedRundown.totalDuration).toBe(300);
@@ -701,7 +879,7 @@ describe('processRundown()', () => {
           '303': makeOntimeEvent({ id: '303', timeStart: 1100, timeEnd: 1200, duration: 100, linkStart: true }),
         },
       });
-      const generatedRundown = processRundown(rundown, {});
+      const generatedRundown = processRundown(rundown, []);
 
       expect(generatedRundown.order).toMatchObject(['0', '1', '2', '3']);
       expect(generatedRundown.totalDuration).toBe(1200);
@@ -742,6 +920,23 @@ describe('processRundown()', () => {
         '302': { id: '302', timeStart: 1000, timeEnd: 1100, duration: 100 },
         '303': { id: '303', timeStart: 1100, timeEnd: 1200, duration: 100 },
       });
+    });
+
+    it('leaves the gap before the group out of its duration when the group opens with a non-playable entry', () => {
+      const rundown = makeRundown({
+        order: ['0', '1'],
+        entries: {
+          '0': makeOntimeEvent({ id: '0', timeStart: 0, timeEnd: 10, duration: 10 }),
+          '1': makeOntimeGroup({ id: '1', entries: ['milestone', '101', '102'] }),
+          milestone: makeOntimeMilestone({ id: 'milestone' }),
+          '101': makeOntimeEvent({ id: '101', timeStart: 100, timeEnd: 200, duration: 100, linkStart: false }),
+          '102': makeOntimeEvent({ id: '102', timeStart: 250, timeEnd: 350, duration: 100, linkStart: false }),
+        },
+      });
+      const { entries } = processRundown(rundown, []);
+
+      expect(entries['101']).toMatchObject({ gap: 90 });
+      expect(entries['1']).toMatchObject({ timeStart: 100, timeEnd: 350, duration: 250 });
     });
   });
 });
@@ -822,33 +1017,14 @@ describe('rundownMutation.edit()', () => {
       },
     });
 
-    const { entry, didInvalidate } = rundownMutation.edit(rundown, mockEventPatch);
+    const entry = rundownMutation.edit(rundown, mockEventPatch);
 
     expect(rundown.order.length).toBe(1);
-    expect(didInvalidate).toBeFalsy();
     expect(entry).toMatchObject({
       id: 'mock',
       cue: 'patched',
       type: SupportedEntry.Event,
     });
-  });
-
-  test('changing time fields invalidates the rundown', () => {
-    const rundown = makeRundown({
-      order: ['delay', 'event'],
-      entries: {
-        delay: makeOntimeDelay({ id: 'delay' }),
-        event: makeOntimeEvent({ id: 'event' }),
-      },
-    });
-
-    expect(rundownMutation.edit(rundown, { id: 'delay', duration: 1000 }).didInvalidate).toBeTruthy();
-
-    expect(rundownMutation.edit(rundown, { id: 'event', timeStart: 1000 }).didInvalidate).toBeTruthy();
-    expect(rundownMutation.edit(rundown, { id: 'event', timeEnd: 1000 }).didInvalidate).toBeTruthy();
-    expect(rundownMutation.edit(rundown, { id: 'event', duration: 1000 }).didInvalidate).toBeTruthy();
-    expect(rundownMutation.edit(rundown, { id: 'event', linkStart: true }).didInvalidate).toBeTruthy();
-    expect(rundownMutation.edit(rundown, { id: 'event', linkStart: false }).didInvalidate).toBeTruthy();
   });
 });
 
@@ -1333,6 +1509,30 @@ describe('rundownMutation.reorder()', () => {
 
     expect(rundown.order).toStrictEqual(['2', '1']);
   });
+
+  it.each([
+    { destination: 'an entry of another group', id: '22', order: 'before' },
+    { destination: 'an entry of another group', id: '22', order: 'after' },
+    { destination: 'an entry of its own', id: '11', order: 'before' },
+    { destination: 'another group', id: '2', order: 'insert' },
+  ] as const)('refuses to move a group inside a group ($order $destination)', ({ id, order }) => {
+    const rundown = makeRundown({
+      order: ['1', '2'],
+      flatOrder: ['1', '11', '2', '22'],
+      entries: {
+        '1': makeOntimeGroup({ id: '1', entries: ['11'] }),
+        '11': makeOntimeEvent({ id: '11', parent: '1' }),
+        '2': makeOntimeGroup({ id: '2', entries: ['22'] }),
+        '22': makeOntimeEvent({ id: '22', parent: '2' }),
+      },
+    });
+    const before = structuredClone(rundown);
+
+    expect(() => rundownMutation.reorder(rundown, rundown.entries['1'], rundown.entries[id], order)).toThrow(
+      'Cannot move a group into a group',
+    );
+    expect(rundown).toStrictEqual(before);
+  });
 });
 
 describe('rundownMutation.applyDelay()', () => {
@@ -1350,7 +1550,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
@@ -1360,6 +1560,90 @@ describe('rundownMutation.applyDelay()', () => {
       '4': { id: '4', timeStart: 30, timeEnd: 40, duration: 10, revision: 2, linkStart: false },
       '5': { id: '5', timeStart: 40, timeEnd: 50, duration: 10, revision: 2, linkStart: true },
     });
+  });
+
+  it('keeps the deadline of a count to end event, which absorbs the delay', () => {
+    const testRundown = makeRundown({
+      revision: 0,
+      order: ['delay', '1', '2', '3'],
+      entries: {
+        delay: makeOntimeDelay({ id: 'delay', duration: 10 }),
+        '1': makeOntimeEvent({ id: '1', timeStart: 0, timeEnd: 10, duration: 10 }),
+        '2': makeOntimeEvent({ id: '2', timeStart: 10, timeEnd: 50, duration: 40, linkStart: true, countToEnd: true }),
+        '3': makeOntimeEvent({ id: '3', timeStart: 50, timeEnd: 60, duration: 10, linkStart: true }),
+      },
+    });
+
+    rundownCache.init(testRundown, []);
+    rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
+
+    expect(testRundown.entries).toMatchObject({
+      '1': { timeStart: 10, timeEnd: 20, duration: 10 },
+      '2': { timeStart: 20, timeEnd: 50, duration: 30, linkStart: true },
+      '3': { timeStart: 50, timeEnd: 60, duration: 10, linkStart: true },
+    });
+  });
+
+  it('moves a skipped count to end event like any other event, as the parser passes the delay on', () => {
+    const testRundown = makeRundown({
+      revision: 0,
+      order: ['delay', '1', '2', '3'],
+      entries: {
+        delay: makeOntimeDelay({ id: 'delay', duration: 10 }),
+        '1': makeOntimeEvent({ id: '1', timeStart: 0, timeEnd: 10, duration: 10 }),
+        '2': makeOntimeEvent({
+          id: '2',
+          timeStart: 10,
+          timeEnd: 50,
+          duration: 40,
+          linkStart: true,
+          countToEnd: true,
+          skip: true,
+        }),
+        '3': makeOntimeEvent({ id: '3', timeStart: 50, timeEnd: 60, duration: 10, linkStart: true }),
+      },
+    });
+
+    rundownCache.init(testRundown, []);
+    expect(processRundown(testRundown, []).entries['3']).toMatchObject({ delay: 10 });
+    rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
+
+    expect(testRundown.entries).toMatchObject({
+      '1': { timeStart: 10, timeEnd: 20 },
+      '2': { timeStart: 20, timeEnd: 60 },
+      '3': { timeStart: 60, timeEnd: 70 },
+    });
+  });
+
+  it('a delay longer than a count to end event moves its start to the deadline and the rest passes on', () => {
+    const testRundown = makeRundown({
+      revision: 0,
+      order: ['delay', '1', '2', '3'],
+      entries: {
+        delay: makeOntimeDelay({ id: 'delay', duration: 20 }),
+        '1': makeOntimeEvent({ id: '1', timeStart: 0, timeEnd: 10, duration: 10 }),
+        '2': makeOntimeEvent({ id: '2', timeStart: 10, timeEnd: 20, duration: 10, linkStart: true, countToEnd: true }),
+        '3': makeOntimeEvent({ id: '3', timeStart: 20, timeEnd: 30, duration: 10, linkStart: true }),
+      },
+    });
+
+    // the delay of a count to end event never starts it after its deadline
+    const processed = processRundown(testRundown, []);
+    expect(processed.entries['2']).toMatchObject({ delay: 10 });
+    expect(processed.entries['3']).toMatchObject({ delay: 10 });
+
+    rundownCache.init(testRundown, []);
+    rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
+
+    expect(testRundown.entries).toMatchObject({
+      '1': { timeStart: 20, timeEnd: 30 },
+      '2': { timeStart: 20, timeEnd: 20, duration: 0, linkStart: false },
+      '3': { timeStart: 30, timeEnd: 40 },
+    });
+
+    // the deadline holds when the rundown is processed again, it does not follow the previous event
+    const reprocessed = processRundown(testRundown, []);
+    expect(reprocessed.entries['2']).toMatchObject({ timeStart: 20, timeEnd: 20 });
   });
 
   it('applies negative delays', () => {
@@ -1376,7 +1660,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
@@ -1398,7 +1682,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
@@ -1432,7 +1716,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
@@ -1464,7 +1748,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
@@ -1496,7 +1780,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
@@ -1529,7 +1813,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
@@ -1570,7 +1854,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
@@ -1589,7 +1873,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({ '1': { id: '1', timeStart: 0, timeEnd: 100, duration: 100 } });
@@ -1604,7 +1888,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({ '1': { id: '1', timeStart: 0, timeEnd: 100, duration: 100 } });
@@ -1621,7 +1905,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
@@ -1656,7 +1940,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
@@ -1706,7 +1990,7 @@ describe('rundownMutation.applyDelay()', () => {
       },
     });
 
-    rundownCache.init(testRundown, {});
+    rundownCache.init(testRundown, []);
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
@@ -1749,7 +2033,7 @@ describe('rundownMutation.applyDelay()', () => {
         'loaded-ev': makeOntimeEvent({ id: 'loaded-ev', timeStart: 0, timeEnd: 100, duration: 100 }),
       },
     });
-    rundownCache.init(loadedRundown, {});
+    rundownCache.init(loadedRundown, []);
 
     // Background rundown is independent of the loaded one
     const bgRundown = makeRundown({
@@ -1858,6 +2142,52 @@ describe('rundownMutation.clone()', () => {
       entries: [expect.any(String)],
     });
     expect((testRundown.entries[newEntry.id] as OntimeGroup).entries[0]).not.toBe('1a');
+  });
+
+  it('clones an event from another rundown on top, outside any group', () => {
+    const source = makeRundown({
+      order: ['group'],
+      entries: {
+        group: makeOntimeGroup({ id: 'group', entries: ['event'] }),
+        event: makeOntimeEvent({ id: 'event', cue: 'copied', parent: 'group' }),
+      },
+    });
+    // the target has a group with the same id as the group the event came from
+    const target = makeRundown({
+      order: ['first', 'group'],
+      entries: {
+        first: makeOntimeEvent({ id: 'first', parent: null }),
+        group: makeOntimeGroup({ id: 'group', entries: [] }),
+      },
+    });
+
+    const newEntry = rundownMutation.clone(target, source.entries.event, { before: true }, source);
+
+    expect(target.order).toStrictEqual([newEntry.id, 'first', 'group']);
+    expect(target.entries[newEntry.id]).toMatchObject({ cue: 'copied', parent: null });
+    expect(target.entries.group).toMatchObject({ entries: [] });
+  });
+
+  it('clones a group from another rundown with its nested entries', () => {
+    const source = makeRundown({
+      order: ['group'],
+      entries: {
+        group: makeOntimeGroup({ id: 'group', title: 'copied', entries: ['nested'] }),
+        nested: makeOntimeEvent({ id: 'nested', cue: 'inside', parent: 'group' }),
+      },
+    });
+    const target = makeRundown({
+      order: ['first'],
+      entries: { first: makeOntimeEvent({ id: 'first', parent: null }) },
+    });
+
+    const newGroup = rundownMutation.clone(target, source.entries.group, { after: 'first' }, source) as OntimeGroup;
+
+    expect(target.order).toStrictEqual(['first', newGroup.id]);
+    expect(target.entries[newGroup.id]).toMatchObject({ title: 'copied' });
+    const nestedId = (target.entries[newGroup.id] as OntimeGroup).entries[0];
+    expect(target.entries[nestedId]).toMatchObject({ cue: 'inside', parent: newGroup.id });
+    expect(source.entries.group).toMatchObject({ entries: ['nested'] });
   });
 
   it('clones an entry from a group inside another group', () => {
@@ -2039,61 +2369,50 @@ describe('rundownMutation.ungroup()', () => {
 
 describe('customFieldMutation.add()', () => {
   it('adds a custom field given object', () => {
-    const customFields = {
-      one: makeCustomField({ label: 'one' }),
-    };
+    const customFields = [makeCustomField({ label: 'one' })];
 
-    customFieldMutation.add(customFields, 'two', makeCustomField({ label: 'two' }));
+    customFieldMutation.add(customFields, makeCustomField({ label: 'two' }));
 
-    expect(customFields).toMatchObject({
-      one: { label: 'one' },
-      two: { label: 'two' },
-    });
+    expect(customFields).toMatchObject([
+      { key: 'one', label: 'one' },
+      { key: 'two', label: 'two' },
+    ]);
   });
 });
 
 describe('customFieldMutation.edit()', () => {
   it('changes properties of an existing custom field', () => {
-    const customFields = {
-      one: makeCustomField({ label: 'one', colour: 'blue' }),
-    };
+    const customFields = [makeCustomField({ label: 'one', colour: 'blue' })];
 
-    customFieldMutation.edit(customFields, 'one', customFields.one, { colour: 'red' });
+    customFieldMutation.edit(customFields, 'one', { colour: 'red' });
 
-    expect(customFields).toMatchObject({
-      one: { label: 'one', colour: 'red' },
-    });
+    expect(customFields).toMatchObject([{ key: 'one', label: 'one', colour: 'red' }]);
   });
 
-  it('changing the label makes a new key', () => {
-    const customFields = {
-      one: makeCustomField({ label: 'one', colour: 'blue' }),
-    };
+  it('changing the label makes a new key in the same position', () => {
+    const customFields = [
+      makeCustomField({ label: 'one', colour: 'blue' }),
+      makeCustomField({ label: 'other', colour: 'green' }),
+    ];
 
-    const { oldKey, newKey } = customFieldMutation.edit(customFields, 'one', customFields.one, {
-      label: 'two',
-      colour: 'red',
-    });
+    const { oldKey, newKey } = customFieldMutation.edit(customFields, 'one', { label: 'two', colour: 'red' });
 
     expect(oldKey).toBe('one');
-    expect(newKey).not.toEqual(oldKey);
-
-    expect(customFields).toMatchObject({
-      [oldKey]: { label: 'one', colour: 'blue' },
-      [newKey]: { label: 'two', colour: 'red' },
-    });
+    expect(newKey).toBe('two');
+    expect(customFields).toMatchObject([
+      { key: 'two', label: 'two', colour: 'red' },
+      { key: 'other', label: 'other', colour: 'green' },
+    ]);
   });
 });
 
 describe('customFieldMutation.remove()', () => {
-  it('deletes a custom field from the object', () => {
-    const customFields = {
-      one: makeCustomField({ label: 'one', colour: 'blue' }),
-    };
+  it('deletes a custom field from the list', () => {
+    const customFields = [makeCustomField({ label: 'one' }), makeCustomField({ label: 'two' })];
 
     customFieldMutation.remove(customFields, 'one');
 
-    expect(customFields).not.toHaveProperty('one');
+    expect(customFields.map((field) => field.key)).toEqual(['two']);
   });
 });
 

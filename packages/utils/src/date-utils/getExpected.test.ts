@@ -1,10 +1,10 @@
-import { Day, OffsetMode } from 'ontime-types';
+import { Day, Duration } from 'ontime-types';
 
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from './conversionUtils';
-import { getExpectedEnd, getExpectedStart } from './getExpected';
+import { getDelayedEnd, getDelayedStart, getExpectedEnd, getExpectedStart } from './getExpected';
 
 describe('getExpectedStart()', () => {
-  describe('Absolute offset mode', () => {
+  describe('With no offset reset', () => {
     test('ontime', () => {
       const testEvent = {
         timeStart: 100,
@@ -13,10 +13,10 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 0,
         offset: 0,
-        mode: OffsetMode.Absolute,
-        showStartOffset: 0,
+        scheduleShift: 0 as Duration,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(testEvent.timeStart);
@@ -31,10 +31,10 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 0,
         offset: 20,
-        mode: OffsetMode.Absolute,
-        showStartOffset: 0,
+        scheduleShift: 0 as Duration,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(120);
@@ -49,10 +49,10 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 0,
         offset: -10,
-        mode: OffsetMode.Absolute,
-        showStartOffset: 0,
+        scheduleShift: 0 as Duration,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(100); // <-- when running ahead the unlinked timer stays put
@@ -67,10 +67,10 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 20,
         offset: 20,
-        mode: OffsetMode.Absolute,
-        showStartOffset: 0,
+        scheduleShift: 0 as Duration,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(100); // <-- when gap is enough to compensate for the running behind
@@ -85,10 +85,10 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 10,
         offset: 20,
-        mode: OffsetMode.Absolute,
-        showStartOffset: 0,
+        scheduleShift: 0 as Duration,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(110); // <-- when gap is not enough to compensate for the running behind it absorbs at much as possible
@@ -96,14 +96,14 @@ describe('getExpectedStart()', () => {
     });
   });
 
-  describe('Relative offset mode', () => {
+  describe('After an offset reset', () => {
     test('basic function', () => {
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 0,
-        showStartOffset: 100,
+        scheduleShift: 100 as Duration,
         offset: 0,
-        mode: OffsetMode.Relative,
       };
 
       const timeStartEvent2 = 10;
@@ -140,7 +140,7 @@ describe('getExpectedStart()', () => {
       ).toBe(120);
 
       // if we actually started 5ms later
-      testState.showStartOffset = 105;
+      testState.scheduleShift = 105 as Duration;
 
       //event 2
       expect(
@@ -179,17 +179,17 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 10,
-        showStartOffset: 100,
+        scheduleShift: 100 as Duration,
         offset: 0,
-        mode: OffsetMode.Relative,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: true })).toBe(120);
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(120);
 
       // if we actually started 5ms later
-      testState.showStartOffset = 105;
+      testState.scheduleShift = 105 as Duration;
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: true })).toBe(125);
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: false })).toBe(125);
     });
@@ -202,10 +202,10 @@ describe('getExpectedStart()', () => {
       };
       const testState = {
         currentDay: 0,
+        overlapPush: 0,
         totalGap: 0,
-        showStartOffset: 100,
+        scheduleShift: 100 as Duration,
         offset: 0,
-        mode: OffsetMode.Relative,
       };
 
       expect(getExpectedStart(testEvent, { ...testState, isLinkedToLoaded: true })).toBe(120);
@@ -225,9 +225,9 @@ describe('getExpectedStart()', () => {
     test('next day', () => {
       const testState = {
         currentDay: 0,
-        showStartOffset: 100,
+        overlapPush: 0,
+        scheduleShift: 100 as Duration,
         offset: 0,
-        mode: OffsetMode.Relative,
       };
 
       // this event will start the current day
@@ -239,8 +239,8 @@ describe('getExpectedStart()', () => {
       ).toBe(110);
 
       // this event will start the next day
-      // in absolute mode this would start in dayInMs - 100 since the gap would compensate
-      // but in relative mode with and actual start that is 100 offset it starts in dayInMs
+      // with no reset this would start in dayInMs - 100 since the gap would compensate
+      // but after an offset reset with and actual start that is 100 offset it starts in dayInMs
       expect(
         getExpectedStart(
           { timeStart: 0, delay: 0, dayOffset: 1 as Day },
@@ -258,14 +258,30 @@ describe('getExpectedStart()', () => {
     };
     const testState = {
       currentDay: 0,
-      showStartOffset: 100,
+      overlapPush: 0,
+      scheduleShift: 100 as Duration,
       offset: 0,
-      mode: OffsetMode.Relative,
       isLinkedToLoaded: false,
     };
 
     // the overlap will be pushed out to the expected available time
     expect(getExpectedStart(testEvent, { ...testState, totalGap: -5 })).toBe(110);
+  });
+
+  test('overlaps push the event unless the offset pushes it further', () => {
+    const testEvent = { timeStart: 30, dayOffset: 0 as Day, delay: 0 };
+    const testState = {
+      currentDay: 0,
+      scheduleShift: 0 as Duration,
+      totalGap: 5,
+      overlapPush: 5,
+      isLinkedToLoaded: false,
+    };
+
+    expect(getExpectedStart(testEvent, { ...testState, offset: -20 })).toBe(35);
+    expect(getExpectedStart(testEvent, { ...testState, offset: 0 })).toBe(35);
+    expect(getExpectedStart(testEvent, { ...testState, offset: 10 })).toBe(35);
+    expect(getExpectedStart(testEvent, { ...testState, offset: 12 })).toBe(37);
   });
 
   test('we started on the day before', () => {
@@ -276,9 +292,9 @@ describe('getExpectedStart()', () => {
     };
     const testState = {
       currentDay: -1,
-      showStartOffset: 0,
+      overlapPush: 0,
+      scheduleShift: 0 as Duration,
       offset: -1 * MILLIS_PER_HOUR,
-      mode: OffsetMode.Absolute,
       isLinkedToLoaded: true,
       totalGap: 0,
     };
@@ -293,9 +309,9 @@ describe('getExpectedStart()', () => {
     };
     const testState = {
       currentDay: -1,
-      showStartOffset: 0,
+      overlapPush: 0,
+      scheduleShift: 0 as Duration,
       offset: -1 * MILLIS_PER_HOUR,
-      mode: OffsetMode.Absolute,
       isLinkedToLoaded: true,
       totalGap: 0,
     };
@@ -303,14 +319,14 @@ describe('getExpectedStart()', () => {
     expect(getExpectedStart(testEvent, { ...testState, currentDay: 0 })).toBe(23 * MILLIS_PER_HOUR + 5);
   });
 
-  test('relative mode after midnight follows the show start, not the current day', () => {
+  test('the schedule shift follows the show start, not the current day', () => {
     // show planned for 23:00 and started at 23:05, now past midnight
     const testEvent = { timeStart: MILLIS_PER_HOUR, dayOffset: 1 as Day, delay: 0 };
     const testState = {
       currentDay: 1,
-      showStartOffset: 5 * MILLIS_PER_MINUTE,
+      overlapPush: 0,
+      scheduleShift: (5 * MILLIS_PER_MINUTE) as Duration,
       offset: 2 * MILLIS_PER_MINUTE,
-      mode: OffsetMode.Relative,
       isLinkedToLoaded: true,
       totalGap: 0,
     };
@@ -322,8 +338,8 @@ describe('getExpectedEnd()', () => {
   const baseState = {
     currentDay: 0,
     totalGap: 0,
-    mode: OffsetMode.Absolute,
-    showStartOffset: 0,
+    overlapPush: 0,
+    scheduleShift: 0 as Duration,
     isLinkedToLoaded: true,
   };
 
@@ -338,11 +354,11 @@ describe('getExpectedEnd()', () => {
 
     // on schedule
     const expectedStart0 = getExpectedStart(testEvent, { ...baseState, offset: 0 });
-    expect(getExpectedEnd(testEvent, expectedStart0, baseState.currentDay)).toBe(150);
+    expect(getExpectedEnd(testEvent, expectedStart0, baseState.currentDay, false)).toBe(150);
 
     // running 20 behind pushes the end out
     const expectedStart20 = getExpectedStart(testEvent, { ...baseState, offset: 20 });
-    expect(getExpectedEnd(testEvent, expectedStart20, baseState.currentDay)).toBe(170);
+    expect(getExpectedEnd(testEvent, expectedStart20, baseState.currentDay, false)).toBe(170);
   });
 
   test('a countToEnd event pins to the planned end while in overtime', () => {
@@ -356,7 +372,7 @@ describe('getExpectedEnd()', () => {
 
     // overtime would otherwise push the end to 170, but countToEnd absorbs it and pins to 150
     const expectedStart = getExpectedStart(testEvent, { ...baseState, offset: 20 });
-    expect(getExpectedEnd(testEvent, expectedStart, baseState.currentDay)).toBe(150);
+    expect(getExpectedEnd(testEvent, expectedStart, baseState.currentDay, false)).toBe(150);
   });
 
   test('an overnight countToEnd event returns a normalised end', () => {
@@ -372,7 +388,7 @@ describe('getExpectedEnd()', () => {
     };
 
     const expectedStart = getExpectedStart(testEvent, { ...baseState, offset: 0 });
-    expect(getExpectedEnd(testEvent, expectedStart, baseState.currentDay)).toBe(timeStart + duration);
+    expect(getExpectedEnd(testEvent, expectedStart, baseState.currentDay, false)).toBe(timeStart + duration);
   });
 
   test('a countToEnd event ignores upstream delays and stays pinned to its fixed end', () => {
@@ -385,11 +401,13 @@ describe('getExpectedEnd()', () => {
 
     // events shift their schedule based on delay...
     const expectedStart = getExpectedStart({ ...testEvent }, { ...baseState, offset: 0 });
-    expect(getExpectedEnd({ ...testEvent, countToEnd: false }, expectedStart, baseState.currentDay)).toBe(170);
+    expect(getExpectedEnd({ ...testEvent, countToEnd: false }, expectedStart, baseState.currentDay, false)).toBe(170);
 
     // ... but count to end events stay pinned to the scheduled end
     const expectedStartCountToEnd = getExpectedStart({ ...testEvent }, { ...baseState, offset: 0 });
-    expect(getExpectedEnd({ ...testEvent, countToEnd: true }, expectedStartCountToEnd, baseState.currentDay)).toBe(150);
+    expect(
+      getExpectedEnd({ ...testEvent, countToEnd: true }, expectedStartCountToEnd, baseState.currentDay, false),
+    ).toBe(150);
   });
 
   test('a countToEnd event drifts when a delay pushes its start past the fixed end', () => {
@@ -404,7 +422,7 @@ describe('getExpectedEnd()', () => {
     // the delayed start (160) is past the fixed end (150), so the event can no longer
     // finish on time and the end follows the compromised start
     const expectedStart = getExpectedStart(testEvent, { ...baseState, offset: 0 });
-    expect(getExpectedEnd(testEvent, expectedStart, baseState.currentDay)).toBe(160);
+    expect(getExpectedEnd(testEvent, expectedStart, baseState.currentDay, false)).toBe(160);
   });
 
   test('a countToEnd event on a later day keeps the day offset on the end', () => {
@@ -419,17 +437,19 @@ describe('getExpectedEnd()', () => {
     // the scheduled end must include the day offset (timeStart + dayInMs + duration),
     // not collapse to the day-shifted start
     const expectedStart = getExpectedStart(testEvent, { ...baseState, currentDay: 0, offset: 0 });
-    expect(getExpectedEnd(testEvent, expectedStart, baseState.currentDay)).toBe(150 + dayInMs);
+    expect(getExpectedEnd(testEvent, expectedStart, baseState.currentDay, false)).toBe(150 + dayInMs);
 
     // when the running event is already on the same day, no extra day is added
     const expectedStartSameDay = getExpectedStart(
       { ...testEvent, dayOffset: 0 as Day },
       { ...baseState, currentDay: 0, offset: 0 },
     );
-    expect(getExpectedEnd({ ...testEvent, dayOffset: 0 as Day }, expectedStartSameDay, baseState.currentDay)).toBe(150);
+    expect(
+      getExpectedEnd({ ...testEvent, dayOffset: 0 as Day }, expectedStartSameDay, baseState.currentDay, false),
+    ).toBe(150);
   });
 
-  test('a countToEnd event is anchored to its wall-clock end in relative mode', () => {
+  test('a countToEnd event is anchored to its wall-clock end after an offset reset', () => {
     const testEvent = {
       timeStart: 100,
       duration: 50,
@@ -438,21 +458,104 @@ describe('getExpectedEnd()', () => {
       countToEnd: true,
     };
 
-    const relativeState = {
+    const resetState = {
       ...baseState,
-      mode: OffsetMode.Relative,
-      showStartOffset: 30,
+      scheduleShift: 30 as Duration,
       offset: 0,
     };
 
-    // a regular event in the same state is shifted by the relative-start offset to 180
-    const expectedStartRegular = getExpectedStart({ ...testEvent }, relativeState);
-    expect(getExpectedEnd({ ...testEvent, countToEnd: false }, expectedStartRegular, relativeState.currentDay)).toBe(
-      180,
-    );
+    // a regular event in the same state is shifted by the reset to 180
+    const expectedStartRegular = getExpectedStart({ ...testEvent }, resetState);
+    expect(
+      getExpectedEnd({ ...testEvent, countToEnd: false }, expectedStartRegular, resetState.currentDay, false),
+    ).toBe(180);
 
     // the countToEnd event stays pinned to its wall-clock end (150), not shifted
-    const expectedStartCountToEnd = getExpectedStart(testEvent, relativeState);
-    expect(getExpectedEnd(testEvent, expectedStartCountToEnd, relativeState.currentDay)).toBe(150);
+    const expectedStartCountToEnd = getExpectedStart(testEvent, resetState);
+    expect(getExpectedEnd(testEvent, expectedStartCountToEnd, resetState.currentDay, false)).toBe(150);
+  });
+
+  describe('the loaded countToEnd event', () => {
+    // the runtime offset of a loaded count to end event is the time given to it, plus any overtime
+    const timeGiven = 7;
+    const testEvent = {
+      timeStart: 100,
+      duration: 50,
+      delay: 0,
+      dayOffset: 0 as Day,
+      countToEnd: true,
+    };
+
+    test('ends at its planned end plus the time given to it', () => {
+      const expectedStart = getExpectedStart(testEvent, { ...baseState, offset: timeGiven });
+      expect(getExpectedEnd(testEvent, expectedStart, baseState.currentDay, true)).toBe(157);
+
+      // an event which is not loaded absorbs the same offset
+      expect(getExpectedEnd(testEvent, expectedStart, baseState.currentDay, false)).toBe(150);
+    });
+
+    test('keeps its end when a delay moves its start, as its timer counts to the planned end', () => {
+      const delayed = { ...testEvent, delay: 10 };
+      const expectedStart = getExpectedStart(delayed, { ...baseState, offset: timeGiven });
+      expect(getExpectedEnd(delayed, expectedStart, baseState.currentDay, true)).toBe(157);
+    });
+
+    test('ends at its planned end plus the time given to it after an offset reset', () => {
+      const actualStart = 30;
+      const plannedStart = 0;
+      const resetState = {
+        ...baseState,
+        scheduleShift: actualStart - plannedStart,
+        // relative offset as the runtime gives it: absolute - scheduleShift
+        offset: timeGiven - (actualStart - plannedStart),
+      };
+
+      const expectedStart = getExpectedStart(testEvent, resetState);
+      expect(getExpectedEnd(testEvent, expectedStart, resetState.currentDay, true)).toBe(157);
+    });
+  });
+});
+
+describe('delayed times', () => {
+  test('a delay moves the start and the end of an event', () => {
+    expect(getDelayedStart({ timeStart: 100, delay: 10 })).toBe(110);
+    expect(getDelayedEnd({ timeEnd: 200, delay: 10, countToEnd: false })).toBe(210);
+  });
+
+  test('a delay never moves the end of a count to end event', () => {
+    expect(getDelayedEnd({ timeEnd: 200, delay: 10, countToEnd: true })).toBe(200);
+  });
+
+  test('a negative delay can start an event before midnight', () => {
+    expect(getDelayedStart({ timeStart: 5, delay: -10 })).toBe(-5);
+  });
+});
+
+describe('a delay before a linked event uses up lateness', () => {
+  // planned to follow the loaded event at 100, delayed to 110
+  const event = { timeStart: 100, delay: 10, dayOffset: 0 as Day };
+  const state = {
+    currentDay: 0,
+    totalGap: 10,
+    overlapPush: 0,
+    scheduleShift: 0 as Duration,
+    isLinkedToLoaded: true,
+  };
+
+  test.each([
+    ['ahead, it starts earlier too', -5, 105],
+    ['on time, it starts on its delayed time', 0, 110],
+    ['as late as the delay, it starts on its delayed time', 10, 110],
+    ['later than the delay, it is late by the rest', 15, 115],
+  ])('%s', (_when, offset, expected) => {
+    expect(getExpectedStart(event, { ...state, offset })).toBe(expected);
+  });
+
+  test.each([
+    ['ahead', -5, 95],
+    ['on time', 0, 100],
+    ['late', 5, 105],
+  ])('a negative delay does not start it before the loaded event ends, %s', (_when, offset, expected) => {
+    expect(getExpectedStart({ ...event, delay: -10 }, { ...state, totalGap: -10, offset })).toBe(expected);
   });
 });

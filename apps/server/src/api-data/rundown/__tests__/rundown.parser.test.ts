@@ -2,13 +2,13 @@ import { CustomFields, OntimeEvent, OntimeGroup, Rundown, SupportedEntry } from 
 
 import { makeNewRundown } from '../../../models/dataModel.js';
 import { makeOntimeEvent, makeOntimeGroup, makeOntimeMilestone } from '../__mocks__/rundown.mocks.js';
-import { parseRundown, parseRundowns, sanitiseCustomFields } from '../rundown.parser.js';
+import { parseRundown, parseRundowns, repairRundown } from '../rundown.parser.js';
 
 describe('parseRundowns()', () => {
   it('returns a default project rundown if nothing is given', () => {
     const errorEmitter = vi.fn();
     const defaultRundown = makeNewRundown();
-    const result = parseRundowns({}, {}, errorEmitter);
+    const result = parseRundowns({}, [], errorEmitter);
     const rundownIds = Object.keys(result);
 
     expect(rundownIds).toHaveLength(1);
@@ -36,7 +36,7 @@ describe('parseRundowns()', () => {
           '3': r2,
         },
       },
-      {},
+      [],
       errorEmitter,
     );
     expect(result).toMatchObject({
@@ -64,7 +64,7 @@ describe('parseRundown()', () => {
       revision: 1,
     } as Rundown;
 
-    const parsedRundown = parseRundown(rundown, {}, errorEmitter);
+    const parsedRundown = parseRundown(rundown, [], errorEmitter);
     expect(parsedRundown.id).not.toBe('');
     expect(parsedRundown.id).toBeTypeOf('string');
     expect(parsedRundown.order.length).toEqual(1);
@@ -84,7 +84,7 @@ describe('parseRundown()', () => {
     const errorEmitter = vi.fn();
     const rundown = { ...makeNewRundown(), title } as Rundown;
 
-    expect(parseRundown(rundown, {}, errorEmitter).title).toBe(title);
+    expect(parseRundown(rundown, [], errorEmitter).title).toBe(title);
     expect(errorEmitter).not.toHaveBeenCalled();
   });
 
@@ -103,7 +103,7 @@ describe('parseRundown()', () => {
       revision: 1,
     } as Rundown;
 
-    expect(parseRundown(rundown, {})).toMatchObject({
+    expect(parseRundown(rundown, [])).toMatchObject({
       entries: {
         '1': {
           cue: '101',
@@ -128,7 +128,7 @@ describe('parseRundown()', () => {
       revision: 1,
     } as Rundown;
 
-    const parsedRundown = parseRundown(rundown, {});
+    const parsedRundown = parseRundown(rundown, []);
     expect(parsedRundown.order.length).toEqual(1);
     expect(Object.keys(parsedRundown.entries).length).toEqual(1);
   });
@@ -146,7 +146,7 @@ describe('parseRundown()', () => {
       revision: 1,
     } as Rundown;
 
-    const parsedRundown = parseRundown(rundown, {});
+    const parsedRundown = parseRundown(rundown, []);
     expect(parsedRundown.order.length).toEqual(2);
     expect(parsedRundown.entries).toMatchObject({
       '1': {
@@ -176,7 +176,7 @@ describe('parseRundown()', () => {
       revision: 1,
     } as Rundown;
 
-    const parsedRundown = parseRundown(rundown, {});
+    const parsedRundown = parseRundown(rundown, []);
     expect(parsedRundown.order.length).toEqual(2);
     expect(Object.keys(parsedRundown.entries).length).toEqual(2);
   });
@@ -195,7 +195,7 @@ describe('parseRundown()', () => {
       revision: 1,
     } as Rundown;
 
-    const parsedRundown = parseRundown(rundown, {});
+    const parsedRundown = parseRundown(rundown, []);
     expect(parsedRundown.order.length).toEqual(2);
     expect(Object.keys(parsedRundown.entries).length).toEqual(2);
   });
@@ -213,18 +213,10 @@ describe('parseRundown()', () => {
       revision: 1,
     } as Rundown;
 
-    const customFields: CustomFields = {
-      lighting: {
-        type: 'text',
-        colour: 'red',
-        label: 'lighting',
-      },
-      sound: {
-        type: 'text',
-        colour: 'red',
-        label: 'sound',
-      },
-    };
+    const customFields: CustomFields = [
+      { key: 'lighting', type: 'text', colour: 'red', label: 'lighting' },
+      { key: 'sound', type: 'text', colour: 'red', label: 'sound' },
+    ];
 
     const parsedRundown = parseRundown(rundown, customFields);
     expect((parsedRundown.entries['1'] as OntimeEvent).custom).toStrictEqual({ lighting: 'on' });
@@ -245,13 +237,7 @@ describe('parseRundown()', () => {
       revision: 1,
     } as Rundown;
 
-    const customFields: CustomFields = {
-      lighting: {
-        type: 'text',
-        colour: 'red',
-        label: 'lighting',
-      },
-    };
+    const customFields: CustomFields = [{ key: 'lighting', type: 'text', colour: 'red', label: 'lighting' }];
 
     const parsedRundown = parseRundown(rundown, customFields);
     expect((parsedRundown.entries['1'] as OntimeEvent).custom).toStrictEqual({ lighting: 'yes' });
@@ -280,7 +266,7 @@ describe('parseRundown()', () => {
       revision: 1,
     } as Rundown;
 
-    const parsedRundown = parseRundown(rundown, {});
+    const parsedRundown = parseRundown(rundown, []);
     expect(parsedRundown.order).toStrictEqual(['group']);
     expect(parsedRundown.flatOrder).toStrictEqual(['group', '1', '2']);
     expect(parsedRundown.entries).toMatchObject({
@@ -304,7 +290,7 @@ describe('parseRundown()', () => {
       revision: 1,
     } as Rundown;
 
-    const parsedRundown = parseRundown(rundown, {});
+    const parsedRundown = parseRundown(rundown, []);
     expect(parsedRundown.order.length).toEqual(1);
     expect(parsedRundown.entries.group).toMatchObject({ entries: ['1', '2'] });
     expect(Object.keys(parsedRundown.entries).length).toEqual(3);
@@ -326,7 +312,7 @@ describe('parseRundown()', () => {
       revision: 1,
     } as Rundown;
 
-    const parsedRundown = parseRundown(rundown, {});
+    const parsedRundown = parseRundown(rundown, []);
     expect(parsedRundown.order).toStrictEqual(['1', 'group', 'other']);
     expect(parsedRundown.flatOrder).toStrictEqual(['1', 'group', '2', '3', 'other']);
     expect(parsedRundown.entries).toMatchObject({
@@ -338,6 +324,73 @@ describe('parseRundown()', () => {
     });
   });
 
+  it('keeps the revision each entry was stored with', () => {
+    const rundown = {
+      id: 'rundown',
+      title: '',
+      order: ['group', 'event'],
+      entries: {
+        group: { id: 'group', type: SupportedEntry.Group, entries: ['nested', 'milestone'], revision: 3 },
+        nested: { id: 'nested', type: SupportedEntry.Event, title: 'nested', revision: 4 },
+        milestone: { id: 'milestone', type: SupportedEntry.Milestone, revision: 5 },
+        event: { id: 'event', type: SupportedEntry.Event, title: 'top', revision: -1 },
+      },
+      revision: 1,
+    } as unknown as Rundown;
+
+    const { entries } = parseRundown(rundown, []);
+
+    expect(entries).toMatchObject({
+      group: { revision: 3 },
+      nested: { revision: 4 },
+      milestone: { revision: 5 },
+      // an invalid revision starts from 0
+      event: { revision: 0 },
+    });
+  });
+
+  it('emits each repair with its entry id', () => {
+    const errorEmitter = vi.fn();
+    const rundown = {
+      id: 'test',
+      title: '',
+      order: ['missing', '1', '1'],
+      flatOrder: [],
+      entries: {
+        '1': makeOntimeEvent({ id: '1' }),
+      },
+      revision: 1,
+    } as Rundown;
+
+    parseRundown(rundown, [], errorEmitter);
+    expect(errorEmitter.mock.calls).toStrictEqual([
+      ['Could not find referenced event, skipping: missing'],
+      ['ID collision on event import, skipping: 1'],
+    ]);
+  });
+});
+
+describe('repairRundown()', () => {
+  it('drops entries which are in no list', () => {
+    const rundown = {
+      id: 'test',
+      title: '',
+      order: ['1'],
+      flatOrder: [],
+      entries: {
+        '1': makeOntimeEvent({ id: '1' }),
+        orphan: makeOntimeEvent({ id: 'orphan' }),
+      },
+      revision: 1,
+    } as Rundown;
+
+    const { rundown: repaired, repairs } = repairRundown(rundown, []);
+    expect(Object.keys(repaired.entries)).toStrictEqual(['1']);
+    expect(repairs).toStrictEqual([
+      { entryId: 'orphan', message: 'Entry is not reachable from the rundown order, skipping' },
+    ]);
+  });
+
   it('drops group references to entries which were not parsed', () => {
     const rundown = {
       id: 'test',
@@ -345,48 +398,64 @@ describe('parseRundown()', () => {
       order: ['group'],
       flatOrder: [],
       entries: {
-        group: makeOntimeGroup({ id: 'group', entries: ['1', 'nested'] }),
+        group: makeOntimeGroup({ id: 'group', entries: ['1', 'nested', 'missing', 'unknown'] }),
         '1': makeOntimeEvent({ id: '1' }),
-        nested: makeOntimeGroup({ id: 'nested' }),
+        nested: makeOntimeGroup({ id: 'nested', entries: ['2'] }),
+        '2': makeOntimeEvent({ id: '2', parent: 'nested' }),
+        unknown: { id: 'unknown', type: 'unknown' },
       },
       revision: 1,
     } as Rundown;
 
-    const parsedRundown = parseRundown(rundown, {});
-    expect(parsedRundown.entries.group).toMatchObject({ entries: ['1'] });
-    expect(parsedRundown.entries).not.toHaveProperty('nested');
+    const { rundown: repaired, repairs } = repairRundown(rundown, []);
+    expect(repaired.flatOrder).toStrictEqual(['group', '1']);
+    expect(repaired.entries.group).toMatchObject({ entries: ['1'] });
+    expect(Object.keys(repaired.entries)).toStrictEqual(['1', 'group']);
+    expect(repairs).toStrictEqual([
+      { entryId: 'nested', message: 'Groups cannot be nested, removing from group group' },
+      { entryId: 'missing', message: 'Could not find referenced event in group group, skipping' },
+      { entryId: 'unknown', message: 'Unknown event type in group group, skipping' },
+      // only the nested group listed it
+      { entryId: '2', message: 'Entry is not reachable from the rundown order, skipping' },
+    ]);
   });
-});
 
-describe('sanitiseCustomFields()', () => {
-  it('deletes unused custom fields', () => {
-    const customFields = {
-      lighting: {
-        type: 'text',
-        colour: 'red',
-        label: 'lighting',
+  it('keeps a group nested in another group where the order lists it', () => {
+    const rundown = {
+      id: 'test',
+      title: '',
+      order: ['group', 'nested'],
+      flatOrder: [],
+      entries: {
+        group: makeOntimeGroup({ id: 'group', entries: ['nested'] }),
+        nested: makeOntimeGroup({ id: 'nested', entries: ['1'] }),
+        '1': makeOntimeEvent({ id: '1', parent: 'nested' }),
       },
-      sound: {
-        type: 'text',
-        colour: 'red',
-        label: 'sound',
-      },
-    } as CustomFields;
+      revision: 1,
+    } as Rundown;
 
-    const event = makeOntimeEvent({
-      type: SupportedEntry.Event,
-      id: '2',
-      timeStart: 0,
-      linkStart: true,
-      custom: {
-        lighting: 'on',
-        unknown: 'does-not-exist',
-      },
-    });
+    const { rundown: repaired, repairs } = repairRundown(rundown, []);
+    expect(repaired.flatOrder).toStrictEqual(['group', 'nested', '1']);
+    expect(repaired.entries.group).toMatchObject({ entries: [] });
+    expect(repairs).toStrictEqual([
+      { entryId: 'nested', message: 'Groups cannot be nested, removing from group group' },
+    ]);
+  });
 
-    sanitiseCustomFields(customFields, event);
-    expect(event.custom).toStrictEqual({
-      lighting: 'on',
-    });
+  it('reports nothing for a valid rundown', () => {
+    const rundown = {
+      id: 'test',
+      title: '',
+      order: ['1', 'group'],
+      flatOrder: ['1', 'group', '2'],
+      entries: {
+        '1': makeOntimeEvent({ id: '1' }),
+        group: makeOntimeGroup({ id: 'group', entries: ['2'] }),
+        '2': makeOntimeMilestone({ id: '2', parent: 'group' }),
+      },
+      revision: 1,
+    } as Rundown;
+
+    expect(repairRundown(rundown, []).repairs).toStrictEqual([]);
   });
 });

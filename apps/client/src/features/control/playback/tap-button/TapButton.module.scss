@@ -1,7 +1,7 @@
 $button-bg-gray: $gray-1050;
 $button-color-white: $gray-50;
 
-@mixin tap-factory($theme-color) {
+@mixin tap-factory($theme-color, $active-color: $theme-color) {
   background-color: $button-bg-gray;
   color: $theme-color;
 
@@ -28,14 +28,19 @@ $button-color-white: $gray-50;
   }
 
   &.active {
-    background-color: $theme-color;
+    background-color: $active-color;
     color: $button-color-white;
+
+    // a running mode can lock its own button, but the state must stay readable
+    &:disabled {
+      opacity: 1;
+    }
   }
 }
 
 .tapButton {
   font-family: $ontime-font-family;
-  font-size: calc(1rem + 2px);
+  font-size: $text-heading-size;
   border-radius: $component-border-radius-md;
   width: 100%;
   transition-property: color, background-color;
@@ -66,7 +71,7 @@ $button-color-white: $gray-50;
 }
 
 .tapButton.roll {
-  @include tap-factory($ontime-roll);
+  @include tap-factory($ontime-roll, $active-roll);
 }
 
 .tapButton.pause {
@@ -83,7 +88,7 @@ $button-color-white: $gray-50;
 
 .tapButton.square {
   aspect-ratio: 1;
-  font-size: calc(1rem - 2px);
+  font-size: $text-caption-size;
 }
 
 .tapButton.tight {
@@ -94,5 +99,5 @@ $button-color-white: $gray-50;
 .tapButton.fill {
   aspect-ratio: unset;
   height: 100%;
-  font-size: 1.5rem;
+  font-size: $text-title-size;
 }

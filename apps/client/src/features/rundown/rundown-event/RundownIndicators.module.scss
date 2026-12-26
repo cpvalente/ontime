@@ -2,7 +2,7 @@
 $gap-left: calc(2rem + 0.25rem + 3rem);
 
 .indicators {
-  font-size: calc(1rem - 5px);
+  font-size: $text-caption-size;
   position: absolute;
   top: -1em;
   z-index: $zindex-floating;
@@ -15,7 +15,7 @@ $gap-left: calc(2rem + 0.25rem + 3rem);
 
 @mixin indicator($bg-colour) {
   padding: 0 0.5rem;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
   background-color: $bg-colour;
   color: $ui-white;
 }
@@ -26,4 +26,28 @@ $gap-left: calc(2rem + 0.25rem + 3rem);
 
 .gap {
   @include indicator($blue-500);
+}
+
+.dayTrigger {
+  @include indicator($blue-500);
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &[data-popup-open] {
+    background-color: $blue-700;
+  }
+
+  &:focus-visible {
+    outline: 1px solid $ui-white;
+    outline-offset: 1px;
+  }
+}
+
+.dayCaret {
+  font-size: 1.1em;
 }

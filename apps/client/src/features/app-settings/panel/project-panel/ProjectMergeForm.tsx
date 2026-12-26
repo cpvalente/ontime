@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { PROJECT_DATA } from '../../../../common/api/constants';
-import { getDb, patchData } from '../../../../common/api/db';
+import { patchData, readProject } from '../../../../common/api/projects';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import Info from '../../../../common/components/info/Info';
 import Modal from '../../../../common/components/modal/Modal';
 import Switch from '../../../../common/components/switch/Switch';
+import { useLoadedProjectName, useOnLoadedProjectChange } from '../../../../common/hooks-query/useProjectList';
 import * as Panel from '../../panel-utils/PanelUtils';
 import { makeProjectPatch } from './project.utils';
 
@@ -18,7 +19,8 @@ const formId = 'project-merge-form';
 
 interface ProjectMergeFromProps {
   onClose: () => void;
-  fileName: string;
+  projectId: string;
+  name: string;
 }
 
 type ProjectMergeFormValues = {
@@ -29,9 +31,13 @@ type ProjectMergeFormValues = {
   automation: boolean;
 };
 
-export default function ProjectMergeForm({ onClose, fileName }: ProjectMergeFromProps) {
+export default function ProjectMergeForm({ onClose, projectId, name }: ProjectMergeFromProps) {
   const [error, setError] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const loadedProjectName = useLoadedProjectName();
+
+  // the sections were picked for the project which was loaded
+  useOnLoadedProjectChange(onClose);
 
   const {
     handleSubmit,
@@ -61,12 +67,7 @@ export default function ProjectMergeForm({ onClose, fileName }: ProjectMergeFrom
     try {
       setError(null);
 
-      // make patch object
-      const { data } = await getDb(fileName);
-      if (!data.settings.version.startsWith('4.')) {
-        setError('The project you are attempting to merge is from an older version and it need to be migrated first');
-        return;
-      }
+      const { data } = await readProject(projectId);
       const patch = await makeProjectPatch(data, values);
 
       // request patch
@@ -91,18 +92,16 @@ export default function ProjectMergeForm({ onClose, fileName }: ProjectMergeFrom
           <Panel.Section className={style.mergeBody}>
             <div className={style.mergeIntro}>
               <Panel.Description>
-                Select the sections from <span className={style.sourceFile}>{`"${fileName}"`}</span> that you want to
-                merge into the current project.
+                Select the sections from <span className={style.sourceFile}>{`"${name}"`}</span> that you want to merge
+                into the loaded project <span className={style.sourceFile}>{`"${loadedProjectName}"`}</span>. The logo,
+                custom views, CSS override and translations are not merged.
               </Panel.Description>
-              <div className={style.mergeSummary}>
-                Only the enabled sections are copied. Existing data stays intact.
-              </div>
             </div>
 
             <Info type='warning' className={style.mergeWarningInfo}>
               <Info.Title>Back up before merging</Info.Title>
               <Info.Body>
-                This action can overwrite project data. Create a duplicate project first if you want a recovery point.
+                Merging can overwrite project data. Duplicate the loaded project first to keep a recovery point.
               </Info.Body>
             </Info>
 
@@ -149,7 +148,7 @@ export default function ProjectMergeForm({ onClose, fileName }: ProjectMergeFrom
               <Panel.ListItem>
                 <label className={style.optionRow}>
                   <div className={style.optionCopy}>
-                    <span className={style.optionTitle}>URL Presets</span>
+                    <span className={style.optionTitle}>URL presets</span>
                     <span className={style.optionBody}>Saved links and preset launch parameters.</span>
                   </div>
                   <Switch

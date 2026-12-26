@@ -9,20 +9,12 @@
   color: $section-white; // to override inline
 
   display: grid;
-  grid-template-columns: 2rem 0.4fr 1fr;
+  grid-template-columns: $block-binder-width 0.4fr 1fr;
   align-items: center;
   height: $secondary-block-height;
   gap: 0.5rem;
 
-  &.hasCursor {
-    outline: 1px solid $block-cursor-color;
-    outline-offset: -1px;
-  }
-
-  &.copyTarget {
-    outline: 2px dashed $block-cursor-color;
-    outline-offset: -2px;
-  }
+  @include block-outlines;
 }
 
 .binder {

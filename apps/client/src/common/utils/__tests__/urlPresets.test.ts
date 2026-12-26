@@ -5,7 +5,8 @@ import {
   arePathsEquivalent,
   generatePathFromPreset,
   generateUrlPresetOptions,
-  getCurrentPath,
+  parseUrlPresetPath,
+  parseUrlPresetAlias,
   getRouteFromPreset,
   validateUrlPresetPath,
 } from '../urlPresets';
@@ -57,9 +58,35 @@ describe('getRouteFromPreset()', () => {
     expect(getRouteFromPreset(location, presets)).toStrictEqual('timer?user=guest&alias=demopage');
   });
 
+  it.each(['/DEMOpage', '/client-hash/DEMOpage'])(
+    'resolves mixed-case aliases at %s without changing feature params',
+    (pathname) => {
+      const location = resolvePath(`${pathname}?n=1&token=CaseSensitiveToken`);
+      expect(getRouteFromPreset(location, presets)).toBe(
+        'timer?user=guest&alias=demopage&n=1&token=CaseSensitiveToken',
+      );
+    },
+  );
+
   it('checks if the current location matches an enabled preset target', () => {
     const location = resolvePath('/timer');
     expect(getRouteFromPreset(location, presets)).toStrictEqual('timer?user=guest&alias=demopage');
+  });
+
+  it.each(['/demopage?lang=de', '/timer?user=guest&lang=de&alias=demopage'])(
+    'keeps the language of %s, and settles there',
+    (url) => {
+      const destination = 'timer?user=guest&lang=de&alias=demopage';
+      expect(getRouteFromPreset(resolvePath(url), presets) ?? url.substring(1)).toBe(destination);
+      expect(getRouteFromPreset(resolvePath(`/${destination}`), presets)).toBeNull();
+    },
+  );
+
+  it('uses the language of the preset over the one in the url', () => {
+    const [preset] = presets;
+    expect(getRouteFromPreset(resolvePath('/demopage?lang=de'), [{ ...preset, search: 'lang=nl' }])).toBe(
+      'timer?lang=nl&alias=demopage',
+    );
   });
 
   it('does not redirect disabled presets', () => {
@@ -111,6 +138,14 @@ describe('getRouteFromPreset()', () => {
       const location = resolvePath('/timer?user=admin&alias=demopage&n=1&token=123');
       expect(getRouteFromPreset(location, presets)).toBe('timer?user=guest&alias=demopage&n=1&token=123');
     });
+  });
+
+  it('opens a custom view in its preset, with the feature params', () => {
+    const customViewPreset: URLPreset[] = [
+      { enabled: true, alias: 'lobby', target: 'external/my-view', search: 'lang=en', displayInNav: true },
+    ];
+    const location = resolvePath('/lobby?n=1&token=123');
+    expect(getRouteFromPreset(location, customViewPreset)).toBe('preset/lobby?n=1&token=123');
   });
 
   describe('cuesheet presets', () => {
@@ -214,6 +249,25 @@ describe('arePathsEquivalent()', () => {
 });
 
 describe('generateUrlPresetOptions', () => {
+  it('keeps the token of a pasted link out of the preset', () => {
+    const preset = generateUrlPresetOptions('test', 'https://cloud.getontime.no/timer?user=guest&token=secret');
+    expect(preset.search).toBe('user=guest');
+    expect(JSON.stringify(preset)).not.toContain('secret');
+  });
+
+  it.each(['http://localhost:4001', 'https://cloud.getontime.no/client-hash'])(
+    'targets a custom view from its link at %s, without the token it carries',
+    (address) => {
+      const preset = generateUrlPresetOptions('test', `${address}/external/my-view/?lang=en&token=secret`);
+      expect(preset).toMatchObject({ target: 'external/my-view', search: 'lang=en' });
+    },
+  );
+
+  it('targets a custom view from the link to its file', () => {
+    const preset = generateUrlPresetOptions('test', 'http://localhost:4001/external/my-view/index.html');
+    expect(preset.target).toBe('external/my-view');
+  });
+
   it.each([
     [
       'cloud URL without protocol',
@@ -263,6 +317,18 @@ describe('generateUrlPresetOptions', () => {
         displayInNav: false,
       },
     ],
+    [
+      'URL with an access token',
+      'test',
+      'https://cloud.getontime.no/timer?token=secret&param1=value1',
+      {
+        alias: 'test',
+        target: 'timer',
+        search: 'param1=value1',
+        enabled: true,
+        displayInNav: false,
+      },
+    ],
   ])('should generate URL preset options for %s', (_description, alias, url, expected) => {
     expect(generateUrlPresetOptions(alias, url)).toStrictEqual(expected);
   });
@@ -276,7 +342,7 @@ describe('generateUrlPresetOptions', () => {
   });
 });
 
-describe('getCurrentPath()', () => {
+describe('parseUrlPresetPath()', () => {
   test.each([
     [resolvePath('http://localhost:4001/timer'), 'timer'],
     [resolvePath('http://192.168.0.1:654321/minimal'), 'minimal'],
@@ -285,6 +351,20 @@ describe('getCurrentPath()', () => {
     [resolvePath('https://cloud.getontime.no/team-hash/backstage/?params-with-slash=true'), 'backstage'],
     [resolvePath('https://cloud.getontime.no/team-hash/timeline?params-are-ignored=true'), 'timeline'],
   ])('resolves the current: %s', (location, expected) => {
-    expect(getCurrentPath(location as Path)).toEqual(expected);
+    expect(parseUrlPresetPath((location as Path).pathname).path).toEqual(expected);
   });
 });
+
+it.each(['/preset/STAGE', '/PRESET/STAGE', '/preset/%53TAGE'])(
+  'parses canonical aliases at %s while preserving other URL values',
+  (pathname) => {
+    const location = resolvePath(`${pathname}?alias=STAGE&token=SecretToken&title=MainStage`);
+    const parsed = parseUrlPresetPath(location.pathname);
+
+    expect(parsed.path).toBe('stage');
+    expect(parsed.isPresetPath).toBe(true);
+    expect(parseUrlPresetAlias(new URLSearchParams(location.search).get('alias'))).toBe('stage');
+    expect(location.pathname).toBe(pathname);
+    expect(location.search).toBe('?alias=STAGE&token=SecretToken&title=MainStage');
+  },
+);

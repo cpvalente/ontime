@@ -10,7 +10,7 @@ const firstScriptLine = 'Welcome to Ontime.';
 
 /** Restores the demo project and a paused transport at the top, event by event, which the transport outlives */
 async function resetTeleprompter(request: APIRequestContext) {
-  expect((await request.post('data/db/demo')).ok()).toBe(true);
+  expect((await request.post('data/projects/demo')).ok()).toBe(true);
   for (const command of ['pause', `speed/${startSpeed}`, 'mode/event', 'top', 'blackout/off']) {
     expect((await request.get(`api/teleprompter/${command}`)).ok()).toBe(true);
   }
@@ -201,7 +201,7 @@ test('a screen keeps the line it shows after its window changes size', async ({ 
   await page.evaluate(() => document.fonts.ready);
 
   // reading past the first event draws it, then leaves it out of view
-  for (let step = 0; step < 8; step++) {
+  for (let step = 0; step < 6; step++) {
     expect((await request.get('api/teleprompter/scroll/10')).ok()).toBe(true);
     await settledRow(page);
   }

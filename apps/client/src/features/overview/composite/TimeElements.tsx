@@ -1,4 +1,4 @@
-import { OffsetMode, OntimeEvent, OntimeGroup, TimerPhase, TimerType } from 'ontime-types';
+import { OntimeEvent, OntimeGroup, TimerPhase, TimerType } from 'ontime-types';
 import { dayInMs, isPlaybackActive, millisToString } from 'ontime-utils';
 import { useMemo } from 'react';
 import {
@@ -12,7 +12,7 @@ import {
 } from 'react-icons/tb';
 
 import Tooltip from '../../../common/components/tooltip/Tooltip';
-import { useLoadedEntry } from '../../../common/hooks-query/useLoadedRundown';
+import { useLoadedEntry, useLoadedRundown } from '../../../common/hooks-query/useLoadedRundown';
 import {
   useCurrentGroupId,
   useFlagTimerOverView,
@@ -29,7 +29,7 @@ import { getOffsetState, getOffsetText } from '../../../common/utils/offset';
 import { cx, enDash, timerPlaceholder } from '../../../common/utils/styleUtils';
 import { formatDuration, formatTime } from '../../../common/utils/time';
 import SuperscriptPeriod from '../../../views/common/superscript-time/SuperscriptPeriod';
-import { calculateEndAndDaySpan, formatDueTime } from '../overview.utils';
+import { calculateEndAndDaySpan, formatDueTime, getPlannedGroupEnd } from '../overview.utils';
 import { OverUnder, TimeColumn, WrappedInTimeColumn } from './TimeLayout';
 
 import style from './TimeElements.module.scss';
@@ -208,23 +208,20 @@ export function MetadataTimes() {
 }
 
 function GroupTimes() {
-  const { clock, mode, groupExpectedEnd, actualGroupStart, currentDay, playback, phase } = useGroupTimerOverView();
+  const { clock, scheduleShift, groupExpectedEnd, currentDay, playback, phase } = useGroupTimerOverView();
   const currentGroupId = useCurrentGroupId();
   const group = useLoadedEntry(currentGroupId) as OntimeGroup | null;
+  const { data: rundown } = useLoadedRundown();
 
   const hasRunningTimer = phase !== TimerPhase.Pending && isPlaybackActive(playback);
 
-  // the group end time does not encode any day offsets so it is calculated with group start time and duration
   const plannedGroupEnd = (() => {
     if (!hasRunningTimer) return null;
-    if (!group || group.timeStart === null) return null;
+    const plannedEnd = group && getPlannedGroupEnd(group, rundown.entries);
+    if (plannedEnd === null) return null;
     const normalizedClock = clock + currentDay * dayInMs;
-
-    if (mode === OffsetMode.Absolute) {
-      return group.timeStart + group.duration - normalizedClock;
-    }
-    if (actualGroupStart === null) return null;
-    return actualGroupStart + group.duration - normalizedClock;
+    // a reset moves the schedule
+    return plannedEnd + scheduleShift - normalizedClock;
   })();
 
   const plannedTimeUntilGroupEnd = formatDueTime(plannedGroupEnd, 3, TimerType.CountDown);
@@ -264,7 +261,7 @@ function GroupTimes() {
 }
 
 function FlagTimes() {
-  const { clock, mode, actualStart, plannedStart, playback, currentDay, phase } = useFlagTimerOverView();
+  const { clock, scheduleShift, playback, currentDay, phase } = useFlagTimerOverView();
   const { id, expectedStart } = useNextFlag();
   const entry = useLoadedEntry(id) as OntimeEvent | null;
 
@@ -275,11 +272,8 @@ function FlagTimes() {
     if (!entry) return null;
     const normalizedTimeStart = entry.timeStart + entry.dayOffset * dayInMs;
     const normalizedClock = clock + currentDay * dayInMs;
-    if (mode === OffsetMode.Absolute) {
-      return normalizedTimeStart - normalizedClock;
-    }
-    if (actualStart === null || plannedStart === null) return null;
-    return normalizedTimeStart + actualStart - plannedStart - normalizedClock;
+    // a reset moves the schedule
+    return normalizedTimeStart + scheduleShift - normalizedClock;
   })();
 
   const plannedTimeUntilDisplay = formatDueTime(plannedFlagStart, 3, TimerType.CountDown);
@@ -341,24 +335,38 @@ export function OffsetOverview() {
   return <OverUnder state={offsetState} value={offsetText} testId='offset' />;
 }
 
-export function ClockOverview({ shouldFormat, className }: OverviewTimeElementsProps & { className?: string }) {
+export function ClockOverview({
+  shouldFormat,
+  className,
+  label = 'Time now',
+}: OverviewTimeElementsProps & { className?: string; label?: string }) {
   const clock = useAutoTickingClock();
   const formattedClock = shouldFormat ? formatTime(clock) : millisToString(clock);
 
   return (
     <WrappedInTimeColumn
-      label='Time now'
+      label={label}
       className={className}
       render={(clockClasses) => <SuperscriptPeriod className={clockClasses} time={formattedClock} />}
     />
   );
 }
 
-export function TimerOverview({ className }: { className?: string }) {
+interface TimerOverviewProps {
+  className?: string;
+  label?: string;
+  waitingLabel?: string;
+}
+
+export function TimerOverview({
+  className,
+  label = 'Running timer',
+  waitingLabel = 'Count to start',
+}: TimerOverviewProps) {
   const timer = useTimer();
 
   const isWaiting = timer.phase === TimerPhase.Pending;
-  const title = isWaiting ? 'Count to start' : 'Running timer';
+  const title = isWaiting ? waitingLabel : label;
   const display = millisToString(isWaiting ? timer.secondaryTimer : timer.current, { fallback: timerPlaceholder });
 
   function getTimerState(): 'waiting' | 'muted' | 'active' {

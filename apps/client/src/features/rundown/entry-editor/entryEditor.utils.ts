@@ -1,4 +1,4 @@
-import { EntryId, OntimeEntry } from 'ontime-types';
+import { EntryId, OntimeEntry, OntimeEvent, isOntimeEvent } from 'ontime-types';
 
 /**
  * Resolves which entry the editor should show for the current selection
@@ -20,5 +20,53 @@ export function getEditTarget(
     }
   }
 
+  return null;
+}
+
+/**
+ * The selected events which still exist, in no particular order
+ */
+export function getSelectedEvents(selectedEvents: Set<EntryId>, entries: Record<EntryId, OntimeEntry>): OntimeEvent[] {
+  const events: OntimeEvent[] = [];
+  for (const id of selectedEvents) {
+    const entry = entries[id];
+    if (isOntimeEvent(entry)) events.push(entry);
+  }
+  return events;
+}
+
+/**
+ * The value all entries agree on, undefined when they differ
+ */
+export function getSharedValue<Entry, Value>(entries: Entry[], getValue: (entry: Entry) => Value): Value | undefined {
+  const first = getValue(entries[0]);
+  return entries.every((entry) => getValue(entry) === first) ? first : undefined;
+}
+
+/** Changes with the entries in the editor, so a field never carries text over to other entries */
+export function getEntriesKey(entries: { id: EntryId }[]): string {
+  return entries.map((entry) => entry.id).join('-');
+}
+
+/** Stands for a value which the entries do not share */
+export const multipleLabel = 'Multiple';
+
+export function getSwitchLabel(value: boolean | undefined): string {
+  if (value === undefined) return multipleLabel;
+  return value ? 'On' : 'Off';
+}
+
+/**
+ * - warning-exceeds-duration: the timer starts in warning
+ * - danger-exceeds-warning: the timer skips warning, going straight to danger
+ */
+export type PhaseThresholdIssue = 'warning-exceeds-duration' | 'danger-exceeds-warning';
+
+export function getPhaseThresholdIssue(
+  { timeWarning, timeDanger }: { timeWarning: number; timeDanger: number },
+  duration: number,
+): PhaseThresholdIssue | null {
+  if (timeDanger > timeWarning) return 'danger-exceeds-warning';
+  if (duration > 0 && timeWarning >= duration) return 'warning-exceeds-duration';
   return null;
 }

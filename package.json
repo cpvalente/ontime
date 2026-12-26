@@ -1,6 +1,6 @@
 {
   "name": "ontime",
-  "version": "4.16.1",
+  "version": "5.0.0-alpha.0",
   "description": "Time keeping for live events",
   "keywords": [
     "ontime",
@@ -27,7 +27,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "build": "turbo run build",
-    "build:docker": "cross-env NODE_ENV=docker turbo run build --filter=ontime-server --filter=ontime-ui",
+    "build:docker": "cross-env IS_DOCKER=true turbo run build --filter=ontime-server --filter=ontime-ui",
     "build:resolver": "turbo run build --filter=@getontime/resolver",
     "dist-win": "turbo run dist-win --filter=ontime-electron",
     "dist-mac": "turbo run dist-mac --filter=ontime-electron",

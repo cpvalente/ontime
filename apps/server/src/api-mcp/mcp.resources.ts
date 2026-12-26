@@ -9,7 +9,9 @@ import { getViewSettings } from '../api-data/view-settings/viewSettings.dao.js';
 import { getDataProvider } from '../classes/data-provider/DataProvider.js';
 import {
   ONTIME_STYLE_GUIDE_MARKDOWN,
+  ONTIME_TIMING_MARKDOWN,
   ONTIME_VIEWS_MARKDOWN,
+  ONTIME_VIEW_DATA_MARKDOWN,
   makeCustomViewTemplateMarkdown,
   makeViewsCustomiseMarkdown,
 } from './mcp.guides.js';
@@ -36,7 +38,7 @@ export const RESOURCE_DEFINITIONS: ListResourcesResult['resources'] = [
     uri: 'ontime://rundowns',
     name: 'project-rundowns',
     title: 'All rundowns in the project',
-    description: 'List of every rundown stored in the current project file, plus the ID of the one currently loaded.',
+    description: 'List of every rundown stored in the current project, plus the ID of the one currently loaded.',
     mimeType: 'application/json',
   },
   {
@@ -51,7 +53,7 @@ export const RESOURCE_DEFINITIONS: ListResourcesResult['resources'] = [
     name: 'project-custom-fields',
     title: 'Custom field definitions',
     description:
-      'Map of custom field keys to their label, type, and colour. Events reference these keys in their `custom` object.',
+      'Custom field definitions in display order: [{ key, label, type, colour }]. Entries reference these keys in their `custom` object.',
     mimeType: 'application/json',
   },
   {
@@ -60,6 +62,14 @@ export const RESOURCE_DEFINITIONS: ListResourcesResult['resources'] = [
     title: 'Rundown style guide',
     description:
       'Best practices for tidy, easy-to-read rundowns: grouping, colour conventions and the default Ontime palette, cue naming, custom fields vs notes, timing hygiene. Read before creating or restyling a rundown.',
+    mimeType: 'text/markdown',
+  },
+  {
+    uri: 'ontime://guide/timing',
+    name: 'ontime-timing-guide',
+    title: 'Timing guide',
+    description:
+      'Planned, delayed and expected times, what the offset means, delays, count to end, flags, group targets and units. Read before answering questions about running late or landing on time.',
     mimeType: 'text/markdown',
   },
   {
@@ -87,6 +97,14 @@ export const RESOURCE_DEFINITIONS: ListResourcesResult['resources'] = [
     mimeType: 'text/markdown',
   },
   {
+    uri: 'ontime://views/data',
+    name: 'ontime-view-data',
+    title: 'Live data for a custom view',
+    description:
+      'What a custom view receives from Ontime: how to connect, the messages, every field with its unit, how to count timers, and the commands it may send. Read before writing or changing a custom view.',
+    mimeType: 'text/markdown',
+  },
+  {
     uri: 'ontime://docs',
     name: 'ontime-docs',
     title: 'Ontime documentation index',
@@ -99,6 +117,7 @@ export const RESOURCE_DEFINITIONS: ListResourcesResult['resources'] = [
 const RESOURCE_READERS: Record<string, { mimeType: string; read: () => string | Promise<string> }> = {
   'ontime://schema': { mimeType: 'text/markdown', read: () => ONTIME_SCHEMA_MARKDOWN },
   'ontime://style-guide': { mimeType: 'text/markdown', read: () => ONTIME_STYLE_GUIDE_MARKDOWN },
+  'ontime://guide/timing': { mimeType: 'text/markdown', read: () => ONTIME_TIMING_MARKDOWN },
   'ontime://views': { mimeType: 'text/markdown', read: () => ONTIME_VIEWS_MARKDOWN },
   'ontime://views/customise': {
     mimeType: 'text/markdown',
@@ -112,6 +131,7 @@ const RESOURCE_READERS: Record<string, { mimeType: string; read: () => string | 
     mimeType: 'text/markdown',
     read: () => makeCustomViewTemplateMarkdown(customViewMaxFileSize / 1_000_000),
   },
+  'ontime://views/data': { mimeType: 'text/markdown', read: () => ONTIME_VIEW_DATA_MARKDOWN },
   'ontime://docs': { mimeType: 'text/markdown', read: () => ONTIME_DOCS_MARKDOWN },
   'ontime://rundown/current': {
     mimeType: 'application/json',

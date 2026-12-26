@@ -1,26 +1,29 @@
-import { join, resolve } from 'node:path';
+import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 
 import { type CustomViewSummary } from 'ontime-types';
+import { isValidCustomViewSlug } from 'ontime-utils';
 
-import { defaultDemoHtml } from '../../bundle/bundledDemoHtml.js';
-import { publicDir } from '../../setup/index.js';
+import { defaultDemoHtml, demoViewSlug } from '../../bundle/bundledDemoHtml.js';
+import { assertFileFits } from '../../services/project-service/project.archive.js';
+import { getLoadedProjectPaths } from '../../services/project-service/project.service.js';
 import {
-  createDirectory,
   deleteDirectory,
   ensureDirectory,
   fileIsReadable,
   isNodeError,
   readDirectoryEntries,
-  replaceDirectory,
   statIfExists,
-  writeToFile,
+  writeTextFile,
 } from '../../utils/fileManagement.js';
+import { generateShareUrl, hashedPassword, hashedReadPassword } from '../session/session.service.js';
 import {
   CustomViewExistsError,
   CustomViewFileError,
   CustomViewNameError,
   CustomViewNotFoundError,
 } from './customViews.errors.js';
+import { customViewIndexFilename } from './customViews.utils.js';
 
 /**
  * Patterns that indicate external resource loading.
@@ -51,13 +54,9 @@ export function validateHtmlContent(content: string): void {
   }
 }
 
-const allowedSlugChars = /^[a-z0-9-]+$/;
-export function isValidCustomViewSlug(slug: string): boolean {
-  if (typeof slug !== 'string') return false;
-  if (slug.length < 1 || slug.length > 63) return false;
-  if (!allowedSlugChars.test(slug)) return false;
-  if (slug.startsWith('-') || slug.endsWith('-')) return false;
-  return true;
+/** the folder of the views of the loaded project */
+function getViewsFolder(): string {
+  return getLoadedProjectPaths().views;
 }
 
 export function resolveCustomViewDirectory(slug: string): string {
@@ -65,7 +64,7 @@ export function resolveCustomViewDirectory(slug: string): string {
     throw new CustomViewNameError();
   }
 
-  return resolve(publicDir.externalDir, slug);
+  return resolve(getViewsFolder(), slug);
 }
 
 export function getPathToCustomView(slug: string): string {
@@ -80,7 +79,6 @@ export interface CustomViewUploadFile {
 }
 
 export const customViewMaxFileSize = 4_000_000; // 4MB
-export const customViewIndexFilename = 'index.html';
 export function validateCustomViewUpload(file: CustomViewUploadFile | undefined): CustomViewUploadFile {
   if (!file) {
     throw new CustomViewFileError('File not found');
@@ -101,14 +99,22 @@ export function validateCustomViewUpload(file: CustomViewUploadFile | undefined)
 
   const content = file.buffer.toString('utf-8');
   validateHtmlContent(content);
+  // everyone who can open the view would get it, eg: from a page saved in the browser instead of downloaded
+  if ([hashedPassword, hashedReadPassword].some((token) => token && content.includes(token))) {
+    throw new CustomViewFileError(
+      'The page holds an access token of Ontime. Remove it: a view finds its token in window.ontimeToken. To change a view, start from its download, not from a page saved in the browser.',
+    );
+  }
 
   return file;
 }
 
 export async function listCustomViews(): Promise<CustomViewSummary[]> {
-  ensureDirectory(publicDir.externalDir);
+  const folder = getViewsFolder();
+  // a project which never had a view has no folder, and listing does not create it
+  if ((await statIfExists(folder)) === null) return [];
 
-  const entries = await readDirectoryEntries(publicDir.externalDir);
+  const entries = await readDirectoryEntries(folder);
   const views: CustomViewSummary[] = [];
 
   for (const entry of entries) {
@@ -123,32 +129,44 @@ export async function listCustomViews(): Promise<CustomViewSummary[]> {
   return views.sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
+/**
+ * A link which opens a view on a screen without a login
+ * Views show data, so the link only gives read access when the server has a read password
+ */
+export function getCustomViewLink(slug: string, baseUrl: string): string {
+  return generateShareUrl(baseUrl, `external/${slug}/`, {
+    authenticate: true,
+    lockConfig: false,
+    lockNav: false,
+    hash: hashedReadPassword ?? hashedPassword,
+  }).toString();
+}
+
+/**
+ * A view is replaced atomically, so a failed write keeps the old one
+ * @throws {CustomViewExistsError} the name is taken and the caller did not ask to replace the view
+ * @throws {ProjectTooLarge | TooManyProjectFiles} with this view the project could not be exported
+ */
 export async function uploadCustomView(
   slug: string,
   file: CustomViewUploadFile | undefined,
+  replace: boolean,
 ): Promise<CustomViewSummary> {
   const uploadFile = validateCustomViewUpload(file);
-  ensureDirectory(publicDir.externalDir);
+  const filePath = getPathToCustomView(slug);
+  await assertFileFits(getLoadedProjectPaths().folder, uploadFile.size, `views/${slug}/${customViewIndexFilename}`);
 
-  const viewDirectory = resolveCustomViewDirectory(slug);
-  const indexFile = getPathToCustomView(slug);
-
-  try {
-    await createDirectory(viewDirectory);
-  } catch (error) {
-    if (isNodeError(error) && error.code === 'EEXIST') {
-      throw new CustomViewExistsError(slug, { cause: error });
-    }
-    throw error;
-  }
-
-  try {
-    await writeToFile(indexFile, uploadFile.buffer);
+  if (replace) {
+    await writeTextFile(filePath, uploadFile.buffer.toString('utf-8'));
     return { slug };
-  } catch (error) {
-    await deleteDirectory(viewDirectory);
-    throw error;
   }
+
+  ensureDirectory(dirname(filePath));
+  // the file system refuses a name which exists, so two uploads at once cannot both have it
+  await writeFile(filePath, uploadFile.buffer, { flag: 'wx' }).catch((error) => {
+    throw isNodeError(error) && error.code === 'EEXIST' ? new CustomViewExistsError(slug) : error;
+  });
+  return { slug };
 }
 
 export async function getCustomViewDownloadPath(slug: string): Promise<string> {
@@ -161,19 +179,18 @@ export async function getCustomViewDownloadPath(slug: string): Promise<string> {
   return indexFile;
 }
 
-const demoViewSlug = 'demo';
+/** Line endings are read as \n, so a text of a page made on Windows is found again */
+export async function readCustomView(slug: string): Promise<string> {
+  const html = await readFile(await getCustomViewDownloadPath(slug), 'utf-8');
+  return html.replaceAll('\r\n', '\n');
+}
+
 export async function restoreDemoView(): Promise<CustomViewSummary> {
-  ensureDirectory(publicDir.externalDir);
-
-  const viewDirectory = resolveCustomViewDirectory(demoViewSlug);
-  const indexFile = getPathToCustomView(demoViewSlug);
-
-  await replaceDirectory(viewDirectory);
-  await writeToFile(indexFile, defaultDemoHtml, { encoding: 'utf-8' });
-
+  await writeTextFile(getPathToCustomView(demoViewSlug), defaultDemoHtml);
   return { slug: demoViewSlug };
 }
 
+/** A view which is not there is already deleted */
 export async function deleteCustomView(slug: string): Promise<void> {
   await deleteDirectory(resolveCustomViewDirectory(slug));
 }

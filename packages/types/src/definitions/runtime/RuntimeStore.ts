@@ -1,5 +1,4 @@
 import { SimpleDirection, SimplePlayback } from './AuxTimer.type.js';
-import { OffsetMode } from './Offset.type.js';
 import { Playback } from './Playback.type.js';
 import type { RuntimeStore } from './RuntimeStore.type.js';
 import { TimerPhase } from './TimerState.type.js';
@@ -22,6 +21,8 @@ export const runtimeStorePlaceholder: Readonly<RuntimeStore> = {
     playback: Playback.Stop, // change initiated by user
     secondaryTimer: null, // change on every update
     startedAt: null, // change can only be initiated by user
+    timeWarning: null, // only changes if event or thresholds change
+    timeDanger: null, // only changes if event or thresholds change
   },
   message: {
     timer: {
@@ -30,6 +31,7 @@ export const runtimeStorePlaceholder: Readonly<RuntimeStore> = {
       blink: false,
       blackout: false,
       secondarySource: null,
+      swap: false,
     },
     secondary: '',
   },
@@ -45,7 +47,6 @@ export const runtimeStorePlaceholder: Readonly<RuntimeStore> = {
   offset: {
     absolute: 0, // changes at runtime
     relative: 0, // changes at runtime
-    mode: OffsetMode.Absolute,
     expectedFlagStart: null,
     expectedGroupEnd: null,
     expectedRundownEnd: null,

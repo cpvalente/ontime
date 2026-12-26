@@ -1,14 +1,14 @@
 import { Toggle } from '@base-ui/react/toggle';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toolbar } from '@base-ui/react/toolbar';
-import { OffsetMode } from 'ontime-types';
 import { memo } from 'react';
 
 import Tooltip from '../../../common/components/tooltip/Tooltip';
-import { setOffsetMode, useOffsetMode } from '../../../common/hooks/useSocket';
+import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { AppMode } from '../../../ontimeConfig';
 import { EditorLayoutMode, useEditorLayout } from '../../../views/editor/useEditorLayout';
 import { RundownViewMode } from '../rundown.options';
+import SplitRundownPicker, { SplitCloseButton } from '../split/SplitRundownPicker';
 import { useEditorFollowMode } from '../useEditorFollowMode';
 import RundownMenu from './RundownMenu';
 
@@ -22,35 +22,33 @@ interface RundownHeaderProps {
 
 interface HeaderControlsConfig {
   showRunEditToggle: boolean;
-  showOffsetToggle: boolean;
   showOverflowMenu: boolean;
 }
 
 export const HEADER_CONTROLS_CONFIG: Record<EditorLayoutMode, HeaderControlsConfig> = {
   [EditorLayoutMode.CONTROL]: {
     showRunEditToggle: true,
-    showOffsetToggle: true,
     showOverflowMenu: true,
   },
   [EditorLayoutMode.PLANNING]: {
     showRunEditToggle: false,
-    showOffsetToggle: false,
     showOverflowMenu: true,
   },
   [EditorLayoutMode.TRACKING]: {
     showRunEditToggle: false,
-    showOffsetToggle: true,
     showOverflowMenu: false,
   },
 } as const;
 
 export default memo(RundownHeader);
 function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProps) {
+  // only the split side chooses its rundown, the other sides follow the loaded one
+  const { followsLoaded } = useRundownScope();
+  const isChosenSplit = !followsLoaded;
   const { editorMode, setEditorMode } = useEditorFollowMode();
-  const offsetMode = useOffsetMode();
   const { layoutMode } = useEditorLayout();
 
-  const { showRunEditToggle, showOffsetToggle, showOverflowMenu } = HEADER_CONTROLS_CONFIG[layoutMode];
+  const { showRunEditToggle, showOverflowMenu } = HEADER_CONTROLS_CONFIG[layoutMode];
 
   const toggleAppMode = (mode: AppMode[]) => {
     // we need to stop user from deselecting a mode
@@ -65,14 +63,9 @@ function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProp
     setViewMode(newValue);
   };
 
-  const toggleOffsetMode = (mode: OffsetMode[]) => {
-    const newValue = mode.at(0);
-    if (!newValue) return;
-    setOffsetMode(newValue);
-  };
-
   return (
     <Toolbar.Root className={style.header}>
+      {isChosenSplit && <SplitRundownPicker />}
       {showRunEditToggle && (
         <ToggleGroup value={[editorMode]} onValueChange={toggleAppMode} className={style.group}>
           <Tooltip
@@ -105,24 +98,11 @@ function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProp
         </Tooltip>
       </ToggleGroup>
 
-      {showOffsetToggle && (
-        <ToggleGroup value={[offsetMode]} onValueChange={toggleOffsetMode} className={style.group}>
-          <Tooltip
-            text='Offsets use fixed clock time'
-            render={<Toolbar.Button render={<Toggle />} value={OffsetMode.Absolute} className={style.radioButton} />}
-          >
-            Absolute
-          </Tooltip>
-          <Tooltip
-            text='Offsets follow the rundown relative start'
-            render={<Toolbar.Button render={<Toggle />} value={OffsetMode.Relative} className={style.radioButton} />}
-          >
-            Relative
-          </Tooltip>
-        </ToggleGroup>
+      {isChosenSplit ? (
+        <SplitCloseButton className={style.apart} />
+      ) : (
+        showOverflowMenu && <RundownMenu allowNavigation={!isExtracted} />
       )}
-
-      {showOverflowMenu && <RundownMenu allowNavigation={!isExtracted} />}
     </Toolbar.Root>
   );
 }

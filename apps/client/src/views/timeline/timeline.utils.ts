@@ -3,6 +3,7 @@ import {
   MILLIS_PER_HOUR,
   MILLIS_PER_MINUTE,
   dayInMs,
+  getDelayedStart,
   getEventWithId,
   getFirstEvent,
   getNextEvent,
@@ -147,7 +148,7 @@ export function computeScopedRundown(
      * With the addition of deriving the current day offset
      */
     if (firstStart === null) {
-      firstStart = currentEntry.timeStart;
+      firstStart = currentEntry.timeStart + currentEntry.dayOffset * dayInMs;
     }
 
     const timeFromPrevious: number = getTimeFrom(currentEntry, lastEntry);
@@ -204,6 +205,28 @@ export function getUpcomingEvents(events: ExtendedEntry<PlayableEvent>[], select
  */
 export function getTimeToStart(now: number, start: number, delay: number, offset: number): number {
   return start + delay - now + offset;
+}
+
+interface TimelineEvent {
+  event: ExtendedEntry<PlayableEvent>;
+  start: number;
+  duration: number;
+}
+
+/**
+ * Gathers the events to draw in the timeline and their scheduled span
+ * Events without length are left out, they have no width to draw or to scale the timeline by
+ */
+export function getTimelineEvents(rundown: ExtendedEntry<OntimeEntry>[]): TimelineEvent[] {
+  return rundown
+    .filter((event): event is ExtendedEntry<PlayableEvent> => isOntimeEvent(event) && isPlayableEvent(event))
+    .map((event) => ({
+      event,
+      start: getDelayedStart(event) + (event.dayOffset ?? 0) * dayInMs,
+      // a delay shortens a count to end event, its deadline does not move
+      duration: event.countToEnd ? Math.max(event.duration - (event.delay ?? 0), 0) : event.duration,
+    }))
+    .filter(({ duration }) => duration > 0);
 }
 
 interface TimelineLayout {

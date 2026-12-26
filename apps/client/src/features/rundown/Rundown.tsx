@@ -16,12 +16,13 @@ import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 import FollowButton from '../../common/components/follow-button/FollowButton';
 import EmptyRundown from '../../common/components/state/EmptyRundown';
 import { useEntryActionsContext } from '../../common/context/EntryActionsContext';
-import { useRundownScope } from '../../common/context/RundownScopeContext';
+import { useIsActiveRundownScope, useRundownScope } from '../../common/context/RundownScopeContext';
 import useAutomationSettings from '../../common/hooks-query/useAutomationSettings';
 import { useSetEntryCopy } from '../../common/stores/entryCopyStore';
 import { deviceAlt } from '../../common/utils/deviceUtils';
 import { RundownMetadataObject, lastMetadataKey } from '../../common/utils/rundownMetadata';
 import { AppMode } from '../../ontimeConfig';
+import { useEditModal } from '../../views/cuesheet/cuesheet-edit-modal/useEditModal';
 import QuickAddButtons from './entry-editor/quick-add-buttons/QuickAddButtons';
 import QuickAddInline from './entry-editor/quick-add-cursor/QuickAddInline';
 import { useListFollow } from './hooks/useListFollow';
@@ -39,6 +40,9 @@ import { useEditorFollowMode } from './useEditorFollowMode';
 import { useEventSelection } from './useEventSelection';
 
 import style from './Rundown.module.scss';
+
+/** room kept around a revealed row, in pixels */
+const revealOffset = 100;
 
 interface RundownProps {
   entries: RundownType['entries'];
@@ -75,7 +79,9 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
 
   const entryActions = useEntryActionsContext();
   const { selectionStore } = useRundownScope();
-  const setEntryCopyId = useSetEntryCopy();
+  const isActiveScope = useIsActiveRundownScope();
+  const isEditingInModal = useEditModal((state) => state.selectedEntryId !== null);
+  const setEntryCopyIds = useSetEntryCopy();
 
   // cursor
   const { editorMode } = useEditorFollowMode();
@@ -128,6 +134,14 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
     return filterVisibleEntries(sortableData, entries, getIsCollapsed);
   }, [sortableData, entries, getIsCollapsed]);
 
+  // a remount, eg: closing the settings, opens the list where it would scroll to, instead of the top
+  // Run follows the live event, Edit reveals the cursor
+  const [initialTopMostItemIndex] = useState(() => {
+    const target = editorMode === AppMode.Run ? (featureData.selectedEventId ?? cursor) : cursor;
+    const index = target ? visibleData.indexOf(target) : -1;
+    return index === -1 ? 0 : { index, align: 'start' as const, offset: -revealOffset };
+  });
+
   // Reveal targets inside a collapsed group wait for it to expand.
   const prepareReveal = useCallback(
     (entryId: EntryId) => {
@@ -146,7 +160,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
     ids: visibleData,
     liveId: featureData.selectedEventId,
     isRunMode: editorMode === AppMode.Run,
-    offset: 100,
+    offset: revealOffset,
     behavior: 'smooth',
     blockedRef: dnd.isDraggingRef,
     prepare: prepareReveal,
@@ -168,10 +182,12 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
 
   // Keyboard shortcuts
   useRundownKeyboard({
+    // behind the edit modal, a shortcut would change the rundown out of sight
+    enabled: isActiveScope && !isEditingInModal,
     cursor,
     commands,
     clearSelectedEvents,
-    setEntryCopyId,
+    setEntryCopyIds,
     jumpToCurrent,
     followMove,
   });
@@ -298,6 +314,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
                   playback={entryMetadata.isLoaded ? playback : undefined}
                   isRolling={playback === Playback.Roll}
                   totalGap={entryMetadata.totalGap}
+                  overlapPush={entryMetadata.overlapPush}
                   isLinkedToLoaded={entryMetadata.isLinkedToLoaded}
                   groupDurationFit={isOntimeGroup(parentGroup) ? getGroupDurationFit(parentGroup) : null}
                 />
@@ -348,6 +365,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
             ref={virtuosoRef}
             scrollerRef={scrollerRef}
             data={visibleData}
+            initialTopMostItemIndex={initialTopMostItemIndex}
             computeItemKey={(_index, entryId) => entryId}
             itemContent={itemContent}
             increaseViewportBy={{ top: 200, bottom: 400 }}

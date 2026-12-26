@@ -24,17 +24,12 @@
 .title {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include ellipsis-text;
 }
 
-.meta {
-  display: flex;
+.duration {
   flex: 0 0 auto;
-  align-items: center;
-  gap: 0.5rem;
   color: color-mix(in srgb, currentColor 60%, transparent);
-  font-size: 0.875rem;
+  font-size: $text-body-size;
   font-weight: 500;
 }

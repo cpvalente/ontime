@@ -1,7 +1,7 @@
 /**
  * Agent-facing Ontime MCP documentation.
  *
- * Tool field schemas (EVENT_TIMER_FIELDS, EVENT_WRITABLE_FIELDS) and the schema resource
+ * The shared tool arguments and the schema resource
  * (ONTIME_SCHEMA_MARKDOWN) are maintained here so tool descriptions, prompt guidance,
  * and the agent-readable reference document use the same wording.
  *
@@ -9,70 +9,131 @@
  * Keep this file concise and update it when MCP-exposed fields change.
  */
 
-// ---- Shared event field JSON schemas ----
-// Imported by mcp.tools.ts and spread into tool inputSchema.properties.
+import { EndAction, SupportedEntry, TimeStrategy, TimerType } from 'ontime-types';
+import { dayInMs } from 'ontime-utils';
+import { z } from 'zod';
 
-export const EVENT_TIMER_FIELDS = {
-  timerType: {
-    type: 'string',
-    enum: ['count-down', 'count-up', 'clock', 'none'],
-    description: 'count-down: countdown from duration; count-up: elapsed time; clock: wall clock; none: no timer shown',
-  },
-  endAction: {
-    type: 'string',
-    enum: ['none', 'load-next', 'play-next'],
-    description: 'Action when event ends: none = stop, load-next = cue next event, play-next = auto-start next event',
-  },
-  linkStart: {
-    type: 'boolean',
-    description:
-      "Link this event's start time to the previous playable event's end time. Linked events allow time changes to propagate through the rundown. Unlinking would prevent propagation and lock this event's start time to the schedule",
-  },
-  countToEnd: {
-    type: 'boolean',
-    description:
-      'Advanced timing mode: countdown targets the scheduled timeEnd instead of the event duration. This can surprise operators when an event starts late or the schedule shifts; only set true after explaining the behaviour and confirming the user wants it. This can be useful for a deadline, where an event always needs to end at the schedule time, ie: a curfew or a broadcast window.',
-  },
-  timeStrategy: {
-    type: 'string',
-    enum: ['lock-duration', 'lock-end'],
-    description:
-      'How linked events adapt to an inherited start: lock-duration recalculates end, lock-end recalculates duration',
-  },
-  timeWarning: { type: 'number', description: 'ms before timeEnd to enter warning state (e.g. 300000 = 5 min)' },
-  timeDanger: { type: 'number', description: 'ms before timeEnd to enter danger state (e.g. 60000 = 1 min)' },
-} as const;
+// ---- Shared tool arguments ----
 
-export const EVENT_WRITABLE_FIELDS = {
-  cue: { type: 'string', description: 'Short free-form cue label — ask the user what naming convention they prefer' },
-  title: { type: 'string', description: 'Event title shown in the rundown and views' },
-  note: { type: 'string', description: 'Free-text note for production notes or references' },
-  colour: {
-    type: 'string',
-    description:
+export const timeOfDaySchema = z
+  .number()
+  .min(0)
+  .max(dayInMs - 1);
+
+const textFields = {
+  cue: z.string().describe('Short free-form cue label — ask the user what naming convention they prefer'),
+  title: z.string().describe('Title shown in the rundown and views'),
+  note: z.string().describe('Free-text note for production notes or references'),
+  colour: z
+    .string()
+    .describe(
       'Hex colour (#RRGGBB) for visual grouping — ask the user what colour convention they use, and prefer the default Ontime palette from ontime://style-guide so colours match the editor swatches',
-  },
-  skip: { type: 'boolean', description: 'If true, event is skipped during playback' },
-  flag: {
-    type: 'boolean',
-    description: 'Mark the event as a critical operational marker — use sparingly for maximum impact',
-  },
-  custom: {
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    description:
+    ),
+  custom: z
+    .record(z.string(), z.string())
+    .describe(
       'Custom field values keyed by project field key, e.g. { "Camera": "CAM 2" }. Keys are case-sensitive — get them with ontime_get_custom_fields, and create missing fields with ontime_create_custom_field.',
-  },
-  ...EVENT_TIMER_FIELDS,
-} as const;
+    ),
+};
 
-export const RUNDOWN_TARGET_FIELD = {
-  rundownId: {
-    type: 'string',
-    description:
-      'Optional target rundown ID. Omit to target the currently loaded live rundown; provide an ID from ontime_list_rundowns to edit a background rundown without loading it.',
-  },
-} as const;
+const eventSchema = z
+  .strictObject({
+    ...textFields,
+    timeStart: timeOfDaySchema.describe('Event start time in ms from midnight (e.g. 09:00 = 32400000)'),
+    timeEnd: timeOfDaySchema.describe('Event end time in ms from midnight'),
+    duration: z.number().describe('Duration in ms. Delays: the schedule shift, negative for earlier'),
+    skip: z.boolean().describe('If true, event is skipped during playback'),
+    flag: z.boolean().describe('Mark the event as a critical operational marker — use sparingly for maximum impact'),
+    timerType: z
+      .enum(TimerType)
+      .describe('count-down: countdown from duration; count-up: elapsed time; clock: wall clock; none: no timer shown'),
+    endAction: z
+      .enum(EndAction)
+      .describe('Action when event ends: none = stop, load-next = cue next event, play-next = auto-start next event'),
+    linkStart: z
+      .boolean()
+      .describe(
+        "Link this event's start time to the previous playable event's end time. Linked events allow time changes to propagate through the rundown. Unlinking would prevent propagation and lock this event's start time to the schedule",
+      ),
+    countToEnd: z
+      .boolean()
+      .describe(
+        'Advanced timing mode: countdown targets the scheduled timeEnd instead of the event duration. This can surprise operators when an event starts late or the schedule shifts; only set true after explaining the behaviour and confirming the user wants it. This can be useful for a deadline, where an event always needs to end at the schedule time, ie: a curfew or a broadcast window.',
+      ),
+    timeStrategy: z
+      .enum(TimeStrategy)
+      .describe(
+        'How linked events adapt to an inherited start: lock-duration recalculates end, lock-end recalculates duration',
+      ),
+    timeWarning: z
+      .number()
+      .nullable()
+      .describe(
+        'ms remaining on the timer at which the event enters warning (e.g. 300000 = 5 min), null inherits the project threshold',
+      ),
+    timeDanger: z
+      .number()
+      .nullable()
+      .describe(
+        'ms remaining on the timer at which the event enters danger (e.g. 60000 = 1 min), null inherits the project threshold',
+      ),
+  })
+  .partial();
+
+const groupSchema = z
+  .strictObject({
+    title: textFields.title,
+    note: textFields.note,
+    colour: textFields.colour,
+    custom: textFields.custom,
+    targetDuration: z
+      .number()
+      .min(0)
+      .nullable()
+      .describe('Groups only: planned length of the group in ms, null for none'),
+  })
+  .partial();
+
+/** The fields of a group which an agent can write */
+export const groupFields = groupSchema.shape;
+
+/** The fields of every entry type, assertFieldsOfType() checks which ones an entry has */
+export const entrySchema = eventSchema.extend(groupFields);
+export type EntryFieldArgs = z.output<typeof entrySchema>;
+
+export const fieldsByType: Record<SupportedEntry, readonly string[]> = {
+  [SupportedEntry.Event]: Object.keys(eventSchema.shape),
+  [SupportedEntry.Milestone]: Object.keys(textFields),
+  [SupportedEntry.Delay]: ['duration'],
+  [SupportedEntry.Group]: Object.keys(groupFields),
+};
+
+export const typeField = {
+  type: z
+    .enum(SupportedEntry)
+    .optional()
+    .describe(
+      'Defaults to event. event: timed show item; milestone: non-timed marker; delay: schedule shift; group: named container of entries',
+    ),
+};
+
+export const batchEntrySchema = entrySchema.extend({
+  ...typeField,
+  children: z
+    .array(eventSchema.extend({ type: z.enum(SupportedEntry).exclude(['Group']).optional() }))
+    .optional()
+    .describe('For group entries only: the entries to create inside this group, in order. Groups cannot be nested.'),
+});
+
+const anchorSchema = z.union([z.string(), z.literal(true)]).optional();
+export const anchorFields = {
+  after: anchorSchema.describe('Place after this entry ID, or true for the end'),
+  before: anchorSchema.describe('Place before this entry ID, or true for the start'),
+};
+
+export const rundownIdField = {
+  rundownId: z.string().optional().describe('Omit for the loaded rundown'),
+};
 
 // ---- Agent-readable schema document ----
 // Served at ontime://schema. Agents read this once per session to orient themselves
@@ -81,6 +142,13 @@ export const RUNDOWN_TARGET_FIELD = {
 export const ONTIME_SCHEMA_MARKDOWN = `# Ontime data model
 
 A concise reference for how Ontime structures rundowns, events, and related data.
+
+## Project
+
+A project is one show with everything it needs: its rundowns, custom fields, settings, automations, URL presets, logo, CSS override, translations and custom views. Nothing is shared between projects. One project is loaded at a time, and the tools read and change that one.
+- The \`name\` is what the user picks in the list of projects. The \`title\` in the project info is what the views show.
+- For a show like an earlier one, eg: next year's edition, offer to duplicate that project, load the copy and change it. Every screen shows the copy while it is loaded, so ask whether to load the earlier project again afterwards. Tell the user which names, dates and notes are still those of the earlier show. Create an empty project only when there is nothing to start from.
+- To keep or move a project, the user exports it as an \`.ontime\` file and imports it in **Editor → Settings → Project → Projects**. There is no tool for it.
 
 ## Rundown
 
@@ -121,10 +189,10 @@ There are four entry types discriminated by \`type\`:
   linkStart: boolean         // chain start to previous event's end
   countToEnd: boolean        // advanced mode: counts to scheduled timeEnd instead of duration; confirm before enabling
   skip: boolean              // event is skipped during playback
-  flag: boolean              // critical operational marker, highlighted to operators
+  flag: boolean              // critical operational marker, shown in the editor and cuesheet
   timeStrategy: 'lock-duration' | 'lock-end'
-  timeWarning: number        // ms before end to trigger 'warning' state
-  timeDanger: number         // ms before end to trigger 'danger' state
+  timeWarning: number | null // ms remaining to enter 'warning', null inherits the project threshold (time or % of duration)
+  timeDanger: number | null  // ms remaining to enter 'danger', null inherits the project threshold (time or % of duration)
   custom: { [key: string]: string }   // custom field values
   triggers: Trigger[]        // automation trigger references
   parent: EntryId | null     // parent group, when nested
@@ -132,10 +200,11 @@ There are four entry types discriminated by \`type\`:
 }
 \`\`\`
 
-### \`delay\` — OntimeDelay (schedule shift applied to following events)
+### \`delay\` — OntimeDelay (an announced change to the plan)
 \`\`\`
 { type: 'delay', id, duration: number, parent: EntryId | null }
 \`\`\`
+It moves the entries after it until a gap or a count to end event absorbs it. It does not record running late, which is the runtime offset (\`ontime://guide/timing\`).
 
 ### \`group\` — OntimeGroup (nested container of entries)
 \`\`\`
@@ -180,10 +249,15 @@ Custom fields are project-scoped definitions. Get definitions at \`ontime://proj
 Events, milestones and groups store values at \`entry.custom[fieldKey]\`.
 
 Managing field definitions:
-- Read: \`ontime_get_custom_fields\` — returns \`{ [key]: { label, type, colour } }\`
-- Create: \`ontime_create_custom_field { label, type, colour }\` — key is auto-derived from label (spaces → underscores). Returns \`{ key, customFields }\`.
-- Rename/recolour: \`ontime_update_custom_field { key, label?, colour? }\` — renaming the label changes the derived key and cascades to all entry references across all rundowns. Type cannot be changed.
+- Read: \`ontime_get_custom_fields\` — returns \`[{ key, label, type, colour, options? }]\` in display order
+- Create: \`ontime_create_custom_field { label, type, colour, options? }\` — key is auto-derived from label (spaces → underscores). Type \`option\` needs \`options: [{ label, colour }]\`.
+- Rename/recolour: \`ontime_update_custom_field { key, label?, colour?, options?, renamedOptions? }\` — renaming the label changes the derived key and cascades to all entry references across all rundowns. \`options\` replaces an option field's list: options in \`renamedOptions\` move their values, removed options are cleared from every entry. Renaming an option does not update automation filters or external senders using the old label. Type cannot be changed.
 - Delete: \`ontime_delete_custom_field { key }\` — removes the field definition and its values from every entry in all rundowns. Destructive, confirm first.
+- Reorder: \`ontime_reorder_custom_fields { order }\` — keys in the new display order
+
+Mutations return the updated field list.
+
+An option field's value is one of its option labels, matched exactly, or \`""\` to clear it. Other values are refused.
 
 Keys are case-sensitive. When setting \`custom\` values, reuse an existing field when it covers the concept; otherwise create the missing field — creation is non-destructive and needs no confirmation. Rename and delete are the destructive operations: confirm those with the user.
 
@@ -195,11 +269,20 @@ Entry read/write tools accept an optional \`rundownId\`.
 
 ## Playback states (runtime only)
 \`'stop' | 'play' | 'pause' | 'armed' | 'roll'\`
-When playback is not \`stop\`, mutations to the loaded rundown affect the live rundown immediately, so confirm with the user before editing. Mutations to a background rundown using \`rundownId\` do not interrupt playback.
+While playback is not \`stop\`, changes to the loaded rundown show on screens at once. Ontime refuses the ones which would change what is on air, with the code \`show_running\`:
+- editing the live event, the next event, or their group
+- changing the schedule up to the next event, or adding, deleting, moving, copying, swapping or grouping entries there
+- renaming or renumbering cues, anywhere in the loaded rundown
+- loading a rundown or project, changing the project info, custom field names or options, or what the screens look like (CSS, URL presets, custom views)
+
+Tell the user what the change does on air. Only if they agree, call again with \`force: true\`. Other changes after the next event go through, and can move when the group and the show are expected to end. So does any edit to a background rundown using \`rundownId\`.
+
+A connection with read access only lists the tools which change nothing.
 
 ## Available resources
 - \`ontime://schema\` — this document
 - \`ontime://style-guide\` — rundown design best practices: grouping, colour palette, cue naming, custom field usage. Read before creating or restyling a rundown.
+- \`ontime://guide/timing\` — planned, delayed and expected times, offset, delays, count to end and units. Read for questions about running late or landing on time.
 - \`ontime://views\` — Ontime's role-specific views, URL parameters, URL presets, and custom views. Read when recommending how a team member should follow or edit the show.
 - \`ontime://rundown/current\` — the currently loaded rundown (JSON)
 - \`ontime://rundowns\` — all rundowns in the project (JSON)

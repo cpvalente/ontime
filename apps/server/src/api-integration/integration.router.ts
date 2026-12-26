@@ -33,7 +33,8 @@ integrationRouter.get('/*splat', async (req: Request, res: Response<ErrorRespons
   }
 
   try {
-    const actionArray = action.split('/');
+    // split first, so that an encoded slash stays in its value
+    const actionArray = action.split('/').map(decodeURIComponent);
     const query = isEmptyObject(req.query) ? undefined : (req.query as object);
     let payload: unknown = {};
     if (actionArray.length > 1) {

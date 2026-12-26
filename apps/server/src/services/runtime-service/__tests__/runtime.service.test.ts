@@ -1,5 +1,5 @@
-import { EndAction, Instant, OffsetMode, Playback, RefetchKey } from 'ontime-types';
-import { MILLIS_PER_HOUR } from 'ontime-utils';
+import { Duration, EndAction, Instant, Playback, RefetchKey } from 'ontime-types';
+import { MILLIS_PER_HOUR, defaultPhaseThresholds } from 'ontime-utils';
 
 import { makeOntimeEvent, makeOntimeGroup, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import type { RundownMetadata } from '../../../api-data/rundown/rundown.types.js';
@@ -38,9 +38,11 @@ vi.mock('../../../stores/EventStore.js', () => ({
   },
 }));
 
-vi.mock('../../../stores/runtimeState.js', () => ({
+vi.mock('../../../stores/runtimeState.js', async (importOriginal) => ({
+  // the saved restore point is built by the real helper
+  snapshotPlayback: (await importOriginal<typeof import('../../../stores/runtimeState.js')>()).snapshotPlayback,
   getState: () => stateRef.current,
-  setOffsetMode: vi.fn(),
+  clearOffsetReset: vi.fn(() => false),
   stop: vi.fn(() => true),
   updateAll: vi.fn(),
   updateRundownData: vi.fn(),
@@ -48,9 +50,19 @@ vi.mock('../../../stores/runtimeState.js', () => ({
   resume: vi.fn(),
   roll: vi.fn(() => ({ eventId: null, didStart: false })),
   start: vi.fn((_state?: RuntimeState, _at?: Instant) => true),
-  update: vi.fn((): UpdateResult => ({ hasTimerFinished: false, finishedAt: null, hasSecondaryTimerFinished: false })),
+  update: vi.fn((): UpdateResult => ({
+    hasTimerFinished: false,
+    hasSecondaryTimerFinished: false,
+    hasClockJumped: false,
+  })),
   getTimeToNextBoundary: vi.fn(() => null),
+  setPhaseThresholds: vi.fn(),
 }));
+
+vi.mock('../../../api-data/settings/settings.dao.js', async () => {
+  const { defaultPhaseThresholds } = await import('ontime-utils');
+  return { getSettings: () => ({ phaseThresholds: defaultPhaseThresholds }) };
+});
 
 vi.mock('../../../api-data/rundown/rundown.dao.js', () => ({
   getCurrentRundown: vi.fn(() => ({ id: 'rundown', title: '', order: [], flatOrder: [], entries: {}, revision: 0 })),
@@ -112,7 +124,7 @@ function makeRundownMetadata(patch?: Partial<RundownMetadata>): RundownMetadata 
 function broadcastWith(state: RuntimeState): string[] {
   stateRef.current = state;
   store.batched = [];
-  runtimeService.setOffsetMode(OffsetMode.Absolute);
+  runtimeService.clearOffsetReset();
   return store.batched.map(([key]) => key);
 }
 
@@ -126,23 +138,6 @@ beforeEach(() => {
  * each test uses its own entry IDs so that a change is unambiguous
  */
 describe('broadcastResult()', () => {
-  it('saves playback with its rundown and offset mode', () => {
-    broadcastWith(
-      makeRuntimeStateData({
-        eventNow: makeOntimeEvent({ id: 'saved-event' }),
-        offset: { mode: OffsetMode.Relative },
-      }),
-    );
-
-    expect(restoreService.save).toHaveBeenCalledWith(
-      expect.objectContaining({
-        rundownId: 'rundown',
-        selectedEventId: 'saved-event',
-        offsetMode: OffsetMode.Relative,
-      }),
-    );
-  });
-
   it('broadcasts every changed entry in a single batch', () => {
     const keys = broadcastWith(
       makeRuntimeStateData({
@@ -177,20 +172,6 @@ describe('broadcastResult()', () => {
     expect(keys).toContain('eventNow');
     expect(keys).toContain('eventNext');
   });
-
-  it('does not re-broadcast entries which have not changed', () => {
-    const state = makeRuntimeStateData({
-      eventNow: makeOntimeEvent({ id: 'same-now' }),
-      eventNext: makeOntimeEvent({ id: 'same-next' }),
-    });
-
-    expect(broadcastWith(state)).toEqual(expect.arrayContaining(['eventNow', 'eventNext']));
-
-    // a second pass over an unchanged state should not publish the entries again
-    const keys = broadcastWith(state);
-    expect(keys).not.toContain('eventNow');
-    expect(keys).not.toContain('eventNext');
-  });
 });
 
 describe('init()', () => {
@@ -214,19 +195,32 @@ describe('init()', () => {
     notifyChange(RefetchKey.Rundown, 2, 'rundown');
     expect(runtimeState.updateRundownData).toHaveBeenCalledTimes(1);
   });
+
+  it('follows the project thresholds when the settings change', () => {
+    stateRef.current = makeRuntimeStateData();
+    rundownRef.metadata = makeRundownMetadata();
+
+    runtimeService.init(null);
+    expect(runtimeState.setPhaseThresholds).toHaveBeenCalledWith(defaultPhaseThresholds);
+
+    vi.mocked(runtimeState.setPhaseThresholds).mockClear();
+    notifyChange(RefetchKey.Settings);
+    expect(runtimeState.setPhaseThresholds).toHaveBeenCalledTimes(1);
+
+    runtimeService.shutdown();
+  });
 });
 
 describe('notifyOfChangedEvents()', () => {
   it('updates the rundown data and leaves playback alone when no event is loaded', () => {
     stateRef.current = makeRuntimeStateData();
     rundownRef.metadata = makeRundownMetadata({ playableEventOrder: ['a'] });
-    const stop = vi.spyOn(runtimeService, 'stop');
 
     runtimeService.notifyOfChangedEvents();
 
     expect(runtimeState.updateRundownData).toHaveBeenCalledWith(rundownRef.metadata);
     expect(runtimeState.updateAll).not.toHaveBeenCalled();
-    expect(stop).not.toHaveBeenCalled();
+    expect(runtimeState.stop).not.toHaveBeenCalled();
   });
 
   it('stops playback and skips the update when the rundown has no playable events', () => {
@@ -252,42 +246,12 @@ describe('notifyOfChangedEvents()', () => {
     vi.mocked(getCurrentRundown).mockReturnValueOnce(
       makeRundown({ entries: { 'live-now': makeOntimeEvent({ id: 'live-now' }) } }),
     );
-    const stop = vi.spyOn(runtimeService, 'stop');
 
     runtimeService.notifyOfChangedEvents();
 
     expect(runtimeState.updateRundownData).toHaveBeenCalledWith(liveMetadata);
     expect(runtimeState.updateAll).toHaveBeenCalledWith(expect.anything(), liveMetadata);
-    expect(stop).not.toHaveBeenCalled();
-  });
-
-  it('stops playback instead of hot-reloading when the loaded event can no longer play', () => {
-    stateRef.current = makeRuntimeStateData({ eventNow: makeOntimeEvent({ id: 'deleted-now' }) });
-    rundownRef.metadata = makeRundownMetadata({ playableEventOrder: ['other'] });
-    const stop = vi.spyOn(runtimeService, 'stop');
-
-    runtimeService.notifyOfChangedEvents();
-
-    expect(stop).toHaveBeenCalled();
-    expect(runtimeState.updateAll).not.toHaveBeenCalled();
-  });
-
-  it('broadcasts the reconciled entries in the same call', () => {
-    stateRef.current = makeRuntimeStateData({ eventNow: makeOntimeEvent({ id: 'reconcile-now', title: 'before' }) });
-    rundownRef.metadata = makeRundownMetadata({ playableEventOrder: ['reconcile-now'] });
-    // the previous state is only known after a broadcast
-    broadcastWith(stateRef.current);
-    store.batched = [];
-    vi.mocked(getCurrentRundown).mockReturnValueOnce(
-      makeRundown({ entries: { 'reconcile-now': makeOntimeEvent({ id: 'reconcile-now' }) } }),
-    );
-    vi.mocked(runtimeState.updateAll).mockImplementationOnce(() => {
-      stateRef.current = { ...stateRef.current, eventNow: makeOntimeEvent({ id: 'reconcile-now', title: 'after' }) };
-    });
-
-    runtimeService.notifyOfChangedEvents();
-
-    expect(store.batched).toContainEqual(['eventNow', expect.objectContaining({ title: 'after' })]);
+    expect(runtimeState.stop).not.toHaveBeenCalled();
   });
 });
 
@@ -296,13 +260,15 @@ describe('resume()', () => {
     rundownId: 'rundown',
     playback: Playback.Play,
     selectedEventId: 'resume-event',
-    startedAt: 0,
-    addedTime: 0,
+    startedAt: 0 as Instant,
     pausedAt: null,
-    firstStart: 0,
+    pausedDuration: 0 as Duration,
+    addedTime: 0 as Duration,
     startEpoch: null,
-    currentDay: 0,
-    offsetMode: OffsetMode.Relative,
+    dayZero: null,
+    offsetBaseline: null,
+    groupStartedAt: null,
+    rollStartsAt: null,
   };
 
   beforeEach(() => {
@@ -313,7 +279,6 @@ describe('resume()', () => {
   it('ignores a restore point saved from another rundown', () => {
     runtimeService.resume({ ...restorePoint, rundownId: 'another-rundown' });
 
-    expect(runtimeState.setOffsetMode).not.toHaveBeenCalled();
     expect(runtimeState.resume).not.toHaveBeenCalled();
     expect(logger.warning).toHaveBeenCalledWith('SERVER', 'Restore skipped', {
       reason: 'other-rundown',
@@ -333,13 +298,13 @@ describe('resume()', () => {
     });
   });
 
-  it('restores the offset mode and playback of the loaded rundown', () => {
+  it('restores playback of the loaded rundown', () => {
     runtimeService.resume(restorePoint);
 
-    expect(runtimeState.setOffsetMode).toHaveBeenCalledWith(OffsetMode.Relative);
     expect(runtimeState.resume).toHaveBeenCalledWith(
       restorePoint,
       expect.objectContaining({ id: 'resume-event' }),
+      expect.anything(),
       expect.anything(),
       expect.anything(),
     );
@@ -384,11 +349,16 @@ describe('end actions', () => {
     vi.mocked(getEntryWithId).mockReturnValue(next);
     stateRef.current = makeRuntimeStateData({ eventNow: now, timer: { playback: Playback.Play } });
 
-    tick({ hasTimerFinished: true, finishedAt: 1010 as Instant, hasSecondaryTimerFinished: false });
+    tick({
+      hasTimerFinished: true,
+      finishedAt: 1010 as Instant,
+      hasClockJumped: false,
+      hasSecondaryTimerFinished: false,
+    });
 
     vi.advanceTimersByTime(0);
 
-    expect(runtimeState.load).toHaveBeenCalledWith(next, expect.anything(), rundownRef.metadata);
+    expect(runtimeState.load).toHaveBeenCalledWith(next, expect.anything(), rundownRef.metadata, expect.anything());
     expect(runtimeState.start).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith('PLAYBACK', 'End action triggered', {
       action: 'load-next',
@@ -400,13 +370,18 @@ describe('end actions', () => {
     playingWithNext();
 
     // the end was detected 10ms ahead of the instant the timer reaches it
-    tick({ hasTimerFinished: true, finishedAt: 1010 as Instant, hasSecondaryTimerFinished: false });
+    tick({
+      hasTimerFinished: true,
+      finishedAt: 1010 as Instant,
+      hasClockJumped: false,
+      hasSecondaryTimerFinished: false,
+    });
 
     vi.advanceTimersByTime(9);
     expect(runtimeState.start).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(1);
-    expect(runtimeState.start).toHaveBeenCalledWith(undefined, 1010);
+    expect(runtimeState.start).toHaveBeenCalledWith(1010);
     expect(logger.info).toHaveBeenCalledWith('PLAYBACK', 'End action triggered', { action: 'play-next', cue: '12' });
   });
 
@@ -414,10 +389,15 @@ describe('end actions', () => {
     playingWithNext();
     vi.setSystemTime(1000 + MILLIS_PER_HOUR);
 
-    tick({ hasTimerFinished: true, finishedAt: 1000 as Instant, hasSecondaryTimerFinished: false });
+    tick({
+      hasTimerFinished: true,
+      finishedAt: 1000 as Instant,
+      hasClockJumped: false,
+      hasSecondaryTimerFinished: false,
+    });
     vi.advanceTimersByTime(0);
 
-    expect(runtimeState.start).toHaveBeenCalledWith(undefined, 1000 + MILLIS_PER_HOUR);
+    expect(runtimeState.start).toHaveBeenCalledWith(1000 + MILLIS_PER_HOUR);
     expect(logger.info).toHaveBeenCalledWith('PLAYBACK', 'End action triggered', {
       action: 'play-next',
       cue: '12',
@@ -429,7 +409,12 @@ describe('end actions', () => {
     const now = makeOntimeEvent({ id: 'playnext-now', endAction: EndAction.PlayNext });
     stateRef.current = makeRuntimeStateData({ eventNow: now, timer: { playback: Playback.Play } });
 
-    tick({ hasTimerFinished: true, finishedAt: 1010 as Instant, hasSecondaryTimerFinished: false });
+    tick({
+      hasTimerFinished: true,
+      finishedAt: 1010 as Instant,
+      hasClockJumped: false,
+      hasSecondaryTimerFinished: false,
+    });
     stateRef.current = makeRuntimeStateData({ eventNow: null, timer: { playback: Playback.Stop } });
 
     vi.advanceTimersByTime(10);

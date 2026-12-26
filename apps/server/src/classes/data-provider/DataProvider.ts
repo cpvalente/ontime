@@ -1,5 +1,8 @@
+import { createHash } from 'node:crypto';
+import { dirname } from 'path';
+
 import { Low } from 'lowdb';
-import { JSONFile } from 'lowdb/node';
+import { DataFile } from 'lowdb/node';
 import {
   AutomationSettings,
   CustomFields,
@@ -17,14 +20,35 @@ import { getErrorMessage } from 'ontime-utils';
 
 import * as logger from '../../api-data/logs/logs.service.js';
 import { shouldCrashDev } from '../../utils/development.js';
-import { isPath } from '../../utils/fileManagement.js';
-import { safeMerge } from './DataProvider.utils.js';
+import { ensureDirectory, isPath } from '../../utils/fileManagement.js';
+import { safeMerge, stringifyProjectFile } from './DataProvider.utils.js';
 
 type ReadonlyPromise<T> = Promise<Readonly<T>>;
 
 let db = {} as Low<DatabaseModel>;
 /** file of the loaded project, which the delayed save writes to */
 let loadedFile = '';
+/** hash of the content the revision was last bumped for */
+let savedHash = '';
+
+/**
+ * Identifies the content of a project, without its revision
+ * A hash, because the text of a large project would stay in memory for as long as it is loaded
+ */
+function hashContent(data: DatabaseModel): string {
+  return createHash('sha256')
+    .update(stringifyProjectFile({ ...data, revision: 0 }))
+    .digest('base64url');
+}
+
+/**
+ * not JSONFilePreset, which silently keeps data in memory when NODE_ENV is test
+ * the file stores only user input, while the db keeps rundowns in the shape the app works with
+ */
+function makeDb(filePath: string, data: DatabaseModel) {
+  const adapter = new DataFile<DatabaseModel>(filePath, { parse: JSON.parse, stringify: stringifyProjectFile });
+  return new Low<DatabaseModel>(adapter, data);
+}
 
 /**
  * Initialises the JSON adapter to persist data to a file
@@ -36,15 +60,20 @@ export async function initPersistence(filePath: string, fallbackData: DatabaseMo
   // the delayed save writes whichever file is current when it runs, so the previous file is saved now
   await savePending();
 
-  // not JSONFilePreset, which silently keeps data in memory when NODE_ENV is test
-  const newDb = new Low<DatabaseModel>(new JSONFile<DatabaseModel>(filePath), fallbackData);
+  const newDb = makeDb(filePath, fallbackData);
 
-  // write the given data and read it back, so the db holds its own copy and does not alias the caller's object
-  newDb.data = fallbackData;
+  // the db holds its own copy, so it does not alias the caller's object
+  newDb.data = structuredClone(fallbackData);
   await newDb.write();
-  await newDb.read();
+
+  // edits accepted while the new file was written belong to the outgoing project
+  // nothing runs between the last check and the switch, so none is left behind
+  while (unsaved || activeWrite) {
+    await savePending();
+  }
 
   db = newDb;
+  savedHash = hashContent(newDb.data);
   loadedFile = filePath;
 }
 
@@ -59,6 +88,11 @@ export async function getFileToRead(): Promise<string> {
   return file;
 }
 
+/** The id of the loaded project, undefined until one is loaded */
+export function getLoadedProjectId(): string | undefined {
+  return db.data?.projectId;
+}
+
 export function getDataProvider() {
   if (db === null) throw new Error('Database not initialized');
 
@@ -70,7 +104,6 @@ export function getDataProvider() {
     setCustomFields,
     getCustomFields,
     setRundown,
-    mergeRundown,
     getSettings,
     setSettings,
     getUrlPresets,
@@ -107,23 +140,9 @@ function getProjectId(): string {
 }
 
 async function setCustomFields(newData: CustomFields): ReadonlyPromise<CustomFields> {
-  db.data.customFields = { ...newData };
+  db.data.customFields = [...newData];
   await persist();
   return db.data.customFields;
-}
-
-async function mergeRundown(
-  newCustomFields: CustomFields,
-  newRundowns: ProjectRundowns,
-): ReadonlyPromise<{ rundowns: ProjectRundowns; customFields: CustomFields }> {
-  db.data.customFields = { ...db.data.customFields, ...newCustomFields };
-
-  Object.entries(newRundowns).forEach(([id, rundown]) => {
-    // Note that entries with the same key will be overridden
-    db.data.rundowns[id] = rundown;
-  });
-  await persist();
-  return { rundowns: db.data.rundowns, customFields: db.data.customFields };
 }
 
 function getCustomFields(): Readonly<CustomFields> {
@@ -230,46 +249,70 @@ async function mergeIntoData(newData: Partial<DatabaseModel>): ReadonlyPromise<D
 // Module-level state for debounced writes
 let pendingWrite: NodeJS.Timeout | null = null;
 let activeWrite: Promise<void> | null = null;
+/** whether there are changes which no save has written yet, a save which fails leaves them unsaved */
+let unsaved = false;
 const writeDelayMs = 3000; // 3 seconds
+const retryDelayMs = 30_000;
 
 /**
  * Handles persisting data to file with trailing-edge debounce
  * Multiple rapid calls will be coalesced into a single write
  */
 async function persist() {
-  // Cancel any pending write and reschedule
+  unsaved = true;
+  scheduleSave(writeDelayMs);
+}
+
+/** Saves after a quiet period, and tries again later when the save fails, eg: a full disk or a locked file */
+function scheduleSave(delayMs: number) {
   if (pendingWrite) {
     clearTimeout(pendingWrite);
   }
 
-  // Schedule new write after quiet period
   pendingWrite = setTimeout(async () => {
     pendingWrite = null;
-
-    // Wait for any in-progress write to finish first
-    if (activeWrite) {
-      await activeWrite;
-    }
-
     try {
-      activeWrite = db.write();
-      await activeWrite;
+      await flushPendingWrites();
     } catch (error) {
       logger.error(LogOrigin.Server, 'Project save failed', { error: getErrorMessage(error) });
-    } finally {
-      activeWrite = null;
+      // an edit made since has scheduled a save of its own
+      if (!pendingWrite) scheduleSave(retryDelayMs);
     }
-  }, writeDelayMs);
+  }, delayMs);
+}
+
+/** Writes the project file, bumping the revision when its content changed */
+async function saveChanges(): Promise<void> {
+  // an edit made while the file is written marks it again
+  unsaved = false;
+  const hash = hashContent(db.data);
+  if (hash !== savedHash) {
+    db.data.revision += 1;
+    savedHash = hash;
+  }
+  try {
+    // the folder may be removed outside the app, and a save which keeps failing also stops every project switch
+    ensureDirectory(dirname(loadedFile));
+    await db.write();
+  } catch (error) {
+    unsaved = true;
+    throw error;
+  }
+}
+
+/** a save which fails is reported to whoever started it */
+function settled(write: Promise<void>): Promise<void> {
+  return write.catch(() => {});
 }
 
 /**
- * Saves changes still waiting for the delayed save
+ * Saves changes which are not in the file yet, those of a save which failed included
+ * @throws when they cannot be saved
  */
 async function savePending() {
-  if (pendingWrite) {
+  while (activeWrite) await settled(activeWrite);
+  if (unsaved) {
     await flushPendingWrites();
-  } else if (activeWrite) {
-    await activeWrite;
   }
 }
 
@@ -282,13 +325,11 @@ export async function flushPendingWrites() {
     pendingWrite = null;
   }
 
-  // Wait for any in-progress write to finish
-  if (activeWrite) {
-    await activeWrite;
-  }
+  // checked again after each wait, another caller may have started the next save
+  while (activeWrite) await settled(activeWrite);
 
   try {
-    activeWrite = db.write();
+    activeWrite = saveChanges();
     await activeWrite;
   } finally {
     activeWrite = null;

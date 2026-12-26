@@ -5,6 +5,7 @@ import { IoAdd, IoArrowDown, IoArrowUp, IoDuplicateOutline, IoOptions, IoTrash }
 import { PositionedDropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
 import { useRundownScope } from '../../../../common/context/RundownScopeContext';
+import { clipboardOptions } from '../../../../features/rundown/rundownClipboard';
 import { useEditModal } from '../../cuesheet-edit-modal/useEditModal';
 import { useCuesheetPermissions } from '../../useTablePermissions';
 import { useCuesheetTableMenu } from './useCuesheetTableMenu';
@@ -12,13 +13,23 @@ import { useCuesheetTableMenu } from './useCuesheetTableMenu';
 export default memo(TableMenu);
 
 function TableMenu() {
-  const { isOpen, entryId, entryIndex, parentId, flag, position, closeMenu } = useCuesheetTableMenu();
-  const { addEntry, clone, deleteEntry, move, updateEntry } = useEntryActionsContext();
+  const {
+    isOpen,
+    entryId,
+    entryIndex,
+    parentId,
+    flag,
+    position,
+    scopeId: menuScopeId,
+    closeMenu,
+  } = useCuesheetTableMenu();
+  const entryActions = useEntryActionsContext();
+  const { addEntry, clone, deleteEntry, move, updateEntry } = entryActions;
   const showModal = useEditModal((state) => state.setEditableEntry);
-  const { rundownId } = useRundownScope();
+  const { rundownId, scopeId, selectionStore } = useRundownScope();
   const permissions = useCuesheetPermissions();
 
-  if (!isOpen) {
+  if (!isOpen || menuScopeId !== scopeId) {
     return null;
   }
 
@@ -30,7 +41,7 @@ function TableMenu() {
         {
           type: 'item',
           label: 'Edit...',
-          onClick: () => showModal(entryId, rundownId),
+          onClick: () => showModal(entryId, rundownId, scopeId),
           icon: IoOptions,
           disabled: !permissions.canEditEntries,
         },
@@ -64,6 +75,13 @@ function TableMenu() {
           icon: IoDuplicateOutline,
           disabled: !permissions.canCreateEntries,
         },
+        // the shortcuts belong to the rundown list, the table has none
+        ...(permissions.canCreateEntries
+          ? clipboardOptions(entryId, { rundownId, selectionStore }, entryActions).map((option) => ({
+              ...option,
+              shortcut: undefined,
+            }))
+          : []),
         { type: 'divider' },
         {
           type: 'item',

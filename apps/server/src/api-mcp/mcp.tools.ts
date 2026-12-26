@@ -1,33 +1,41 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { EntryId, ProjectData } from 'ontime-types';
+import { Access, type AccessScope, LogOrigin, type NewCustomField, type ProjectData } from 'ontime-types';
+import { customFieldTypes } from 'ontime-utils';
+import { z } from 'zod';
 
+import * as logger from '../api-data/logs/logs.service.js';
 import { editCurrentProjectData, getProjectData } from '../api-data/project-data/projectData.dao.js';
+import { projectDataSchema } from '../api-data/project-data/projectData.validation.js';
+import { projectNameSchema } from '../api-data/projects/projects.validation.js';
 import { getProjectCustomFields, getRundownMetadata } from '../api-data/rundown/rundown.dao.js';
 import {
   createNewRundown,
+  deleteCustomField,
   deleteRundown,
   duplicateExistingRundown,
+  editCustomField,
   loadRundown,
   renameRundown,
+  reorderCustomFields,
 } from '../api-data/rundown/rundown.service.js';
 import { getDataProvider } from '../classes/data-provider/DataProvider.js';
+import { InvalidInputError, NotFoundError } from '../middleware/errors.js';
 import { makeNewProject } from '../models/dataModel.js';
 import {
   createProjectWithPatch,
-  deleteProjectFile,
-  duplicateProjectFile,
+  deleteProject,
+  duplicateProject,
   getProjectList,
-  loadProjectFile,
-  renameProjectFile,
+  loadProject,
+  renameProject,
 } from '../services/project-service/project.service.js';
-import { getState } from '../stores/runtimeState.js';
-import { EVENT_WRITABLE_FIELDS, RUNDOWN_TARGET_FIELD } from './mcp.schema.js';
+import { getEditEffect, getStructureEffect, includesLive } from './mcp.guard.js';
+import { anchorFields, batchEntrySchema, entrySchema, groupFields, rundownIdField, typeField } from './mcp.schema.js';
 import {
   batchCreateEntriesForMcp,
   batchUpdateEntriesForMcp,
   createCustomFieldForMcp,
   createEntryForMcp,
-  deleteCustomFieldForMcp,
   deleteEntriesForMcp,
   findEntry,
   getRundownById,
@@ -36,712 +44,479 @@ import {
   setCssOverrideForMcp,
   toRundownList,
   ungroupEntryForMcp,
-  updateCustomFieldForMcp,
   updateEntryForMcp,
-  type BatchCreateEntryArgs,
-  type CreateEntryArgs,
-  type EntryFieldArgs,
-  type GroupEntriesArgs,
-  type TargetRundownArgs,
-  type UngroupEntryArgs,
-  type UpdateEntryArgs,
 } from './mcp.service.js';
+import {
+  CHARACTER_LIMIT,
+  READ,
+  WRITE,
+  WRITE_DESTRUCTIVE,
+  WRITE_IDEM,
+  defineTool,
+  err,
+  type Tool,
+} from './mcp.toolkit.js';
+import { customViewTools } from './tools/customViews.tools.js';
+import { liveStatusTools } from './tools/liveStatus.tools.js';
+import { operationsTools } from './tools/operations.tools.js';
+import { projectionTools } from './tools/projection.tools.js';
+import { reportTools } from './tools/report.tools.js';
+import { translationTools } from './tools/translations.tools.js';
+import { urlPresetTools } from './tools/urlPresets.tools.js';
 
-// Graceful truncation to keep tool responses within typical MCP context windows
-const CHARACTER_LIMIT = 25_000;
+const fieldOptions = z
+  .array(z.strictObject({ label: z.string(), colour: z.string().default('') }))
+  .optional()
+  .describe(
+    'The full list of choices of an "option" field, in display order, e.g. [{ "label": "Ready", "colour": "#339E4E" }, { "label": "Hold", "colour": "" }]. colour is a hex colour or "" for none.',
+  );
 
-// ---- MCP tool annotation presets ----
-// https://modelcontextprotocol.io/docs/concepts/tools#tool-annotations
-const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
-const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
-const WRITE_IDEM = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
-const WRITE_DESTRUCTIVE = {
-  readOnlyHint: false,
-  destructiveHint: true,
-  idempotentHint: true,
-  openWorldHint: false,
-} as const;
+const projectId = z.string().describe('Project id, from ontime_list_projects');
 
-// ---- Tool definitions ----
-export const TOOL_DEFINITIONS = [
+// ---- Tools ----
+// Each tool is a thin translation: it maps the arguments to a call into an existing service.
+// Business logic belongs in the services.
+const tools: readonly Tool[] = [
   // --- Rundown read ---
-  {
+  defineTool({
     name: 'ontime_get_rundown',
     description:
-      'Get a rundown. Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to read a background rundown. Returns { order: EntryId[], entries: { [id]: OntimeEntry } }. If the rundown exceeds 25 000 chars, returns only the order array with a warning — fetch individual entries with ontime_get_entry.',
-    inputSchema: { type: 'object', properties: { ...RUNDOWN_TARGET_FIELD } },
+      'Get a rundown. Returns { order: EntryId[], entries: { [id]: OntimeEntry } }. If the rundown exceeds 25 000 chars, returns only the order array with a warning — fetch individual entries with ontime_get_entry.',
     annotations: READ,
-  },
-  {
+    input: rundownIdField,
+    run: ({ rundownId }) => {
+      const { id, order, entries } = getRundownById(rundownId);
+      const { length } = JSON.stringify({ order, entries });
+      if (length > CHARACTER_LIMIT) {
+        return {
+          warning: `Rundown too large (${length} chars) — fetch individual entries with ontime_get_entry.`,
+          truncated: true,
+          rundownId: id,
+          order,
+        };
+      }
+      return { rundownId: id, order, entries };
+    },
+  }),
+  defineTool({
     name: 'ontime_get_rundown_metadata',
     description:
       'Get cached metadata for the current rundown. Returns: totalDelay, totalDuration, totalDays, firstStart, lastEnd, flags (flagged entry IDs), playableEventOrder, timedEventOrder, flatEntryOrder.',
-    inputSchema: { type: 'object', properties: {} },
     annotations: READ,
-  },
-  {
+    input: {},
+    run: getRundownMetadata,
+  }),
+  defineTool({
     name: 'ontime_get_entry',
-    description:
-      'Get a single entry by id or cue. Provide either id or cue (not both). Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to read a background rundown. Returns the full entry object.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        ...RUNDOWN_TARGET_FIELD,
-        id: { type: 'string', description: 'Entry ID (from rundown.entries key or entry.id)' },
-        cue: { type: 'string', description: 'Human-facing cue label' },
-      },
-    },
+    description: 'Get a single entry by id or cue. Provide either id or cue (not both). Returns the full entry object.',
     annotations: READ,
-  },
+    input: {
+      ...rundownIdField,
+      id: z.string().optional().describe('Entry ID (from rundown.entries key or entry.id)'),
+      cue: z.string().optional().describe('Human-facing cue label'),
+    },
+    run: (args) => {
+      if (!args.id && !args.cue) throw new InvalidInputError('Provide id or cue');
+      const entry = findEntry(args);
+      if (!entry) throw new NotFoundError(args.id ? `No entry with id ${args.id}` : `No entry with cue ${args.cue}`);
+      return entry;
+    },
+  }),
   // --- Rundown mutations ---
-  {
+  defineTool({
     name: 'ontime_create_entry',
     description:
-      'Create a new entry. Omit after/before to append at the end, use after: true to explicitly append, use before: true to prepend, or use before/after with an entry ID to position the entry. Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it. If playback is running and rundownId is omitted or matches the loaded rundown, confirm the user intends to change the live rundown before calling. For type "event" provide title plus enough timing data for Ontime to infer a strategy: timeStart+duration calculates timeEnd, timeStart+timeEnd calculates duration and locks end, timeEnd+duration calculates timeStart, and all three prioritise duration. For "milestone" provide cue/title/note/colour and optional custom values using existing project custom field keys. For "delay" provide duration. For "group" provide title plus optional note/colour/custom/targetDuration.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        ...RUNDOWN_TARGET_FIELD,
-        type: {
-          type: 'string',
-          enum: ['event', 'delay', 'milestone', 'group'],
-          description:
-            'Entry type, defaults to event. event: timed show item; milestone: non-timed marker; delay: schedule shift; group: named container of entries',
-        },
-        timeStart: { type: 'number', description: 'Event start time in ms from midnight (e.g. 09:00 = 32400000)' },
-        timeEnd: { type: 'number', description: 'Event end time in ms from midnight' },
-        duration: {
-          type: 'number',
-          description: 'Duration in ms (events: should equal timeEnd - timeStart; delays: the schedule shift)',
-        },
-        targetDuration: { type: 'number', description: 'Groups only: planned length of the group in ms' },
-        after: {
-          type: ['string', 'boolean'],
-          description: 'Insert after this entry ID, or true to append',
-        },
-        before: {
-          type: ['string', 'boolean'],
-          description: 'Insert before this entry ID, or true to prepend',
-        },
-        ...EVENT_WRITABLE_FIELDS,
-      },
-    },
+      'Create a new entry. Omit after/before to append at the end. For type "event" provide title plus enough timing data for Ontime to infer a strategy: timeStart+duration calculates timeEnd, timeStart+timeEnd calculates duration and locks end, timeEnd+duration calculates timeStart, and all three prioritise duration. For "milestone" provide cue/title/note/colour and optional custom values using existing project custom field keys. For "delay" provide duration. For "group" provide title plus optional note/colour/custom/targetDuration.',
     annotations: WRITE,
-  },
-  {
+    input: { ...rundownIdField, ...typeField, ...anchorFields, ...entrySchema.shape },
+    onAir: ({ rundownId, after, before }) =>
+      getStructureEffect(rundownId, [{ after, before }], 'adds an entry to the live rundown'),
+    run: createEntryForMcp,
+  }),
+  defineTool({
     name: 'ontime_update_entry',
     description:
-      'Update fields of an existing entry (event, milestone, delay or group). Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it. If playback is running and rundownId is omitted or matches the loaded rundown, confirm the user intends to change the live rundown before calling. Only provided fields are changed. Event time fields (timeStart, timeEnd, duration) are reconciled server-side — you may provide any combination. Group fields: title, note, colour, custom, targetDuration. Delay field: duration. Milestone fields: cue, title, note, colour, custom. Custom values must use existing project custom field keys; adding a new custom field is a separate operation.',
-    inputSchema: {
-      type: 'object',
-      required: ['id'],
-      properties: {
-        ...RUNDOWN_TARGET_FIELD,
-        id: { type: 'string', description: 'ID of the entry to update' },
-        timeStart: { type: 'number', description: 'Start time in ms from midnight' },
-        timeEnd: { type: 'number', description: 'End time in ms from midnight' },
-        duration: { type: 'number', description: 'Duration in ms' },
-        targetDuration: { type: 'number', description: 'Groups only: planned length of the group in ms' },
-        ...EVENT_WRITABLE_FIELDS,
-      },
-    },
+      'Update fields of an existing entry (event, milestone, delay or group). Only provided fields are changed. Event time fields (timeStart, timeEnd, duration) are reconciled server-side — you may provide any combination. Group fields: title, note, colour, custom, targetDuration. Delay field: duration. Milestone fields: cue, title, note, colour, custom. Custom values must use existing project custom field keys; adding a new custom field is a separate operation.',
     annotations: WRITE_DESTRUCTIVE,
-  },
-  {
+    input: { ...rundownIdField, id: z.string().describe('ID of the entry to update'), ...entrySchema.shape },
+    onAir: ({ rundownId, id, ...fields }) => getEditEffect(rundownId, [id], fields),
+    run: updateEntryForMcp,
+  }),
+  defineTool({
     name: 'ontime_delete_entries',
-    description:
-      'Delete one or more entries (events, milestones, delays, or groups). Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it.',
-    inputSchema: {
-      type: 'object',
-      required: ['ids'],
-      properties: {
-        ...RUNDOWN_TARGET_FIELD,
-        ids: { type: 'array', items: { type: 'string' }, description: 'Array of entry IDs to delete' },
-      },
-    },
+    description: 'Delete one or more entries (events, milestones, delays, or groups).',
     annotations: WRITE_DESTRUCTIVE,
-  },
-  {
+    input: { ...rundownIdField, ids: z.array(z.string()).describe('Array of entry IDs to delete') },
+    onAir: ({ rundownId, ids }) =>
+      getStructureEffect(
+        rundownId,
+        ids,
+        includesLive(ids) ? 'deletes the live event and stops playback' : 'deletes entries of the live rundown',
+      ),
+    run: deleteEntriesForMcp,
+  }),
+  defineTool({
     name: 'ontime_reorder_entry',
     description:
-      'Move an entry to a new position relative to another entry. Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it. Use before/after for sibling reordering; use insert for targeted moves into a group. For grouping several existing top-level entries, prefer ontime_group_entries.',
-    inputSchema: {
-      type: 'object',
-      required: ['entryId', 'destinationId', 'order'],
-      properties: {
-        ...RUNDOWN_TARGET_FIELD,
-        entryId: { type: 'string', description: 'ID of the entry to move' },
-        destinationId: { type: 'string', description: 'ID of the target entry (sibling or parent group)' },
-        order: {
-          type: 'string',
-          enum: ['before', 'after', 'insert'],
-          description: 'before/after: place as sibling; insert: place inside a group',
-        },
-      },
-    },
+      'Move an entry to a new position relative to another entry. Use before/after for sibling reordering; use insert for targeted moves into a group. For grouping several existing top-level entries, prefer ontime_group_entries.',
     annotations: WRITE_IDEM,
-  },
-  {
+    input: {
+      ...rundownIdField,
+      entryId: z.string().describe('ID of the entry to move'),
+      destinationId: z.string().describe('ID of the target entry (sibling or parent group)'),
+      order: z
+        .enum(['before', 'after', 'insert'])
+        .describe('before/after: place as sibling; insert: place inside a group'),
+    },
+    onAir: ({ rundownId, entryId, destinationId, order }) => {
+      // insert puts it last in the group
+      const place = order === 'before' ? { before: destinationId } : { after: destinationId };
+      return getStructureEffect(rundownId, [entryId, place], 'changes the order of the live rundown');
+    },
+    run: reorderEntryForMcp,
+  }),
+  defineTool({
     name: 'ontime_group_entries',
     description:
-      'Create a group from existing top-level entries. Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it. If playback is running and rundownId is omitted or matches the loaded rundown, confirm the user intends to change the live rundown before calling. Entries must be existing top-level non-group entries; groups cannot be nested. Optional title, note, colour, custom, and targetDuration are applied to the created group.',
-    inputSchema: {
-      type: 'object',
-      required: ['ids'],
-      properties: {
-        ...RUNDOWN_TARGET_FIELD,
-        ids: { type: 'array', items: { type: 'string' }, description: 'Existing top-level entry IDs to group' },
-        title: { type: 'string', description: 'Group title shown in the rundown and views' },
-        note: { type: 'string', description: 'Free-text group note for production notes or references' },
-        colour: {
-          type: 'string',
-          description:
-            'Hex colour (#RRGGBB) for the group — prefer the default Ontime palette from ontime://style-guide',
-        },
-        custom: {
-          type: 'object',
-          additionalProperties: { type: 'string' },
-          description: 'Custom field values keyed by existing project field key',
-        },
-        targetDuration: { type: 'number', description: 'Planned length of the group in ms' },
-      },
-    },
+      'Create a group from existing top-level entries. Entries must be existing top-level non-group entries; groups cannot be nested. Optional title, note, colour, custom, and targetDuration are applied to the created group.',
     annotations: WRITE,
-  },
-  {
-    name: 'ontime_ungroup_entry',
-    description:
-      'Dissolve a group by moving its children to the top level where the group was. Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it. If playback is running and rundownId is omitted or matches the loaded rundown, confirm the user intends to change the live rundown before calling.',
-    inputSchema: {
-      type: 'object',
-      required: ['id'],
-      properties: {
-        ...RUNDOWN_TARGET_FIELD,
-        id: { type: 'string', description: 'Group entry ID to dissolve' },
-      },
+    input: {
+      ...rundownIdField,
+      ids: z.array(z.string()).min(1).describe('Existing top-level entry IDs to group'),
+      ...groupFields,
     },
+    onAir: ({ rundownId, ids }) => getStructureEffect(rundownId, ids, 'groups entries of the live rundown'),
+    run: groupEntriesForMcp,
+  }),
+  defineTool({
+    name: 'ontime_ungroup_entry',
+    description: 'Dissolve a group by moving its children to the top level where the group was.',
     annotations: WRITE_DESTRUCTIVE,
-  },
-  {
+    input: { ...rundownIdField, id: z.string().describe('Group entry ID to dissolve') },
+    onAir: ({ rundownId, id }) => getStructureEffect(rundownId, [id], 'dissolves a group of the live rundown'),
+    run: ungroupEntryForMcp,
+  }),
+  defineTool({
     name: 'ontime_batch_create_entries',
     description:
-      'Create multiple entries, including groups with nested children. Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it. If playback is running and rundownId is omitted or matches the loaded rundown, confirm the user intends to change the live rundown before calling. Use this for "build from agenda" flows to avoid many round trips. Entries are inserted in array order; omit after/before to append the first entry at the end, use after: true to explicitly append, use before: true to prepend, or use after/before with an entry ID to position the first top-level entry. Subsequent top-level entries chain from the previous. A group entry may include `children`; those entries are created inside the group in array order. Groups cannot be nested. For events, provide title plus enough timing data for Ontime to infer a strategy: timeStart+duration calculates timeEnd, timeStart+timeEnd calculates duration and locks end, timeEnd+duration calculates timeStart, and all three prioritise duration.',
-    inputSchema: {
-      type: 'object',
-      required: ['entries'],
-      properties: {
-        ...RUNDOWN_TARGET_FIELD,
-        after: {
-          type: ['string', 'boolean'],
-          description: 'Insert the first entry after this entry ID, or true to append',
-        },
-        before: {
-          type: ['string', 'boolean'],
-          description: 'Insert the first entry before this entry ID, or true to prepend',
-        },
-        entries: {
-          type: 'array',
-          description: 'Array of entries to create, in desired order',
-          items: {
-            type: 'object',
-            properties: {
-              type: {
-                type: 'string',
-                enum: ['event', 'delay', 'milestone', 'group'],
-                description: 'Entry type, defaults to event',
-              },
-              timeStart: { type: 'number', description: 'Event start time in ms from midnight' },
-              timeEnd: { type: 'number', description: 'Event end time in ms from midnight' },
-              duration: { type: 'number', description: 'Duration in ms' },
-              targetDuration: { type: 'number', description: 'Groups only: planned length of the group in ms' },
-              children: {
-                type: 'array',
-                description:
-                  'For group entries only: child events, milestones, or delays to create inside this group in order. Nested groups are not supported.',
-                items: { type: 'object' },
-              },
-              ...EVENT_WRITABLE_FIELDS,
-            },
-          },
-        },
-      },
-    },
+      'Create multiple entries, including groups with nested children. Use this for "build from agenda" flows to avoid many round trips. Entries are inserted in array order; omit after/before to append, or use them to position the first top-level entry. A group entry may include `children`; those entries are created inside the group in array order. Groups cannot be nested. For events, provide title plus enough timing data for Ontime to infer a strategy: timeStart+duration calculates timeEnd, timeStart+timeEnd calculates duration and locks end, timeEnd+duration calculates timeStart, and all three prioritise duration.',
     annotations: WRITE,
-  },
-  {
+    input: {
+      ...rundownIdField,
+      ...anchorFields,
+      entries: z.array(batchEntrySchema).describe('Array of entries to create, in desired order'),
+    },
+    onAir: ({ rundownId, after, before }) =>
+      getStructureEffect(rundownId, [{ after, before }], 'adds entries to the live rundown'),
+    run: batchCreateEntriesForMcp,
+  }),
+  defineTool({
     name: 'ontime_batch_update_entries',
     description:
-      'Apply the same field values to multiple entries by ID. Omit rundownId for the currently loaded live rundown, or provide a rundownId from ontime_list_rundowns to edit a background rundown without loading it. Use for bulk operations like recolouring all keynotes, skipping all breaks, or setting the same custom value on several entries. Custom values must use existing project custom field keys. Do not use for changes where each entry needs a different value, such as time shifts with different timeStart/timeEnd values; compute those per entry and call ontime_update_entry for each.',
-    inputSchema: {
-      type: 'object',
-      required: ['ids', 'data'],
-      properties: {
-        ...RUNDOWN_TARGET_FIELD,
-        ids: { type: 'array', items: { type: 'string' }, description: 'Array of entry IDs to update' },
-        data: {
-          type: 'object',
-          description: 'Partial entry fields to apply to every ID',
-          properties: {
-            timeStart: { type: 'number', description: 'Start time in ms from midnight' },
-            timeEnd: { type: 'number', description: 'End time in ms from midnight' },
-            duration: { type: 'number', description: 'Duration in ms' },
-            targetDuration: { type: 'number', description: 'Groups only: planned length of the group in ms' },
-            ...EVENT_WRITABLE_FIELDS,
-          },
-        },
-      },
-    },
+      'Apply the same field values to multiple entries by ID. Use for bulk operations like recolouring all keynotes, skipping all breaks, or setting the same custom value on several entries. Custom values must use existing project custom field keys. Do not use for changes where each entry needs a different value, such as time shifts with different timeStart/timeEnd values; compute those per entry and call ontime_update_entry for each.',
     annotations: WRITE_DESTRUCTIVE,
-  },
+    input: {
+      ...rundownIdField,
+      ids: z.array(z.string()).describe('Array of entry IDs to update'),
+      data: entrySchema.describe('Partial entry fields to apply to every ID'),
+    },
+    onAir: ({ rundownId, ids, data }) => getEditEffect(rundownId, ids, data),
+    run: batchUpdateEntriesForMcp,
+  }),
   // --- Rundown management ---
-  {
+  defineTool({
     name: 'ontime_list_rundowns',
     description:
       'List all rundowns in the current project. Returns rundown IDs and titles, plus the ID of the currently loaded one.',
-    inputSchema: { type: 'object', properties: {} },
     annotations: READ,
-  },
-  {
+    input: {},
+    run: () => toRundownList(getDataProvider().getProjectRundowns()),
+  }),
+  defineTool({
     name: 'ontime_create_rundown',
     description:
       'Create a new empty rundown in the current project. Does not switch to it — use ontime_load_rundown to activate.',
-    inputSchema: {
-      type: 'object',
-      required: ['title'],
-      properties: { title: { type: 'string', description: 'Title for the new rundown' } },
-    },
     annotations: WRITE,
-  },
-  {
+    input: { title: z.string().describe('Title for the new rundown') },
+    onAir: null,
+    run: async ({ title }) => toRundownList(await createNewRundown(title)),
+  }),
+  defineTool({
     name: 'ontime_load_rundown',
     description:
-      'Make a rundown the active rundown. This resets the runtime and clears playback state. If playback is running, confirm the user accepts interrupting the live rundown before calling. To edit a background rundown without interrupting playback, advise using the cuesheet view.',
-    inputSchema: {
-      type: 'object',
-      required: ['id'],
-      properties: { id: { type: 'string', description: 'Rundown ID to load' } },
-    },
+      'Make a rundown the active rundown. This resets the runtime and clears playback state. To edit a background rundown, pass its rundownId to the entry tools instead of loading it.',
     annotations: WRITE_DESTRUCTIVE,
-  },
-  {
+    input: { id: z.string().describe('Rundown ID to load') },
+    onAir: 'stops playback and switches the live rundown',
+    run: async ({ id }) => toRundownList(await loadRundown(id)),
+  }),
+  defineTool({
     name: 'ontime_rename_rundown',
     description: 'Rename an existing rundown',
-    inputSchema: {
-      type: 'object',
-      required: ['id', 'title'],
-      properties: {
-        id: { type: 'string', description: 'Rundown ID to rename' },
-        title: { type: 'string', description: 'New title' },
-      },
-    },
     annotations: WRITE_IDEM,
-  },
-  {
+    input: { id: z.string().describe('Rundown ID to rename'), title: z.string().describe('New title') },
+    onAir: null,
+    run: async ({ id, title }) => toRundownList(await renameRundown(id, title)),
+  }),
+  defineTool({
     name: 'ontime_delete_rundown',
     description: 'Delete a rundown (cannot delete the currently loaded rundown or the last remaining rundown)',
-    inputSchema: {
-      type: 'object',
-      required: ['id'],
-      properties: { id: { type: 'string', description: 'Rundown ID to delete' } },
-    },
     annotations: WRITE_DESTRUCTIVE,
-  },
-  {
+    input: { id: z.string().describe('Rundown ID to delete') },
+    onAir: null,
+    run: async ({ id }) => toRundownList(await deleteRundown(id)),
+  }),
+  defineTool({
     name: 'ontime_duplicate_rundown',
     description: 'Duplicate a rundown, creating a copy with a new ID. Does not switch to the copy.',
-    inputSchema: {
-      type: 'object',
-      required: ['id'],
-      properties: { id: { type: 'string', description: 'Rundown ID to duplicate' } },
-    },
     annotations: WRITE,
-  },
-  // --- Timer & project ---
-  {
-    name: 'ontime_get_timer_state',
-    description:
-      'Get the current timer/playback state. Returns: clock (time of day), timer ({ playback, current, elapsed, phase, expectedFinish, addedTime, startedAt }), eventNow (full event object or null), eventNext (full event object or null), offset.',
-    inputSchema: { type: 'object', properties: {} },
-    annotations: READ,
-  },
-  {
+    input: { id: z.string().describe('Rundown ID to duplicate') },
+    onAir: null,
+    run: async ({ id }) => toRundownList(await duplicateExistingRundown(id)),
+  }),
+  // --- Project ---
+  defineTool({
     name: 'ontime_get_project_info',
     description:
       'Get current project metadata: title, description, url, info, logo, and custom header fields (array of { title, value, url }).',
-    inputSchema: { type: 'object', properties: {} },
     annotations: READ,
-  },
-  {
+    input: {},
+    run: getProjectData,
+  }),
+  defineTool({
     name: 'ontime_update_project_info',
     description: 'Update project metadata fields. All fields are optional — only provided fields are updated.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        title: { type: 'string', description: 'Project title' },
-        description: { type: 'string', description: 'Project description' },
-        url: { type: 'string', description: 'URL shown on viewer pages' },
-        info: { type: 'string', description: 'Info text shown on viewer pages' },
-      },
-    },
     annotations: WRITE_DESTRUCTIVE,
-  },
-  {
+    input: {
+      title: projectDataSchema.shape.title.describe('Title of the show, as views show it. Not the name of the project'),
+      description: projectDataSchema.shape.description.describe('Project description'),
+      url: projectDataSchema.shape.url.describe('URL shown on viewer pages'),
+      info: projectDataSchema.shape.info.describe('Info text shown on viewer pages'),
+    },
+    onAir: 'changes the title or information which views show',
+    run: editCurrentProjectData,
+  }),
+  defineTool({
     name: 'ontime_set_css_override',
     description:
-      'Change how the screens look (colours, fonts, sizes, hiding elements) by replacing the CSS override and turning it on or off. It applies at once to the display views and the operator view; per-screen URL options are safer when they cover the request. Read ontime://views/customise first and build on the current override it includes. Refuses while a show is loaded or running unless force is true; ask the user before forcing. After applying, describe the change in plain words and ask the user to check their screens. To undo, call again with the CSS and on/off state you read before the change.',
-    inputSchema: {
-      type: 'object',
-      required: ['css'],
-      properties: {
-        css: { type: 'string', description: 'Complete stylesheet that replaces the current override' },
-        enabled: {
-          type: 'boolean',
-          description: "Whether the screens use the override. Default true; false shows Ontime's default look.",
-        },
-        force: { type: 'boolean', description: 'Apply even while a show is running. Only after the user agrees.' },
-      },
-    },
+      'Change how the screens look (colours, fonts, sizes, hiding elements) by replacing the CSS override and turning it on or off. It applies at once to the display views and the operator view; per-screen URL options are safer when they cover the request. Read ontime://views/customise first and build on the current override it includes. After applying, describe the change in plain words and ask the user to check their screens. To undo, call again with the CSS and on/off state you read before the change.',
     annotations: WRITE_DESTRUCTIVE,
-  },
-  {
+    input: {
+      css: z.string().describe('Complete stylesheet that replaces the current override'),
+      enabled: z
+        .boolean()
+        .optional()
+        .describe("Whether the screens use the override. Default true; false shows Ontime's default look."),
+    },
+    onAir: 'changes how the screens look',
+    run: async (args) => {
+      await setCssOverrideForMcp(args);
+      return { applied: true };
+    },
+  }),
+  // --- Custom fields ---
+  defineTool({
     name: 'ontime_get_custom_fields',
     description:
-      'Get the project custom field definitions. Returns { [key]: { label, type: "text"|"image", colour } }. Keys are referenced in entry.custom[key].',
-    inputSchema: { type: 'object', properties: {} },
+      'Get the project custom field definitions, in display order. Returns [{ key, label, type: "text"|"image"|"option", colour, options? }]; option fields list their choices as options: [{ label, colour }]. Keys are referenced in entry.custom[key]; an option field holds one of its option labels, exactly, or nothing.',
     annotations: READ,
-  },
-  {
+    input: {},
+    run: getProjectCustomFields,
+  }),
+  defineTool({
     name: 'ontime_create_custom_field',
     description:
-      'Create a new project-level custom field definition. Custom fields add typed columns to every entry in all rundowns. The key is auto-derived from the label (spaces → underscores, e.g. "Camera Angle" → "Camera_Angle"). Creation is non-destructive — check ontime_get_custom_fields for an existing field covering the concept, and if none exists create directly without asking the user. After creation, use the returned key in entry.custom.',
-    inputSchema: {
-      type: 'object',
-      required: ['label', 'type', 'colour'],
-      properties: {
-        label: {
-          type: 'string',
-          description:
-            'Human-readable label (letters, numbers and spaces, e.g. "Camera"). Determines the key. Reuse an existing field over creating near-duplicates like "Cam", "camera", "Cameras".',
-        },
-        type: {
-          type: 'string',
-          enum: ['text', 'image'],
-          description:
-            'Field type — cannot be changed after creation. Use "text" for short text values; "image" for image URLs.',
-        },
-        colour: {
-          type: 'string',
-          description:
-            'Hex colour (#RRGGBB) used to visually identify this column in the cuesheet — for department fields, match the department colour convention (see ontime://style-guide).',
-        },
-      },
-    },
+      'Create a new project-level custom field definition. Custom fields add typed columns to every entry in all rundowns. The key is auto-derived from the label (spaces → underscores, e.g. "Camera Angle" → "Camera_Angle"). Creation is non-destructive — check ontime_get_custom_fields for an existing field covering the concept, and if none exists create directly without asking the user. Returns the updated field list, the new field is last; use its key in entry.custom.',
     annotations: WRITE,
-  },
-  {
+    input: {
+      label: z
+        .string()
+        .describe(
+          'Human-readable label (letters, numbers and spaces, e.g. "Camera"). Determines the key. Reuse an existing field over creating near-duplicates like "Cam", "camera", "Cameras".',
+        ),
+      type: z
+        .enum(customFieldTypes)
+        .describe(
+          'Field type — cannot be changed after creation. Use "text" for short text values; "image" for image URLs; "option" for a value picked from a fixed list, such as a status (give the list in options).',
+        ),
+      colour: z
+        .string()
+        .describe(
+          'Hex colour (#RRGGBB) used to visually identify this column in the cuesheet — for department fields, match the department colour convention (see ontime://style-guide).',
+        ),
+      options: fieldOptions,
+    },
+    onAir: null,
+    // the service checks that the options belong to the type
+    run: (args) => createCustomFieldForMcp(args as NewCustomField),
+  }),
+  defineTool({
     name: 'ontime_update_custom_field',
     description:
-      'Update a custom field label or colour. Changing the label renames the derived key (spaces → underscores) and updates all entry references across all rundowns. Field type cannot be changed.',
-    inputSchema: {
-      type: 'object',
-      required: ['key'],
-      properties: {
-        key: { type: 'string', description: 'Current field key (from ontime_get_custom_fields)' },
-        label: {
-          type: 'string',
-          description: 'New human-readable label (optional). Changes the derived key and cascades to all entries.',
-        },
-        colour: { type: 'string', description: 'New hex colour (#RRGGBB) (optional)' },
-      },
-    },
+      'Update a custom field label, colour or, for option fields, its options. Changing the label renames the derived key (spaces → underscores) and updates all entry references across all rundowns. options replaces the list; entries holding a removed option are cleared in all rundowns, so confirm removals with the user. Field type cannot be changed. Returns the updated field list.',
     annotations: WRITE_IDEM,
-  },
-  {
+    input: {
+      key: z.string().describe('Current field key (from ontime_get_custom_fields)'),
+      label: z
+        .string()
+        .optional()
+        .describe('New human-readable label (optional). Changes the derived key and cascades to all entries.'),
+      colour: z.string().optional().describe('New hex colour (#RRGGBB) (optional)'),
+      options: fieldOptions,
+      renamedOptions: z
+        .record(z.string(), z.string())
+        .optional()
+        .describe(
+          'Old option label → new option label, for options renamed in this edit, e.g. { "Ready": "Standby" }. Requires options, which must contain each new label. Entry values follow the rename, but automation filters and external senders using the old label are not updated.',
+        ),
+      previousOptions: z
+        .array(z.string())
+        .optional()
+        .describe(
+          'The option labels read before this edit, in order, from ontime_get_custom_fields. The edit is refused if the options changed since, so options added by someone else are not removed.',
+        ),
+    },
+    onAir: ({ label, options }) =>
+      label === undefined && options === undefined
+        ? null
+        : 'changes a custom field in every entry, also in views and automations which use it',
+    run: ({ key, ...patch }) => editCustomField(key, patch),
+  }),
+  defineTool({
     name: 'ontime_delete_custom_field',
     description:
       'Delete a custom field definition and remove its values from all entries in all rundowns. Destructive and cannot be undone — confirm with the user before calling.',
-    inputSchema: {
-      type: 'object',
-      required: ['key'],
-      properties: {
-        key: { type: 'string', description: 'Field key to delete (from ontime_get_custom_fields)' },
-      },
-    },
     annotations: WRITE_DESTRUCTIVE,
-  },
-  // --- Project file management ---
-  {
-    name: 'ontime_list_projects',
-    description: 'List all project files on disk. Returns filenames, timestamps, and the last-loaded project name.',
-    inputSchema: { type: 'object', properties: {} },
-    annotations: READ,
-  },
-  {
-    name: 'ontime_load_project',
+    input: { key: z.string().describe('Field key to delete (from ontime_get_custom_fields)') },
+    onAir: 'deletes a custom field and its values, also from the views which show it',
+    run: ({ key }) => deleteCustomField(key),
+  }),
+  defineTool({
+    name: 'ontime_reorder_custom_fields',
     description:
-      'Load a different project file by filename. This swaps the database and reinitialises runtime. If playback is running, confirm the user accepts interrupting the live project before calling.',
-    inputSchema: {
-      type: 'object',
-      required: ['filename'],
-      properties: { filename: { type: 'string', description: 'Project filename, e.g. "my-show.json"' } },
-    },
+      'Set the display order of the project custom fields (cuesheet, editors, views). Pass the keys in the new order; each key must exist and appear at most once; fields left out follow, in their current order. Non-destructive. Returns the updated field list.',
+    annotations: WRITE_IDEM,
+    input: { order: z.array(z.string()).describe('Field keys in the new order (from ontime_get_custom_fields)') },
+    onAir: null,
+    run: ({ order }) => reorderCustomFields(order),
+  }),
+  // --- Project management ---
+  defineTool({
+    name: 'ontime_list_projects',
+    description:
+      'List all projects. Returns the id, name, title, revision and time of update of each, and the id of the loaded project.',
+    annotations: READ,
+    input: {},
+    run: getProjectList,
+  }),
+  defineTool({
+    name: 'ontime_load_project',
+    description: 'Load another project by id. Every screen switches to it, and playback stops.',
     annotations: WRITE_DESTRUCTIVE,
-  },
-  {
+    input: { id: projectId },
+    onAir: 'stops playback and switches the project',
+    run: async ({ id }) => {
+      await loadProject(id);
+      return getProjectList();
+    },
+  }),
+  defineTool({
     name: 'ontime_create_project',
     description:
-      'Create a new project file and switch to it. This swaps the loaded project. If playback is running, confirm the user accepts interrupting the live project before calling. Omit the .json extension — Ontime appends it.',
-    inputSchema: {
-      type: 'object',
-      required: ['filename'],
-      properties: {
-        filename: { type: 'string', description: 'Filename without extension, e.g. "my-show"' },
-        title: { type: 'string', description: 'Optional project title' },
-        description: { type: 'string', description: 'Optional project description' },
-      },
-    },
-    annotations: WRITE_DESTRUCTIVE,
-  },
-  {
-    name: 'ontime_rename_project',
-    description: 'Rename a project file. If the renamed project is currently loaded, it is reloaded with the new name.',
-    inputSchema: {
-      type: 'object',
-      required: ['filename', 'newFilename'],
-      properties: {
-        filename: { type: 'string', description: 'Current filename (with .json extension)' },
-        newFilename: { type: 'string', description: 'New filename (with .json extension)' },
-      },
-    },
-    annotations: WRITE_IDEM,
-  },
-  {
-    name: 'ontime_duplicate_project',
-    description: 'Duplicate a project file on disk with a new filename. Does not switch to the copy.',
-    inputSchema: {
-      type: 'object',
-      required: ['filename', 'newFilename'],
-      properties: {
-        filename: { type: 'string', description: 'Source filename to copy (with .json extension)' },
-        newFilename: { type: 'string', description: 'Filename of the new copy (with .json extension)' },
-      },
-    },
+      'Create an empty project and switch to it. To start from the setup of another show, use ontime_duplicate_project. Returns its id and name: a name which is taken gets a number.',
     annotations: WRITE,
-  },
-  {
-    name: 'ontime_delete_project',
-    description: 'Delete a project file from disk. Fails if the file is currently loaded.',
-    inputSchema: {
-      type: 'object',
-      required: ['filename'],
-      properties: { filename: { type: 'string', description: 'Project filename to delete (with .json extension)' } },
+    input: {
+      name: projectNameSchema.describe('Name of the project, e.g. "my show"'),
+      title: z.string().default('').describe('Title of the show, as views show it'),
+      description: z.string().default('').describe('Optional project description'),
     },
+    onAir: 'stops playback and switches to the new project',
+    run: ({ name, title, description }) => {
+      const project: ProjectData = { ...makeNewProject().project, title, description };
+      return createProjectWithPatch(name, { project });
+    },
+  }),
+  defineTool({
+    name: 'ontime_rename_project',
+    description:
+      'Rename a project in the list of projects. The title which views show is changed with ontime_update_project_info.',
+    annotations: WRITE_IDEM,
+    input: { id: projectId, name: projectNameSchema.describe('New name of the project') },
+    onAir: null,
+    run: async ({ id, name }) => {
+      await renameProject(id, name);
+      return getProjectList();
+    },
+  }),
+  defineTool({
+    name: 'ontime_duplicate_project',
+    description:
+      'Copy a project with everything it owns under a new name, eg: to start a show from the setup of an earlier one. Returns the id and name of the copy. Does not switch to it: tools edit the loaded project, so load the copy before changing it.',
+    annotations: WRITE,
+    input: { id: projectId, name: projectNameSchema.describe('Name of the new copy') },
+    onAir: null,
+    run: ({ id, name }) => duplicateProject(id, name),
+  }),
+  defineTool({
+    name: 'ontime_delete_project',
+    description: 'Delete a project and everything it owns. It cannot be undone. Fails if the project is loaded.',
     annotations: WRITE_DESTRUCTIVE,
-  },
-] as const;
+    input: { id: projectId },
+    onAir: null,
+    run: async ({ id }) => {
+      await deleteProject(id);
+      return getProjectList();
+    },
+  }),
+  ...liveStatusTools,
+  ...reportTools,
+  ...projectionTools,
+  ...urlPresetTools,
+  ...translationTools,
+  ...customViewTools,
+  ...operationsTools,
+];
 
-type ToolName = (typeof TOOL_DEFINITIONS)[number]['name'];
+/** The tools a session can call: read access only gets those which change nothing */
+export function getToolDefinitions(scope: AccessScope): Tool['definition'][] {
+  return tools
+    .map(({ definition }) => definition)
+    .filter(({ annotations }) => scope === Access.write || annotations.readOnlyHint);
+}
 
-type ProjectInfoArgs = Partial<Pick<ProjectData, 'title' | 'description' | 'url' | 'info'>>;
-
-// ---- Response helpers (module-level to avoid re-allocation on every tool call) ----
-
-const text = (data: unknown): string => JSON.stringify(data);
-
-export const ok = (data: unknown): CallToolResult => ({ content: [{ type: 'text', text: text(data) }] });
-
-export const err = (e: unknown): CallToolResult => ({
-  content: [{ type: 'text', text: text({ error: e instanceof Error ? e.message : String(e) }) }],
-  isError: true,
-});
-
-// ---- Tool handlers ----
-// Each handler is a thin translation wrapper: it maps the wire arguments to a typed call
-// into an existing service and formats the response. Business logic belongs in the services.
-const TOOL_HANDLERS: Record<ToolName, (args: Record<string, unknown>) => Promise<CallToolResult>> = {
-  ontime_get_rundown: async (args) => {
-    const targetArgs = args as TargetRundownArgs;
-    const rundown = getRundownById(targetArgs.rundownId);
-    const data = { order: rundown.order, entries: rundown.entries };
-    const serialised = text(data);
-    if (serialised.length > CHARACTER_LIMIT) {
-      return ok({
-        warning: `Rundown too large (${serialised.length} chars) — fetch individual entries with ontime_get_entry.`,
-        truncated: true,
-        rundownId: rundown.id,
-        order: rundown.order,
-      });
-    }
-    return ok({ rundownId: rundown.id, ...data });
-  },
-
-  ontime_get_rundown_metadata: async () => ok(getRundownMetadata()),
-
-  ontime_get_entry: async (args) => {
-    const entryArgs = args as TargetRundownArgs & { id?: EntryId; cue?: string };
-    const entry = findEntry(entryArgs);
-    if (entry) return ok(entry);
-    if (entryArgs.id) return err(`No entry with id ${entryArgs.id}`);
-    if (entryArgs.cue) return err(`No entry with cue ${entryArgs.cue}`);
-    return err('Provide id or cue');
-  },
-
-  ontime_create_entry: async (args) => {
-    return ok(await createEntryForMcp(args as CreateEntryArgs));
-  },
-
-  ontime_update_entry: async (args) => {
-    return ok(await updateEntryForMcp(args as UpdateEntryArgs));
-  },
-
-  ontime_delete_entries: async (args) => {
-    return ok(await deleteEntriesForMcp(args as TargetRundownArgs & { ids: EntryId[] }));
-  },
-
-  ontime_reorder_entry: async (args) => {
-    return ok(
-      await reorderEntryForMcp(
-        args as TargetRundownArgs & {
-          entryId: EntryId;
-          destinationId: EntryId;
-          order: 'before' | 'after' | 'insert';
-        },
-      ),
-    );
-  },
-
-  ontime_group_entries: async (args) => {
-    return ok(await groupEntriesForMcp(args as GroupEntriesArgs));
-  },
-
-  ontime_ungroup_entry: async (args) => {
-    return ok(await ungroupEntryForMcp(args as UngroupEntryArgs));
-  },
-
-  ontime_batch_create_entries: async (args) => {
-    return ok(
-      await batchCreateEntriesForMcp(
-        args as TargetRundownArgs & {
-          entries: BatchCreateEntryArgs[];
-          after?: EntryId | true;
-          before?: EntryId | true;
-        },
-      ),
-    );
-  },
-
-  ontime_batch_update_entries: async (args) => {
-    return ok(await batchUpdateEntriesForMcp(args as TargetRundownArgs & { ids: EntryId[]; data: EntryFieldArgs }));
-  },
-
-  ontime_list_rundowns: async () => ok(toRundownList(getDataProvider().getProjectRundowns())),
-
-  ontime_create_rundown: async (args) => {
-    const { title } = args as { title: string };
-    return ok(toRundownList(await createNewRundown(title)));
-  },
-
-  ontime_load_rundown: async (args) => {
-    const { id } = args as { id: string };
-    return ok(toRundownList(await loadRundown(id)));
-  },
-
-  ontime_rename_rundown: async (args) => {
-    const { id, title } = args as { id: string; title: string };
-    return ok(toRundownList(await renameRundown(id, title)));
-  },
-
-  ontime_delete_rundown: async (args) => {
-    const { id } = args as { id: string };
-    return ok(toRundownList(await deleteRundown(id)));
-  },
-
-  ontime_duplicate_rundown: async (args) => {
-    const { id } = args as { id: string };
-    return ok(toRundownList(await duplicateExistingRundown(id)));
-  },
-
-  ontime_get_timer_state: async () => {
-    const { clock, timer, eventNow, eventNext, offset } = getState();
-    return ok({ clock, timer, eventNow, eventNext, offset });
-  },
-
-  ontime_get_project_info: async () => ok(getProjectData()),
-
-  ontime_update_project_info: async (args) => {
-    const updated = await editCurrentProjectData(args as ProjectInfoArgs);
-    return ok(updated);
-  },
-
-  ontime_set_css_override: async (args) => {
-    await setCssOverrideForMcp(args as { css: unknown; enabled?: unknown; force?: unknown });
-    return ok({ applied: true });
-  },
-
-  ontime_get_custom_fields: async () => ok(getProjectCustomFields()),
-
-  ontime_create_custom_field: async (args) => {
-    return ok(await createCustomFieldForMcp(args as { label: string; type: 'text' | 'image'; colour: string }));
-  },
-
-  ontime_update_custom_field: async (args) => {
-    return ok(await updateCustomFieldForMcp(args as { key: string; label?: string; colour?: string }));
-  },
-
-  ontime_delete_custom_field: async (args) => {
-    return ok(await deleteCustomFieldForMcp(args as { key: string }));
-  },
-
-  ontime_list_projects: async () => ok(await getProjectList()),
-
-  ontime_load_project: async (args) => {
-    const { filename } = args as { filename: string };
-    await loadProjectFile(filename);
-    return ok(await getProjectList());
-  },
-
-  ontime_create_project: async (args) => {
-    const {
-      filename,
-      title = '',
-      description = '',
-    } = args as {
-      filename: string;
-      title?: string;
-      description?: string;
-    };
-    const project: ProjectData = { ...makeNewProject().project, title, description };
-    const newFileName = await createProjectWithPatch(filename, { project });
-    return ok({ filename: newFileName });
-  },
-
-  ontime_rename_project: async (args) => {
-    const { filename, newFilename } = args as { filename: string; newFilename: string };
-    await renameProjectFile(filename, newFilename);
-    return ok(await getProjectList());
-  },
-
-  ontime_duplicate_project: async (args) => {
-    const { filename, newFilename } = args as { filename: string; newFilename: string };
-    await duplicateProjectFile(filename, newFilename);
-    return ok(await getProjectList());
-  },
-
-  ontime_delete_project: async (args) => {
-    const { filename } = args as { filename: string };
-    await deleteProjectFile(filename);
-    return ok(await getProjectList());
-  },
-};
+/** What a call acted on, so the log can answer who changed an entry */
+function getTarget(args: Record<string, unknown>): string | undefined {
+  const target = args.id ?? args.ids ?? args.entryId ?? args.key ?? args.alias ?? args.slug;
+  return target === undefined ? undefined : String(target);
+}
 
 // ---- Tool call dispatcher ----
-export async function handleToolCall(name: string, args: Record<string, unknown>): Promise<CallToolResult> {
-  const handler = TOOL_HANDLERS[name as ToolName];
-  if (!handler) {
+export async function handleToolCall(
+  name: string,
+  args: Record<string, unknown>,
+  scope: AccessScope,
+  client?: string,
+): Promise<CallToolResult> {
+  const tool = tools.find(({ definition }) => definition.name === name);
+  if (!tool) {
     return err(`Unknown tool: ${name}`);
   }
+  const { readOnlyHint } = tool.definition.annotations;
+  if (scope !== Access.write && !readOnlyHint) {
+    return err(`${name} changes Ontime, and this connection can only read.`, 'read_only');
+  }
   try {
-    return await handler(args);
+    const result = await tool.call(args);
+    if (!readOnlyHint) {
+      logger.info(LogOrigin.Server, 'MCP change applied', {
+        source: 'mcp',
+        client,
+        tool: name,
+        id: getTarget(args),
+        forced: args.force === true ? true : undefined,
+      });
+    }
+    return result;
   } catch (error) {
     return err(error);
   }

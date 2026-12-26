@@ -5,10 +5,13 @@ import { act, type ComponentProps, type Ref, useImperativeHandle } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { VirtuosoHandle } from 'react-virtuoso';
 
-import { type RundownScopeValue } from '../../../common/context/RundownScopeContext';
+import * as entryActions from '../../../common/context/EntryActionsContext';
+import * as rundownScope from '../../../common/context/RundownScopeContext';
+import type { EntryActions } from '../../../common/hooks/useEntryAction';
 import { createEventSelectionStore } from '../../../common/stores/eventSelectionStore';
 import { AppMode } from '../../../ontimeConfig';
 import Rundown from '../Rundown';
+import * as followMode from '../useEditorFollowMode';
 import { useSelectAndRevealEntry } from '../useSelectAndRevealEntry';
 
 const { scrollToIndex, scrollIntoView, move } = vi.hoisted(() => ({
@@ -21,25 +24,31 @@ const { scrollToIndex, scrollIntoView, move } = vi.hoisted(() => ({
 vi.mock('react-virtuoso', () => ({
   Virtuoso: ({
     data,
+    initialTopMostItemIndex,
     ref,
     scrollerRef,
   }: {
     data: string[];
+    initialTopMostItemIndex: unknown;
     ref: Ref<Pick<VirtuosoHandle, 'scrollToIndex' | 'scrollIntoView'>>;
     scrollerRef: (element: HTMLDivElement | null) => void;
   }) => {
     useImperativeHandle(ref, () => ({ scrollToIndex, scrollIntoView }), []);
-    return <div ref={scrollerRef} data-testid='scroller' data-entries={data.join(',')}></div>;
+    return (
+      <div
+        ref={scrollerRef}
+        data-testid='scroller'
+        data-entries={data.join(',')}
+        data-initial={JSON.stringify(initialTopMostItemIndex)}
+      ></div>
+    );
   },
 }));
-vi.mock('../../../common/context/RundownScopeContext', () => ({ useRundownScope: () => scope }));
-vi.mock('../../../common/context/EntryActionsContext', () => ({ useEntryActionsContext: () => ({ move }) }));
 vi.mock('../../../common/hooks-query/useAutomationSettings', () => ({
   default: () => ({ data: { enabledAutomations: false }, status: 'success' }),
 }));
-vi.mock('../useEditorFollowMode', () => ({ useEditorFollowMode: () => ({ editorMode: mode }) }));
 
-let scope: RundownScopeValue;
+let scope: rundownScope.RundownScopeValue;
 let mode: AppMode;
 let props: ComponentProps<typeof Rundown>;
 let root: Root;
@@ -73,7 +82,19 @@ beforeEach(() => {
   sessionStorage.clear();
   vi.clearAllMocks();
   mode = AppMode.Run;
-  scope = { rundownId: 'test', isLoaded: true, selectionStore: createEventSelectionStore(() => undefined) };
+  // spies rather than module mocks, client test files share their modules
+  vi.spyOn(rundownScope, 'useRundownScope').mockImplementation(() => scope);
+  vi.spyOn(rundownScope, 'useIsActiveRundownScope').mockReturnValue(true);
+  vi.spyOn(entryActions, 'useEntryActionsContext').mockReturnValue({ move } as unknown as EntryActions);
+  vi.spyOn(followMode, 'useEditorFollowMode').mockImplementation(
+    () => ({ editorMode: mode }) as ReturnType<typeof followMode.useEditorFollowMode>,
+  );
+  scope = {
+    scopeId: 'scope',
+    rundownId: 'test',
+    isLoaded: true,
+    selectionStore: createEventSelectionStore(() => undefined),
+  };
   props = {
     id: 'test',
     entries: { first: createEvent({ id: 'first' })!, second: createEvent({ id: 'second' })! },
@@ -91,6 +112,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   sessionStorage.clear();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -487,5 +509,23 @@ describe('Edit mode keyboard moves', () => {
     await render();
     await settleAll();
     expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
+describe('mounting', () => {
+  it('opens at the cursor in Edit, eg: after closing the settings', async () => {
+    mode = AppMode.Edit;
+    scope.selectionStore.getState().setSingleEntrySelection({ id: 'second' });
+    await render();
+
+    expect(JSON.parse(scroller().getAttribute('data-initial')!)).toEqual({ index: 1, align: 'start', offset: -100 });
+  });
+
+  it('opens at the live event in Run, which it then follows', async () => {
+    props = { ...props, featureData: { ...props.featureData, selectedEventId: 'second' } };
+    scope.selectionStore.getState().setSingleEntrySelection({ id: 'first' });
+    await render();
+
+    expect(JSON.parse(scroller().getAttribute('data-initial')!)).toEqual({ index: 1, align: 'start', offset: -100 });
   });
 });

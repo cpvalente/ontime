@@ -24,13 +24,29 @@ export function timeOfDayNow(): TimeOfDay {
 }
 
 /**
- * Converts a time of day to an instant anchored to the same day as the reference
- * - Uses the reference instant to determine which calendar day to anchor to
+ * Returns the instant the local clock shows the given time of day, some calendar days after the given instant's day
+ * - Any instant of a day stands for that day, eg: (at, 0, 0) is the midnight which started it
+ * - Follows the local calendar, so a DST change in between keeps the time of day
  */
-export function toInstant(clock: TimeOfDay, reference: Instant): Instant {
-  const referenceClock = toTimeOfDay(reference);
-  const dayStart = reference - referenceClock;
-  return (dayStart + clock) as Instant;
+export function instantOnDay(dayOf: Instant, days: Day, clock: TimeOfDay): Instant {
+  const date = new Date(dayOf);
+  date.setDate(date.getDate() + days);
+  date.setHours(0, 0, 0, clock);
+  return date.getTime() as Instant;
+}
+
+/**
+ * Returns the time between two instants as the local wall clock shows it
+ * - A DST change between them adds or removes its hour, so timers follow the planned times of day
+ * - Result is positive when 'since' is before 'now'
+ */
+export function wallTimeSince(now: Instant, since: Instant): Duration {
+  return (localMillis(now) - localMillis(since)) as Duration;
+}
+
+/** milliseconds since the epoch, read on the local wall clock */
+function localMillis(instant: Instant): number {
+  return instant - new Date(instant).getTimezoneOffset() * MILLIS_PER_MINUTE;
 }
 
 /**

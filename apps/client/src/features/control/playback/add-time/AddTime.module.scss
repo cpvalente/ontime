@@ -5,6 +5,11 @@
   gap: $element-inner-spacing;
 }
 
+.addTime .amount {
+  width: 100% !important;
+  max-width: none;
+}
+
 .addButtons {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -12,5 +17,21 @@
 }
 
 .tallButtons {
-  height: 28px;
+  height: 2rem;
+}
+
+// same height as the -/+ buttons above it, smaller text so the label fits the column
+.addTime .reset {
+  height: 2rem;
+  font-size: $text-caption-size;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+// after a reset, Plan sits beside it
+.resetRow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: $element-inner-spacing;
 }

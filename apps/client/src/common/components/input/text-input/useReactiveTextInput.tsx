@@ -58,10 +58,12 @@ export default function useReactiveTextInput(
   const handleSubmit = useCallback(
     (valueToSubmit: string) => {
       // No need to update if it hasn't changed
-      if (valueToSubmit === initialText && !options?.allowSubmitSameValue) {
+      const cleanVal = valueToSubmit.trim();
+      const isUnchanged = valueToSubmit === initialText || cleanVal === initialText;
+      if (isUnchanged && !options?.allowSubmitSameValue) {
+        setText(initialText);
         options?.onCancelUpdate?.();
       } else {
-        const cleanVal = valueToSubmit.trim();
         submitCallback(cleanVal);
         if (cleanVal !== valueToSubmit) {
           setText(cleanVal);

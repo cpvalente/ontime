@@ -17,10 +17,6 @@
     'binder secondary running'
     'binder fields    fields';
 
-  &.subscribed {
-    background-color: $gray-1250;
-  }
-
   &.grouped {
     position: relative;
     padding-left: 0.35rem;
@@ -63,9 +59,7 @@
   font-weight: 600;
 
   .cue {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    @include ellipsis-text;
     text-align: center;
     width: 6em;
 
@@ -112,7 +106,7 @@
 
 .timeUntil {
   grid-area: schedule;
-  font-size: calc(1rem - 2px);
+  font-size: $text-body-size;
   justify-self: end;
   background-color: $white-20;
   letter-spacing: 1px;
@@ -143,8 +137,6 @@
 .fields {
   grid-area: fields;
   min-width: 0;
-  margin-top: 0;
-  border-top: 0;
 
   .field {
     font-weight: 600;
@@ -165,6 +157,15 @@
     color: $ui-white;
     // allow multi-line text but trim before
     white-space: pre-line;
+  }
+
+  .optionMarker {
+    flex-shrink: 0;
+    align-self: center;
+    width: 0.75em;
+    height: 0.75em;
+    margin-right: 0.35em;
+    border-radius: $component-border-radius-full;
   }
 
   &.fieldsWithContent {

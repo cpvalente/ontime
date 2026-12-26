@@ -2,7 +2,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Day, EndAction, EntryId, Playback, TimeStrategy, TimerType } from 'ontime-types';
 import { isPlaybackActive } from 'ontime-utils';
-import { MouseEvent, useEffect, useRef } from 'react';
+import { MouseEvent, useContext, useEffect, useRef } from 'react';
 import {
   IoAdd,
   IoDuplicateOutline,
@@ -22,7 +22,9 @@ import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
-import { useEventIdSwapping } from '../useEventIdSwapping';
+import { clipboardOptions } from '../rundownClipboard';
+import { EditInModalContext, editInModalOptions } from '../split/EditInModalContext';
+import { selectSwapEventId, useEventIdSwapping } from '../useEventIdSwapping';
 import { getSelectionMode, useEventSelection } from '../useEventSelection';
 import { GroupDurationFit } from './rundownEvent.utils';
 import RundownEventInner from './RundownEventInner';
@@ -66,6 +68,7 @@ interface RundownEventProps {
   isNextDay: boolean;
   dayOffset: Day;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
   hasTriggers: boolean;
 }
@@ -101,31 +104,34 @@ export default function RundownEvent({
   isNextDay,
   dayOffset,
   totalGap,
+  overlapPush,
   isLinkedToLoaded,
   hasTriggers,
 }: RundownEventProps) {
   'use memo';
 
-  const selectedEventId = useEventIdSwapping((state) => state.selectedEventId);
+  const { selectionStore, scopeId, rundownId } = useRundownScope();
+  const selectedEventId = useEventIdSwapping((state) => selectSwapEventId(state, rundownId));
   const setSelectedEventId = useEventIdSwapping((state) => state.setSelectedEventId);
   const clearSelectedEventId = useEventIdSwapping((state) => state.clearSelectedEventId);
   const openRenumberDialog = useRenumberCuesDialogStore((state) => state.onOpen);
 
+  const entryActions = useEntryActionsContext();
   const { updateEntry, batchUpdateEvents, clone, deleteEntry, groupEntries, swapEvents, matchGroupDuration } =
-    useEntryActionsContext();
+    entryActions;
 
   const isSelected = useEventSelection((state) => state.selectedEvents.has(eventId));
   const unselect = useEventSelection((state) => state.unselect);
   const clearSelectedEvents = useEventSelection((state) => state.clearSelectedEvents);
   const selectEntry = useEventSelection((state) => state.setSelectedEvents);
 
-  const { selectionStore } = useRundownScope();
   const isCopyTarget = useIsEntryCopyTarget(eventId);
+  const isEditInModal = useContext(EditInModalContext);
 
   const handleRef = useRef<null | HTMLDivElement>(null);
 
   const [onContextMenu] = useContextMenu<HTMLDivElement>(() => {
-    const { selectedEvents } = selectionStore.getState();
+    const { selectedEvents, getCopyIds } = selectionStore.getState();
     return selectedEvents.size > 1
       ? [
           { type: 'header', label: `${selectedEvents.size} events selected` },
@@ -161,8 +167,10 @@ export default function RundownEvent({
             type: 'item',
             label: 'Renumber cues',
             icon: TbListNumbers,
-            onClick: openRenumberDialog,
+            onClick: () => openRenumberDialog(scopeId),
           },
+          { type: 'divider' },
+          ...clipboardOptions(eventId, { rundownId, selectionStore }, entryActions, getCopyIds()),
           { type: 'divider' },
           {
             type: 'item',
@@ -175,6 +183,7 @@ export default function RundownEvent({
           },
         ]
       : [
+          ...editInModalOptions(isEditInModal, eventId, { rundownId, scopeId }),
           {
             type: 'item',
             label: flag ? 'Remove flag' : 'Add flag',
@@ -199,7 +208,7 @@ export default function RundownEvent({
             type: 'item',
             label: 'Add to swap',
             icon: IoAdd,
-            onClick: () => setSelectedEventId(eventId),
+            onClick: () => setSelectedEventId(eventId, rundownId),
           },
           {
             type: 'item',
@@ -219,6 +228,7 @@ export default function RundownEvent({
             shortcut: `${deviceMod}+D`,
             onClick: () => clone(eventId, { after: eventId }),
           },
+          ...clipboardOptions(eventId, { rundownId, selectionStore }, entryActions),
           { type: 'divider' },
           {
             type: 'item',
@@ -315,7 +325,7 @@ export default function RundownEvent({
       data-selected={isSelected}
       {...(isPlaying ? { 'data-running': true } : {})}
     >
-      <RundownIndicators timeStart={timeStart} delay={delay} gap={gap} isNextDay={isNextDay} />
+      <RundownIndicators timeStart={timeStart} delay={delay} gap={gap} isNextDay={isNextDay} dayOffset={dayOffset} />
 
       <div className={style.binder} style={{ ...binderColours }} ref={handleRef} {...dragAttributes} {...dragListeners}>
         <span className={style.drag}>
@@ -347,6 +357,7 @@ export default function RundownEvent({
         dayOffset={dayOffset}
         isPast={isPast}
         totalGap={totalGap}
+        overlapPush={overlapPush}
         isLinkedToLoaded={isLinkedToLoaded}
         hasTriggers={hasTriggers}
       />

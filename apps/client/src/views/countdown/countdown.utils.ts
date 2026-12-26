@@ -1,7 +1,7 @@
 import {
+  Duration,
   EntryId,
   MaybeNumber,
-  OffsetMode,
   OntimeEntry,
   OntimeEvent,
   OntimeGroup,
@@ -12,7 +12,7 @@ import {
   isOntimeGroup,
   isPlayableEvent,
 } from 'ontime-types';
-import { MILLIS_PER_MINUTE, getExpectedEnd, getExpectedStart, millisToString, removeLeadingZero } from 'ontime-utils';
+import { MILLIS_PER_MINUTE, getExpectedScheduleTimes, millisToString, removeLeadingZero } from 'ontime-utils';
 
 import { useCountdownSocket } from '../../common/hooks/useSocket';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
@@ -43,10 +43,10 @@ export const timerProgress: TimerMessage = {
   skipped: 'countdown.skipped',
   future: 'countdown.to_start',
   due: 'timeline.due',
-  live: 'countdown.running',
+  live: 'timeline.live',
   pending: 'countdown.waiting',
   loaded: 'countdown.loaded',
-  done: 'countdown.ended',
+  done: 'timeline.done',
 };
 
 /**
@@ -69,9 +69,8 @@ export function useSubscriptionDisplayData(
       return removeLeadingZero(millisToString(value));
     }
 
-    return formatDuration(value, value > MILLIS_PER_MINUTE * 10)
-      .replace('m', `${getLocalizedString('common.minutes')} `)
-      .replace('s', getLocalizedString('common.seconds'));
+    // the text comes from the user, a function keeps replacement patterns in it from being applied
+    return formatDuration(value).replace('m', () => `${getLocalizedString('common.minutes')} `);
   };
 
   if (subscribedEvent.isLoaded) {
@@ -85,11 +84,7 @@ export function useSubscriptionDisplayData(
 
     return {
       status: 'live',
-      statusDisplay: getLocalizedString(
-        subscribedEvent.parent || (subscribedEvent.isGroup && subscribedEvent.liveEntry)
-          ? 'countdown.group_running'
-          : timerProgress['live'],
-      ),
+      statusDisplay: getLocalizedString(timerProgress['live']),
       timeDisplay: bigDuration(current ?? 0),
     };
   }
@@ -185,9 +180,10 @@ export type CountdownTarget = ExtendedEntry<OntimeEvent> & {
   targetId?: EntryId; // child entry used for countdown/live/armed state checks
   reportId?: EntryId; // entry used for the report lookup (e.g. last child of a group)
   liveEntry?: ExtendedEntry<OntimeEvent> | null; // the running child while a group is live
+  lastEntry?: ExtendedEntry<OntimeEvent>; // the last child of a group
 };
 
-export type CountdownEvent = CountdownTarget & { expectedStart: number; endedAt: MaybeNumber; expectedEnd: number };
+export type CountdownEvent = CountdownTarget & ReturnType<typeof getExpectedScheduleTimes> & { endedAt: MaybeNumber };
 
 /**
  * Resolves a subscription (event or group) into an event-shaped countdown target.
@@ -239,6 +235,7 @@ export function resolveSubscriptionTarget(
     targetId: firstChild.id,
     reportId: lastChild.id,
     liveEntry,
+    lastEntry: lastChild,
   };
 }
 
@@ -281,25 +278,19 @@ export function groupSubscriptionTargets(targets: CountdownTarget[]): CountdownS
 export function extendEventData(
   event: CountdownTarget,
   currentDay: number,
-  showStartOffset: number,
+  scheduleShift: Duration,
   offset: number,
-  mode: OffsetMode,
   reportData: OntimeReport,
 ): CountdownEvent {
-  if (event.skip) {
-    return { ...event, expectedStart: event.timeStart, expectedEnd: event.timeEnd, endedAt: null };
+  const state = { currentDay, scheduleShift, offset };
+  const times = getExpectedScheduleTimes(event, state);
+  // gaps and delays inside a group move its events apart, so it ends when its last event does
+  if (event.lastEntry) {
+    const { plannedEnd, expectedEnd } = getExpectedScheduleTimes(event.lastEntry, state);
+    times.plannedEnd = plannedEnd;
+    times.expectedEnd = expectedEnd;
   }
 
-  const { totalGap, isLinkedToLoaded } = event;
-  const expectedStart = getExpectedStart(event, {
-    currentDay,
-    totalGap,
-    showStartOffset,
-    isLinkedToLoaded,
-    offset,
-    mode,
-  });
-  const expectedEnd = getExpectedEnd(event, expectedStart, currentDay);
   const { endedAt } = reportData[event.reportId ?? event.id] ?? { endedAt: null };
-  return { ...event, expectedStart, endedAt, expectedEnd };
+  return { ...event, ...times, endedAt };
 }

@@ -1,5 +1,5 @@
-import { MaybeNumber, TimerType } from 'ontime-types';
-import { dayInMs, millisToString } from 'ontime-utils';
+import { MaybeNumber, OntimeGroup, RundownEntries, TimerType } from 'ontime-types';
+import { dayInMs, getLastEventNormal, millisToString } from 'ontime-utils';
 
 import { timerPlaceholder, timerPlaceholderMin } from '../../common/utils/styleUtils';
 
@@ -40,4 +40,11 @@ export function calculateEndAndDaySpan(end: MaybeNumber): [MaybeNumber, number] 
   }
 
   return [end, 0];
+}
+
+/** When a group is planned to end, counted from the first day of the rundown: the end of its last playable event */
+export function getPlannedGroupEnd(group: OntimeGroup, entries: RundownEntries): MaybeNumber {
+  const { lastEvent } = getLastEventNormal(entries, group.entries);
+  if (lastEvent === null) return null;
+  return lastEvent.dayOffset * dayInMs + lastEvent.timeStart + lastEvent.duration;
 }

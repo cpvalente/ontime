@@ -1,6 +1,6 @@
 @use '@/theme/themeTokens' as *;
 
-@mixin cuesheet-row-columns($header-font-size: calc(1rem - 2px)) {
+@mixin cuesheet-row-columns($header-font-size: $text-caption-size) {
   .actionColumn {
     padding-inline: 0.5rem;
     padding-top: 0.5rem !important; // fighting the table styles

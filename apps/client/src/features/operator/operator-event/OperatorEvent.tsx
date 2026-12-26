@@ -1,11 +1,12 @@
-import { Day } from 'ontime-types';
-import { MILLIS_PER_MINUTE, MILLIS_PER_SECOND } from 'ontime-utils';
+import { CustomField, Day } from 'ontime-types';
+import { MILLIS_PER_MINUTE, MILLIS_PER_SECOND, findCustomFieldOption } from 'ontime-utils';
 import { CSSProperties, RefObject, SyntheticEvent, memo } from 'react';
 
 import DelayIndicator from '../../../common/components/delay-indicator/DelayIndicator';
 import { useLongPress } from '../../../common/hooks/useLongPress';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { formatDuration, formatTime, useTimeUntilExpectedStart } from '../../../common/utils/time';
+import { useTranslation } from '../../../translation/TranslationProvider';
 import RunningTime from '../../../views/common/running-time/RunningTime';
 import SuperscriptPeriod from '../../../views/common/superscript-time/SuperscriptPeriod';
 import type { EditEvent, Subscribed } from '../operator.types';
@@ -30,6 +31,7 @@ interface OperatorEventProps {
   showStart: boolean;
   subscribed: Subscribed;
   totalGap: number;
+  overlapPush: number;
   onLongPress: (event: EditEvent) => void;
 }
 
@@ -52,6 +54,7 @@ function OperatorEvent({
   showStart,
   subscribed,
   totalGap,
+  overlapPush,
   onLongPress,
 }: OperatorEventProps) {
   /**
@@ -112,6 +115,7 @@ function OperatorEvent({
         delay={delay}
         dayOffset={dayOffset}
         totalGap={totalGap}
+        overlapPush={overlapPush}
         isLinkedToLoaded={isLinkedToLoaded}
       />
       <span className={style.runningTime}>
@@ -132,9 +136,7 @@ function OperatorEvent({
               >
                 {field.label}
               </span>
-              <span className={style.value} style={{ color: field.colour }}>
-                {field.value}
-              </span>
+              <FieldValue field={field.field} value={field.value} />
             </div>
           );
         })}
@@ -150,6 +152,7 @@ interface OperatorEventScheduleProps {
   delay: number;
   dayOffset: Day;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
 }
 function OperatorEventSchedule({
@@ -159,14 +162,21 @@ function OperatorEventSchedule({
   delay,
   dayOffset,
   totalGap,
+  overlapPush,
   isLinkedToLoaded,
 }: OperatorEventScheduleProps) {
+  const { getLocalizedString } = useTranslation();
+
   if (isPast) {
-    return <span className={cx([style.timeUntil, style.done])}>DONE</span>;
+    return (
+      <span className={cx([style.timeUntil, style.done])}>{getLocalizedString('timeline.done').toUpperCase()}</span>
+    );
   }
 
   if (isSelected) {
-    return <span className={cx([style.timeUntil, style.live])}>LIVE</span>;
+    return (
+      <span className={cx([style.timeUntil, style.live])}>{getLocalizedString('timeline.live').toUpperCase()}</span>
+    );
   }
 
   return (
@@ -175,6 +185,7 @@ function OperatorEventSchedule({
       delay={delay}
       dayOffset={dayOffset}
       totalGap={totalGap}
+      overlapPush={overlapPush}
       isLinkedToLoaded={isLinkedToLoaded}
     />
   );
@@ -185,18 +196,38 @@ interface TimeUntilProps {
   delay: number;
   dayOffset: Day;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
 }
-function TimeUntil({ timeStart, delay, dayOffset, totalGap, isLinkedToLoaded }: TimeUntilProps) {
+function TimeUntil({ timeStart, delay, dayOffset, totalGap, overlapPush, isLinkedToLoaded }: TimeUntilProps) {
+  const { getLocalizedString } = useTranslation();
   // we isolate this to avoid unnecessary re-renders
-  const timeUntil = useTimeUntilExpectedStart({ timeStart, delay, dayOffset }, { totalGap, isLinkedToLoaded });
+  const timeUntil = useTimeUntilExpectedStart(
+    { timeStart, delay, dayOffset },
+    { totalGap, overlapPush, isLinkedToLoaded },
+  );
 
   const isDue = timeUntil < MILLIS_PER_SECOND;
-  const timeUntilString = isDue ? 'DUE' : `${formatDuration(Math.abs(timeUntil), timeUntil > 2 * MILLIS_PER_MINUTE)}`;
+  const timeUntilString = isDue
+    ? getLocalizedString('timeline.due').toUpperCase()
+    : formatDuration(Math.abs(timeUntil), timeUntil > 2 * MILLIS_PER_MINUTE);
 
   return (
     <span className={cx([style.timeUntil, isDue && style.due])} data-testid='time-until'>
       {timeUntilString}
+    </span>
+  );
+}
+
+/**
+ * Every value keeps the field colour like the other fields, an option adds a marker in its own colour
+ */
+function FieldValue({ field, value }: { field: CustomField; value: string }) {
+  const optionColour = findCustomFieldOption(field, value)?.colour;
+  return (
+    <span className={style.value} style={{ color: field.colour }}>
+      {optionColour && <span className={style.optionMarker} style={{ backgroundColor: optionColour }} />}
+      {value}
     </span>
   );
 }

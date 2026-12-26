@@ -10,6 +10,7 @@ import {
   getStartHour,
   getStatusLabel,
   getTimeToStart,
+  getTimelineEvents,
   getUpcomingEvents,
   makeTimelineSections,
 } from '../timeline.utils';
@@ -172,6 +173,35 @@ describe('calculateTimelineLayout()', () => {
   });
 });
 
+describe('getTimelineEvents()', () => {
+  it('leaves out events without length so that the layout keeps its scale', () => {
+    const start = 9 * MILLIS_PER_HOUR;
+    const timelineEvents = getTimelineEvents([
+      makeEvent('cue', start, 0),
+      makeEvent('talk', start, MILLIS_PER_HOUR),
+      {
+        ...makeEvent('delayed-past-end', start + MILLIS_PER_HOUR, 10 * MILLIS_PER_MINUTE, { countToEnd: true }),
+        delay: 10 * MILLIS_PER_MINUTE,
+      },
+      makeEvent('closing', start + MILLIS_PER_HOUR, MILLIS_PER_HOUR),
+    ]);
+    expect(timelineEvents.map(({ event }) => event.id)).toEqual(['talk', 'closing']);
+
+    const { positions, totalWidth } = calculateTimelineLayout(
+      timelineEvents,
+      start,
+      start + 2 * MILLIS_PER_HOUR,
+      1000,
+      true,
+    );
+    expect(totalWidth).toBe(1000);
+    expect(positions).toEqual([
+      { left: 0, width: 500 },
+      { left: 500, width: 500 },
+    ]);
+  });
+});
+
 describe('getElementPosition() across midnight', () => {
   it('places events in a schedule which ends on the following day', () => {
     const scheduleStart = 22 * MILLIS_PER_HOUR;
@@ -282,5 +312,10 @@ describe('computeScopedRundown()', () => {
   it('keeps the whole rundown when asked to hide past events but nothing is selected', () => {
     const rundown = [makeEvent('a', 9 * hour, hour), makeEvent('b', 10 * hour, hour)];
     expect(computeScopedRundown(rundown, null, true).scopedRundown).toHaveLength(2);
+  });
+
+  it('starts on the day of the first event', () => {
+    const rundown = [makeEvent('a', 23 * hour, hour), { ...makeEvent('b', 0, hour), dayOffset: 1 }];
+    expect(computeScopedRundown(rundown, 'b', true).firstStart).toBe(24 * hour);
   });
 });

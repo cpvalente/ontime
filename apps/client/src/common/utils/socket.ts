@@ -9,15 +9,17 @@ import {
   WsPacketToServer,
 } from 'ontime-types';
 
-import { isProduction, websocketUrl } from '../../externals';
+import { getWebsocketUrl, isProduction } from '../../externals';
 import {
   APP_SETTINGS,
   AUTOMATION,
+  CLOUD_WARNING,
   CLIENT_LIST,
   CSS_OVERRIDE,
   CURRENT_RUNDOWN_QUERY_KEY,
   CUSTOM_FIELDS,
   PROJECT_DATA,
+  PROJECT_LIST,
   REPORT,
   RUNDOWN,
   RUNTIME,
@@ -84,7 +86,7 @@ export const connectSocket = () => {
     reconnectTimeout = null;
   }
 
-  const socket = new WebSocket(websocketUrl);
+  const socket = new WebSocket(getWebsocketUrl());
   websocket = socket;
   registerConnectionAttempt();
   startWatchdog();
@@ -201,8 +203,8 @@ export const connectSocket = () => {
 
         case MessageTag.Dialog: {
           if (payload.dialog === 'welcome') {
-            const { dialog, ...projectStartup } = payload;
-            addDialog(dialog, projectStartup);
+            const { dialog, hasLegacyProjects, ...projectStartup } = payload;
+            addDialog(dialog, projectStartup, hasLegacyProjects);
           }
           break;
         }
@@ -225,11 +227,17 @@ export const connectSocket = () => {
             case RefetchKey.Automation:
               ontimeQueryClient.invalidateQueries({ queryKey: AUTOMATION });
               break;
+            case RefetchKey.CloudWarning:
+              ontimeQueryClient.invalidateQueries({ queryKey: CLOUD_WARNING });
+              break;
             case RefetchKey.CustomFields:
               ontimeQueryClient.invalidateQueries({ queryKey: CUSTOM_FIELDS });
               break;
             case RefetchKey.ProjectData:
               ontimeQueryClient.invalidateQueries({ queryKey: PROJECT_DATA });
+              break;
+            case RefetchKey.ProjectList:
+              ontimeQueryClient.invalidateQueries({ queryKey: PROJECT_LIST });
               break;
             case RefetchKey.Report:
               ontimeQueryClient.invalidateQueries({ queryKey: REPORT });

@@ -1,0 +1,5 @@
+at            playback  current       secondary  offset     relative   now    next      phase    finished  day  group start
+resume        play      00:36:00      -          -00:04:00  -00:04:00  panel  panel-qa  none     no        0    09:16:00
+09:50:00      play      00:36:00      -          -00:04:00  -00:04:00  panel  panel-qa  default  no        0    09:16:00
+09:50:00.500  play      00:35:59.500  -          -00:04:00  -00:04:00  panel  panel-qa  default  no        0    09:16:00
+09:50:01      play      00:35:59      -          -00:04:00  -00:04:00  panel  panel-qa  default  no        0    09:16:00

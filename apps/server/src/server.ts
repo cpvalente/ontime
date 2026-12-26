@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import {
+  Access,
   LogOrigin,
   Playback,
   type ProjectStartup,
@@ -16,15 +17,18 @@ import serverTiming from 'server-timing';
 import { oscServer } from './adapters/OscAdapter.js';
 // Import adapters
 import { socket } from './adapters/WebsocketAdapter.js';
+import { serveCustomViewPage, serveCustomViews } from './api-data/custom-views/customViews.middleware.js';
 // Import Routers
-import { appRouter } from './api-data/index.js';
+import { appRouter, loadLazyDataRoutes } from './api-data/index.js';
 import { createSessionLog } from './api-data/logs/logs.dao.js';
 // Services
 import * as logger from './api-data/logs/logs.service.js';
+import { serveProjectLogo } from './api-data/project-data/projectData.middleware.js';
 import { integrationRouter } from './api-integration/integration.router.js';
-import { flushPendingWrites, getDataProvider } from './classes/data-provider/DataProvider.js';
+import { flushPendingWrites, getDataProvider, getLoadedProjectId } from './classes/data-provider/DataProvider.js';
 import { portManager } from './classes/port-manager/PortManager.js';
 import { updateRouterPrefix } from './externals.js';
+import { scopedAccess } from './middleware/access.js';
 import { makeAuthenticateMiddleware, makeLoginRouter } from './middleware/authenticate.js';
 // Import middleware configuration
 import { bodyParser } from './middleware/bodyParser.js';
@@ -35,7 +39,9 @@ import { ONTIME_VERSION } from './ONTIME_VERSION.js';
 import { endSession, getShowWelcomeDialog, startSession } from './services/app-state-service/appState.service.js';
 import { auxTimerService } from './services/aux-timer-service/auxTimer.service.js';
 import * as messageService from './services/message-service/message.service.js';
-import { initialiseProject } from './services/project-service/project.service.js';
+import { hasLegacyProjects } from './services/project-service/legacyProjects.js';
+import { initialiseProject, scanProjects } from './services/project-service/project.service.js';
+import { projectStore } from './services/project-service/project.store.js';
 import { restoreService } from './services/restore-service/restore.service.js';
 import type { RestorePoint } from './services/restore-service/restore.types.js';
 import { runtimeService } from './services/runtime-service/runtime.service.js';
@@ -48,10 +54,7 @@ import {
 import { config, timerConfig } from './setup/config.js';
 import { isProduction, systemInfo } from './setup/environment.js';
 // import utils
-import { publicDir, publicFiles, srcFiles } from './setup/index.js';
-import { populateDemo } from './setup/loadDemo.js';
-import { populateStyles } from './setup/loadStyles.js';
-import { populateTranslation } from './setup/loadTranslations.js';
+import { legacyDataDir, publicDir, publicFiles, srcFiles } from './setup/index.js';
 import { eventStore } from './stores/EventStore.js';
 import { getState } from './stores/runtimeState.js';
 import { consoleSuccess } from './utils/console.js';
@@ -76,6 +79,8 @@ const prefix = updateRouterPrefix();
 // Create express APP
 const app = express();
 let isShuttingDown = false;
+/** the runtime is initialised, set at the end of startServer */
+let isReady = false;
 if (!isProduction) {
   // log server timings to requests
   app.use(serverTiming());
@@ -86,46 +91,58 @@ app.enable('etag');
 // Implement middleware
 app.use(cors()); // setup cors for all routes
 app.options('*splat', cors()); // enable pre-flight cors
+// do not leak the URL, and any ?token= in it, in the Referer of links to other sites
+app.use((_req, res, next) => {
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
 
 app.use(bodyParser);
 app.use(cookieParser());
 const { authenticate, authenticateAndRedirect } = makeAuthenticateMiddleware(prefix);
 const loginRouter = makeLoginRouter(prefix);
 
+// the MCP server loads on first request, kept for the same reason as the spreadsheet routes (see api-data/index.ts)
+let mcpRouter: Promise<typeof import('./api-mcp/mcp.router.js')> | undefined;
+const loadMcpRouter = () => (mcpRouter ??= import('./api-mcp/mcp.router.js'));
+
+/** loads every route which would load on first request, so a test server answers from its own modules */
+export function loadLazyRoutes(): Promise<unknown> {
+  return Promise.all([loadMcpRouter(), loadLazyDataRoutes()]);
+}
+
 // implement health check route
 app.get(`${prefix}/health`, (_req, res) => {
   res.status(200).send('OK');
 });
 
-// readiness probe route for orchestrators (e.g. kubernetes)
+// readiness probe route for orchestrators (e.g. kubernetes), which also tells Cloud which project is loaded
 app.get(`${prefix}/ready`, (_req, res) => {
   if (isShuttingDown) {
     res.status(503).send('SHUTTING_DOWN');
     return;
   }
-  res.status(200).send('READY');
+  if (!isReady) {
+    res.status(503).send('STARTING');
+    return;
+  }
+  res.status(200).json({ projectId: getLoadedProjectId() });
 });
 
 // Implement route endpoints
 app.use(`${prefix}/login`, loginRouter); // router for login flow
-app.use(`${prefix}/data`, authenticate, compressData, appRouter); // router for application data
-app.use(`${prefix}/api`, authenticate, integrationRouter); // router for integrations
+app.use(`${prefix}/data`, authenticate, scopedAccess(Access.read), compressData, appRouter); // router for application data
+app.use(`${prefix}/api`, authenticate, scopedAccess(Access.write), integrationRouter); // router for integrations
+// every MCP request is a POST, so the server checks the scope against the tool instead of the method
 app.use(`${prefix}/mcp`, authenticate, async (req, res, next) => {
-  const { mcpRouter } = await import('./api-mcp/mcp.router.js');
+  const { mcpRouter } = await loadMcpRouter();
   mcpRouter(req, res, next);
 });
 
-// serve static external files
-app.use(
-  `${prefix}/external`,
-  authenticateAndRedirect,
-  express.static(publicDir.externalDir, { etag: false, lastModified: true }),
-);
-app.use(`${prefix}/external`, (req, res) => {
-  // if the user reaches to the root, we show a 404
-  res.status(404).send(`${req.originalUrl} not found`);
-});
-app.use(`${prefix}/user`, express.static(publicDir.userDir, { etag: false, lastModified: true }));
+// custom views are files of the loaded project, and the handler answers every request itself
+app.use(`${prefix}/external`, authenticateAndRedirect, serveCustomViewPage, serveCustomViews);
+// the logo is a file of the loaded project, and the handler answers every request, so no shared folder is a fallback
+app.use(`${prefix}/user/logo`, serveProjectLogo);
 
 // Serve legacy timer for old browsers that don't support modern JS
 // dotfiles must be allowed since the install path can contain dot directories (eg AppImage mounts in /tmp/.mount_*)
@@ -181,6 +198,8 @@ const checkStart = (currentState: OntimeStartOrder) => {
 
 let restorePoint: RestorePoint | null = null;
 let projectStartup: ProjectStartup | null = null;
+/** whether the welcome dialog points at the v4 projects */
+let showLegacyHint = false;
 
 export const initAssets = async (escalateErrorFn?: (error: string, unrecoverable: boolean) => void) => {
   checkStart(OntimeStartOrder.InitAssets);
@@ -204,10 +223,12 @@ export const initAssets = async (escalateErrorFn?: (error: string, unrecoverable
   restorePoint = await restoreService.load();
 
   await clearUploadfolder();
-  populateStyles();
-  populateTranslation();
-  await populateDemo();
+  await scanProjects();
   projectStartup = await initialiseProject();
+  showLegacyHint = await hasLegacyProjects({
+    legacyDataDir,
+    projectCount: projectStore.list().length,
+  });
 };
 
 /**
@@ -229,7 +250,7 @@ export const startServer = async (): Promise<{ message: string; serverPort: numb
   // the startup preference only applies to a healthy restart, a replaced project is always reported
   const isRecovered = projectStartup?.reason === 'recovered';
   const showWelcome = isRecovered || (!isShowRunning && (await getShowWelcomeDialog()));
-  socket.init(expressServer, showWelcome ? projectStartup : null, prefix);
+  socket.init(expressServer, showWelcome ? projectStartup : null, prefix, showLegacyHint);
 
   /**
    * Module initialises the services and provides initial payload for the store
@@ -275,7 +296,7 @@ export const startServer = async (): Promise<{ message: string; serverPort: numb
   auxTimerService.loadNames(getDataProvider().getSettings().auxTimerNames);
 
   // initialise message service
-  messageService.init(eventStore.set, eventStore.get);
+  messageService.init(eventStore.set);
 
   // apply the restore point if it exists
   runtimeService.init(restored?.runtime ?? null);
@@ -295,6 +316,7 @@ export const startServer = async (): Promise<{ message: string; serverPort: numb
   const returnMessage = `Ontime is listening on port ${resultPort}`;
   logger.info(LogOrigin.Server, 'Server started', { port: resultPort });
 
+  isReady = true;
   return {
     message: returnMessage,
     serverPort: resultPort,

@@ -1,0 +1,18 @@
+{
+  "entries": {
+    "keynote": {
+      "at": 1800000,
+      "changed": {
+        "cue": "K1"
+      }
+    },
+    "workshop-b": {
+      "at": 2400000,
+      "changed": {
+        "title": "Workshop B, room 2"
+      }
+    }
+  },
+  "layouts": {},
+  "sections": {}
+}

@@ -46,6 +46,12 @@ a VPN, or a different network; do not assume it is reachable by recipients or au
 ## Cloud capabilities
 
 Gate unavailable local-network integrations in cloud, including OSC output. Keep server behaviour and UI availability aligned.
+The client reads these from the `capabilities` flags in `apps/client/src/externals.ts`, not from `isOntimeCloud` or `isDocker`.
+
+`CLOUD_WARNING` is a ready-made message Cloud starts a stage with (eg: when the stage expires).
+The editor, cuesheet and operator show it. Display views never do: an audience cannot act on it.
+Clients read it from `GET /data/session/cloud-warning`. Cloud removes it while the stage runs with `DELETE` on the same
+path; a restart brings it back. It is only a message: anyone with write access can remove it, so never enforce anything with it.
 
 ## Verification
 

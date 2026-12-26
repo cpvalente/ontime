@@ -1,12 +1,12 @@
-import type { PlayableEvent } from 'ontime-types';
+import type { Day, Instant, PlayableEvent } from 'ontime-types';
 import { RefetchKey, TimerLifeCycle } from 'ontime-types';
-import { MILLIS_PER_MINUTE } from 'ontime-utils';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from 'ontime-utils';
 import { vi } from 'vitest';
 
 import { notifyChange } from '../../../services/change-service/change.service.js';
 import { makeRuntimeStateData } from '../../../stores/__mocks__/runtimeState.mocks.js';
 import { makeOntimeEvent, makeRundown } from '../../rundown/__mocks__/rundown.mocks.js';
-import { clear, generate, generateReport, triggerReportEntry } from '../report.service.js';
+import { clear, generate, generateReport, moveReportDays, triggerReportEntry } from '../report.service.js';
 
 vi.mock('../../../services/change-service/change.service.js', () => ({ notifyChange: vi.fn<typeof notifyChange>() }));
 
@@ -49,6 +49,32 @@ it('records lifecycle times while keeping the schedule captured at start', () =>
   });
   expect(notifyChange).toHaveBeenCalledTimes(2);
   expect(notifyChange).toHaveBeenLastCalledWith(RefetchKey.Report);
+});
+
+it('records the day an event started on, when roll joins it after midnight', () => {
+  const dayZero = new Date(2026, 0, 1).getTime();
+  const startedAt = 23 * MILLIS_PER_HOUR;
+  const start = makeRuntimeStateData({
+    eventNow: eventB,
+    timer: { startedAt },
+    rundown: { currentDay: 2 },
+    _dayZero: dayZero as Instant,
+    _timer: { startedAt: (dayZero + dayInMs + startedAt) as Instant },
+  });
+  triggerReportEntry(TimerLifeCycle.onStart, start);
+
+  expect(generate()[eventB.id]).toMatchObject({ startedAt, startedAtDay: 1 });
+});
+
+it('keeps durations when an edit moves the rundown day of the running event', () => {
+  const start = makeRuntimeStateData({ eventNow: eventA, timer: { startedAt: 500 }, rundown: { currentDay: 0 } });
+  triggerReportEntry(TimerLifeCycle.onStart, start);
+  moveReportDays(1 as Day);
+  const stop = { ...start, clock: MILLIS_PER_MINUTE, rundown: { ...start.rundown, currentDay: 1 } };
+  triggerReportEntry(TimerLifeCycle.onStop, stop as typeof start);
+
+  expect(generate()[eventA.id]).toMatchObject({ startedAtDay: 1, endedAtDay: 1, scheduledDay: 1 });
+  expect(generateReport().show.actualDuration).toBe(MILLIS_PER_MINUTE - 500);
 });
 
 it('falls back to the current event when a stop arrives without a start', () => {

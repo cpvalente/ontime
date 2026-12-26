@@ -1,4 +1,4 @@
-import { DatabaseModel, isKeyOfType } from 'ontime-types';
+import { DatabaseModel, ProjectListResponse, isKeyOfType } from 'ontime-types';
 
 export async function makeProjectPatch(data: DatabaseModel, mergeKeys: Record<string, boolean>) {
   const patchObject: Partial<DatabaseModel> = {};
@@ -14,4 +14,14 @@ export async function makeProjectPatch(data: DatabaseModel, mergeKeys: Record<st
   }
 
   return patchObject;
+}
+
+/**
+ * Explains that projects are missing from the list, since their folder could not be read
+ */
+export function getSkippedMessage(skipped: ProjectListResponse['skipped']): string | null {
+  if (skipped <= 0) return null;
+  return skipped === 1
+    ? '1 project could not be read, so it is not in this list.'
+    : `${skipped} projects could not be read, so they are not in this list.`;
 }

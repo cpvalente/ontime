@@ -43,23 +43,37 @@ describe('getPlaybackControlState()', () => {
 
   it('locks manual navigation while rolling', () => {
     const state = stateFor({ playback: Playback.Roll, selectedEventIndex: 1, timerPhase: TimerPhase.Default });
-    expect(state).toMatchObject({ disableGo: true, disableNext: true, disablePrev: true, disableRoll: true });
+    expect(state).toMatchObject({ disableGo: true, disableNext: true, disableRoll: true });
   });
 
-  it('prevents going past either end of the rundown', () => {
-    expect(stateFor({ playback: Playback.Play, selectedEventIndex: 0 })).toMatchObject({
-      disablePrev: true,
-      disableNext: false,
+  it('prevents going past the end of the rundown', () => {
+    expect(stateFor({ playback: Playback.Play, selectedEventIndex: 0 }).disableNext).toBe(false);
+    expect(stateFor({ playback: Playback.Play, selectedEventIndex: 2 }).disableNext).toBe(true);
+  });
+
+  describe('Play / Pause toggle', () => {
+    it('pauses a running timer', () => {
+      const state = stateFor({ playback: Playback.Play, selectedEventIndex: 0, timerPhase: TimerPhase.Default });
+      expect(state.playPauseAction).toBe(setPlayback.pause);
+      expect(state.disablePlayPause).toBe(false);
     });
-    expect(stateFor({ playback: Playback.Play, selectedEventIndex: 2 })).toMatchObject({
-      disablePrev: false,
-      disableNext: true,
+
+    it('resumes a paused timer and starts an armed one', () => {
+      for (const playback of [Playback.Pause, Playback.Armed]) {
+        const state = stateFor({ playback, selectedEventIndex: 0, timerPhase: TimerPhase.Default });
+        expect(state.playPauseAction).toBe(setPlayback.start);
+        expect(state.disablePlayPause).toBe(false);
+      }
+    });
+
+    it('is disabled with nothing loaded', () => {
+      expect(stateFor({ playback: Playback.Stop }).disablePlayPause).toBe(true);
     });
   });
 
   it('disables show controls on an empty rundown', () => {
     const state = stateFor({ numEvents: 0 });
-    expect(state).toMatchObject({ disableGo: true, disableNext: true, disablePrev: true, disableRoll: true });
+    expect(state).toMatchObject({ disableGo: true, disableNext: true, disableRoll: true });
   });
 
   it('only allows adding time to a running or paused timer', () => {

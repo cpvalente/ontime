@@ -1,13 +1,12 @@
 import { deepEqual } from 'fast-equals';
 import {
-  EndAction,
   OntimeEntry,
   OntimeEvent,
   OntimeGroup,
   OntimeMilestone,
+  SupportedEntry,
   TimeStrategy,
   TimerLifeCycle,
-  TimerType,
   Trigger,
 } from 'ontime-types';
 import {
@@ -17,16 +16,24 @@ import {
   createEvent,
   createGroup,
   createMilestone,
+  defaultRundownDefaults,
 } from 'ontime-utils';
 import { assertType } from 'vitest';
 
-import { makeOntimeEvent, makeOntimeGroup, makeOntimeMilestone, makeRundown } from '../__mocks__/rundown.mocks.js';
+import {
+  makeCustomField,
+  makeOntimeEvent,
+  makeOntimeGroup,
+  makeOntimeMilestone,
+  makeRundown,
+} from '../__mocks__/rundown.mocks.js';
 import { parseRundown } from '../rundown.parser.js';
 import {
+  applyRundownDefaults,
   calculateDayOffset,
+  cleanupCustomFields,
   cloneEntryData,
   deleteById,
-  doesInvalidateMetadata,
   getIntegerAndFraction,
   getDuplicatedRundownTitle,
   hasChanges,
@@ -112,41 +119,6 @@ describe('test event validator', () => {
   });
 });
 
-describe('doesInvalidateMetadata()', () => {
-  it('is stale if data contains timers', () => {
-    const needsRecompute = [
-      { timeStart: 10 },
-      { timeEnd: 10 },
-      { duration: 10 },
-      { linkStart: true },
-      { timerStrategy: TimeStrategy.LockDuration },
-    ];
-
-    for (const testCase of needsRecompute) {
-      expect(doesInvalidateMetadata(testCase)).toBe(true);
-    }
-    expect.assertions(needsRecompute.length);
-  });
-
-  it('is not stale if data contains auxiliary dataset', () => {
-    expect(
-      doesInvalidateMetadata({
-        cue: 'cue',
-        title: 'title',
-        note: 'note',
-        endAction: EndAction.LoadNext,
-        timerType: TimerType.Clock,
-        colour: 'colour',
-        timeWarning: 1,
-        timeDanger: 2,
-        custom: {
-          lighting: '3',
-        },
-      }),
-    ).toBe(false);
-  });
-});
-
 describe('hasChanges()', () => {
   it('identifies objects with new values', () => {
     const newEvent = { id: '1', title: 'new-title' } as OntimeEvent;
@@ -189,59 +161,38 @@ describe('deleteById()', () => {
 
 describe('calculateDayOffset()', () => {
   it('returns 0 if there is no previous event', () => {
-    expect(calculateDayOffset({ timeStart: 0 }, null)).toBe(0);
+    expect(calculateDayOffset({ timeStart: 0, duration: 1 }, null)).toBe(0);
   });
 
   it('returns 0 if the previous event duration is 0', () => {
-    expect(calculateDayOffset({ timeStart: 0 }, { timeStart: 0, duration: 0 })).toBe(0);
+    expect(calculateDayOffset({ timeStart: 0, duration: 1 }, { timeStart: 0, duration: 0 })).toBe(0);
+  });
+
+  it('returns 0 for an event without a duration, which never moves the rundown to the next day', () => {
+    expect(calculateDayOffset({ timeStart: 0, duration: 0 }, { timeStart: 10, duration: 2 })).toBe(0);
+    expect(calculateDayOffset({ timeStart: 10, duration: 0 }, { timeStart: 10, duration: 2 })).toBe(0);
   });
 
   it('returns 0 if event starts after previous', () => {
-    expect(calculateDayOffset({ timeStart: 11 }, { timeStart: 10, duration: 2 })).toBe(0);
+    expect(calculateDayOffset({ timeStart: 11, duration: 1 }, { timeStart: 10, duration: 2 })).toBe(0);
   });
 
   it('returns 1 if event starts before previous', () => {
-    expect(calculateDayOffset({ timeStart: 9 }, { timeStart: 10, duration: 2 })).toBe(1);
+    expect(calculateDayOffset({ timeStart: 9, duration: 1 }, { timeStart: 10, duration: 2 })).toBe(1);
   });
 
   it('returns 1 if event starts at the same time as one before', () => {
-    expect(calculateDayOffset({ timeStart: 10 }, { timeStart: 10, duration: 2 })).toBe(1);
+    expect(calculateDayOffset({ timeStart: 10, duration: 1 }, { timeStart: 10, duration: 2 })).toBe(1);
   });
 
-  it('should account for an event that crossed midnight and there is a overlap', () => {
-    expect(
-      calculateDayOffset(
-        { timeStart: MILLIS_PER_HOUR }, // starts at 01:00:00
-        { timeStart: 20 * MILLIS_PER_HOUR, duration: 6 * MILLIS_PER_HOUR }, // ends at 02:00:00
-      ),
-    ).toBe(1);
-  });
-
-  it('should account for an event that crossed midnight and there is a gap', () => {
-    expect(
-      calculateDayOffset(
-        { timeStart: 2 * MILLIS_PER_HOUR }, // starts at 02:00:00
-        { timeStart: 23 * MILLIS_PER_HOUR, duration: 2 * MILLIS_PER_HOUR }, // ends at 01:00:00
-      ),
-    ).toBe(1);
-  });
-
-  it('should account for an event that crossed midnight with no overlaps or gaps', () => {
-    expect(
-      calculateDayOffset(
-        { timeStart: 2 * MILLIS_PER_HOUR }, // starts at 02:00:00
-        { timeStart: 20 * MILLIS_PER_HOUR, duration: 6 * MILLIS_PER_HOUR }, // ends at 02:00:00
-      ),
-    ).toBe(1);
-  });
-
-  it('should account for an event that finishes exactly at midnight', () => {
-    expect(
-      calculateDayOffset(
-        { timeStart: 2 * MILLIS_PER_HOUR }, // starts at 02:00:00
-        { timeStart: 23 * MILLIS_PER_HOUR, duration: 6 * MILLIS_PER_HOUR }, // ends at 24:00:00
-      ),
-    ).toBe(1);
+  it.each([
+    ['23:00 to 00:00, then 23:55', 23, 1, 23 + 55 / 60, 0],
+    ['20:00 to 02:00, then 21:00', 20, 6, 21, 0],
+    ['20:00 to 02:00, then 01:00', 20, 6, 1, 1],
+    ['20:00 to 02:00, then 09:00', 20, 6, 9, 1],
+  ])('an event is on the day it starts, wherever the one before it ends: %s', (_, start, duration, next, days) => {
+    const previous = { timeStart: start * MILLIS_PER_HOUR, duration: duration * MILLIS_PER_HOUR };
+    expect(calculateDayOffset({ timeStart: next * MILLIS_PER_HOUR, duration: 1 }, previous)).toBe(days);
   });
 });
 
@@ -575,6 +526,26 @@ describe('mergeRundownPreservingFields()', () => {
     expect((current.entries.keynote as OntimeEvent).triggers).toEqual([automation]);
   });
 
+  it('leaves the current entry untouched when the sheet provides no fields to merge', () => {
+    const current = makeRundown({
+      id: 'show-rundown',
+      order: ['keynote'],
+      entries: { keynote: makeOntimeEvent({ id: 'keynote', title: 'Keynote', revision: 2 }) },
+    });
+    const incoming = makeRundown({
+      id: 'spreadsheet-rundown',
+      order: ['keynote'],
+      entries: { keynote: makeOntimeEvent({ id: 'keynote', title: 'Ignored' }) },
+    });
+    const before = structuredClone(current.entries.keynote);
+
+    const merged = mergeRundownPreservingFields(incoming, current, { event: [], custom: [] });
+
+    // the live entry must not change until the merged rundown is committed
+    expect(current.entries.keynote).toStrictEqual(before);
+    expect(merged.entries.keynote).toMatchObject({ title: 'Keynote', revision: 3 });
+  });
+
   it('keeps the not-provided fields through a parseRundown round-trip', () => {
     const current = makeRundown({
       id: 'show-rundown',
@@ -590,7 +561,7 @@ describe('mergeRundownPreservingFields()', () => {
     });
 
     const merged = mergeRundownPreservingFields(incoming, current, { event: ['title'], custom: [] });
-    const parsed = parseRundown(merged, {});
+    const parsed = parseRundown(merged, []);
     const keynote = parsed.entries.keynote as OntimeEvent;
 
     expect(keynote.triggers).toEqual([automation]);
@@ -800,5 +771,91 @@ describe('getDuplicatedRundownTitle()', () => {
     [`a${'🎉'.repeat(31)}`, `Copy of a${'🎉'.repeat(27)}`],
   ])('prefixes and bounds %s without splitting Unicode symbols', (title, expected) => {
     expect(getDuplicatedRundownTitle(title)).toBe(expected);
+  });
+});
+
+describe('cleanupCustomFields()', () => {
+  it('deletes unused custom fields', () => {
+    const knownFields = new Map([
+      ['lighting', makeCustomField({ label: 'lighting' })],
+      ['sound', makeCustomField({ label: 'sound' })],
+    ]);
+
+    const event = makeOntimeEvent({
+      id: '2',
+      timeStart: 0,
+      linkStart: true,
+      custom: {
+        lighting: 'on',
+        unknown: 'does-not-exist',
+      },
+    });
+
+    cleanupCustomFields(event.custom, knownFields);
+    expect(event.custom).toStrictEqual({
+      lighting: 'on',
+    });
+  });
+});
+
+describe('applyRundownDefaults()', () => {
+  const defaults = {
+    ...defaultRundownDefaults,
+    duration: 5 * MILLIS_PER_MINUTE,
+    linkPrevious: false,
+    inheritGroupColour: true,
+  };
+  const parent = makeOntimeGroup({ colour: '#f00' });
+
+  it('fills what a new event leaves out', () => {
+    const result = applyRundownDefaults({ type: SupportedEntry.Event }, defaults, null, null);
+    expect(result).toMatchObject({ duration: 5 * MILLIS_PER_MINUTE, timerType: defaults.timerType });
+  });
+
+  it('keeps the fields the payload gives', () => {
+    const result = applyRundownDefaults(
+      { type: SupportedEntry.Event, linkStart: true, timeEnd: MILLIS_PER_HOUR, colour: '#0f0' },
+      defaults,
+      parent,
+      null,
+    );
+    expect(result).toMatchObject({ linkStart: true, timeEnd: MILLIS_PER_HOUR, colour: '#0f0' });
+    expect(result).not.toHaveProperty('duration');
+  });
+
+  it('takes the colour of the parent group for events and milestones', () => {
+    expect(applyRundownDefaults({ type: SupportedEntry.Event }, defaults, parent, null).colour).toBe('#f00');
+    expect(applyRundownDefaults({ type: SupportedEntry.Milestone }, defaults, parent, null).colour).toBe('#f00');
+    expect(
+      applyRundownDefaults({ type: SupportedEntry.Event }, { ...defaults, inheritGroupColour: false }, parent, null),
+    ).not.toHaveProperty('colour');
+  });
+
+  it('starts an event where the previous event ends and links it if the defaults say so', () => {
+    const previous = makeOntimeEvent({ id: 'previous', timeEnd: 2 * MILLIS_PER_HOUR });
+    expect(applyRundownDefaults({ type: SupportedEntry.Event }, defaults, null, previous)).toMatchObject({
+      timeStart: 2 * MILLIS_PER_HOUR,
+      linkStart: false,
+    });
+    expect(
+      applyRundownDefaults({ type: SupportedEntry.Event }, { ...defaults, linkPrevious: true }, null, previous),
+    ).toMatchObject({ timeStart: 2 * MILLIS_PER_HOUR, linkStart: true });
+  });
+
+  it('does not set a start or link without a previous event, or when the payload gives a start or end', () => {
+    const previous = makeOntimeEvent({ id: 'previous', timeEnd: 2 * MILLIS_PER_HOUR });
+    const linked = { ...defaults, linkPrevious: true };
+    expect(applyRundownDefaults({ type: SupportedEntry.Event }, linked, null, null)).not.toHaveProperty('linkStart');
+    for (const given of [{ timeStart: MILLIS_PER_HOUR }, { timeEnd: MILLIS_PER_HOUR }]) {
+      const result = applyRundownDefaults({ type: SupportedEntry.Event, ...given }, linked, null, previous);
+      expect(result).toMatchObject(given);
+      expect(result).not.toHaveProperty('linkStart');
+    }
+  });
+
+  it('leaves delays and groups alone', () => {
+    expect(applyRundownDefaults({ type: SupportedEntry.Delay }, defaults, parent, null)).toEqual({
+      type: SupportedEntry.Delay,
+    });
   });
 });

@@ -22,6 +22,7 @@ export type RundownMetadata = {
   isPast: boolean;
   isNextDay: boolean;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean; // check if the event can link all the way back to the currently playing event
   isLoaded: boolean;
   groupId: MaybeString;
@@ -92,6 +93,7 @@ export function initRundownMetadata(selectedEventId: MaybeString, links: Readonl
     isPast: Boolean(selectedEventId), // all events before the current selected are in the past
     isNextDay: false,
     totalGap: 0,
+    overlapPush: 0,
     isLinkedToLoaded: false,
     isLoaded: false,
     groupId: null,
@@ -136,6 +138,7 @@ function processEntry(
   const link = links.get(entry.id);
   if (link) {
     processedData.totalGap = link.totalGap;
+    processedData.overlapPush = link.overlapPush;
     processedData.isLinkedToLoaded = link.isLinkedToLoaded;
   }
 

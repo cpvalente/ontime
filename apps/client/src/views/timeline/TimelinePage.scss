@@ -1,4 +1,5 @@
 @use '@/theme/viewerDefs' as *;
+@use '../common/projectHeader' as *;
 
 .timeline {
   margin: 0;
@@ -15,50 +16,11 @@
   flex-direction: column;
   gap: $view-element-gap;
 
+  @include project-header;
+  @include header-clock;
+
   .project-header {
     padding: $view-outer-padding;
-    font-size: $header-font-size;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-  }
-
-  .project-header__brand {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    min-width: 0;
-  }
-
-  .project-header__brand--without-logo {
-    align-self: baseline;
-  }
-
-  .logo {
-    max-width: min(200px, 20vw);
-  }
-
-  .title {
-    line-height: 1.1em;
-  }
-
-  .clock-container {
-    margin-left: auto;
-    font-weight: 600;
-
-    .label {
-      font-size: $timer-label-size;
-      color: var(--label-color-override, $viewer-label-color);
-      text-transform: uppercase;
-    }
-
-    .time {
-      font-size: $timer-value-size;
-      color: var(--secondary-color-override, $viewer-secondary-color);
-      letter-spacing: 0.05em;
-      line-height: 0.95em;
-    }
   }
 
   .title-grid {

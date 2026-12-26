@@ -1,16 +1,19 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { EntryId } from 'ontime-types';
-import { MouseEvent, useCallback, useRef } from 'react';
+import { MouseEvent, useCallback, useContext, useRef } from 'react';
 import { IoReorderTwo, IoTrash } from 'react-icons/io5';
 
 import Input from '../../../common/components/input/input/Input';
 import useReactiveTextInput from '../../../common/components/input/text-input/useReactiveTextInput';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
+import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { useContextMenu } from '../../../common/hooks/useContextMenu';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { deviceAlt } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
+import { clipboardOptions } from '../rundownClipboard';
+import { EditInModalContext, editInModalOptions } from '../split/EditInModalContext';
 import { useEventSelection } from '../useEventSelection';
 
 import style from './RundownMilestone.module.scss';
@@ -26,12 +29,18 @@ interface RundownMilestoneProps {
 export default function RundownMilestone({ colour, cue, entryId, hasCursor, title }: RundownMilestoneProps) {
   'use memo';
 
-  const { updateEntry, deleteEntry } = useEntryActionsContext();
+  const entryActions = useEntryActionsContext();
+  const { updateEntry, deleteEntry } = entryActions;
 
   const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
   const isCopyTarget = useIsEntryCopyTarget(entryId);
+  const isEditInModal = useContext(EditInModalContext);
+  const scope = useRundownScope();
 
   const [onContextMenu] = useContextMenu<HTMLDivElement>(() => [
+    ...editInModalOptions(isEditInModal, entryId, scope),
+    ...clipboardOptions(entryId, scope, entryActions),
+    { type: 'divider' },
     {
       type: 'item',
       label: 'Delete',

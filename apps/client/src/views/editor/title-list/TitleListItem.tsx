@@ -66,6 +66,7 @@ function TitleListItem({
           delay={entry.delay}
           dayOffset={entry.dayOffset}
           totalGap={entry.totalGap}
+          overlapPush={entry.overlapPush}
           isLinkedToLoaded={entry.isLinkedToLoaded}
           isLoaded={entry.isLoaded}
           showOnHover={!showChipByDefault}
@@ -80,6 +81,7 @@ interface TitleListTimeUntilChipProps {
   delay: number;
   dayOffset: Day;
   totalGap: number;
+  overlapPush: number;
   isLinkedToLoaded: boolean;
   isLoaded: boolean;
   showOnHover: boolean;
@@ -91,11 +93,15 @@ function TitleListTimeUntilChipImpl({
   delay,
   dayOffset,
   totalGap,
+  overlapPush,
   isLinkedToLoaded,
   isLoaded,
   showOnHover,
 }: TitleListTimeUntilChipProps) {
-  const timeUntil = useTimeUntilExpectedStart({ timeStart, delay, dayOffset }, { totalGap, isLinkedToLoaded });
+  const timeUntil = useTimeUntilExpectedStart(
+    { timeStart, delay, dayOffset },
+    { totalGap, overlapPush, isLinkedToLoaded },
+  );
   const isDue = !isLoaded && timeUntil < MILLIS_PER_SECOND;
 
   let timeUntilString = 'LIVE';

@@ -1,0 +1,78 @@
+{
+  "entries": {
+    "sound-check": {
+      "at": 3600000,
+      "added": {
+        "type": "event",
+        "title": "Sound check"
+      }
+    },
+    "welcome": {
+      "at": 4800000,
+      "changed": {
+        "title": "Welcome and housekeeping"
+      }
+    },
+    "keynote": {
+      "at": 1200000,
+      "changed": {
+        "note": "Speaker arrives at 08:30"
+      }
+    },
+    "panel": {
+      "at": 14400000,
+      "changed": {
+        "title": "Industry panel"
+      }
+    },
+    "breakout-a": {
+      "at": 11400000,
+      "added": {
+        "type": "event",
+        "title": "Breakout A"
+      }
+    },
+    "breakout-b": {
+      "at": 11700000,
+      "added": {
+        "type": "event",
+        "title": "Breakout B"
+      }
+    },
+    "breakouts": {
+      "at": 10800000,
+      "added": {
+        "type": "group",
+        "title": "Breakouts"
+      }
+    },
+    "closing": {
+      "at": 21600000,
+      "changed": {
+        "title": "Closing remarks"
+      }
+    }
+  },
+  "layouts": {
+    "main": {
+      "at": 11700000,
+      "data": {
+        "order": ["sound-check", "doors", "welcome", "late-start", "opening", "standby", "coffee", "workshops", "lunch", "breakouts", "curtain", "awards", "closing"],
+        "groups": {
+          "opening": ["keynote", "keynote-done", "stage-reset", "panel", "panel-qa"],
+          "standby": [],
+          "workshops": ["workshop-a", "workshop-b", "workshop-c", "workshop-wrap"],
+          "breakouts": ["breakout-a", "breakout-b"]
+        }
+      }
+    }
+  },
+  "sections": {
+    "settings": {
+      "at": 18000000,
+      "changed": {
+        "timeFormat": "12"
+      }
+    }
+  }
+}

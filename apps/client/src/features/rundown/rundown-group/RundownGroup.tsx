@@ -2,7 +2,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { EntryId, OntimeGroup } from 'ontime-types';
 import { MILLIS_PER_MINUTE } from 'ontime-utils';
-import { MouseEvent, useCallback } from 'react';
+import { MouseEvent, useCallback, useContext } from 'react';
 import {
   IoChevronDown,
   IoChevronUp,
@@ -18,12 +18,15 @@ import IconButton from '../../../common/components/buttons/IconButton';
 import Tag from '../../../common/components/tag/Tag';
 import Tooltip from '../../../common/components/tooltip/Tooltip';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
+import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { useContextMenu } from '../../../common/hooks/useContextMenu';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { formatDuration, formatTime } from '../../../common/utils/time';
 import TitleEditor from '../common/TitleEditor';
+import { clipboardOptions } from '../rundownClipboard';
+import { EditInModalContext, editInModalOptions } from '../split/EditInModalContext';
 import { useEventSelection } from '../useEventSelection';
 
 import style from './RundownGroup.module.scss';
@@ -39,7 +42,8 @@ interface RundownGroupProps {
 export default function RundownGroup({ data, hasCursor, collapsed, onCollapse }: RundownGroupProps) {
   'use memo';
 
-  const { clone, ungroup, deleteEntry, updateEntry } = useEntryActionsContext();
+  const entryActions = useEntryActionsContext();
+  const { clone, ungroup, deleteEntry, updateEntry } = entryActions;
 
   const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
   const isCopyTarget = useIsEntryCopyTarget(data.id);
@@ -63,7 +67,10 @@ export default function RundownGroup({ data, hasCursor, collapsed, onCollapse }:
     updateEntry({ id: data.id, targetDuration: data.duration });
   }, [data.duration, data.id, updateEntry]);
 
+  const isEditInModal = useContext(EditInModalContext);
+  const scope = useRundownScope();
   const [onContextMenu] = useContextMenu<HTMLDivElement>(() => [
+    ...editInModalOptions(isEditInModal, data.id, scope),
     {
       type: 'item',
       label: 'Clone Group',
@@ -71,6 +78,7 @@ export default function RundownGroup({ data, hasCursor, collapsed, onCollapse }:
       shortcut: `${deviceMod}+D`,
       onClick: () => clone(data.id),
     },
+    ...clipboardOptions(data.id, scope, entryActions),
     {
       type: 'item',
       label: 'Ungroup',

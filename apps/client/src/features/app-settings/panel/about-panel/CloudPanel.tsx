@@ -21,9 +21,7 @@ export default function CloudPanel() {
             Ontime Cloud lets you run and share Ontime online with your team. Subscriptions support continued
             development while Ontime remains fully open-source and self-hostable.
           </span>
-          <span className={style.portability}>
-            Project files work locally and in Cloud, so your shows can move freely.
-          </span>
+          <span className={style.portability}>Projects work locally and in Cloud, so your shows can move freely.</span>
         </p>
         <ul className={style.benefits}>
           <li>

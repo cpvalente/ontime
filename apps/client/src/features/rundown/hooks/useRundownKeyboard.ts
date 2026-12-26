@@ -5,6 +5,8 @@ import { useEntryCopy } from '../../../common/stores/entryCopyStore';
 import { useEventSelection } from '../useEventSelection';
 
 interface UseRundownKeyboardOptions {
+  /** with two rundowns on screen, only the one the user works in handles the keyboard */
+  enabled: boolean;
   cursor: EntryId | null;
   commands: {
     selectEntry: (cursor: EntryId | null, direction: 'up' | 'down') => EntryId | null;
@@ -18,7 +20,7 @@ interface UseRundownKeyboardOptions {
     insertCopyAtId: (atId: EntryId | null, above?: boolean) => void;
   };
   clearSelectedEvents: () => void;
-  setEntryCopyId: (id: EntryId | null, mode?: 'copy' | 'cut') => void;
+  setEntryCopyIds: (ids: EntryId[], mode?: 'copy' | 'cut') => void;
   jumpToCurrent: () => void;
   followMove: (cursor: EntryId | null, move: Promise<void>) => void;
 }
@@ -38,20 +40,22 @@ function isEditableElement(target: EventTarget | null): boolean {
 }
 
 export function useRundownKeyboard({
+  enabled,
   cursor,
   commands,
   clearSelectedEvents,
-  setEntryCopyId,
+  setEntryCopyIds,
   jumpToCurrent,
   followMove,
 }: UseRundownKeyboardOptions) {
   const scrollToEntry = useEventSelection((state) => state.scrollToEntry);
+  const getCopyIds = useEventSelection((state) => state.getCopyIds);
 
   const moveAndFollow = (direction: 'up' | 'down') => {
     followMove(cursor, commands.moveEntry(cursor, direction));
   };
 
-  useHotkeys([
+  const hotkeys: Parameters<typeof useHotkeys>[0] = [
     [
       'alt + ArrowDown',
       () => {
@@ -148,7 +152,7 @@ export function useRundownKeyboard({
         }
         event.preventDefault();
         clearSelectedEvents();
-        setEntryCopyId(null);
+        setEntryCopyIds([]);
       },
       { usePhysicalKeys: true },
     ],
@@ -211,11 +215,12 @@ export function useRundownKeyboard({
     [
       'mod + C',
       (event) => {
-        if (cursor === null || isEditableElement(event.target)) {
+        const copyIds = getCopyIds();
+        if (copyIds.length === 0 || isEditableElement(event.target)) {
           return;
         }
         event.preventDefault();
-        setEntryCopyId(cursor);
+        setEntryCopyIds(copyIds);
       },
       { usePhysicalKeys: true },
     ],
@@ -226,14 +231,14 @@ export function useRundownKeyboard({
           return;
         }
         event.preventDefault();
-        setEntryCopyId(cursor, 'cut');
+        setEntryCopyIds([cursor], 'cut');
       },
       { usePhysicalKeys: true },
     ],
     [
       'mod + V',
       (event) => {
-        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyId === null) {
+        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyIds.length === 0) {
           return;
         }
         event.preventDefault();
@@ -245,7 +250,7 @@ export function useRundownKeyboard({
     [
       'mod + shift + V',
       (event) => {
-        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyId === null) {
+        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyIds.length === 0) {
           return;
         }
         event.preventDefault();
@@ -253,5 +258,7 @@ export function useRundownKeyboard({
       },
       { usePhysicalKeys: true },
     ],
-  ]);
+  ];
+
+  useHotkeys(enabled ? hotkeys : []);
 }

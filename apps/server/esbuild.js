@@ -1,6 +1,6 @@
 import * as esbuild from 'esbuild';
 
-const isDocker = process.env.NODE_ENV === 'docker';
+const isDocker = process.env.IS_DOCKER === 'true';
 
 await esbuild.build({
   logLevel: 'error',

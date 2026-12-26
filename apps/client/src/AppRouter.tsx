@@ -1,4 +1,5 @@
 import { OntimeView, OntimeViewPresettable, URLPreset } from 'ontime-types';
+import { getCustomViewSlug, isCustomViewTarget } from 'ontime-utils';
 import { ComponentType, Suspense, lazy, useEffect, useMemo } from 'react';
 import { Navigate, Route, useLocation, useNavigate, useParams } from 'react-router';
 
@@ -7,12 +8,14 @@ import { PresetContext } from './common/context/PresetContext';
 import { RundownScopeProvider } from './common/context/RundownScopeContext';
 import useUrlPresets from './common/hooks-query/useUrlPresets';
 import { useClientPath } from './common/hooks/useClientPath';
-import { getRouteFromPreset } from './common/utils/urlPresets';
+import { getRouteFromPreset, parseUrlPresetAlias } from './common/utils/urlPresets';
 import { getIsNavigationLocked, sessionScope } from './externals';
 import Log from './features/log/Log';
 import { initializeSentry } from './sentry.config';
+import { TranslationProvider } from './translation/TranslationProvider';
 import Loader from './views/common/loader/Loader';
 import NotFound from './views/common/not-found/NotFound';
+import CustomView from './views/custom-view/CustomView';
 import ViewLoader from './views/ViewLoader';
 
 const Timer = lazy(() => import('./views/timer/Timer'));
@@ -188,7 +191,7 @@ const PresetViewMap: Record<OntimeViewPresettable, ComponentType> = {
  */
 function PresetView() {
   const { data, status } = useUrlPresets();
-  const { alias } = useParams();
+  const alias = parseUrlPresetAlias(useParams().alias);
 
   const preset: URLPreset | undefined = useMemo(() => {
     if (status === 'pending' || !alias) return;
@@ -226,19 +229,32 @@ function PresetView() {
    * We inject the preset to the context value for the view to consume
    */
   const Component = PresetViewMap[preset.target as OntimeViewPresettable];
+  const isNavigationLocked = getIsNavigationLocked();
   const view = (
     <>
       <ViewNavigationMenu
-        isNavigationLocked={getIsNavigationLocked()}
+        isNavigationLocked={isNavigationLocked}
         suppressSettings
         suppressSpaceHotkey={preset.target === OntimeView.Teleprompter}
       />
-      {Component ? <Component /> : <NotFound />}
+      {isCustomViewTarget(preset.target) ? (
+        <CustomView
+          slug={getCustomViewSlug(preset.target)}
+          search={preset.search}
+          isNavigationLocked={isNavigationLocked}
+        />
+      ) : Component ? (
+        <Component />
+      ) : (
+        <NotFound />
+      )}
     </>
   );
   return (
     <PresetContext value={preset}>
-      {preset.target === OntimeView.Cuesheet ? view : <ViewLoader>{view}</ViewLoader>}
+      <TranslationProvider>
+        {preset.target === OntimeView.Cuesheet ? view : <ViewLoader>{view}</ViewLoader>}
+      </TranslationProvider>
     </PresetContext>
   );
 }

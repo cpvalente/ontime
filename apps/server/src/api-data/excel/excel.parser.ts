@@ -15,8 +15,10 @@ import {
   ImportMap,
   defaultImportMap,
   generateId,
+  isISO8601,
   isKnownTimerType,
   makeString,
+  parsePhaseTimeInput,
   validateEndAction,
   validateTimerType,
 } from 'ontime-utils';
@@ -33,6 +35,15 @@ type MergedOntimeEntry = Prettify<
 >;
 
 /**
+ * An empty warning or danger cell, or text which is not a time, inherits the project threshold
+ */
+function parsePhaseCell(cell: unknown): number | null {
+  if (cell == null) return null;
+  if (is.string(cell) && !isISO8601(cell)) return parsePhaseTimeInput(cell);
+  return parseExcelDate(cell);
+}
+
+/**
  * @description Excel array parser
  * @param {array} excelData - array with excel sheet
  * @param {ImportOptions} options - an object that contains the import map
@@ -40,7 +51,7 @@ type MergedOntimeEntry = Prettify<
  */
 export const parseExcel = (
   excelData: unknown[][],
-  existingCustomFields: CustomFields,
+  existingCustomFields: Readonly<CustomFields>,
   sheetName: string = 'Rundown from excel',
   options?: Partial<ImportMap>,
 ): {
@@ -126,9 +137,9 @@ export const parseExcel = (
       } else if (j === indexMap.endAction) {
         entry.endAction = validateEndAction(column);
       } else if (j === indexMap.timeWarning) {
-        entry.timeWarning = parseExcelDate(column);
+        entry.timeWarning = parsePhaseCell(column);
       } else if (j === indexMap.timeDanger) {
-        entry.timeDanger = parseExcelDate(column);
+        entry.timeDanger = parsePhaseCell(column);
       } else if (j === indexMap.colour) {
         entry.colour = makeString(column, '');
       } else if (j === indexMap.id) {

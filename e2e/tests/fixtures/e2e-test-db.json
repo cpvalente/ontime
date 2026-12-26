@@ -21,24 +21,6 @@
         "bab4a",
         "d3eb1"
       ],
-      "flatOrder": [
-        "32d31",
-        "21cd2",
-        "0b371",
-        "3cd28",
-        "e457f",
-        "01e85",
-        "1c420",
-        "b7737",
-        "d3a80",
-        "8276c",
-        "2340b",
-        "cb90b",
-        "503c4",
-        "5e965",
-        "bab4a",
-        "d3eb1"
-      ],
       "entries": {
         "32d31": {
           "type": "event",
@@ -56,11 +38,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 0,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -84,11 +62,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 300000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -112,11 +86,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 300000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -140,11 +110,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 300000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -168,11 +134,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 300000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -189,11 +151,7 @@
           "entries": [],
           "skip": false,
           "custom": {},
-          "revision": 0,
-          "timeStart": null,
-          "timeEnd": null,
-          "duration": 0,
-          "isFirstLinked": false
+          "revision": 0
         },
         "1c420": {
           "type": "event",
@@ -211,11 +169,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 3900000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -239,11 +193,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 300000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -267,11 +217,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 300000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -295,11 +241,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 300000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -323,11 +265,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 300000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -344,11 +282,7 @@
           "entries": [],
           "skip": false,
           "custom": {},
-          "revision": 0,
-          "timeStart": null,
-          "timeEnd": null,
-          "duration": 0,
-          "isFirstLinked": false
+          "revision": 0
         },
         "503c4": {
           "type": "event",
@@ -366,11 +300,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 1800000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -394,11 +324,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 300000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -422,11 +348,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 300000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -450,11 +372,7 @@
           "duration": 1200000,
           "skip": false,
           "colour": "",
-          "parent": null,
           "revision": 0,
-          "delay": 0,
-          "dayOffset": 0,
-          "gap": 300000,
           "timeWarning": 500000,
           "timeDanger": 100000,
           "custom": {
@@ -483,23 +401,22 @@
     "language": "en"
   },
   "viewSettings": {
-    "dangerColor": "#ff7300",
-    "normalColor": "#ffffffcc",
-    "overrideStyles": false,
-    "warningColor": "#ffa528"
+    "overrideStyles": false
   },
-  "customFields": {
-    "Song": {
+  "customFields": [
+    {
+      "key": "Song",
       "label": "Song",
       "type": "text",
       "colour": "#339E4E"
     },
-    "Artist": {
+    {
+      "key": "Artist",
       "label": "Artist",
       "type": "text",
       "colour": "#3E75E8"
     }
-  },
+  ],
   "urlPresets": [
     {
       "enabled": true,
