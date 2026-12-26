@@ -364,12 +364,8 @@
   .sub__tag {
     align-self: center;
     margin-right: 1rem;
-    padding: 0.125rem 0.5rem;
-    border-radius: $element-border-radius;
-    background-color: var(--live-color-override, $viewer-live-color);
-    color: $viewer-live-text-color;
     font-size: 0.9em;
-    font-weight: 600;
+    @include live-tag;
   }
 
   .sub__select-events {

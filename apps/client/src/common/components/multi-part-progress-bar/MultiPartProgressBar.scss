@@ -61,6 +61,7 @@ $progress-bar-br: 3px;
   flex-shrink: 0;
   background-color: var(--timer-danger-color-override, $timer-danger-color);
 }
-.multiprogress-bar__bg-danger--overtime {
-  background: var(--timer-overtime-color-override, $timer-finished-color);
+// all of the bar shows that the event runs over
+.multiprogress-bar__bg--overtime > * {
+  background-color: var(--timer-overtime-color-override, $timer-finished-color);
 }
