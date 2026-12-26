@@ -1,6 +1,6 @@
-import type { Day, PlayableEvent } from 'ontime-types';
+import type { Day, Instant, PlayableEvent } from 'ontime-types';
 import { RefetchKey, TimerLifeCycle } from 'ontime-types';
-import { MILLIS_PER_MINUTE } from 'ontime-utils';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from 'ontime-utils';
 import { vi } from 'vitest';
 
 import { notifyChange } from '../../../services/change-service/change.service.js';
@@ -49,6 +49,21 @@ it('records lifecycle times while keeping the schedule captured at start', () =>
   });
   expect(notifyChange).toHaveBeenCalledTimes(2);
   expect(notifyChange).toHaveBeenLastCalledWith(RefetchKey.Report);
+});
+
+it('records the day an event started on, when roll joins it after midnight', () => {
+  const dayZero = new Date(2026, 0, 1).getTime();
+  const startedAt = 23 * MILLIS_PER_HOUR;
+  const start = makeRuntimeStateData({
+    eventNow: eventB,
+    timer: { startedAt },
+    rundown: { currentDay: 2 },
+    _dayZero: dayZero as Instant,
+    _timer: { startedAt: (dayZero + dayInMs + startedAt) as Instant },
+  });
+  triggerReportEntry(TimerLifeCycle.onStart, start);
+
+  expect(generate()[eventB.id]).toMatchObject({ startedAt, startedAtDay: 1 });
 });
 
 it('keeps durations when an edit moves the rundown day of the running event', () => {
