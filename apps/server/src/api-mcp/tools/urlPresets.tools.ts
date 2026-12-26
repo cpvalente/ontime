@@ -1,5 +1,5 @@
 import { OntimeView, type URLPreset } from 'ontime-types';
-import { regex } from 'ontime-utils';
+import { isCustomViewTarget, regex } from 'ontime-utils';
 import { z } from 'zod';
 
 import { addUrlPreset, editUrlPreset, getUrlPresets } from '../../api-data/url-presets/urlPresets.dao.js';
@@ -9,7 +9,11 @@ import { removeTokenFromSearch } from '../../utils/urlToken.js';
 import { READ, WRITE, WRITE_DESTRUCTIVE, defineTool } from '../mcp.toolkit.js';
 
 /** the editor cannot be a preset, and a cuesheet preset needs permissions which the user gives in the editor */
-const targetSchema = z.enum(OntimeView).exclude(['Editor', 'Cuesheet']).describe('The view the preset opens');
+const targetSchema = z
+  .union([z.enum(OntimeView).exclude(['Editor', 'Cuesheet']), z.string().refine(isCustomViewTarget)], {
+    error: 'target must be one of the views, or custom/<slug>',
+  })
+  .describe('The view the preset opens. For a custom view custom/<slug>, with its slug from ontime_list_custom_views');
 const searchSchema = z
   .string()
   .describe('Query string of view settings, without the leading ?, eg "hideclock=true". Never a token');

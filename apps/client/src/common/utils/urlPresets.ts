@@ -1,5 +1,5 @@
 import { OntimeView, OntimeViewPresettable, URLPreset } from 'ontime-types';
-import { checkRegex } from 'ontime-utils';
+import { checkRegex, isCustomViewTarget } from 'ontime-utils';
 import { Path, resolvePath } from 'react-router';
 
 /**
@@ -144,7 +144,7 @@ function generateMaskedPathFromPreset(alias: string, locked: boolean, token: str
 }
 
 function shouldMaskPresetPath(preset: URLPreset): boolean {
-  return preset.target === OntimeView.Cuesheet;
+  return preset.target === OntimeView.Cuesheet || isCustomViewTarget(preset.target);
 }
 
 /**
@@ -188,22 +188,33 @@ export function generateUrlPresetOptions(alias: string, userUrl: string): URLPre
   }
 
   const url = new URL(sanitisedUrl);
-  const { path } = parseUrlPresetPath(url.pathname);
-
-  if (!isPresettableView(path)) {
-    throw new Error(`Invalid target view: ${path}`);
-  }
+  const target = parseTarget(url.pathname);
 
   // presets never store access tokens, the server would drop them on save
   url.searchParams.delete('token');
 
   return {
     alias,
-    target: path,
+    target,
     search: url.searchParams.toString(),
     enabled: true,
     displayInNav: false,
   };
+}
+
+function parseTarget(pathname: string): URLPreset['target'] {
+  // a custom view is served at /external/<name>/, its page also by file name
+  const viewPath = pathname.replace(/\/index\.html$/, '');
+  const { path } = parseUrlPresetPath(viewPath);
+  const customViewTarget = `custom/${path}`;
+  if (viewPath.split('/').filter(Boolean).at(-2) === 'external' && isCustomViewTarget(customViewTarget)) {
+    return customViewTarget;
+  }
+
+  if (!isPresettableView(path)) {
+    throw new Error(`Invalid target view: ${path}`);
+  }
+  return path;
 }
 
 function isPresettableView(view: string): view is OntimeViewPresettable {
