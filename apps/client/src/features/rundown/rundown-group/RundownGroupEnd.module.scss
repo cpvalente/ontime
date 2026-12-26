@@ -1,10 +1,16 @@
-@use '../blockMixins' as *;
-
+// closes the coloured edge of the group, and separates it from what follows
 .groupEnd {
-  cursor: default;
-  height: 1rem;
-  background-color: var(--user-bg, $gray-1050);
+  position: relative;
+  height: 0.75rem;
 
-  border-radius: 0 0 $block-border-radius $block-border-radius;
-  margin-bottom: 0.5rem;
+  &::before {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: 0;
+    width: 4px;
+    height: 0.25rem;
+    border-radius: 0 0 0 $component-border-radius-md;
+    background-color: var(--group-colour);
+  }
 }

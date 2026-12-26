@@ -1,47 +1,35 @@
-import { Day, EndAction, Playback, TimeStrategy, TimerType } from 'ontime-types';
+import { Day, EndAction, EntryId, Playback, TimeStrategy, TimerType } from 'ontime-types';
 import { memo } from 'react';
-import {
-  IoArrowDown,
-  IoArrowUp,
-  IoBan,
-  IoFlash,
-  IoPlay,
-  IoPlayForward,
-  IoPlaySkipForward,
-  IoTime,
-} from 'react-icons/io5';
-import { LuArrowDownToLine } from 'react-icons/lu';
 
 import Tooltip from '../../../common/components/tooltip/Tooltip';
-import { cx } from '../../../common/utils/styleUtils';
-import { AppMode } from '../../../ontimeConfig';
-import TitleEditor from '../common/TitleEditor';
-import TimeInputFlow from '../time-input-flow/TimeInputFlow';
-import { useEditorFollowMode } from '../useEditorFollowMode';
+import RowText from '../common/RowText';
 import RundownEventChip from './composite/RundownEventChip';
-import EventBlockPlayback from './composite/RundownEventPlayback';
-import EventBlockProgressBar from './composite/RundownEventProgressBar';
+import RundownEventPlayback from './composite/RundownEventPlayback';
+import RundownEventProgressBar from './composite/RundownEventProgressBar';
+import RundownEventState from './composite/RundownEventState';
+import RundownEventTimes from './composite/RundownEventTimes';
+import { getEventSettings, isOverMidnight } from './rundownEvent.utils';
 
 import style from './RundownEvent.module.scss';
 
 interface RundownEventInnerProps {
-  eventId: string;
+  eventId: EntryId;
   timeStart: number;
   timeEnd: number;
   duration: number;
   timeStrategy: TimeStrategy;
   linkStart: boolean;
   countToEnd: boolean;
-  eventIndex: number;
   endAction: EndAction;
   timerType: TimerType;
   title: string;
   note: string;
   delay: number;
   automationsEnabled?: boolean;
-  isNext: boolean;
   skip: boolean;
   loaded: boolean;
+  isEditing: boolean;
+  showTimeUntil: boolean;
   playback?: Playback;
   isRolling: boolean;
   dayOffset: Day;
@@ -49,7 +37,7 @@ interface RundownEventInnerProps {
   totalGap: number;
   overlapPush: number;
   isLinkedToLoaded: boolean;
-  hasTriggers: boolean;
+  triggers: number;
 }
 
 export default memo(RundownEventInner);
@@ -67,9 +55,10 @@ function RundownEventInner({
   note,
   delay,
   automationsEnabled,
-  isNext,
-  skip = false,
+  skip,
   loaded,
+  isEditing,
+  showTimeUntil,
   playback,
   isRolling,
   dayOffset,
@@ -77,126 +66,88 @@ function RundownEventInner({
   totalGap,
   overlapPush,
   isLinkedToLoaded,
-  hasTriggers,
+  triggers,
 }: RundownEventInnerProps) {
-  const { editorMode } = useEditorFollowMode();
-
-  const eventIsPlaying = playback === Playback.Play;
-  const eventIsPaused = playback === Playback.Pause;
-  const automationTooltip = (() => {
-    if (!hasTriggers) {
-      return 'Event has no triggers';
-    }
-
-    if (automationsEnabled !== false) {
-      return 'Event has triggers';
-    }
-
-    return 'Event has triggers, but automations are disabled';
-  })();
-  const automationIconClasses = cx([
-    style.statusIcon,
-    hasTriggers ? (automationsEnabled === false ? style.warning : style.active) : style.disabled,
-  ]);
-
-  const playBtnStyles = { _hover: {} };
-  if (!skip && eventIsPlaying) {
-    playBtnStyles._hover = { bg: '#c05621' }; // $ontime-paused
-  } else if (!skip && !eventIsPlaying) {
-    playBtnStyles._hover = {};
-  }
+  const settings = getEventSettings({
+    skip,
+    timeStart,
+    duration,
+    countToEnd,
+    endAction,
+    timerType,
+    triggers,
+    automationsEnabled,
+  });
 
   return (
     <>
-      <div className={cx([style.eventTimers, editorMode === AppMode.Edit && style.editMode])}>
-        <TimeInputFlow
-          eventId={eventId}
-          timeStart={timeStart}
-          timeEnd={timeEnd}
-          duration={duration}
-          delay={delay}
-          timeStrategy={timeStrategy}
-          linkStart={linkStart}
-        />
+      <div className={style.titles}>
+        <div className={style.titleLine}>
+          <RowText
+            entryId={eventId}
+            field='title'
+            value={title}
+            emptyLabel='Untitled'
+            placeholder='Event title'
+            isEditing={isEditing}
+            className={style.title}
+          />
+        </div>
+        <div className={style.secondLine} id='entry-status' data-timertype={timerType}>
+          <span className={style.note}>{note}</span>
+          {settings.length > 0 && (
+            <Tooltip text={settings.join(', ')} render={<span />} className={style.settings}>
+              <span data-testid={isOverMidnight({ timeStart, duration }) ? 'event-warning' : undefined}>
+                {settings[0]}
+              </span>
+              {settings.length > 1 && `, +${settings.length - 1}`}
+            </Tooltip>
+          )}
+        </div>
       </div>
-      <div className={style.titleSection}>
-        <TitleEditor title={title} entryId={eventId} placeholder='Event title' className={style.eventTitle} />
-        {isNext && <span className={style.warningMeta}>UP NEXT</span>}
-        {!isNext && countToEnd && <span className={style.warningMeta}>COUNT TO END</span>}
-      </div>
-      <EventBlockPlayback
+      <RundownEventTimes
         eventId={eventId}
-        skip={skip}
-        isPlaying={eventIsPlaying}
-        isPaused={eventIsPaused}
-        disablePlayback={skip || isRolling}
+        timeStart={timeStart}
+        timeEnd={timeEnd}
+        duration={duration}
+        timeStrategy={timeStrategy}
+        linkStart={linkStart}
+        delay={delay}
+        isEditing={isEditing}
       />
-      {!skip && (
-        <RundownEventChip
-          className={style.chipSection}
-          id={eventId}
-          timeStart={timeStart}
-          delay={delay}
-          dayOffset={dayOffset}
-          isLinkedToLoaded={isLinkedToLoaded}
-          isPast={isPast}
-          isLoaded={loaded}
-          totalGap={totalGap}
-          overlapPush={overlapPush}
-        />
-      )}
-      <div className={style.statusElements} id='entry-status' data-timertype={timerType}>
-        <span className={style.eventNote}>{note}</span>
-        <div className={loaded ? style.progressBg : `${style.progressBg} ${style.hidden}`}>
-          {/* views only show phases on count down timers, see getShowModifiers() */}
-          {loaded && <EventBlockProgressBar showPhases={timerType === TimerType.CountDown || countToEnd} />}
-        </div>
-        <div className={style.eventStatus} tabIndex={-1}>
-          <Tooltip text={`Time type: ${timerType}`} render={<span />}>
-            <TimerIcon type={timerType} className={style.statusIcon} />
-          </Tooltip>
-          <Tooltip text={`End action: ${endAction}`} render={<span />}>
-            <EndActionIcon action={endAction} className={style.statusIcon} />
-          </Tooltip>
-          <Tooltip text={`${countToEnd ? 'Count to End' : 'Count duration'}`} render={<span />}>
-            <LuArrowDownToLine
-              className={cx([
-                style.statusIcon,
-                countToEnd ? style.active : style.disabled,
-                countToEnd && style.countToEndStatus,
-              ])}
+      {showTimeUntil && (
+        <div className={style.state}>
+          {!skip && (
+            <RundownEventChip
+              id={eventId}
+              timeStart={timeStart}
+              delay={delay}
+              dayOffset={dayOffset}
+              isLinkedToLoaded={isLinkedToLoaded}
+              isPast={isPast}
+              isLoaded={loaded}
+              totalGap={totalGap}
+              overlapPush={overlapPush}
             />
-          </Tooltip>
-          <Tooltip text={automationTooltip} render={<span />}>
-            <IoFlash className={automationIconClasses} />
-          </Tooltip>
+          )}
         </div>
+      )}
+      <div className={style.state}>
+        {playback && <RundownEventState playback={playback} />}
+        <RundownEventPlayback
+          eventId={eventId}
+          skip={skip}
+          isPlaying={playback === Playback.Play}
+          isPaused={playback === Playback.Pause}
+          disablePlayback={skip || isRolling}
+        />
       </div>
+      {loaded && (
+        <div className={style.progress}>
+          {/* views only show phases on count down timers, see getShowModifiers() */}
+          <RundownEventProgressBar showPhases={timerType === TimerType.CountDown || countToEnd} />
+        </div>
+      )}
     </>
   );
-}
-
-function EndActionIcon({ action, className }: { action: EndAction; className: string }) {
-  const maybeActiveClasses = cx([action !== EndAction.None && style.active, className]);
-
-  if (action === EndAction.LoadNext) {
-    return <IoPlaySkipForward className={maybeActiveClasses} />;
-  }
-  if (action === EndAction.PlayNext) {
-    return <IoPlayForward className={maybeActiveClasses} />;
-  }
-  return <IoPlay className={className} />;
-}
-
-function TimerIcon({ type, className }: { type: TimerType; className: string }) {
-  if (type === TimerType.CountUp) {
-    return <IoArrowUp className={className} />;
-  }
-  if (type === TimerType.Clock) {
-    return <IoTime className={className} />;
-  }
-  if (type === TimerType.None) {
-    return <IoBan className={className} />;
-  }
-  return <IoArrowDown className={className} />;
 }

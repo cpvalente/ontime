@@ -2,7 +2,7 @@ import { EntryId, MaybeString } from 'ontime-types';
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { VirtuosoHandle } from 'react-virtuoso';
 
-import { makeRevealLocation } from '../rundown.utils';
+import { makePinLocation, makeRevealLocation } from '../rundown.utils';
 import { useEventSelection } from '../useEventSelection';
 import { useUserScrolled } from './useUserScrolled';
 
@@ -27,6 +27,7 @@ interface UseListFollowOptions {
  * Decides when a rundown list scrolls, from user intent rather than data changes
  * - Run follows the live event, pinning it to the top through edits, until the user scrolls or navigates
  * - a new live event, entering Run or resume() follows again
+ * - entering Run does not scroll while the live event is in view, it stays in place until the next one
  * - explicit navigation (the selection store's scrollToEntry) reveals the entry with the smallest scroll
  * - a keyboard move in Edit is followed by the entry's rendered position until the move settles
  * - userScrolled renders whether the user took over, resume() hands control back
@@ -46,14 +47,23 @@ export function useListFollow({
   const setScrollHandler = useEventSelection((state) => state.setScrollHandler);
   const [target, setTarget] = useState<EntryId | null>(null);
   const movedRef = useRef<{ id: EntryId; index: number; pending: number } | null>(null);
+  const wasRunModeRef = useRef(isRunMode);
+  /** the live event Run was entered with, which is not pinned while it is in view */
+  const enteredWithRef = useRef<MaybeString>(null);
+  const pinLocation = useMemo(() => makePinLocation(offset), [offset]);
   const revealLocation = useMemo(() => makeRevealLocation(offset), [offset]);
 
   const pin = useCallback(() => {
     const index = liveId ? ids.indexOf(liveId) : -1;
-    if (index !== -1 && !blockedRef?.current) {
+    if (index === -1 || blockedRef?.current) {
+      return;
+    }
+    if (enteredWithRef.current === liveId) {
+      listRef.current?.scrollIntoView({ index, behavior, calculateViewLocation: pinLocation });
+    } else {
       listRef.current?.scrollToIndex({ index, align: 'start', behavior, offset: -offset });
     }
-  }, [ids, liveId, behavior, offset, listRef, blockedRef]);
+  }, [ids, liveId, behavior, offset, pinLocation, listRef, blockedRef]);
 
   // navigating means the user took over from following
   const reveal = useCallback(
@@ -77,6 +87,7 @@ export function useListFollow({
   const resume = useCallback(() => {
     setUserScrolled(false);
     setTarget(null);
+    enteredWithRef.current = null;
     pin();
   }, [pin, setUserScrolled]);
 
@@ -105,6 +116,14 @@ export function useListFollow({
       setUserScrolled(false);
     }
   }, [isRunMode, liveId, blockedRef, setUserScrolled]);
+
+  // must run before the pin below, which it holds back
+  useEffect(() => {
+    if (isRunMode !== wasRunModeRef.current) {
+      wasRunModeRef.current = isRunMode;
+      enteredWithRef.current = isRunMode ? liveId : null;
+    }
+  }, [isRunMode, liveId]);
 
   // while following, keep the live event pinned as rows change
   useEffect(() => {

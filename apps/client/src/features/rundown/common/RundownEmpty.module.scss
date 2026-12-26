@@ -1,0 +1,24 @@
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: clamp(2rem, 20dvh, 11rem) 1rem 1rem;
+  text-align: center;
+}
+
+.title {
+  font-size: $text-heading-size;
+  font-weight: 600;
+}
+
+.guidance {
+  color: $gray-500;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}

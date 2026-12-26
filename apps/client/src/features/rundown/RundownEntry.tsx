@@ -1,8 +1,16 @@
-import { OntimeEntry, Playback, SupportedEntry, isOntimeDelay, isOntimeEvent, isOntimeMilestone } from 'ontime-types';
+import {
+  EntryId,
+  OntimeEntry,
+  Playback,
+  SupportedEntry,
+  isOntimeDelay,
+  isOntimeEvent,
+  isOntimeMilestone,
+} from 'ontime-types';
+import { MouseEvent, ReactNode } from 'react';
 
 import RundownDelay from './rundown-delay/RundownDelay';
 import RundownEvent from './rundown-event/RundownEvent';
-import { GroupDurationFit } from './rundown-event/rundownEvent.utils';
 import RundownMilestone from './rundown-milestone/RundownMilestone';
 
 interface RundownEntryProps {
@@ -13,14 +21,18 @@ interface RundownEntryProps {
   loaded: boolean;
   eventIndex: number;
   hasCursor: boolean;
-  isNext: boolean;
+  isEditMode: boolean;
+  showTimeUntil: boolean;
   isNextDay: boolean;
   playback?: Playback; // we only care about this if this event is playing
   isRolling: boolean; // we need to know even if not related to this event
   totalGap: number;
   overlapPush: number;
   isLinkedToLoaded: boolean;
-  groupDurationFit: GroupDurationFit;
+  /** adds entries above and below, on the row with the cursor */
+  quickAdd?: ReactNode;
+  onEdit: (id: EntryId) => void;
+  onMenu: (event: MouseEvent<HTMLElement>, id: EntryId) => void;
 }
 
 export default function RundownEntry({
@@ -29,7 +41,8 @@ export default function RundownEntry({
   automationsEnabled,
   loaded,
   hasCursor,
-  isNext,
+  isEditMode,
+  showTimeUntil,
   playback,
   isRolling,
   eventIndex,
@@ -37,7 +50,9 @@ export default function RundownEntry({
   totalGap,
   overlapPush,
   isLinkedToLoaded,
-  groupDurationFit,
+  quickAdd,
+  onEdit,
+  onMenu,
 }: RundownEntryProps) {
   'use memo';
 
@@ -62,12 +77,11 @@ export default function RundownEntry({
         automationsEnabled={automationsEnabled}
         colour={data.colour}
         isPast={isPast}
-        isNext={isNext}
         skip={data.skip}
         parent={data.parent}
-        groupDurationFit={groupDurationFit}
         loaded={loaded}
-        hasCursor={hasCursor}
+        isEditMode={isEditMode}
+        showTimeUntil={showTimeUntil}
         playback={playback}
         isRolling={isRolling}
         gap={data.gap}
@@ -76,11 +90,16 @@ export default function RundownEntry({
         totalGap={totalGap}
         overlapPush={overlapPush}
         isLinkedToLoaded={isLinkedToLoaded}
-        hasTriggers={data.triggers.length > 0}
+        triggers={data.triggers.length}
+        quickAdd={quickAdd}
+        onEdit={onEdit}
+        onMenu={onMenu}
       />
     );
   } else if (isOntimeDelay(data)) {
-    return <RundownDelay data={data} hasCursor={hasCursor} />;
+    return (
+      <RundownDelay data={data} hasCursor={hasCursor} isEditMode={isEditMode} quickAdd={quickAdd} onMenu={onMenu} />
+    );
   } else if (isOntimeMilestone(data)) {
     return (
       <RundownMilestone
@@ -88,7 +107,11 @@ export default function RundownEntry({
         cue={data.cue}
         entryId={data.id}
         hasCursor={hasCursor}
+        isEditMode={isEditMode}
         title={data.title}
+        quickAdd={quickAdd}
+        onEdit={onEdit}
+        onMenu={onMenu}
       />
     );
   }

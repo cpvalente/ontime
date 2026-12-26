@@ -11,6 +11,7 @@ import type { EntryActions } from '../../../common/hooks/useEntryAction';
 import { createEventSelectionStore } from '../../../common/stores/eventSelectionStore';
 import { AppMode } from '../../../ontimeConfig';
 import Rundown from '../Rundown';
+import * as editEntryHook from '../useEditEntry';
 import * as followMode from '../useEditorFollowMode';
 import { useSelectAndRevealEntry } from '../useSelectAndRevealEntry';
 
@@ -89,6 +90,7 @@ beforeEach(() => {
   vi.spyOn(followMode, 'useEditorFollowMode').mockImplementation(
     () => ({ editorMode: mode }) as ReturnType<typeof followMode.useEditorFollowMode>,
   );
+  vi.spyOn(editEntryHook, 'useEditEntry').mockReturnValue(vi.fn());
   scope = {
     scopeId: 'scope',
     rundownId: 'test',
@@ -376,15 +378,42 @@ describe('Edit mode reveals', () => {
     expect(scrollToIndex).not.toHaveBeenCalled();
   });
 
-  it('reveals the latest cursor when entering Edit mode', async () => {
+  it('does not scroll when entering Edit mode', async () => {
     mode = AppMode.Run;
     await render();
     await act(async () => scope.selectionStore.getState().setSingleEntrySelection({ id: 'second' }));
     scrollIntoView.mockClear();
+    scrollToIndex.mockClear();
 
     mode = AppMode.Edit;
     await render();
-    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ index: 1 }));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(scrollToIndex).not.toHaveBeenCalled();
+  });
+});
+
+describe('entering Run mode', () => {
+  beforeEach(async () => {
+    mode = AppMode.Edit;
+    await render();
+    mode = AppMode.Run;
+    await render();
+  });
+
+  it('brings the live event into view, without a scroll if it already is', () => {
+    expect(scrollToIndex).not.toHaveBeenCalled();
+    expect(scrollIntoView).toHaveBeenLastCalledWith(expect.objectContaining({ index: 0 }));
+
+    const { calculateViewLocation } = scrollIntoView.mock.lastCall![0];
+    const view = { viewportTop: 0, viewportBottom: 500, locationParams: {} };
+    expect(calculateViewLocation({ ...view, itemTop: 40, itemBottom: 90 })).toBeNull();
+    expect(calculateViewLocation({ ...view, itemTop: 480, itemBottom: 530 })).toEqual({ align: 'start', offset: -100 });
+  });
+
+  it('pins the next live event', async () => {
+    props = { ...props, featureData: { ...props.featureData, selectedEventId: 'second' } };
+    await render();
+    expect(scrollToIndex).toHaveBeenLastCalledWith(expect.objectContaining({ index: 1, align: 'start' }));
   });
 });
 
@@ -485,6 +514,8 @@ describe('Edit mode keyboard moves', () => {
   });
 
   it('stops following when switching to Run', async () => {
+    // no live event, which Run would follow instead
+    props = { ...props, featureData: { ...props.featureData, selectedEventId: null } };
     await render();
     await act(async () => pressMove('down'));
     scrollIntoView.mockClear();
