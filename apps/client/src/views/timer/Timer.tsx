@@ -1,4 +1,4 @@
-import { MaybeString, OntimeView, TimerType } from 'ontime-types';
+import { OntimeView, TimerType } from 'ontime-types';
 import { CSSProperties, useMemo } from 'react';
 
 import { FitText } from '../../common/components/fit-text/FitText';
@@ -11,11 +11,11 @@ import { useTimerSocket } from '../../common/hooks/useSocket';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { useAutoTickingClock } from '../../common/stores/clockStore';
 import { cx } from '../../common/utils/styleUtils';
-import { formatTime, getDefaultFormat } from '../../common/utils/time';
+import { getDefaultFormat } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
 import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
-import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
+import ViewClock from '../common/view-header/ViewClock';
 import { getFormattedTimer, getTimerByType, getTotalTime } from '../common/viewUtils';
 import { getTimerOptions, useTimerOptions } from './timer.options';
 import {
@@ -173,7 +173,7 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
         </div>
       )}
 
-      {showClock && <TimerAutoTickingClock clockFormat={timeformat} />}
+      {showClock && <ViewClock timeformat={timeformat} className='clock' />}
 
       <div
         className={cx([
@@ -231,19 +231,6 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
           {showNext && <TitleCard className='event next' label='next' title={nextMain} secondary={nextSecondary} />}
         </>
       )}
-    </div>
-  );
-}
-
-function TimerAutoTickingClock({ clockFormat }: { clockFormat: MaybeString }) {
-  const autoTickingClock = useAutoTickingClock();
-  const formattedClock = formatTime(autoTickingClock, { override: clockFormat });
-  const { getLocalizedString } = useTranslation();
-
-  return (
-    <div className='clock-container'>
-      <div className='label'>{getLocalizedString('common.time_now')}</div>
-      <SuperscriptTime time={formattedClock} className='clock' />
     </div>
   );
 }

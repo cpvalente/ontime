@@ -212,7 +212,7 @@ try {
     });
     await page.goto(base + path);
     if (label === 'Project Info') {
-      await expect(page.getByTestId('project-view')).toContainText(demo.project.description);
+      await expect(page.getByTestId('project-view')).toContainText(demo.project.title);
       await expect(page.locator('.info__image')).toBeVisible();
     } else if (label.startsWith('Countdown')) {
       await expect(page.getByText(lunch.title).first()).toBeVisible();

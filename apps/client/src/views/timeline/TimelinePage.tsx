@@ -2,17 +2,16 @@ import { OntimeView } from 'ontime-types';
 import { useMemo } from 'react';
 
 import EmptyFill from '../../common/components/state/EmptyFill';
-import ViewLogo from '../../common/components/view-logo/ViewLogo';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
 import { useSelectedEventId } from '../../common/hooks/useSocket';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
-import { useAutoTickingClock } from '../../common/stores/clockStore';
 import { cx } from '../../common/utils/styleUtils';
-import { formatTime, getDefaultFormat } from '../../common/utils/time';
+import { getDefaultFormat } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
 import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
-import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
+import ViewClock from '../common/view-header/ViewClock';
+import ViewHeader from '../common/view-header/ViewHeader';
 import Timeline from './Timeline';
 import { getTimelineOptions, useTimelineOptions } from './timeline.options';
 import { getUpcomingEvents, useScopedRundown } from './timeline.utils';
@@ -59,13 +58,9 @@ function TimelinePage({ events, customFields, projectData, settings, isMirrored 
   return (
     <div className={cx(['timeline', isMirrored && 'mirror'])} data-testid='timeline-view'>
       <ViewParamsEditor target={OntimeView.Timeline} viewOptions={progressOptions} />
-      <div className='project-header'>
-        <div className={cx(['project-header__brand', !projectData?.logo && 'project-header__brand--without-logo'])}>
-          {projectData?.logo && <ViewLogo name={projectData.logo} className='logo' />}
-          <div className='title'>{projectData.title}</div>
-        </div>
-        <TimelineClock timeformat={timeformat} />
-      </div>
+      <ViewHeader projectData={projectData}>
+        <ViewClock timeformat={timeformat} />
+      </ViewHeader>
 
       <TimelineSections
         now={now}
@@ -85,21 +80,6 @@ function TimelinePage({ events, customFields, projectData, settings, isMirrored 
       ) : (
         <EmptyFill text={getLocalizedString('common.no_data')} />
       )}
-    </div>
-  );
-}
-
-function TimelineClock({ timeformat }: { timeformat: string | null }) {
-  const { getLocalizedString } = useTranslation();
-  const clock = useAutoTickingClock();
-
-  // gather timer data
-  const formattedClock = formatTime(clock, { override: timeformat });
-
-  return (
-    <div className='clock-container'>
-      <div className='label'>{getLocalizedString('common.time_now')}</div>
-      <SuperscriptTime time={formattedClock} className='time' />
     </div>
   );
 }

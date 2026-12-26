@@ -59,6 +59,7 @@
   .section-title__label {
     font-size: $timer-label-size;
     color: var(--label-color-override, $viewer-label-color);
+    font-weight: 400;
     text-transform: uppercase;
   }
 

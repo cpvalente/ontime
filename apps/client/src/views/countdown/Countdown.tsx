@@ -4,17 +4,15 @@ import { IoAdd } from 'react-icons/io5';
 
 import Button from '../../common/components/buttons/Button';
 import Empty from '../../common/components/state/Empty';
-import ViewLogo from '../../common/components/view-logo/ViewLogo';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
-import { useAutoTickingClock } from '../../common/stores/clockStore';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
-import { cx } from '../../common/utils/styleUtils';
-import { formatTime, getDefaultFormat } from '../../common/utils/time';
+import { getDefaultFormat } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
 import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
-import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
+import ViewClock from '../common/view-header/ViewClock';
+import ViewHeader from '../common/view-header/ViewHeader';
 import { getCountdownOptions, useCountdownOptions } from './countdown.options';
 import { getCountdownCandidates, getOrderedSubscriptions, resolveSubscriptionTarget } from './countdown.utils';
 import CountdownSelect from './CountdownSelect';
@@ -41,7 +39,7 @@ export default function CountdownLoader() {
 }
 
 function Countdown({ customFields, rundownData, projectData, isMirrored, settings }: CountdownData) {
-  const { subscriptions } = useCountdownOptions();
+  const { subscriptions, timeformat } = useCountdownOptions();
 
   const [editMode, setEditMode] = useState(false);
 
@@ -60,13 +58,9 @@ function Countdown({ customFields, rundownData, projectData, isMirrored, setting
   return (
     <div className={`countdown ${isMirrored ? 'mirror' : ''}`} data-testid='countdown-view'>
       <ViewParamsEditor target={OntimeView.Countdown} viewOptions={countdownOptions} />
-      <div className='project-header'>
-        <div className={cx(['project-header__brand', !projectData?.logo && 'project-header__brand--without-logo'])}>
-          {projectData?.logo && <ViewLogo name={projectData.logo} className='logo' />}
-          <div className='title'>{projectData.title}</div>
-        </div>
-        <CountdownClock />
-      </div>
+      <ViewHeader projectData={projectData}>
+        <ViewClock timeformat={timeformat} />
+      </ViewHeader>
 
       {!hasEvents && <CountdownEmptyState />}
 
@@ -146,22 +140,6 @@ function CountdownEmptyState({ action }: CountdownEmptyStateProps) {
     <div className='empty-state'>
       <Empty text={action ? undefined : getLocalizedString('common.no_data')} />
       {action}
-    </div>
-  );
-}
-
-function CountdownClock() {
-  const { timeformat } = useCountdownOptions();
-  const { getLocalizedString } = useTranslation();
-  const clock = useAutoTickingClock();
-
-  // gather timer data
-  const formattedClock = formatTime(clock, { override: timeformat });
-
-  return (
-    <div className='clock-container'>
-      <div className='label'>{getLocalizedString('common.time_now')}</div>
-      <SuperscriptTime time={formattedClock} className='time' />
     </div>
   );
 }

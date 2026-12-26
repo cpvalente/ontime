@@ -7,11 +7,9 @@ import ProgressBar from '../../common/components/progress-bar/ProgressBar';
 import QRCode from '../../common/components/qr-code/QrCode';
 import Empty from '../../common/components/state/Empty';
 import TitleCard from '../../common/components/title-card/TitleCard';
-import ViewLogo from '../../common/components/view-logo/ViewLogo';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
 import { useBackstageSocket } from '../../common/hooks/useSocket';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
-import { useAutoTickingClock } from '../../common/stores/clockStore';
 import { cx, timerPlaceholderMin } from '../../common/utils/styleUtils';
 import { formatScheduleTime, formatTime, getDefaultFormat } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
@@ -19,6 +17,8 @@ import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
 import ScheduleExport from '../common/schedule/ScheduleExport';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
+import ViewClock from '../common/view-header/ViewClock';
+import ViewHeader from '../common/view-header/ViewHeader';
 import { getTotalTime, isOvertime } from '../common/viewUtils';
 import { getBackstageOptions, useBackstageOptions } from './backstage.options';
 import { getCardData, getIsPendingStart, getShowProgressBar } from './backstage.utils';
@@ -107,13 +107,9 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
   return (
     <div className={`backstage ${isMirrored ? 'mirror' : ''}`} data-testid='backstage-view'>
       <ViewParamsEditor target={OntimeView.Backstage} viewOptions={backstageOptions} />
-      <div className='project-header'>
-        <div className={cx(['project-header__brand', !projectData?.logo && 'project-header__brand--without-logo'])}>
-          {projectData?.logo && <ViewLogo name={projectData.logo} className='logo' />}
-          <div className='title'>{projectData.title}</div>
-        </div>
-        <BackstageClock timeformat={timeformat} />
-      </div>
+      <ViewHeader projectData={projectData}>
+        <ViewClock timeformat={timeformat} />
+      </ViewHeader>
 
       {showProgress && (
         <ProgressBar
@@ -224,21 +220,6 @@ function ExtraInfo({ projectData, size, source }: ExtraInfoProps) {
         {info.title && <div className='info-card__label'>{info.title}</div>}
         {info.value && <div className='info-card__message'>{info.value}</div>}
       </div>
-    </div>
-  );
-}
-
-function BackstageClock({ timeformat }: { timeformat: string | null }) {
-  const { getLocalizedString } = useTranslation();
-  const clock = useAutoTickingClock();
-
-  // gather timer data
-  const formattedClock = formatTime(clock, { override: timeformat });
-
-  return (
-    <div className='clock-container'>
-      <div className='label'>{getLocalizedString('common.time_now')}</div>
-      <SuperscriptTime time={formattedClock} className='time' />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 @use '../../theme/viewerDefs' as *;
+@use '../common/projectHeader' as *;
 
 .stage-timer {
   margin: 0;
@@ -39,28 +40,7 @@
 
   /* =================== CLOCK ===================*/
 
-  .clock-container {
-    margin-left: auto;
-    font-weight: 600;
-    transition: opacity $viewer-transition-time;
-
-    .label {
-      font-size: $timer-label-size;
-      color: var(--label-color-override, $viewer-label-color);
-      text-transform: uppercase;
-    }
-
-    .clock {
-      font-size: $timer-value-size;
-      color: var(--secondary-color-override, $viewer-secondary-color);
-      letter-spacing: 0.05em;
-      line-height: 0.95em;
-    }
-
-    &--hidden {
-      opacity: 0;
-    }
-  }
+  @include header-clock;
 
   /* =================== TITLES ===================*/
 

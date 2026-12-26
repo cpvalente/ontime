@@ -87,7 +87,6 @@
     &__label {
       font-size: $timer-label-size;
       color: var(--label-color-override, $viewer-label-color);
-      font-weight: 600;
       text-transform: uppercase;
     }
 
@@ -141,7 +140,6 @@
     &__label {
       font-size: $timer-label-size;
       color: var(--label-color-override, $viewer-label-color);
-      font-weight: 600;
       text-transform: uppercase;
     }
 
