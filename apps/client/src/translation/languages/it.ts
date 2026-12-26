@@ -38,7 +38,6 @@ export const langIt: TranslationObject = {
   'timeline.done': 'Terminato',
   'timeline.due': 'In ritardo',
   'timeline.followedby': 'Poi',
-  'timeline.standby': 'In attesa',
   'project.info': 'Info',
   'project.url': 'Link',
   'studio.on_air': 'On air',

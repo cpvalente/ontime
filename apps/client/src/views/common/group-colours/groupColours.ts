@@ -3,7 +3,7 @@ import { colourToHex, cssOrHexToColour, mixColours } from 'ontime-utils';
 import type { CSSProperties } from 'react';
 
 const white: RGBColour = { red: 255, green: 255, blue: 255, alpha: 1 };
-const defaultGroupColour = '#929292';
+export const defaultGroupColour = '#929292';
 
 /** Perceived brightness, from 0 to 255 */
 function getBrightness({ red, green, blue }: RGBColour): number {
