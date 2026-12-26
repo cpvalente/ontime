@@ -8,7 +8,7 @@ import { coerceBoolean, coerceString } from '../../utils/coerceType.js';
  * @throws if the payload is not an object
  */
 export function validateMessage(message: unknown): string {
-  return decodeURI(coerceString(message));
+  return decodeText(message);
 }
 
 /**
@@ -20,7 +20,7 @@ export function validateTimerMessage(message: unknown): Partial<TimerMessage> {
 
   const result: Partial<TimerMessage> = {};
 
-  if ('text' in message) result.text = decodeURI(coerceString(message.text));
+  if ('text' in message) result.text = decodeText(message.text);
   if ('visible' in message) result.visible = coerceBoolean(message.visible);
   if ('blink' in message) result.blink = coerceBoolean(message.blink);
   if ('blackout' in message) result.blackout = coerceBoolean(message.blackout);
@@ -28,6 +28,19 @@ export function validateTimerMessage(message: unknown): Partial<TimerMessage> {
   if ('swap' in message) result.swap = coerceBoolean(message.swap);
 
   return result;
+}
+
+/**
+ * Integrations which cannot send spaces may send encoded text
+ * Text which is not encoded, such as "50% left", is kept as it is
+ */
+function decodeText(value: unknown): string {
+  const text = coerceString(value);
+  try {
+    return decodeURI(text);
+  } catch {
+    return text;
+  }
 }
 
 /**
