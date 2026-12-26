@@ -7,6 +7,7 @@ import Button from '../../../common/components/buttons/Button';
 import Input from '../../../common/components/input/input/Input';
 import Modal from '../../../common/components/modal/Modal';
 import Select from '../../../common/components/select/Select';
+import { builtInLanguageOptions } from '../../../translation/languages';
 import * as Panel from '../panel-utils/PanelUtils';
 import { quickStartDefaults } from './quickStart.utils';
 
@@ -90,14 +91,7 @@ export default function QuickStart({ isOpen, onClose }: QuickStartProps) {
                   setValue('settings.language', value, { shouldDirty: true });
                 }}
                 defaultValue='en'
-                options={[
-                  { value: 'en', label: 'English' },
-                  { value: 'fr', label: 'French' },
-                  { value: 'de', label: 'German' },
-                  { value: 'it', label: 'Italian' },
-                  { value: 'pt', label: 'Portuguese' },
-                  { value: 'es', label: 'Spanish' },
-                ]}
+                options={builtInLanguageOptions}
               />
             </Panel.ListItem>
           </Panel.ListGroup>
