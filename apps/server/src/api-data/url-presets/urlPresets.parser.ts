@@ -16,7 +16,7 @@ export function parseUrlPresets(data: Partial<DatabaseModel>, emitError?: ErrorE
   const newPresets: URLPreset[] = [];
 
   for (const preset of data.urlPresets) {
-    if (typeof preset.alias !== 'string' || !preset.alias || !preset.target) {
+    if (typeof preset.alias !== 'string' || !preset.alias || typeof preset.target !== 'string' || !preset.target) {
       emitError?.(`Invalid URL preset: ${JSON.stringify(preset)}`);
       continue;
     }

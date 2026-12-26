@@ -108,6 +108,9 @@ export { checkIsNextDay } from './src/date-utils/checkIsNextDay.js';
 export { getTimeFrom } from './src/date-utils/getTimeFrom.js';
 export { isNewLatest } from './src/date-utils/isNewLatest.js';
 
+// feature business logic - custom views
+export { getCustomViewSlug, isCustomViewTarget, isValidCustomViewSlug } from './src/custom-views/customViews.js';
+
 // feature business logic - spreadsheet import
 export {
   type ImportCustom,
