@@ -1,14 +1,8 @@
 import type { HTMLAttributes, LabelHTMLAttributes } from 'react';
-import { IconBaseProps } from 'react-icons';
-import { IoArrowUp } from 'react-icons/io5';
 
 import { cx } from '../../utils/styleUtils';
 
 import style from './EditorUtils.module.scss';
-
-export function CornerExtract({ className, ...elementProps }: IconBaseProps) {
-  return <IoArrowUp className={cx([style.corner, style.arrow, className])} {...elementProps} />;
-}
 
 export function Title({ children, className, ...elementProps }: HTMLAttributes<HTMLHeadingElement>) {
   const classes = cx([style.title, className]);
