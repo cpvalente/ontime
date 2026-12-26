@@ -17,7 +17,7 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background-color: var(--accent-color-override, $ontime-color);
+    background-color: $ontime-color;
     animation: dot-hop 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 
     &:nth-child(2) {

@@ -17,7 +17,7 @@ $timer-value-size: var(--viewer-timer-size, clamp(24px, 2.5vw, 48px));
 $header-font-size: var(--viewer-header-size, clamp(24px, 2.5vw, 48px));
 
 // General styling
-$accent-color: $red-500; // --accent-color-override
+$accent-color: $red-500;
 $viewer-label-color: rgba(white, 45%);
 
 // Main Properties of a viewer
@@ -25,7 +25,8 @@ $viewer-background-color: $ui-black; // --background-color-override
 $viewer-color: rgba(white, 80%); // --color-override
 $viewer-secondary-color: rgba(white, 45%); // --secondary-color-override
 $viewer-card-bg-color: rgba(white, 5%); // --card-background-color-override
-$viewer-row-bg-color: #1c1c1c; // --card-background-color-override, for rows which cover others
+// the card colour without transparency, for what covers other content
+$viewer-opaque-card-bg-color: color-mix(in srgb, white 5%, var(--background-color-override, $viewer-background-color)); // --card-background-color-override
 $viewer-live-color: $active-green; // --live-color-override
 $viewer-live-text-color: rgba(white, 95%);
 $element-border-radius: 4px;

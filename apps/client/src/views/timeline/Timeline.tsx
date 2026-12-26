@@ -1,22 +1,25 @@
 import { useViewportSize } from '@mantine/hooks';
-import { OntimeEntry, isOntimeEvent, isPlayableEvent } from 'ontime-types';
+import { OntimeEvent } from 'ontime-types';
 import { memo, useEffect, useMemo } from 'react';
 
 import FollowButton from '../../common/components/follow-button/FollowButton';
 import { useIsLive } from '../../common/hooks/useSocket';
+import { getEventStatus } from '../../common/utils/eventStatus';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
+import { formatScheduleTime } from '../../common/utils/time';
 import { getMainText } from '../common/viewUtils';
 import { useTimelineOptions } from './timeline.options';
 import {
   calculateTimelineLayout,
+  getBlockSize,
   getFollowSpace,
   getGroupBands,
   getLanes,
   getSchedule,
   getTimelineEvents,
 } from './timeline.utils';
-import { ProgressStatus, TimelineEntry } from './TimelineEntry';
+import { TimelineEntry } from './TimelineEntry';
 import TimelineGroup from './TimelineGroup';
 import TimelineProgress from './TimelineProgress';
 import { useFollowPosition } from './useFollowPosition';
@@ -26,13 +29,14 @@ import style from './Timeline.module.scss';
 /** Below this, in either direction, the texts have to be small */
 const smallScreen = 500;
 
+const scrollKeys = ['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'];
+
 interface TimelineProps {
-  rundown: ExtendedEntry<OntimeEntry>[];
-  selectedEventId: string | null;
+  rundown: ExtendedEntry<OntimeEvent>[];
 }
 
 export default memo(Timeline);
-function Timeline({ rundown, selectedEventId }: TimelineProps) {
+function Timeline({ rundown }: TimelineProps) {
   const { width: screenWidth, height: screenHeight } = useViewportSize();
   const isSmall = Math.min(screenWidth, screenHeight) < smallScreen;
   const { mainSource, hidePast, fixedSize, hideTimeUntil } = useTimelineOptions();
@@ -55,28 +59,22 @@ function Timeline({ rundown, selectedEventId }: TimelineProps) {
     leadingSpace: getFollowSpace(screenWidth, hidePast, isSmall),
   });
 
-  // Pre-calculate event statuses, from the full rundown since the live event may not be drawn
-  let currentStatus: ProgressStatus = selectedEventId ? 'done' : 'future';
-  const statusMap: Record<string, ProgressStatus> = {};
-  // events before the loaded one are over, also while it waits to start
-  rundown.forEach((event) => {
-    if (isOntimeEvent(event) && isPlayableEvent(event)) {
-      if (currentStatus === 'live' || currentStatus === 'loaded') {
-        currentStatus = 'future';
-      }
-      if (event.id === selectedEventId) {
-        currentStatus = isLive ? 'live' : 'loaded';
-      }
-      statusMap[event.id] = currentStatus;
-    }
-  });
+  const statuses = timelineEvents.map(({ event }) => getEventStatus({ ...event, isLive }));
+
+  const blockSizes = timelineEvents.map(({ event }, index) =>
+    getBlockSize(positions[index].width, getMainText(event, mainSource) ?? '', {
+      isSmall,
+      isLongTime: formatScheduleTime(event.timeStart).length > 5,
+      isDelayed: event.delay !== 0,
+    }),
+  );
 
   // the live event, or its closest neighbour if the live event is not drawn
-  const neighbourIndex = timelineEvents.findIndex(({ event }) => statusMap[event.id] !== 'done');
+  const neighbourIndex = statuses.findIndex((status) => status !== 'done');
   const followedIndex = neighbourIndex === -1 ? timelineEvents.length - 1 : neighbourIndex;
   const followedLeft = positions[followedIndex]?.left ?? 0;
   const followedEvent = timelineEvents[followedIndex]?.event;
-  const isProgressShown = followedEvent !== undefined && statusMap[followedEvent.id] === 'live';
+  const isProgressShown = statuses[followedIndex] === 'live';
 
   // without progress to follow, we stay at the start of the event
   useEffect(() => {
@@ -91,6 +89,9 @@ function Timeline({ rundown, selectedEventId }: TimelineProps) {
       className={cx([style.timelineContainer, !fixedSize && style.scroll])}
       onWheel={handleUserScroll}
       onTouchMove={handleUserScroll}
+      onKeyDown={(event) => {
+        if (scrollKeys.includes(event.key)) handleUserScroll();
+      }}
       onMouseDown={(event) => {
         // the timeline covers its container, so this can only be the scrollbar
         if (event.target === event.currentTarget) pause();
@@ -108,10 +109,10 @@ function Timeline({ rundown, selectedEventId }: TimelineProps) {
             key={event.id}
             event={event}
             title={getMainText(event, mainSource) ?? ''}
-            status={statusMap[event.id]}
+            status={statuses[index]}
+            blockSize={blockSizes[index]}
             position={positions[index]}
             lane={lanes[index]}
-            isSmall={isSmall}
             hideTimeUntil={hideTimeUntil}
           />
         ))}
@@ -122,6 +123,7 @@ function Timeline({ rundown, selectedEventId }: TimelineProps) {
             lane={lanes[followedIndex]}
             totalWidth={totalWidth}
             isSmall={isSmall}
+            isTextUpright={['medium', 'full'].includes(blockSizes[followedIndex].size)}
             onMove={followPosition}
           />
         )}

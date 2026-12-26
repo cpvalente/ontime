@@ -73,11 +73,7 @@ function TimelinePage({ events, customFields, projectData, settings, isMirrored 
         secondarySource={secondarySource}
       />
 
-      {hasContent ? (
-        <Timeline rundown={scopedRundown} selectedEventId={selectedEventId} />
-      ) : (
-        <EmptyFill text={getLocalizedString('common.no_data')} />
-      )}
+      {hasContent ? <Timeline rundown={scopedRundown} /> : <EmptyFill text={getLocalizedString('common.no_data')} />}
     </div>
   );
 }

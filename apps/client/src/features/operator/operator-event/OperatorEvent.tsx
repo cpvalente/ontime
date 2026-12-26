@@ -5,10 +5,12 @@ import { CSSProperties, RefObject, SyntheticEvent, memo } from 'react';
 import DelayIndicator from '../../../common/components/delay-indicator/DelayIndicator';
 import { useLongPress } from '../../../common/hooks/useLongPress';
 import { useIsLive } from '../../../common/hooks/useSocket';
+import { getEventStatus } from '../../../common/utils/eventStatus';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
-import { formatDuration, formatScheduleTime } from '../../../common/utils/time';
+import { formatDuration } from '../../../common/utils/time';
 import { useTranslation } from '../../../translation/TranslationProvider';
-import SuperscriptPeriod from '../../../views/common/superscript-time/SuperscriptPeriod';
+import EventTimes from '../../../views/common/event-times/EventTimes';
+import { getPlannedTimes } from '../../../views/common/event-times/eventTimes.utils';
 import TimeUntil from '../../../views/common/time-until/TimeUntil';
 import type { EditEvent, Subscribed } from '../operator.types';
 
@@ -91,7 +93,16 @@ function OperatorEvent({
       </div>
 
       <div className={style.main}>
-        {showStart && <SuperscriptPeriod className={style.plannedStart} time={formatScheduleTime(timeStart)} />}
+        {showStart && (
+          <span className={style.plannedStart}>
+            <EventTimes
+              times={getPlannedTimes({ timeStart, timeEnd: timeStart + duration, delay, countToEnd: false })}
+              showExpected={false}
+              startOnly
+              classNames={timeClassNames}
+            />
+          </span>
+        )}
         <span className={style.mainField}>{main}</span>
       </div>
       {secondary && <span className={style.secondaryField}>{secondary}</span>}
@@ -133,6 +144,8 @@ function OperatorEvent({
   );
 }
 
+const timeClassNames = { replaced: style.replaced, delay: style.delay, over: '', under: '' };
+
 interface OperatorEventScheduleProps {
   timeStart: number;
   isPast: boolean;
@@ -157,14 +170,16 @@ function OperatorEventSchedule({
 }: OperatorEventScheduleProps) {
   const { getLocalizedString } = useTranslation();
 
-  if (isPast) {
+  const status = getEventStatus({ isPast, isLoaded: isSelected, isLive });
+
+  if (status === 'done') {
     return <span className={cx([style.timeUntil, style.done])}>{getLocalizedString('timeline.done')}</span>;
   }
 
-  if (isSelected) {
+  if (status !== 'future') {
     return (
-      <span className={cx([style.timeUntil, isLive && style.live])}>
-        {getLocalizedString(isLive ? 'timeline.live' : 'countdown.loaded')}
+      <span className={cx([style.timeUntil, status === 'live' && style.live])}>
+        {getLocalizedString(status === 'live' ? 'timeline.live' : 'countdown.loaded')}
       </span>
     );
   }

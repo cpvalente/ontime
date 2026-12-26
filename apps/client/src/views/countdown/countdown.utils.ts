@@ -6,7 +6,6 @@ import {
   OntimeEvent,
   OntimeGroup,
   OntimeReport,
-  Playback,
   PlayableEvent,
   isOntimeEvent,
   isOntimeGroup,
@@ -15,7 +14,7 @@ import {
 import { MILLIS_PER_MINUTE, getExpectedScheduleTimes, millisToString, removeLeadingZero } from 'ontime-utils';
 
 import { useCountdownSocket } from '../../common/hooks/useSocket';
-import { EventStatus, getEventStatus } from '../../common/utils/eventStatus';
+import { EventStatus, getEventStatus, getIsDue } from '../../common/utils/eventStatus';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { formatDuration, formatScheduleTime } from '../../common/utils/time';
 import { type TranslationKey, useTranslation } from '../../translation/TranslationProvider';
@@ -27,7 +26,7 @@ export function sanitiseTitle(title: string | null) {
   return title ?? '{no title}';
 }
 
-export type ProgressStatus = EventStatus | 'pending' | 'skipped';
+export type ProgressStatus = EventStatus | 'due' | 'skipped';
 type TimerMessage = Record<ProgressStatus, TranslationKey>;
 
 export const timerProgress: TimerMessage = {
@@ -35,7 +34,6 @@ export const timerProgress: TimerMessage = {
   future: 'countdown.to_start',
   due: 'timeline.due',
   live: 'timeline.live',
-  pending: 'countdown.waiting',
   loaded: 'countdown.loaded',
   done: 'timeline.done',
 };
@@ -47,7 +45,7 @@ export const timerProgress: TimerMessage = {
 export function useSubscriptionDisplayData(
   subscribedEvent: CountdownTarget & { endedAt: MaybeNumber; expectedStart: number },
 ): { status: ProgressStatus; statusDisplay: string; timeDisplay: string } {
-  const { playback, isLive, current, clock } = useCountdownSocket();
+  const { isLive, current, clock } = useCountdownSocket();
   const { getLocalizedString } = useTranslation();
 
   if (subscribedEvent.skip) {
@@ -64,32 +62,26 @@ export function useSubscriptionDisplayData(
     return formatDuration(value).replace('m', () => `${getLocalizedString('common.minutes')} `);
   };
 
-  if (subscribedEvent.isLoaded) {
-    if (!isLive) {
-      return {
-        status: 'loaded',
-        statusDisplay: getLocalizedString(timerProgress['loaded']),
-        timeDisplay: bigDuration(subscribedEvent.duration),
-      };
-    }
+  const timeToStart = subscribedEvent.expectedStart - clock;
+  const isDue = getIsDue(timeToStart);
+  const status = getEventStatus({ isPast: subscribedEvent.isPast, isLoaded: subscribedEvent.isLoaded, isLive });
 
+  if (status === 'live') {
     return {
-      status: 'live',
+      status,
       statusDisplay: getLocalizedString(timerProgress['live']),
       timeDisplay: bigDuration(current ?? 0),
     };
   }
 
-  if (playback === Playback.Stop || playback === Playback.Armed) {
+  if (status === 'loaded') {
     return {
-      status: 'pending',
-      statusDisplay: getLocalizedString(timerProgress['pending']),
-      timeDisplay: ' ',
+      status,
+      statusDisplay: getLocalizedString(timerProgress['loaded']),
+      // the duration would look like the time left
+      timeDisplay: isDue ? '' : bigDuration(timeToStart),
     };
   }
-
-  const timeToStart = subscribedEvent.expectedStart - clock;
-  const status = getEventStatus({ isPast: subscribedEvent.isPast, isLoaded: false, isLive, timeToStart });
 
   if (status === 'done') {
     return {
@@ -100,9 +92,9 @@ export function useSubscriptionDisplayData(
     };
   }
 
-  if (status === 'due') {
+  if (isDue) {
     return {
-      status,
+      status: 'due',
       statusDisplay: getLocalizedString(timerProgress['future']), // We use future here on purpose for the look of it
       timeDisplay: getLocalizedString(timerProgress['due']).toUpperCase(),
     };

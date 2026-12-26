@@ -1,6 +1,6 @@
 import { Playback, TimerPhase } from 'ontime-types';
 
-import { getEventStatus, getIsLive } from '../eventStatus';
+import { getEventStatus, getIsDue, getIsLive } from '../eventStatus';
 
 describe('getIsLive()', () => {
   it('is live once the event has started, also while paused or in overtime', () => {
@@ -17,16 +17,24 @@ describe('getIsLive()', () => {
 });
 
 describe('getEventStatus()', () => {
-  const upcoming = { isPast: false, isLoaded: false, isLive: true, timeToStart: 1000 };
+  const upcoming = { isPast: false, isLoaded: false, isLive: true };
 
   it('tells a loaded event from a live one', () => {
     expect(getEventStatus({ ...upcoming, isLoaded: true })).toBe('live');
     expect(getEventStatus({ ...upcoming, isLoaded: true, isLive: false })).toBe('loaded');
   });
 
-  it('is due when the expected start has passed, and done once the show moved on', () => {
+  it('tells what has passed from what is to come, also before the loaded event starts', () => {
     expect(getEventStatus(upcoming)).toBe('future');
-    expect(getEventStatus({ ...upcoming, timeToStart: 0 })).toBe('due');
-    expect(getEventStatus({ ...upcoming, isPast: true, timeToStart: -1000 })).toBe('done');
+    expect(getEventStatus({ ...upcoming, isPast: true })).toBe('done');
+    expect(getEventStatus({ ...upcoming, isPast: true, isLive: false })).toBe('done');
+  });
+});
+
+describe('getIsDue()', () => {
+  it('is due from the moment it was expected to start', () => {
+    expect(getIsDue(1)).toBe(false);
+    expect(getIsDue(0)).toBe(true);
+    expect(getIsDue(-1000)).toBe(true);
   });
 });

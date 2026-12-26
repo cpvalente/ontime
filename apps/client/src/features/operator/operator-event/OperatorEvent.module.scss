@@ -2,7 +2,7 @@
 
 .event {
   color: $white-90;
-  background-color: $viewer-row-bg-color;
+  background-color: #1c1c1c;
   padding-right: 0.625rem;
   min-height: 3rem;
 
@@ -109,7 +109,27 @@
   font-size: 1.125rem;
 }
 
+.plannedStart {
+  display: inline-flex;
+  gap: 0.35em;
+}
+
+.replaced {
+  font-weight: 400;
+  text-decoration: line-through;
+}
+
+.delay {
+  color: $orange-400;
+}
+
 .running {
+  .secondaryField,
+  .duration,
+  .field {
+    opacity: 1;
+  }
+
   .plannedStart {
     background-color: rgba(black, 35%);
   }

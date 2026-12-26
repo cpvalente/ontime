@@ -283,7 +283,6 @@ export const useTimerSocket = createSelector((state: RuntimeStore) => ({
 }));
 
 export const useCountdownSocket = createSelector((state: RuntimeStore) => ({
-  playback: state.timer.playback,
   isLive: getIsLive(state.timer.playback, state.timer.phase),
   current: state.timer.current,
   clock: state.clock,

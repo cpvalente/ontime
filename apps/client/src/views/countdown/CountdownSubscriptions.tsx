@@ -8,6 +8,7 @@ import useReport from '../../common/hooks-query/useReport';
 import { useFadeOutOnInactivity } from '../../common/hooks/useFadeOutOnInactivity';
 import { useFollowLoaded } from '../../common/hooks/useFollowLoaded';
 import { useExpectedScheduleData, useIsLive, useSelectedEventId } from '../../common/hooks/useSocket';
+import { getEventStatus } from '../../common/utils/eventStatus';
 import { cx } from '../../common/utils/styleUtils';
 import { useTranslation } from '../../translation/TranslationProvider';
 import EventTimes from '../common/event-times/EventTimes';
@@ -33,7 +34,7 @@ interface CountdownSubscriptionsProps {
 export default function CountdownSubscriptions({ subscribedEvents, goToEditMode }: CountdownSubscriptionsProps) {
   const { getLocalizedString } = useTranslation();
   const { mainSource, secondarySource, showExpected, canChoose } = useCountdownOptions();
-  const isPlaying = useIsLive();
+  const isShowLive = useIsLive();
   const selectedEventId = useSelectedEventId();
   const showFab = useFadeOutOnInactivity(true);
 
@@ -61,9 +62,8 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
     <div className='list-container' onWheel={handleUserScroll} onTouchMove={handleUserScroll} ref={scrollRef}>
       {sections.map((section) => {
         const rows = section.group ? [section.group, ...section.events] : section.events;
-        // the running event anchors the scroll, the group header stays pinned above it
-        const anchorId =
-          section.events.find((event) => !event.skip && isPlaying && event.id === selectedEventId)?.id ?? null;
+        // the loaded event anchors the scroll, the group header stays pinned above it
+        const anchorId = section.events.find((event) => !event.skip && event.id === selectedEventId)?.id ?? null;
 
         return (
           <div
@@ -79,13 +79,12 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
               const activeEntryId = event.isGroup ? (event.liveEntry?.id ?? event.targetId) : event.id;
               // a subscribed group is live when any of its children is the selected/running event
               const isLoaded = !event.skip && activeEntryId === selectedEventId;
+              const status = getEventStatus({ isPast: event.isPast, isLoaded, isLive: isShowLive });
               // only one row is filled, the group says it is live but leaves the fill to its event
-              const isLiveInRow = event.isGroup === true && anchorId !== null;
-              const isLive = isLoaded && isPlaying && !isLiveInRow;
-              const isArmed = isLoaded && !isPlaying;
+              const isLoadedInRow = event.isGroup === true && anchorId !== null;
               // only ever hand the ref to a single row, sharing it would null it out on the next commit
-              const isAnchor = isLive && (anchorId === null || event.id === anchorId);
-              const rowRef = isAnchor ? selectedRef : isLiveInRow ? stickyHeaderRef : undefined;
+              const isAnchor = isLoaded && !isLoadedInRow;
+              const rowRef = isAnchor ? selectedRef : isLoadedInRow ? stickyHeaderRef : undefined;
               const countdownEvent = extendEventData(event, currentDay, scheduleShift, offset, reportData);
               const displayTitle = getMainText(event, mainSource);
 
@@ -96,9 +95,9 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
                   className={cx([
                     'sub',
                     event.skip && 'sub--skipped',
-                    isLive && 'sub--live',
-                    isArmed && 'sub--armed',
-                    event.isPast && isPlaying && 'sub--done',
+                    status === 'live' && !isLoadedInRow && 'sub--live',
+                    status === 'loaded' && 'sub--armed',
+                    status === 'done' && 'sub--done',
                     event.isGroup && 'sub--group',
                     isGroupedEvent && 'sub--in-group',
                   ])}
@@ -115,7 +114,7 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
                       )}
                     </ScheduleTime>
                   )}
-                  <SubscriptionStatus event={countdownEvent} hideTimer={isLiveInRow} />
+                  <SubscriptionStatus event={countdownEvent} hideTimer={isLoadedInRow} />
                   <div className={cx(['sub__title', !displayTitle && 'subdued'])}>{displayTitle}</div>
                   {secondaryData && <div className='sub__secondary'>{secondaryData}</div>}
                 </div>

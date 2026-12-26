@@ -1,4 +1,4 @@
-import { OntimeEntry, OntimeEvent, OntimeGroup, OntimeReport, Playback, SupportedEntry } from 'ontime-types';
+import { OntimeEntry, OntimeEvent, OntimeGroup, OntimeReport, SupportedEntry } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE } from 'ontime-utils';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -352,8 +352,10 @@ describe('extendEventData()', () => {
   });
 });
 
+const { runtime } = vi.hoisted(() => ({ runtime: { isLive: true, current: 1000, clock: 0 } }));
+
 vi.mock('../../common/hooks/useSocket', () => ({
-  useCountdownSocket: () => ({ playback: Playback.Play, current: 1000, clock: 0 }),
+  useCountdownSocket: () => runtime,
 }));
 
 vi.mock('../../translation/TranslationProvider', () => ({
@@ -465,4 +467,22 @@ describe('getCandidateSections()', () => {
       { group: null, events: [last] },
     ]);
   });
+});
+
+it.each([
+  ['a loaded event', { isLoaded: true }, 65, { status: 'loaded', timeDisplay: '1h5mins ' }],
+  ['a loaded event which is late', { isLoaded: true }, -5, { status: 'loaded', timeDisplay: '' }],
+  ['a past event', { isPast: true }, -5, { status: 'done', timeDisplay: '' }],
+  ['an event to come', {}, 65, { status: 'future', timeDisplay: '1h5mins ' }],
+])('before the loaded event starts, shows when to expect %s', (_name, patch, minutes, expected) => {
+  runtime.isLive = false;
+  const event = { ...makeEvent(patch), expectedStart: minutes * MILLIS_PER_MINUTE, endedAt: null };
+  let display: ReturnType<typeof useSubscriptionDisplayData> | undefined;
+  function Status() {
+    display = useSubscriptionDisplayData(event);
+    return null;
+  }
+  renderToStaticMarkup(createElement(Status));
+  runtime.isLive = true;
+  expect(display).toMatchObject(expected);
 });

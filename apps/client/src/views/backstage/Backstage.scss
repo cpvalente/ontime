@@ -53,11 +53,11 @@
 
   /* here the progress override paints what has passed, and the background override what is left */
   .multiprogress-bar__bg:not(.multiprogress-bar__bg--overtime) .multiprogress-bar__bg-normal {
-    background-color: var(--timer-progress-override, $viewer-color);
+    background-color: var(--timer-progress-override, var(--color-override, $viewer-color));
   }
 
   .multiprogress-bar__indicator-bar {
-    background-color: var(--timer-progress-bg-override, $viewer-background-color);
+    background-color: var(--timer-progress-bg-override, var(--background-color-override, $viewer-background-color));
   }
 
   .card-container {
@@ -227,7 +227,7 @@
     background-color: var(--event-background);
   }
   50% {
-    background-color: var(--card-background-color-blink-override, $playback-start);
+    background-color: var(--card-background-color-blink-override, $gray-1000);
   }
   100% {
     background-color: var(--event-background);

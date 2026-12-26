@@ -15,9 +15,6 @@ export const defaultCss = `
   /** Text colour for the views */
   --secondary-color-override: #404040;
 
-  /** Accent text colour, used on active elements */
-  --accent-color-override: #fa5656;
-
   /** Label text colour, used on active elements */
   --label-color-override: #6c6c6c;
 
@@ -32,7 +29,7 @@ export const defaultCss = `
   --card-background-color-override: #fff;
 
   /** Background for the event which is playing */
-  --live-color-override: #339e4e;
+  --live-color-override: #087a27;
 
   /** Font used for all text in views */
   --font-family-override: 'Open Sans';
@@ -42,7 +39,7 @@ export const defaultCss = `
 
   /** View specific features: /backstage */
   /** ---- Background highlight for blink behaviour */
-  --card-background-color-blink-override: #339e4e;
+  --card-background-color-blink-override: #8c8c8c;
   /** ---- Colour used for progress bar background */
   --timer-progress-bg-override: #fff;
   /** ---- Colour used for progress bar progress */
@@ -50,7 +47,7 @@ export const defaultCss = `
 
   /** View specific features: /op */
   --operator-customfield-font-size-override: 1.25rem;
-  --operator-running-bg-override: #339e4e;
+  --operator-running-bg-override: #087a27;
 }
 
 /**

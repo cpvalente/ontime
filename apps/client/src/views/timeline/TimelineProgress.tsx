@@ -13,6 +13,8 @@ interface TimelineProgressProps {
   lane: Lane;
   totalWidth: number;
   isSmall: boolean;
+  /** the marker needs space below the text */
+  isTextUpright: boolean;
   onMove: (position: number) => void;
 }
 
@@ -23,6 +25,7 @@ export default function TimelineProgress({
   lane,
   totalWidth,
   isSmall,
+  isTextUpright,
   onMove,
 }: TimelineProgressProps) {
   const { current, duration, addedTime } = useTimer();
@@ -34,8 +37,6 @@ export default function TimelineProgress({
   const running = getRunningPosition({ position, progress, current, total, minOverrun: isSmall ? 8 : 14 });
   // the last event has no space to run into
   const marker = Math.min(running, totalWidth - (isSmall ? 5 : 8));
-  // a block with its text sideways has no space for the marker
-  const isMarkerShown = isOver || position.width >= (isSmall ? 40 : 72);
   const laneStyle = laneToStyle(lane) as CSSProperties;
 
   // follow the running event by the pixel, instead of every frame
@@ -53,7 +54,7 @@ export default function TimelineProgress({
       {isOver && (
         <div className={style.overrun} style={{ ...laneStyle, left: end - 2, width: Math.max(marker - end + 2, 0) }} />
       )}
-      {isMarkerShown && (
+      {(isOver || isTextUpright) && (
         <div className={style.marker} style={{ ...laneStyle, left: marker }} data-testid='timeline-marker' />
       )}
     </>

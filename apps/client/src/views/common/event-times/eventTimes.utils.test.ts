@@ -1,6 +1,6 @@
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE } from 'ontime-utils';
 
-import { getEventTimes, isOutsideRange } from './eventTimes.utils';
+import { getEventTimes, isOutsideRange, getPlannedTimes } from './eventTimes.utils';
 
 const hour = MILLIS_PER_HOUR;
 const minute = MILLIS_PER_MINUTE;
@@ -69,5 +69,13 @@ describe('getEventTimes()', () => {
       end: 11 * hour + 5 * minute,
       endState: 'over',
     });
+  });
+});
+
+describe('getPlannedTimes()', () => {
+  it('moves both times with the delay, except for a deadline', () => {
+    const event = { timeStart: 3600000, timeEnd: 7200000, delay: -300000, countToEnd: false };
+    expect(getPlannedTimes(event)).toMatchObject({ plannedStart: 3300000, plannedEnd: 6900000 });
+    expect(getPlannedTimes({ ...event, countToEnd: true })).toMatchObject({ plannedEnd: 7200000 });
   });
 });

@@ -17,6 +17,8 @@ export function useFollowPosition({ isEnabled, leadingSpace }: UseFollowPosition
   const [isPaused, setIsPaused] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const positionRef = useRef(0);
+  // a check may be pending when someone asks to follow
+  const isCheckPending = useRef(false);
 
   const getTarget = useCallback(() => {
     if (!scrollRef.current) return 0;
@@ -42,12 +44,14 @@ export function useFollowPosition({ isEnabled, leadingSpace }: UseFollowPosition
   );
 
   const follow = () => {
+    isCheckPending.current = false;
     setIsPaused(false);
     scrollToTarget();
   };
 
   const pauseIfDrifted = () => {
-    if (!scrollRef.current) return;
+    if (!scrollRef.current || !isCheckPending.current) return;
+    isCheckPending.current = false;
     setIsPaused(Math.abs(scrollRef.current.scrollLeft - getTarget()) > driftTolerance);
   };
   const checkDrift = useThrottledCallback(pauseIfDrifted, { wait: 1000, leading: false });
@@ -57,6 +61,7 @@ export function useFollowPosition({ isEnabled, leadingSpace }: UseFollowPosition
   const handleUserScroll = () => {
     // stop right away, following would fight with whoever scrolls
     pause();
+    isCheckPending.current = true;
     checkDrift();
   };
 

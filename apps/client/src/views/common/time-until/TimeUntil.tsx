@@ -1,7 +1,7 @@
 import { ComponentProps } from 'react';
 
 import { useExpectedStartData } from '../../../common/hooks/useSocket';
-import { getEventStatus } from '../../../common/utils/eventStatus';
+import { getIsDue } from '../../../common/utils/eventStatus';
 import { cx } from '../../../common/utils/styleUtils';
 import { formatTimeUntil, getExpectedTimesFromExtendedEvent } from '../../../common/utils/time';
 import { useTranslation } from '../../../translation/TranslationProvider';
@@ -21,7 +21,7 @@ export default function TimeUntil({ event, className, dueClassName, ...elementPr
     { ...event, isLoaded: false, countToEnd: false, duration: 0 },
     state,
   );
-  const isDue = getEventStatus({ isPast: false, isLoaded: false, isLive: false, timeToStart }) === 'due';
+  const isDue = getIsDue(timeToStart);
 
   return (
     <span {...elementProps} className={cx([className, isDue && dueClassName])}>

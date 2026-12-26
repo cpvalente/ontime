@@ -39,7 +39,7 @@ export default function TimelineSections({
         title={now ? getMainText(now, mainSource) || '-' : getLocalizedString('countdown.waiting')}
         secondary={getPropertyValue(now, secondarySource, rundown.entries)}
       >
-        {now && <RemainingTime />}
+        {now && (isLive ? <RemainingTime /> : getLocalizedString('countdown.loaded'))}
       </TimelineSection>
       <TimelineSection
         category='next'
@@ -67,5 +67,8 @@ export default function TimelineSections({
 function RemainingTime() {
   const { current } = useTimer();
   if (current === null) return null;
-  return isOvertime(current) ? removeLeadingZero(millisToString(current)) : formatTimeUntil(current);
+  if (isOvertime(current)) {
+    return <span className='section__until--over'>{removeLeadingZero(millisToString(current))}</span>;
+  }
+  return formatTimeUntil(current);
 }

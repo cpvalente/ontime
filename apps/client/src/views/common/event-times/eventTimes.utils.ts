@@ -1,4 +1,5 @@
-import { MILLIS_PER_MINUTE } from 'ontime-utils';
+import { OntimeEvent } from 'ontime-types';
+import { MILLIS_PER_MINUTE, getDelayedEnd } from 'ontime-utils';
 
 import { getOffsetState } from '../../../common/utils/offset';
 
@@ -21,6 +22,22 @@ interface EventTimesDisplay {
   startState: EventTimeState;
   end: number;
   endState: EventTimeState;
+}
+
+/** The times in the plan, moved by any delays */
+export function getPlannedTimes(
+  event: Pick<OntimeEvent, 'timeStart' | 'timeEnd' | 'delay' | 'countToEnd'>,
+): EventTimesData {
+  const plannedStart = event.timeStart + event.delay;
+  const plannedEnd = getDelayedEnd(event);
+  return {
+    plannedStart,
+    plannedEnd,
+    expectedStart: plannedStart,
+    expectedEnd: plannedEnd,
+    delay: event.delay,
+    countToEnd: event.countToEnd,
+  };
 }
 
 /** Whether two times are too far apart to be shown as the same */

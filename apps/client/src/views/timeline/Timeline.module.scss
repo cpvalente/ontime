@@ -74,7 +74,7 @@
   padding: 10px 12px;
   overflow: clip;
   border-top: var(--edge-height) solid var(--color, $gray-300);
-  background-color: var(--card-background-color-override, $viewer-row-bg-color);
+  background-color: var(--card-background-color-override, $viewer-opaque-card-bg-color);
 
   &[data-status='done'] {
     opacity: 0.5;
@@ -82,11 +82,12 @@
 
   &[data-status='live'] {
     color: $viewer-live-text-color;
-    background-color: color-mix(
-      in srgb,
-      var(--live-color-override, #{$viewer-live-color}) 27%,
-      var(--background-color-override, #{$viewer-background-color})
-    );
+    /* dark also in a light theme, for the white text */
+    background-color: color-mix(in srgb, var(--live-color-override, $viewer-live-color) 27%, $viewer-background-color);
+
+    .times {
+      opacity: 1;
+    }
   }
 }
 

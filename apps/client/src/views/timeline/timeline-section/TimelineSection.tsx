@@ -3,7 +3,7 @@ import { CSSProperties, ReactNode } from 'react';
 
 import { cx } from '../../../common/utils/styleUtils';
 import EventTimes from '../../common/event-times/EventTimes';
-import { getPlannedTimes } from '../timeline.utils';
+import { getPlannedTimes } from '../../common/event-times/eventTimes.utils';
 
 const timeClassNames = {
   replaced: 'section__times--replaced',
