@@ -37,12 +37,14 @@
     font-weight: 600;
 
     .label {
+      font-weight: 400;
       font-size: $timer-label-size;
       color: var(--label-color-override, $viewer-label-color);
       text-transform: uppercase;
     }
 
-    .time {
+    .time,
+    .clock {
       font-size: $timer-value-size;
       color: var(--secondary-color-override, $viewer-secondary-color);
       letter-spacing: 0.05em;
