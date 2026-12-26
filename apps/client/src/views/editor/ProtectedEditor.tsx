@@ -13,7 +13,6 @@ import AppSettings from '../../features/app-settings/AppSettings';
 import useAppSettingsNavigation from '../../features/app-settings/useAppSettingsNavigation';
 import EditorOverview from '../../features/overview/EditorOverview';
 import Editor from './Editor';
-import EditorLayoutOptions from './EditorLayoutOptions';
 import IncompleteProject from './incomplete-project/IncompleteProject';
 import WelcomePlacement from './welcome/WelcomePlacement';
 
@@ -63,7 +62,6 @@ export default function ProtectedEditor() {
           <IconButton aria-label='Toggle settings' variant='subtle-white' size='xlarge' onClick={toggleSettings}>
             {isSettingsOpen ? <IoClose /> : <IoSettingsOutline />}
           </IconButton>
-          <EditorLayoutOptions />
         </EditorOverview>
       </div>
     </ProtectRoute>
