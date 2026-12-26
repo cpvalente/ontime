@@ -6,6 +6,13 @@ import { useRundownScope } from '../context/RundownScopeContext';
 
 type ContextMenuOptions = () => DropdownMenuOption[];
 
+/** A menu opened from the keyboard has no pointer, it goes below the element which opened it */
+export function getMenuPosition({ pageX, pageY, currentTarget }: MouseEvent<HTMLElement>) {
+  if (pageX !== 0 || pageY !== 0) return { x: pageX, y: pageY };
+  const { left, bottom } = currentTarget.getBoundingClientRect();
+  return { x: left, y: bottom };
+}
+
 export const useContextMenu = <T extends HTMLElement>(options: ContextMenuOptions) => {
   const setContextMenu = useContextMenuStore((state) => state.setContextMenu);
   const { scopeId } = useRundownScope();
@@ -15,9 +22,7 @@ export const useContextMenu = <T extends HTMLElement>(options: ContextMenuOption
       // prevent browser default context menu from showing up
       contextMenuEvent.preventDefault();
 
-      const { pageX, pageY } = contextMenuEvent;
-      const menuOptions = options();
-      return setContextMenu({ x: pageX, y: pageY }, menuOptions, scopeId);
+      return setContextMenu(getMenuPosition(contextMenuEvent), options(), scopeId);
     },
     [options, setContextMenu, scopeId],
   );

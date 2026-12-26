@@ -1,0 +1,201 @@
+import { EntryId, Rundown, SupportedEntry, isOntimeDelay, isOntimeEvent, isOntimeGroup } from 'ontime-types';
+
+import type { DropdownMenuOption } from '../../../common/components/dropdown-menu/DropdownMenu';
+import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
+import { getGroupDurationFit } from '../rundown-event/rundownEvent.utils';
+
+const groupDurationFitDescription = {
+  increase: 'Increase event duration to fit the group target',
+  decrease: 'Decrease event duration to fit the group target',
+};
+
+export interface EntryMenuActions {
+  /** null where the entry is edited beside the rundown, so there is nothing to open */
+  edit: (() => void) | null;
+  /** edits the whole selection */
+  editSelection: () => void;
+  /** null where this rundown takes no playback */
+  playback: { start: () => void; load: () => void; isRolling: boolean } | null;
+  update: (patch: { flag?: boolean; skip?: boolean; targetDuration?: number }) => void;
+  linkSelection: (linkStart: boolean) => void;
+  groupSelection: () => void;
+  renumberSelection: () => void;
+  matchGroupDuration: () => void;
+  markForSwap: () => void;
+  /** null without another event marked for swap */
+  swap: { cue: string; run: () => void } | null;
+  insert: (type: SupportedEntry, position: 'above' | 'below') => void;
+  clone: () => void;
+  copy: () => void;
+  cut: () => void;
+  /** null with an empty clipboard */
+  paste: (() => void) | null;
+  ungroup: () => void;
+  makePermanent: () => void;
+  remove: () => void;
+}
+
+interface EntryMenuContext {
+  entries: Rundown['entries'];
+  entryId: EntryId;
+  selectedEvents: Set<EntryId>;
+  /** arranging the rundown happens in Edit only */
+  isEditing: boolean;
+  actions: EntryMenuActions;
+}
+
+const divider: DropdownMenuOption = { type: 'divider' };
+
+export function getEntryMenu({
+  entries,
+  entryId,
+  selectedEvents,
+  isEditing,
+  actions,
+}: EntryMenuContext): DropdownMenuOption[] {
+  const entry = entries[entryId];
+  if (!entry) return [];
+
+  const item = (label: string, onClick: () => void, rest: { disabled?: boolean; shortcut?: string } = {}) => ({
+    type: 'item' as const,
+    label,
+    onClick,
+    ...rest,
+  });
+
+  const deleteItem: DropdownMenuOption = {
+    type: 'destructive',
+    label: 'Delete',
+    shortcut: `${deviceAlt}+Backspace`,
+    onClick: actions.remove,
+  };
+  const copyItem = item('Copy', actions.copy, { shortcut: `${deviceMod}+C` });
+  const pasteItem = item('Paste', () => actions.paste?.(), {
+    shortcut: `${deviceMod}+V`,
+    disabled: actions.paste === null,
+  });
+
+  if (isOntimeEvent(entry) && selectedEvents.size > 1 && selectedEvents.has(entryId)) {
+    const header: DropdownMenuOption = { type: 'header', label: `${selectedEvents.size} events` };
+    if (!isEditing) return [header, item('Edit events', actions.editSelection)];
+
+    return [
+      header,
+      item('Link to previous', () => actions.linkSelection(true)),
+      item('Unlink from previous', () => actions.linkSelection(false)),
+      divider,
+      item('Group', actions.groupSelection, { disabled: entry.parent !== null }),
+      item('Renumber cues', actions.renumberSelection),
+      divider,
+      copyItem,
+      pasteItem,
+      divider,
+      deleteItem,
+    ];
+  }
+
+  const insertItems = (['above', 'below'] as const).map((position): DropdownMenuOption => ({
+    type: 'submenu',
+    label: `Insert ${position}`,
+    items: [
+      item('Event', () => actions.insert(SupportedEntry.Event, position)),
+      item('Group', () => actions.insert(SupportedEntry.Group, position)),
+      item('Milestone', () => actions.insert(SupportedEntry.Milestone, position)),
+      item('Delay', () => actions.insert(SupportedEntry.Delay, position)),
+    ],
+  }));
+
+  if (isOntimeDelay(entry)) {
+    if (!isEditing) return [];
+    return [
+      { type: 'header', label: 'Delay' },
+      item('Make permanent', actions.makePermanent),
+      item('Cancel delay', actions.remove),
+      divider,
+      ...insertItems,
+      divider,
+      deleteItem,
+    ];
+  }
+
+  const header: DropdownMenuOption = {
+    type: 'header',
+    label: entry.title || ('cue' in entry && entry.cue) || entry.type,
+  };
+  const editItems: DropdownMenuOption[] = actions.edit
+    ? [item(`Edit ${entry.type}`, actions.edit, { shortcut: 'Enter' }), divider]
+    : [];
+  const arrangeItems: DropdownMenuOption[] = [
+    ...insertItems,
+    divider,
+    item('Clone', actions.clone, { shortcut: `${deviceMod}+D` }),
+    copyItem,
+    item('Cut', actions.cut, { shortcut: `${deviceMod}+X` }),
+    pasteItem,
+    divider,
+  ];
+
+  if (isOntimeGroup(entry)) {
+    if (!isEditing) return [header, ...editItems.slice(0, 1)];
+    const isMatching = entry.targetDuration !== null && entry.targetDuration === entry.duration;
+    return [
+      header,
+      ...editItems,
+      {
+        ...item('Match content duration', () => actions.update({ targetDuration: entry.duration }), {
+          disabled: isMatching,
+        }),
+        description:
+          entry.targetDuration !== null && entry.duration > entry.targetDuration
+            ? 'Increase group target duration to match its contents'
+            : 'Decrease group target duration to match its contents',
+      },
+      divider,
+      ...arrangeItems,
+      item('Ungroup', actions.ungroup, { disabled: entry.entries.length === 0 }),
+      deleteItem,
+    ];
+  }
+
+  if (!isOntimeEvent(entry)) {
+    if (!isEditing) return [header, ...editItems.slice(0, 1)];
+    return [header, ...editItems, ...arrangeItems, deleteItem];
+  }
+
+  const { playback } = actions;
+  // Ontime refuses to start or load a skipped event, and while rolling
+  const playbackDisabled = entry.skip || playback?.isRolling;
+  const showItems: DropdownMenuOption[] = [
+    ...(playback
+      ? [
+          item('Start', playback.start, { disabled: playbackDisabled }),
+          item('Load', playback.load, { disabled: playbackDisabled }),
+        ]
+      : []),
+    item(entry.skip ? 'Unskip' : 'Skip', () => actions.update({ skip: !entry.skip })),
+    divider,
+    item(entry.flag ? 'Remove flag' : 'Add flag', () => actions.update({ flag: !entry.flag })),
+  ];
+
+  if (!isEditing) return [header, ...editItems, ...showItems];
+
+  const parent = entry.parent ? entries[entry.parent] : null;
+  const fit = parent && isOntimeGroup(parent) ? getGroupDurationFit(parent) : null;
+
+  return [
+    header,
+    ...editItems,
+    ...showItems,
+    {
+      ...item('Match group target', actions.matchGroupDuration, { disabled: fit === null }),
+      description: fit ? groupDurationFitDescription[fit] : undefined,
+    },
+    item('Add to swap', actions.markForSwap),
+    item(actions.swap ? `Swap with ${actions.swap.cue}` : 'Swap with…', () => actions.swap?.run(), {
+      disabled: actions.swap === null,
+    }),
+    divider,
+    ...arrangeItems,
+    deleteItem,
+  ];
+}
