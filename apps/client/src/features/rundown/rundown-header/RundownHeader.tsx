@@ -55,16 +55,16 @@ function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProp
       {isExtracted && (
         <ToggleGroup value={[editorMode]} onValueChange={toggleAppMode} className={style.group}>
           <Tooltip
-            text='Live playback view with auto-follow'
-            render={<Toolbar.Button render={<Toggle />} value={AppMode.Run} className={style.radioButton} />}
-          >
-            Run
-          </Tooltip>
-          <Tooltip
             text='Manual editing without playback automation'
             render={<Toolbar.Button render={<Toggle />} value={AppMode.Edit} className={style.radioButton} />}
           >
             Edit
+          </Tooltip>
+          <Tooltip
+            text='Live playback view with auto-follow'
+            render={<Toolbar.Button render={<Toggle />} value={AppMode.Run} className={style.radioButton} />}
+          >
+            Run
           </Tooltip>
         </ToggleGroup>
       )}
