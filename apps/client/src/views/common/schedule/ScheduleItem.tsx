@@ -163,9 +163,9 @@ function ExpectedScheduleItem({
   return (
     <>
       <span className='entry-colour' style={{ backgroundColor: colour }} />
-      <ExpectedTime expectedTime={expectedStart} plannedTime={plannedStart} />
+      <ExpectedTime expectedTime={expectedStart} plannedTime={plannedStart} isDelayed={delay !== 0} />
       →
-      <ExpectedTime expectedTime={expectedEnd} plannedTime={plannedEnd} />
+      <ExpectedTime expectedTime={expectedEnd} plannedTime={plannedEnd} isDelayed={delay !== 0 && !countToEnd} />
     </>
   );
 }
@@ -173,10 +173,12 @@ function ExpectedScheduleItem({
 interface ExpectedTimeProps {
   expectedTime: number;
   plannedTime: number;
+  isDelayed: boolean;
 }
 
-function ExpectedTime({ expectedTime, plannedTime }: ExpectedTimeProps) {
+function ExpectedTime({ expectedTime, plannedTime, isDelayed }: ExpectedTimeProps) {
   const timeDisplay = formatTime(normaliseWallClock(expectedTime));
-  const expectedState = getOffsetState(expectedTime - plannedTime);
+  // the planned time holds the delay, so an event on time still shows that it was moved
+  const expectedState = getOffsetState(expectedTime - plannedTime) ?? (isDelayed ? 'delay' : null);
   return <SuperscriptPeriod className={`entry-times--${expectedState}`} time={timeDisplay} />;
 }

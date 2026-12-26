@@ -100,3 +100,15 @@ it('shows the time of day of an event from before midnight, after midnight', () 
   const markup = renderToStaticMarkup(createElement(ScheduleTime, { event: countdownEvent, showExpected: false }));
   expect(readTimes(markup)).toEqual(['22:00', '23:00']);
 });
+
+it('marks a delayed event which is on time as delayed in the backstage schedule', () => {
+  Object.assign(runtime, { clock: 23.5 * hour, currentDay: 0, offset: 0 });
+  const delayed = { ...event, delay: 10 * minute };
+  const readDelays = (markup: string) => markup.match(/entry-times--delay/g);
+
+  expect(readDelays(renderToStaticMarkup(createElement(ScheduleItem, delayed)))).toHaveLength(2);
+  // a delay does not move a deadline
+  const deadline = renderToStaticMarkup(createElement(ScheduleItem, { ...delayed, countToEnd: true }));
+  expect(readDelays(deadline)).toHaveLength(1);
+  expect(readDelays(renderToStaticMarkup(createElement(ScheduleItem, event)))).toBeNull();
+});
