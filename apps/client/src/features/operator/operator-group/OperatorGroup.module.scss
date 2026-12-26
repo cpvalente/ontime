@@ -27,11 +27,8 @@
   @include ellipsis-text;
 }
 
-.meta {
-  display: flex;
+.duration {
   flex: 0 0 auto;
-  align-items: center;
-  gap: 0.5rem;
   color: color-mix(in srgb, currentColor 60%, transparent);
   font-size: $text-body-size;
   font-weight: 500;
