@@ -136,11 +136,14 @@ function formatDisplayFromString(value: string, hideZero = false): string {
       valueInNumber = parsedValue;
     }
   }
-  let formatted = millisToString(valueInNumber, { fallback: hideZero ? '00:00' : '00:00:00' });
-  if (hideZero) {
-    formatted = removeLeadingZero(formatted);
+  // zero is a real time, so a missing one is a placeholder
+  // in plain hyphens, as OSC strings are limited to ASCII
+  if (valueInNumber === null) {
+    return hideZero ? '--:--' : '--:--:--';
   }
-  return formatted;
+
+  const formatted = millisToString(valueInNumber);
+  return hideZero ? removeLeadingZero(formatted) : formatted;
 }
 
 type AliasesDefinition = Record<string, { key: string; cb: (value: string) => string }>;
