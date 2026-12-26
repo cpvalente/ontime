@@ -44,7 +44,8 @@
   /* ========================= LIST ========================*/
   .empty-state {
     min-height: min(56vh, 36rem);
-    padding-top: clamp(4rem, 14vh, 9rem);
+    padding-top: min(14vh, 9rem);
+    overflow-y: auto;
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -306,10 +307,11 @@
   .countdown-select__footer {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     justify-content: end;
     gap: 0.5rem;
     padding: 0.625rem $view-inline-padding;
-    background-color: var(--card-background-color-override, $viewer-row-bg-color);
+    background-color: var(--card-background-color-override, $viewer-opaque-card-bg-color);
     border-top: 1px solid $gray-1000;
   }
 

@@ -2,7 +2,14 @@ import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, MILLIS_PER_SECOND } from 'ontime-ut
 
 import { URL_PRESETS } from '../../api/constants';
 import { ontimeQueryClient } from '../../queryClient';
-import { formatDuration, formatScheduleTime, formatTime, nowInMillis, removeSecondsFromFormat } from '../time';
+import {
+  formatDuration,
+  formatScheduleTime,
+  formatTime,
+  formatTimeUntil,
+  nowInMillis,
+  removeSecondsFromFormat,
+} from '../time';
 
 describe('nowInMillis()', () => {
   afterEach(() => {
@@ -108,5 +115,12 @@ describe('formatDuration()', () => {
       '2h10m30s',
     );
     expect(formatDuration(2 * MILLIS_PER_HOUR + 10 * MILLIS_PER_MINUTE + 30 * MILLIS_PER_SECOND, true)).toBe('2h10m');
+  });
+});
+
+describe('formatTimeUntil()', () => {
+  it('counts the seconds only in the last minutes', () => {
+    expect(formatTimeUntil(5 * MILLIS_PER_MINUTE + 30 * MILLIS_PER_SECOND)).toBe('5m30s');
+    expect(formatTimeUntil(90 * MILLIS_PER_MINUTE + 30 * MILLIS_PER_SECOND)).toBe('1h30m');
   });
 });

@@ -17,16 +17,16 @@ describe('getIsLive()', () => {
 });
 
 describe('getEventStatus()', () => {
-  const upcoming = { isPast: false, isLoaded: false, isLive: true, timeToStart: 1000 };
+  const upcoming = { isPast: false, isLoaded: false, isLive: true };
 
   it('tells a loaded event from a live one', () => {
     expect(getEventStatus({ ...upcoming, isLoaded: true })).toBe('live');
     expect(getEventStatus({ ...upcoming, isLoaded: true, isLive: false })).toBe('loaded');
   });
 
-  it('is due when the expected start has passed, and done once the show moved on', () => {
+  it('tells what has passed from what is to come, also before the loaded event starts', () => {
     expect(getEventStatus(upcoming)).toBe('future');
-    expect(getEventStatus({ ...upcoming, timeToStart: 0 })).toBe('due');
-    expect(getEventStatus({ ...upcoming, isPast: true, timeToStart: -1000 })).toBe('done');
+    expect(getEventStatus({ ...upcoming, isPast: true })).toBe('done');
+    expect(getEventStatus({ ...upcoming, isPast: true, isLive: false })).toBe('done');
   });
 });

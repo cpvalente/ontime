@@ -1,5 +1,25 @@
 {
   "$schema": "../../node_modules/oxlint/configuration_schema.json",
   "extends": ["../../.oxlintrc.json"],
-  "plugins": ["unicorn", "typescript", "oxc", "react", "vitest"]
+  "plugins": ["unicorn", "typescript", "oxc", "react", "vitest"],
+  "overrides": [
+    {
+      // the timer in a separate window is the timer view, and shares its rules
+      "files": ["src/views/{timer,backstage,countdown,studio,timeline,project-info,teleprompter}/**"],
+      "excludeFiles": ["**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../**/{timer,backstage,countdown,studio,timeline,project-info,teleprompter}/**"],
+                "message": "Display views do not import from each other, share it through views/common"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

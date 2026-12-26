@@ -1,36 +1,31 @@
 import { OntimeEvent } from 'ontime-types';
 import { CSSProperties } from 'react';
 
+import { EventStatus } from '../../common/utils/eventStatus';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
 import { formatScheduleTime } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
 import EventTimes from '../common/event-times/EventTimes';
+import { getPlannedTimes } from '../common/event-times/eventTimes.utils';
 import TimeUntil from '../common/time-until/TimeUntil';
-import { CSSPosition, Lane, getBlockSize, getPlannedTimes, laneToStyle } from './timeline.utils';
+import { BlockSize, CSSPosition, Lane, laneToStyle } from './timeline.utils';
 
 import style from './Timeline.module.scss';
 
-export type ProgressStatus = 'done' | 'loaded' | 'live' | 'future';
-
-const timeClassNames = { replaced: style.replaced, delay: style.delay, over: '', under: '' };
+const timeClassNames = { replaced: style.replaced, delay: style.delay };
 
 interface TimelineEntryProps {
   event: ExtendedEntry<OntimeEvent>;
   title: string;
-  status: ProgressStatus;
+  status: EventStatus;
+  blockSize: BlockSize;
   position: CSSPosition;
   lane: Lane;
-  isSmall: boolean;
 }
 
-export function TimelineEntry({ event, title, status, position, lane, isSmall }: TimelineEntryProps) {
-  const formattedStart = formatScheduleTime(event.timeStart);
-  const { size, hasTimes } = getBlockSize(position.width, title, {
-    isSmall,
-    isLongTime: formattedStart.length > 5,
-    isDelayed: event.delay !== 0,
-  });
+export function TimelineEntry({ event, title, status, blockSize, position, lane }: TimelineEntryProps) {
+  const { size, hasTimes } = blockSize;
   const isStatusShown = status !== 'done';
 
   return (
@@ -44,7 +39,7 @@ export function TimelineEntry({ event, title, status, position, lane, isSmall }:
           width: `max(${position.width}px - 2px, 1px)`,
         } as CSSProperties
       }
-      title={`${formattedStart} ${title}`}
+      title={`${formatScheduleTime(event.timeStart + event.delay)} ${title}`}
       data-status={status}
       data-testid={event.cue}
     >
@@ -53,12 +48,7 @@ export function TimelineEntry({ event, title, status, position, lane, isSmall }:
           <div className={style.row}>
             {size !== 'sideways' && (hasTimes || !isStatusShown) && (
               <span className={style.times}>
-                <EventTimes
-                  times={getPlannedTimes(event)}
-                  showExpected={false}
-                  startOnly={size !== 'full'}
-                  classNames={timeClassNames}
-                />
+                <EventTimes times={getPlannedTimes(event)} startOnly={size !== 'full'} classNames={timeClassNames} />
               </span>
             )}
             {isStatusShown && <TimelineEntryStatus event={event} status={status} />}
