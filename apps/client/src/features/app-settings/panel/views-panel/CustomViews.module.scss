@@ -30,6 +30,23 @@
   white-space: nowrap;
 }
 
+// the warning replaces the URL after a copy, both keep their space so the columns do not move
+.urlOrWarning {
+  display: grid;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.loopbackWarning {
+  color: $warning-orange;
+}
+
+.hidden {
+  visibility: hidden;
+}
+
 .actionsHeader {
   text-align: right;
 }
