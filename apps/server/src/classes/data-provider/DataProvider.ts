@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { dirname } from 'path';
 
 import { Low } from 'lowdb';
@@ -27,11 +28,17 @@ type ReadonlyPromise<T> = Promise<Readonly<T>>;
 let db = {} as Low<DatabaseModel>;
 /** file of the loaded project, which the delayed save writes to */
 let loadedFile = '';
-/** content the revision was last bumped for, without the revision itself */
-let savedContent = '';
+/** hash of the content the revision was last bumped for */
+let savedHash = '';
 
-function contentOf(data: DatabaseModel): string {
-  return stringifyProjectFile({ ...data, revision: 0 });
+/**
+ * Identifies the content of a project, without its revision
+ * A hash, because the text of a large project would stay in memory for as long as it is loaded
+ */
+function hashContent(data: DatabaseModel): string {
+  return createHash('sha256')
+    .update(stringifyProjectFile({ ...data, revision: 0 }))
+    .digest('base64url');
 }
 
 /**
@@ -66,7 +73,7 @@ export async function initPersistence(filePath: string, fallbackData: DatabaseMo
   }
 
   db = newDb;
-  savedContent = contentOf(newDb.data);
+  savedHash = hashContent(newDb.data);
   loadedFile = filePath;
 }
 
@@ -278,10 +285,10 @@ function scheduleSave(delayMs: number) {
 async function saveChanges(): Promise<void> {
   // an edit made while the file is written marks it again
   unsaved = false;
-  const content = contentOf(db.data);
-  if (content !== savedContent) {
+  const hash = hashContent(db.data);
+  if (hash !== savedHash) {
     db.data.revision += 1;
-    savedContent = content;
+    savedHash = hash;
   }
   try {
     // the folder may be removed outside the app, and a save which keeps failing also stops every project switch
