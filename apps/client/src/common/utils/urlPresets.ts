@@ -2,6 +2,8 @@ import { OntimeView, OntimeViewPresettable, URLPreset } from 'ontime-types';
 import { checkRegex } from 'ontime-utils';
 import { Path, resolvePath } from 'react-router';
 
+import { keepNavigationParams } from '../stores/savedViewParams';
+
 /**
  * Validates a preset against defined parameters
  * Used in the context of form validation
@@ -57,7 +59,13 @@ export function getRouteFromPreset(location: Path, urlPresets: URLPreset[]): str
     if (preset.alias === currentURL || preset.target === currentURL) {
       const newPath = shouldMaskPresetPath(preset)
         ? generateMaskedPathFromPreset(preset.alias, isLocked, token)
-        : generatePathFromPreset(preset.target, preset.search, preset.alias, isLocked, token);
+        : generatePathFromPreset(
+            preset.target,
+            keepNavigationParams(preset.search, location.search),
+            preset.alias,
+            isLocked,
+            token,
+          );
       /**
        * if the current path is equivalent to the new path, we return null
        * this means we will not redirect

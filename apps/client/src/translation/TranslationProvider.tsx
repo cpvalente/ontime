@@ -1,6 +1,8 @@
 import { type TranslationObject, langEn } from 'ontime-types';
-import { PropsWithChildren, createContext, useContext, useMemo } from 'react';
+import { PropsWithChildren, createContext, use, useContext, useMemo } from 'react';
+import { useSearchParams } from 'react-router';
 
+import { PresetContext } from '../common/context/PresetContext';
 import { useCustomTranslation } from '../common/hooks-query/useCustomTranslation';
 import useSettings from '../common/hooks-query/useSettings';
 import { customLanguage, languages } from './languages';
@@ -21,15 +23,22 @@ function getTexts(language: string, customTexts: TranslationObject): Translation
   return Object.hasOwn(languages, language) ? languages[language].texts : undefined;
 }
 
-/** Gives the texts in the language of the project */
+/**
+ * Gives the texts in the language of the view, or in the one of the project
+ * A preset keeps its parameters in context, so its view needs a provider of its own
+ */
 export const TranslationProvider = ({ children }: PropsWithChildren) => {
   const { data: settings } = useSettings();
   const { data: customTexts } = useCustomTranslation();
+  const [searchParams] = useSearchParams();
+  const maybePreset = use(PresetContext);
+
+  const lang = new URLSearchParams(maybePreset?.search).get('lang') ?? searchParams.get('lang') ?? '';
 
   const contextValue = useMemo(() => {
-    const texts = { ...langEn, ...getTexts(settings.language, customTexts) };
+    const texts = { ...langEn, ...(getTexts(lang, customTexts) ?? getTexts(settings.language, customTexts)) };
     return { getLocalizedString: (key: TranslationKey) => texts[key] };
-  }, [settings.language, customTexts]);
+  }, [lang, settings.language, customTexts]);
 
   return <TranslationContext.Provider value={contextValue}>{children}</TranslationContext.Provider>;
 };
