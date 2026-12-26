@@ -8,7 +8,7 @@ import {
   type Rundown,
   isOntimeGroup,
 } from 'ontime-types';
-import { dayInMs, getDelayedStart, getExpectedScheduleTimes, getLinksToLoaded, getScheduleShift } from 'ontime-utils';
+import { dayInMs, getExpectedScheduleTimes, getLinksToLoaded, getScheduleShift } from 'ontime-utils';
 
 import type { RundownMetadata } from '../../api-data/rundown/rundown.types.js';
 
@@ -64,7 +64,6 @@ export function projectSchedule(
     const dayStart = (event.dayOffset - currentDay) * dayInMs;
     const plannedStart = dayStart + event.timeStart;
     const plannedEnd = plannedStart + event.duration;
-    const delayedStart = dayStart + getDelayedStart(event);
     const previous = events.at(-1);
 
     events.push({
@@ -75,9 +74,10 @@ export function projectSchedule(
       groupId: event.parent,
       plannedStart,
       plannedEnd,
-      delayedStart,
-      delayedEnd: dayStart + times.plannedEnd,
-      expectedStart: id === loadedId ? delayedStart + offset.startedLate : times.expectedStart,
+      // the schedule times plan with the delays
+      delayedStart: times.plannedStart,
+      delayedEnd: times.plannedEnd,
+      expectedStart: id === loadedId ? times.plannedStart + offset.startedLate : times.expectedStart,
       expectedEnd: times.expectedEnd,
       ...(event.countToEnd && { deadlineSlack: previous ? plannedEnd - previous.expectedEnd : null }),
     });
