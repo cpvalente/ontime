@@ -80,6 +80,16 @@ function resolveTimeFormat(fallback12: string, fallback24: string): string {
   return fallback24;
 }
 
+/**
+ * Formats a time for a field where it is edited
+ * The format in the URL is for display, eg: one without seconds would lose them once the field is submitted
+ */
+export function formatTimeForInput(milliseconds: number): string {
+  return formatTime(milliseconds, undefined, (format12, format24) =>
+    getDefaultFormat(getFormatFromSettings(), format12, format24),
+  );
+}
+
 type FormatOptions = {
   format12?: string;
   format24?: string;
