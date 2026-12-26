@@ -369,6 +369,24 @@ describe.each(['', '/client-hash'])('MCP HTTP integration at %s', (prefix) => {
     const notAnId = await request(16, 'tools/call', { name: 'ontime_delete_project', arguments: { id: 'show.json' } });
     expect(notAnId.isError).toBe(true);
   });
+
+  test('translates the custom language, keeping the texts which are not given', async () => {
+    const set = (texts: object, force?: boolean) => callTool('ontime_set_custom_language', { texts, force });
+
+    await set({ 'common.now': 'Nu', 'common.next': 'Nästa', 'countdown.save': 'Spara' });
+    await set({ 'common.next': null, 'countdown.save': 'Lagra' });
+    const { english, custom } = await callTool('ontime_get_custom_language', {});
+    expect(custom).toEqual({ 'common.now': 'Nu', 'countdown.save': 'Lagra' });
+    expect(english['common.next']).toBe('Next');
+
+    expect((await set({ 'not.a.text': 'x' })).code).toBe('invalid_input');
+
+    // a show on air only changes when the user agrees
+    await server.get(`${prefix}/api/start/index/1`);
+    expect((await set({ 'common.now': 'Just nu' })).code).toBe('show_running');
+    expect((await set({ 'common.now': 'Just nu' }, true)).applied).toBe(true);
+    await server.get(`${prefix}/api/stop`);
+  });
 });
 
 describe('MCP access', () => {
