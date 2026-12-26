@@ -1,190 +1,83 @@
-import { Day } from 'ontime-types';
-import { CSSProperties, RefObject } from 'react';
+import { OntimeEvent } from 'ontime-types';
+import { CSSProperties } from 'react';
 
-import { useAnimatedProgress } from '../../common/hooks/useAnimatedProgress';
-import { useExpectedStartData, useSelectedEventId, useTimer } from '../../common/hooks/useSocket';
-import { alpha, cx } from '../../common/utils/styleUtils';
-import { formatDuration, formatScheduleTime, getExpectedTimesFromExtendedEvent } from '../../common/utils/time';
+import { ExtendedEntry } from '../../common/utils/rundownMetadata';
+import { cx } from '../../common/utils/styleUtils';
+import { formatScheduleTime } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
-import { getStatusLabel } from './timeline.utils';
+import EventTimes from '../common/event-times/EventTimes';
+import TimeUntil from '../common/time-until/TimeUntil';
+import { CSSPosition, Lane, getBlockSize, getPlannedTimes, laneToStyle } from './timeline.utils';
 
 import style from './Timeline.module.scss';
 
 export type ProgressStatus = 'done' | 'loaded' | 'live' | 'future';
 
+const timeClassNames = { replaced: style.replaced, delay: style.delay, over: '', under: '' };
+
 interface TimelineEntryProps {
-  colour: string;
-  delay: number;
-  duration: number;
-  hasLink: boolean;
-  left: number;
-  status: ProgressStatus;
-  start: number;
-  dayOffset: Day;
-  totalGap: number;
-  overlapPush: number;
-  isLinkedToLoaded: boolean;
+  event: ExtendedEntry<OntimeEvent>;
   title: string;
-  width: number;
-  cue: string;
-  groupColour?: string;
-  ref?: RefObject<HTMLDivElement | null>;
+  status: ProgressStatus;
+  position: CSSPosition;
+  lane: Lane;
+  isSmall: boolean;
+  hideTimeUntil: boolean;
 }
 
-export function TimelineEntry({
-  colour,
-  delay,
-  duration,
-  hasLink,
-  left,
-  status,
-  start,
-  dayOffset,
-  totalGap,
-  overlapPush,
-  isLinkedToLoaded,
-  title,
-  width,
-  cue,
-  groupColour,
-  ref,
-}: TimelineEntryProps) {
-  const formattedStartTime = formatScheduleTime(start);
-  const formattedDuration = formatDuration(duration);
-  const delayedStart = start + delay;
-  const hasDelay = delay > 0;
-
-  const lighterColour = alpha(colour, 0.7);
-  const showTitle = width > 20;
-  const smallArea = width < 40;
+export function TimelineEntry({ event, title, status, position, lane, isSmall, hideTimeUntil }: TimelineEntryProps) {
+  const formattedStart = formatScheduleTime(event.timeStart);
+  const { size, hasTimes } = getBlockSize(position.width, title, {
+    isSmall,
+    isLongTime: formattedStart.length > 5,
+    isDelayed: event.delay !== 0,
+  });
+  const isStatusShown = status !== 'done' && !(status === 'future' && hideTimeUntil);
 
   return (
     <div
-      ref={ref}
-      className={cx([style.column, smallArea && style.smallArea])}
+      className={cx([style.block, style[size]])}
       style={
         {
-          '--color': colour,
-          '--lighter': lighterColour ?? '',
-          '--group-colour': groupColour ?? 'transparent',
-          left: `${left}px`,
-          width: `${width}px`,
+          ...laneToStyle(lane),
+          '--color': event.colour || undefined,
+          left: `${position.left}px`,
+          width: `max(${position.width}px - 2px, 1px)`,
         } as CSSProperties
       }
-      data-testid={cue}
+      title={`${formattedStart} ${title}`}
+      data-status={status}
+      data-testid={event.cue}
     >
-      {status === 'live' ? <ActiveBlock /> : <div data-status={status} className={style.timelineBlock} />}
-      <div className={style.groupBand} />
-      <div
-        className={cx([style.content, width < 20 && style.hide, !hasLink && style.separeLeft])}
-        data-status={status}
-        style={
-          {
-            '--color': colour,
-          } as CSSProperties
-        }
-      >
-        <div className={style.maybeInline}>
-          <div className={cx([hasDelay && style.cross])}>{formattedStartTime}</div>
-          {hasDelay && <div className={style.delay}>{formatScheduleTime(delayedStart)}</div>}
-          {smallArea && (
-            <TimelineEntryStatus
-              delay={delay}
-              start={start}
-              dayOffset={dayOffset}
-              totalGap={totalGap}
-              overlapPush={overlapPush}
-              isLinkedToLoaded={isLinkedToLoaded}
-              status={status}
-            />
-          )}
-          {smallArea && <div className={style.title}>{title}</div>}
-        </div>
-        {showTitle && (
-          <>
-            {!smallArea && (
-              <TimelineEntryStatus
-                delay={delay}
-                start={start}
-                dayOffset={dayOffset}
-                totalGap={totalGap}
-                overlapPush={overlapPush}
-                isLinkedToLoaded={isLinkedToLoaded}
-                status={status}
-              />
+      {size !== 'empty' && (
+        <div className={style.content}>
+          <div className={style.row}>
+            {size !== 'sideways' && (hasTimes || !isStatusShown) && (
+              <span className={style.times}>
+                <EventTimes
+                  times={getPlannedTimes(event)}
+                  showExpected={false}
+                  startOnly={size !== 'full'}
+                  classNames={timeClassNames}
+                />
+              </span>
             )}
-            {!smallArea && <div className={style.title}>{title}</div>}
-          </>
-        )}
-      </div>
-      <div className={style.timeOverview} data-status={status}>
-        {status !== 'done' && <div className={style.duration}>{formattedDuration}</div>}
-      </div>
+            {isStatusShown && <TimelineEntryStatus event={event} status={status} />}
+          </div>
+          <div className={style.title}>{title}</div>
+        </div>
+      )}
     </div>
   );
 }
 
-interface TimelineEntryStatusProps {
-  delay: number;
-  start: number;
-  dayOffset: Day;
-  totalGap: number;
-  overlapPush: number;
-  isLinkedToLoaded: boolean;
-  status: ProgressStatus;
-}
-
-// extract component to isolate re-renders provoked by the clock changes
-function TimelineEntryStatus({
-  delay,
-  start,
-  dayOffset,
-  totalGap,
-  overlapPush,
-  isLinkedToLoaded,
-  status,
-}: TimelineEntryStatusProps) {
-  const state = useExpectedStartData();
-
+function TimelineEntryStatus({ event, status }: Pick<TimelineEntryProps, 'event' | 'status'>) {
   const { getLocalizedString } = useTranslation();
 
-  const { timeToStart } = getExpectedTimesFromExtendedEvent(
-    {
-      timeStart: start,
-      delay,
-      dayOffset,
-      totalGap,
-      overlapPush,
-      isLinkedToLoaded,
-      isLoaded: false,
-      countToEnd: false,
-      duration: 0,
-    },
-    state,
-  );
-
-  let statusText = getStatusLabel(timeToStart, status);
-  if (statusText === 'live') {
-    statusText = getLocalizedString('timeline.live');
-  } else if (statusText === 'loaded') {
-    statusText = getLocalizedString('countdown.loaded');
-  } else if (statusText === 'pending') {
-    statusText = getLocalizedString('timeline.due');
-  } else if (statusText === 'done') {
-    statusText = getLocalizedString('timeline.done');
+  if (status === 'future') {
+    return <TimeUntil event={event} className={style.status} dueClassName={style.due} />;
   }
-
-  const isDue = status === 'future' && timeToStart <= 0;
-
-  return <div className={cx([style.status, isDue && style.due])}>{statusText}</div>;
-}
-
-/** Generates a block level progress bar */
-function ActiveBlock() {
-  const { current, duration } = useTimer();
-  const eventId = useSelectedEventId();
-  const progress = useAnimatedProgress(current, duration, eventId);
   return (
-    <div data-status='live' className={style.timelineBlock} style={{ '--progress': `${progress}%` } as CSSProperties} />
+    <span className={style.status}>{getLocalizedString(status === 'live' ? 'timeline.live' : 'countdown.loaded')}</span>
   );
 }

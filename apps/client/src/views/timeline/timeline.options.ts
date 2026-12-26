@@ -33,6 +33,13 @@ export const getTimelineOptions = (timeFormat: string, customFields: CustomField
           type: 'boolean',
           defaultValue: false,
         },
+        {
+          id: 'hideTimeUntil',
+          title: 'Hide time until events',
+          description: 'Shows only the planned times in the timeline',
+          type: 'boolean',
+          defaultValue: false,
+        },
       ],
     },
   ];
@@ -43,6 +50,7 @@ type TimelineOptions = {
   secondarySource: keyof OntimeEvent | null | 'none';
   hidePast: boolean;
   fixedSize: boolean;
+  hideTimeUntil: boolean;
 } & TimeOptions;
 
 /**
@@ -58,6 +66,7 @@ function getOptionsFromParams(searchParams: URLSearchParams, defaultValues?: URL
     secondarySource: getValue('secondary-src') as keyof OntimeEvent | null,
     hidePast: isStringBoolean(getValue('hidePast')),
     fixedSize: isStringBoolean(getValue('fixedSize')),
+    hideTimeUntil: isStringBoolean(getValue('hideTimeUntil')),
     timeformat: getTimeOptionsFromParams(searchParams, defaultValues),
   };
 }

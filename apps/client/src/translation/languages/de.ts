@@ -38,7 +38,6 @@ export const langDe: TranslationObject = {
   'timeline.done': 'Beendet',
   'timeline.due': 'Fällig',
   'timeline.followedby': 'Danach',
-  'timeline.standby': 'Standby',
   'project.info': 'Info',
   'project.url': 'Link',
   'studio.on_air': 'On air',

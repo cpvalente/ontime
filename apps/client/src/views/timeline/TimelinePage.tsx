@@ -14,7 +14,7 @@ import ViewClock from '../common/view-header/ViewClock';
 import ViewHeader from '../common/view-header/ViewHeader';
 import Timeline from './Timeline';
 import { getTimelineOptions, useTimelineOptions } from './timeline.options';
-import { getUpcomingEvents, useScopedRundown } from './timeline.utils';
+import { getScopedRundown, getTimelineEvents, getUpcomingEvents } from './timeline.utils';
 import TimelineSections from './TimelineSections';
 
 import './TimelinePage.scss';
@@ -38,11 +38,14 @@ export default function TimelinePageLoader() {
 
 function TimelinePage({ events, customFields, projectData, settings, isMirrored }: TimelineData) {
   const selectedEventId = useSelectedEventId();
-  const { mainSource, secondarySource, timeformat } = useTimelineOptions();
+  const { mainSource, secondarySource, timeformat, hidePast } = useTimelineOptions();
   const { getLocalizedString } = useTranslation();
 
   // holds copy of the rundown with only relevant events
-  const { scopedRundown, firstStart, totalDuration } = useScopedRundown(events, selectedEventId);
+  const scopedRundown = useMemo(
+    () => getScopedRundown(events, selectedEventId, hidePast),
+    [events, selectedEventId, hidePast],
+  );
 
   // gather card options
   const { now, next, followedBy } = useMemo(() => {
@@ -53,7 +56,7 @@ function TimelinePage({ events, customFields, projectData, settings, isMirrored 
   const defaultFormat = getDefaultFormat(settings?.timeFormat);
   const progressOptions = useMemo(() => getTimelineOptions(defaultFormat, customFields), [defaultFormat, customFields]);
 
-  const hasContent = totalDuration > 0;
+  const hasContent = getTimelineEvents(scopedRundown).length > 0;
 
   return (
     <div className={cx(['timeline', isMirrored && 'mirror'])} data-testid='timeline-view'>
@@ -71,12 +74,7 @@ function TimelinePage({ events, customFields, projectData, settings, isMirrored 
       />
 
       {hasContent ? (
-        <Timeline
-          firstStart={firstStart}
-          rundown={scopedRundown}
-          selectedEventId={selectedEventId}
-          totalDuration={totalDuration}
-        />
+        <Timeline rundown={scopedRundown} selectedEventId={selectedEventId} />
       ) : (
         <EmptyFill text={getLocalizedString('common.no_data')} />
       )}

@@ -1,29 +1,55 @@
-import { MaybeString } from 'ontime-types';
-import { memo } from 'react';
+import { OntimeEvent } from 'ontime-types';
+import { CSSProperties, ReactNode } from 'react';
 
-import TitleCard from '../../../common/components/title-card/TitleCard';
 import { cx } from '../../../common/utils/styleUtils';
+import EventTimes from '../../common/event-times/EventTimes';
+import { getPlannedTimes } from '../timeline.utils';
 
-interface SectionProps {
+const timeClassNames = {
+  replaced: 'section__times--replaced',
+  delay: 'section__times--delay',
+  over: '',
+  under: '',
+};
+
+interface TimelineSectionProps {
   category: 'now' | 'next' | 'followedBy';
-  content: MaybeString;
+  event: OntimeEvent | null;
+  isLive?: boolean;
+  label: string;
   title: string;
   secondary?: string;
-  status?: string;
+  /** the time left, or the time until the event */
+  children: ReactNode;
 }
 
-export default memo(TimelineSection);
-
-function TimelineSection({ category, content, title, secondary, status }: SectionProps) {
-  const sectionClasses = cx(['section', category === 'now' && 'section--now']);
-  const contentClasses = cx(['section-content', content ? `section-content--${category}` : 'section-content--subdue']);
+export default function TimelineSection({
+  category,
+  event,
+  isLive,
+  label,
+  title,
+  secondary,
+  children,
+}: TimelineSectionProps) {
   return (
-    <div className={sectionClasses} data-testid={category}>
-      <div className='section-title'>
-        <span className='section-title__label'>{title}</span>
-        {status && <span className='section-title__status'>{status}</span>}
+    <div
+      className={cx([
+        'section',
+        category === 'now' && 'section--now',
+        event ? 'section--coloured' : 'section--subdue',
+        isLive && 'section--live',
+      ])}
+      style={{ '--user-color': event?.colour || 'transparent' } as CSSProperties}
+      data-testid={category}
+    >
+      <div className='section__times'>
+        {event && <EventTimes times={getPlannedTimes(event)} showExpected={false} classNames={timeClassNames} />}
       </div>
-      <TitleCard className={contentClasses} title={content ?? '-'} secondary={secondary} />
+      <div className='section__label'>{label}</div>
+      <div className='section__title'>{title}</div>
+      <div className='section__until'>{children}</div>
+      {secondary && <div className='section__secondary'>{secondary}</div>}
     </div>
   );
 }

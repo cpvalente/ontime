@@ -39,7 +39,6 @@ export const langDa: TranslationObject = {
   'timeline.done': 'Slut',
   'timeline.due': 'Skulle starte',
   'timeline.followedby': 'Derefter',
-  'timeline.standby': 'Standby',
   'project.info': 'Info',
   'project.url': 'Link',
   'studio.on_air': 'On air',

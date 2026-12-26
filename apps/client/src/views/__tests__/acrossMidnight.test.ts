@@ -19,6 +19,11 @@ vi.mock('../../common/hooks/useSocket', async (importOriginal) => ({
   useExpectedScheduleData: () => runtime,
   useExpectedStartData: () => runtime,
 }));
+// without a screen there is no space for texts
+vi.mock('@mantine/hooks', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useViewportSize: () => ({ width: 1920, height: 1080 }),
+}));
 vi.mock('../common/schedule/schedule.options', () => ({ useScheduleOptions: () => ({ showExpected: true }) }));
 vi.mock('../timeline/timeline.options', () => ({ useTimelineOptions: () => ({ fixedSize: true }) }));
 vi.mock('../../translation/TranslationProvider', () => ({
@@ -67,10 +72,8 @@ describe.each([
   it('shows the time until it starts in the timeline', () => {
     const markup = renderToStaticMarkup(
       createElement(Timeline, {
-        firstStart: 24 * hour,
         rundown: [event],
         selectedEventId: null,
-        totalDuration: 2 * hour,
       }),
     );
     expect(markup).toContain(`>${expected.timeUntil}<`);
