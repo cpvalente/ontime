@@ -335,24 +335,38 @@ export function OffsetOverview() {
   return <OverUnder state={offsetState} value={offsetText} testId='offset' />;
 }
 
-export function ClockOverview({ shouldFormat, className }: OverviewTimeElementsProps & { className?: string }) {
+export function ClockOverview({
+  shouldFormat,
+  className,
+  label = 'Time now',
+}: OverviewTimeElementsProps & { className?: string; label?: string }) {
   const clock = useAutoTickingClock();
   const formattedClock = shouldFormat ? formatTime(clock) : millisToString(clock);
 
   return (
     <WrappedInTimeColumn
-      label='Time now'
+      label={label}
       className={className}
       render={(clockClasses) => <SuperscriptPeriod className={clockClasses} time={formattedClock} />}
     />
   );
 }
 
-export function TimerOverview({ className }: { className?: string }) {
+interface TimerOverviewProps {
+  className?: string;
+  label?: string;
+  waitingLabel?: string;
+}
+
+export function TimerOverview({
+  className,
+  label = 'Running timer',
+  waitingLabel = 'Count to start',
+}: TimerOverviewProps) {
   const timer = useTimer();
 
   const isWaiting = timer.phase === TimerPhase.Pending;
-  const title = isWaiting ? 'Count to start' : 'Running timer';
+  const title = isWaiting ? waitingLabel : label;
   const display = millisToString(isWaiting ? timer.secondaryTimer : timer.current, { fallback: timerPlaceholder });
 
   function getTimerState(): 'waiting' | 'muted' | 'active' {

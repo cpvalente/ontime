@@ -209,7 +209,6 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
                     ref={isCurrentParent ? stickyHeaderRef : undefined}
                     title={entry.title}
                     colour={entry.colour}
-                    count={entry.entries.length}
                     duration={entry.duration}
                   />
                   {entry.entries.map((nestedEntryId) => {
