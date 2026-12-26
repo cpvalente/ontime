@@ -32,7 +32,7 @@ const {
   projectsPath,
 } = require('./externals.js');
 const { createExportProject } = require('./exportProject.js');
-const { getProjectFiles, takeProjectFile } = require('./projectFiles.js');
+const { createOpenProject, getProjectFiles } = require('./openProject.js');
 const { createRevealProjectFolder } = require('./revealFolder.js');
 
 if (!isProduction) {
@@ -53,11 +53,17 @@ let isQuitting = false;
 /** Flag whether the check for updates on startup has been done */
 let hasCheckedForUpdates = false;
 
-/** Flag whether the main window has replaced the splash, which would cover our dialogs */
-let isWindowReady = false;
+/** Resolves once the main window has replaced the splash, which would cover our dialogs */
+const windowReady = Promise.withResolvers();
 
-/** Exported projects the user opened with the app, until the client takes them */
-const waitingFiles = new Set(getProjectFiles(process.argv.slice(1), process.cwd()));
+/** Imports of the projects the user opened with the app, one after the other since each loads its project */
+let projectImports = windowReady.promise;
+
+/** Files whose import has not started, opening one again while the app starts must not import it twice */
+const waitingFiles = new Set();
+
+/** @type {(file: string) => Promise<void>} set with the window, before it is ready */
+let openProject;
 
 // initialise
 let win;
@@ -135,11 +141,8 @@ function setupMenu(clientUrl, serverUrl, availableUpdate = null) {
   };
 
   const download = (url) => win.webContents.downloadURL(url);
-  const exportProject = createExportProject(
-    // the cookies of the window, so a password protected server answers as it does the download
-    (url) => win.webContents.session.fetch(url, { credentials: 'include' }),
-    download,
-    (message) => dialog.showErrorBox('Project not exported', message),
+  const exportProject = createExportProject(download, (message) =>
+    dialog.showErrorBox('Project not exported', message),
   );
 
   const menu = getApplicationMenu(
@@ -226,20 +229,36 @@ function showDialog(name) {
 }
 
 /**
- * Queues exported projects for the client to import
+ * Imports exported projects once the window is ready
  * @param {string[]} files
  */
 function openProjectFiles(files) {
-  files.forEach((file) => waitingFiles.add(file));
-  notifyWaitingFiles();
+  for (const file of files) {
+    if (waitingFiles.has(file)) continue;
+    waitingFiles.add(file);
+    projectImports = projectImports.then(() => {
+      waitingFiles.delete(file);
+      return openProject(file);
+    });
+  }
 }
 
 /**
- * Tells the client to ask for the files which are waiting
+ * Asks the user before an import stops playback
+ * @param {string} name
+ * @returns {Promise<boolean>}
  */
-function notifyWaitingFiles() {
-  // a client which is not listening yet, eg: the login page is showing, asks for the files once it loads
-  win?.webContents.send('project-file-waiting');
+async function confirmStopPlayback(name) {
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    message: `Import "${name}" and stop playback?`,
+    buttons: ['Import', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    // Windows would show Import as a large command link instead of a button
+    noLink: true,
+  });
+  return response === 0;
 }
 
 /**
@@ -254,29 +273,31 @@ function showImportError(name, reason) {
 /**
  * Focuses the window when the app is launched again
  */
-function focusRunningApp() {
-  if (win) {
-    if (win.isMinimized()) {
-      win.restore();
-    }
-    bringToFront();
+async function focusRunningApp() {
+  // the window is blank until then
+  await windowReady.promise;
+  if (win.isMinimized()) {
+    win.restore();
   }
+  bringToFront();
 }
 
+const launchFiles = getProjectFiles(process.argv.slice(1), process.cwd());
+
 // Ensure there isn't another instance of the app running already
-// the running instance receives our files, resolved here since a path may be relative to our working directory
-const lock = app.requestSingleInstanceLock({ projectFiles: [...waitingFiles] });
+const lock = app.requestSingleInstanceLock();
 if (!lock) {
-  if (waitingFiles.size === 0) {
+  // the running instance opens our files
+  if (launchFiles.length === 0) {
     dialog.showErrorBox('Multiple instances', 'An instance of the App is already running.');
   }
   // unlike quit, exit does not go on to start the app
   app.exit();
 } else {
-  app.on('second-instance', (_event, _argv, _workingDirectory, additionalData) => {
+  openProjectFiles(launchFiles);
+  app.on('second-instance', (_event, argv, workingDirectory) => {
     focusRunningApp();
-    // v4 shares this lock and passes no data
-    openProjectFiles(additionalData?.projectFiles ?? []);
+    openProjectFiles(getProjectFiles(argv, workingDirectory));
   });
 }
 
@@ -352,6 +373,13 @@ app.whenReady().then(() => {
       const clientUrl = getClientUrl(port);
       const serverUrl = getServerUrl(port);
       setupMenu(clientUrl, serverUrl);
+      openProject = createOpenProject(
+        // in development, the client forwards requests to the server
+        clientUrl,
+        confirmStopPlayback,
+        () => win.webContents.send('project-opened'),
+        showImportError,
+      );
 
       // Wait for both successful loading and the first paint before replacing the splash.
       const firstPaint = new Promise((resolve) => win.once('ready-to-show', resolve));
@@ -362,8 +390,7 @@ app.whenReady().then(() => {
           win.focus();
 
           splash.destroy();
-          isWindowReady = true;
-          notifyWaitingFiles();
+          windowReady.resolve();
 
           if (typeof loaded === 'string') {
             tray.setToolTip(loaded);
@@ -455,26 +482,4 @@ ipcMain.on('send-to-link', (_event, arg) => {
 const revealProjectFolder = createRevealProjectFolder(projectsPath, (folder) => shell.openPath(folder));
 ipcMain.on('reveal-project-folder', (_event, arg) => {
   revealProjectFolder(arg);
-});
-
-/**
- * Gives the client the next project file to import
- */
-ipcMain.handle('take-project-file', () => (isWindowReady ? takeProjectFile(waitingFiles, showImportError) : null));
-
-ipcMain.handle('confirm-project-import', async (_event, name) => {
-  const { response } = await dialog.showMessageBox(win, {
-    type: 'question',
-    message: `Import "${name}" and stop playback?`,
-    buttons: ['Import', 'Cancel'],
-    defaultId: 1,
-    cancelId: 1,
-    // Windows would show Import as a large command link instead of a button
-    noLink: true,
-  });
-  return response === 0;
-});
-
-ipcMain.handle('project-import-failed', async (_event, name, reason) => {
-  await showImportError(name, reason);
 });

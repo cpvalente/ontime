@@ -17,7 +17,6 @@ declare global {
   interface Window {
     ipcRenderer: {
       send: (channel: string, args?: string | object) => void;
-      invoke: <T = void>(channel: string, ...args: unknown[]) => Promise<T>;
       on: (channel: string, listener: ListenerType) => void;
       removeListener: (channel: string, listener: ListenerType) => void;
     };
