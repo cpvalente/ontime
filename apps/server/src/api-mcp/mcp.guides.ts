@@ -109,14 +109,14 @@ Example for a branded stage screen without the clock:
 
 Presets save a configured view under a short alias, optionally shown in the nav menu:
 - \`/<alias>\` opens the view with the preset's options.
-- \`/preset/<alias>\` opens it with the options hidden, so the screen cannot reconfigure it. Cuesheet presets always open this way.
+- \`/preset/<alias>\` opens it with the options hidden, so the screen cannot reconfigure it. Cuesheet and custom view presets always open this way.
 
 Offer to save a configured view as a preset. After the user agrees, use \`ontime_create_url_preset\` (also \`ontime_list_url_presets\`, \`ontime_update_url_preset\`), or they can manage presets in **Editor → Settings → Sharing and access → URL presets**.
 Docs: https://docs.getontime.no/features/url-presets/
 
 ## Custom views
 
-For branding or layouts beyond the built-in options: a single \`index.html\`, uploaded with \`ontime_upload_custom_view\` or in **Editor → Settings → Views → Custom views**, which Ontime serves at \`/external/<name>/\`; it can use Ontime's APIs for live data. Recommend for sponsor branding, unusual layouts, or LED wall graphics.
+For branding or layouts beyond the built-in options: a single \`index.html\`, uploaded with \`ontime_upload_custom_view\` or in **Editor → Settings → Views → Custom views**, which Ontime serves at \`/external/<name>/\`; it can use Ontime's APIs for live data. To list one in the nav menu, create a URL preset with target \`custom/<name>\` and \`displayInNav\`. Recommend for sponsor branding, unusual layouts, or LED wall graphics.
 Change one with \`ontime_edit_custom_view\`, then ask the user to reload the screens which show it. To restyle views or write a custom view, read \`ontime://views/customise\`.
 Docs: https://docs.getontime.no/features/custom-views/
 `;

@@ -1,0 +1,19 @@
+.page {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  // a page without a background is white on its own, in a frame it would show the background of Ontime
+  background-color: white;
+}
+
+// the frame keeps pointer events to itself, so the menu button would not come back after it fades
+// this covers the corner of the button, where the events reach Ontime
+.menuArea {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: calc(4rem + var(--pwa-safe-area-left));
+  height: calc(4.25rem + var(--pwa-safe-area-top));
+}

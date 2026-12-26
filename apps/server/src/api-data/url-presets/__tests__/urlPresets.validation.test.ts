@@ -28,6 +28,19 @@ it.each([
 });
 
 it.each([
+  ['custom/my-view', true],
+  ['custom/../data', false],
+  ['my-view', false],
+])('a preset can target %s: %s', async (target, isAccepted) => {
+  const req = { body: { alias: 'main', target, enabled: true, displayInNav: false, search: '' } } as Request;
+  for (const chain of validateNewPreset.slice(0, -1) as ValidationChain[]) {
+    await chain.run(req);
+  }
+
+  expect(validationResult(req).isEmpty()).toBe(isAccepted);
+});
+
+it.each([
   ['create', validateNewPreset],
   ['update', validateUpdatePreset],
 ])('drops access tokens from the search on %s', async (_action, validators) => {

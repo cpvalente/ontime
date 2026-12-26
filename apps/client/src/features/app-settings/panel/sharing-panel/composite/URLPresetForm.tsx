@@ -1,4 +1,4 @@
-import { OntimeView, OntimeViewPresettable, URLPreset } from 'ontime-types';
+import { OntimeView, URLPreset } from 'ontime-types';
 import { regex } from 'ontime-utils';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -9,6 +9,7 @@ import Input from '../../../../../common/components/input/input/Input';
 import Textarea from '../../../../../common/components/input/textarea/Textarea';
 import Modal from '../../../../../common/components/modal/Modal';
 import Select, { SelectOption } from '../../../../../common/components/select/Select';
+import useCustomViews from '../../../../../common/hooks-query/useCustomViews';
 import { useUpdateUrlPreset } from '../../../../../common/hooks-query/useUrlPresets';
 import { enDash } from '../../../../../common/utils/styleUtils';
 import { generateUrlPresetOptions } from '../../../../../common/utils/urlPresets';
@@ -18,7 +19,7 @@ import * as Panel from '../../../panel-utils/PanelUtils';
 
 import style from './URLPresetForm.module.scss';
 
-const targetOptions: SelectOption<OntimeViewPresettable>[] = [
+const viewOptions: SelectOption<URLPreset['target']>[] = [
   { value: OntimeView.Cuesheet, label: viewLabels[OntimeView.Cuesheet] },
   { value: OntimeView.Operator, label: viewLabels[OntimeView.Operator] },
   { value: OntimeView.Timer, label: viewLabels[OntimeView.Timer] },
@@ -47,6 +48,11 @@ interface URLPresetFormProps {
 
 export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps) {
   const { addPreset, updatePreset, isMutating } = useUpdateUrlPreset();
+  const { data: customViews } = useCustomViews();
+  const targetOptions: SelectOption<URLPreset['target']>[] = [
+    ...viewOptions,
+    ...customViews.views.map(({ slug }) => ({ value: `custom/${slug}` as const, label: `Custom view: ${slug}` })),
+  ];
 
   const {
     handleSubmit,
@@ -186,7 +192,7 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
                   options={targetOptions}
                   {...register('target', { required: 'Target is required' })}
                   value={watch('target')}
-                  onValueChange={(value: OntimeViewPresettable | null) => {
+                  onValueChange={(value: URLPreset['target'] | null) => {
                     if (value === null) return;
                     setValue('target', value, { shouldDirty: true });
                   }}

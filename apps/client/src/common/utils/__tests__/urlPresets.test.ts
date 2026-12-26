@@ -140,6 +140,14 @@ describe('getRouteFromPreset()', () => {
     });
   });
 
+  it('opens a custom view in its preset, with the feature params', () => {
+    const customViewPreset: URLPreset[] = [
+      { enabled: true, alias: 'lobby', target: 'custom/my-view', search: 'lang=en', displayInNav: true },
+    ];
+    const location = resolvePath('/lobby?n=1&token=123');
+    expect(getRouteFromPreset(location, customViewPreset)).toBe('preset/lobby?n=1&token=123');
+  });
+
   describe('cuesheet presets', () => {
     const cuesheetPreset: URLPreset[] = [
       {
@@ -247,10 +255,17 @@ describe('generateUrlPresetOptions', () => {
     expect(JSON.stringify(preset)).not.toContain('secret');
   });
 
-  it('refuses the link of a custom view, which carries a token', () => {
-    expect(() => generateUrlPresetOptions('test', 'http://localhost:4001/external/my-view/?token=secret')).toThrow(
-      'Invalid target view',
-    );
+  it.each(['http://localhost:4001', 'https://cloud.getontime.no/client-hash'])(
+    'targets a custom view from its link at %s, without the token it carries',
+    (address) => {
+      const preset = generateUrlPresetOptions('test', `${address}/external/my-view/?lang=en&token=secret`);
+      expect(preset).toMatchObject({ target: 'custom/my-view', search: 'lang=en' });
+    },
+  );
+
+  it('targets a custom view from the link to its file', () => {
+    const preset = generateUrlPresetOptions('test', 'http://localhost:4001/external/my-view/index.html');
+    expect(preset.target).toBe('custom/my-view');
   });
 
   it.each([
