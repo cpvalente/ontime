@@ -3,12 +3,13 @@ import { readFile } from 'node:fs/promises';
 import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { Access, type ErrorResponse } from 'ontime-types';
+import { isValidCustomViewSlug } from 'ontime-utils';
 
 import { serveLoadedProjectFolder } from '../../middleware/serveLoadedProjectFolder.js';
 import { getLoadedProjectPaths } from '../../services/project-service/project.service.js';
 import { hashedPassword, hashedReadPassword } from '../session/session.service.js';
 import { customViewMaxFileSize, getPathToCustomView } from './customViews.service.js';
-import { customViewIndexFilename, isValidCustomViewSlug } from './customViews.utils.js';
+import { customViewIndexFilename } from './customViews.utils.js';
 
 const allowedMimeTypes = new Set(['text/html', 'application/xhtml+xml', 'application/octet-stream']);
 

@@ -1,9 +1,9 @@
 import { param } from 'express-validator';
+import { isValidCustomViewSlug } from 'ontime-utils';
 import { z } from 'zod';
 
 import { requestValidationFunction, validateQuery } from '../../middleware/validation.js';
 import { baseUrlSchema } from '../session/session.validation.js';
-import { isValidCustomViewSlug } from './customViews.utils.js';
 
 export const validateCustomViewSlugParam = [
   param('slug')
