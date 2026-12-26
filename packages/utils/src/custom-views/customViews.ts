@@ -9,13 +9,13 @@ export function isValidCustomViewSlug(slug: string): boolean {
   return true;
 }
 
-const customViewTargetPrefix = 'custom/';
+const customViewTargetPrefix = 'external/';
 
 export function isCustomViewTarget(target: string): target is CustomViewTarget {
   return target.startsWith(customViewTargetPrefix) && isValidCustomViewSlug(getCustomViewSlug(target));
 }
 
-/** The name of the view a preset opens, its target is custom/<name> */
+/** The name of the view a preset opens, its target is external/<name> */
 export function getCustomViewSlug(target: string): string {
   return target.slice(customViewTargetPrefix.length);
 }

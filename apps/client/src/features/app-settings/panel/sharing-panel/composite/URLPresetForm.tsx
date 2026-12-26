@@ -51,7 +51,7 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
   const { data: customViews } = useCustomViews();
   const targetOptions: SelectOption<URLPreset['target']>[] = [
     ...viewOptions,
-    ...customViews.views.map(({ slug }) => ({ value: `custom/${slug}` as const, label: `Custom view: ${slug}` })),
+    ...customViews.views.map(({ slug }) => ({ value: `external/${slug}` as const, label: `Custom view: ${slug}` })),
   ];
 
   const {

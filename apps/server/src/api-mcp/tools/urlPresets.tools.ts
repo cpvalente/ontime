@@ -11,9 +11,11 @@ import { READ, WRITE, WRITE_DESTRUCTIVE, defineTool } from '../mcp.toolkit.js';
 /** the editor cannot be a preset, and a cuesheet preset needs permissions which the user gives in the editor */
 const targetSchema = z
   .union([z.enum(OntimeView).exclude(['Editor', 'Cuesheet']), z.string().refine(isCustomViewTarget)], {
-    error: 'target must be one of the views, or custom/<slug>',
+    error: 'target must be one of the views, or external/<slug>',
   })
-  .describe('The view the preset opens. For a custom view custom/<slug>, with its slug from ontime_list_custom_views');
+  .describe(
+    'The view the preset opens. For a custom view external/<slug>, with its slug from ontime_list_custom_views',
+  );
 const searchSchema = z
   .string()
   .describe('Query string of view settings, without the leading ?, eg "hideclock=true". Never a token');

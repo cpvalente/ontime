@@ -142,7 +142,7 @@ describe('getRouteFromPreset()', () => {
 
   it('opens a custom view in its preset, with the feature params', () => {
     const customViewPreset: URLPreset[] = [
-      { enabled: true, alias: 'lobby', target: 'custom/my-view', search: 'lang=en', displayInNav: true },
+      { enabled: true, alias: 'lobby', target: 'external/my-view', search: 'lang=en', displayInNav: true },
     ];
     const location = resolvePath('/lobby?n=1&token=123');
     expect(getRouteFromPreset(location, customViewPreset)).toBe('preset/lobby?n=1&token=123');
@@ -259,13 +259,13 @@ describe('generateUrlPresetOptions', () => {
     'targets a custom view from its link at %s, without the token it carries',
     (address) => {
       const preset = generateUrlPresetOptions('test', `${address}/external/my-view/?lang=en&token=secret`);
-      expect(preset).toMatchObject({ target: 'custom/my-view', search: 'lang=en' });
+      expect(preset).toMatchObject({ target: 'external/my-view', search: 'lang=en' });
     },
   );
 
   it('targets a custom view from the link to its file', () => {
     const preset = generateUrlPresetOptions('test', 'http://localhost:4001/external/my-view/index.html');
-    expect(preset.target).toBe('custom/my-view');
+    expect(preset.target).toBe('external/my-view');
   });
 
   it.each([

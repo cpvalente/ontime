@@ -116,7 +116,7 @@ Docs: https://docs.getontime.no/features/url-presets/
 
 ## Custom views
 
-For branding or layouts beyond the built-in options: a single \`index.html\`, uploaded with \`ontime_upload_custom_view\` or in **Editor → Settings → Views → Custom views**, which Ontime serves at \`/external/<name>/\`; it can use Ontime's APIs for live data. To list one in the nav menu, create a URL preset with target \`custom/<name>\` and \`displayInNav\`. Recommend for sponsor branding, unusual layouts, or LED wall graphics.
+For branding or layouts beyond the built-in options: a single \`index.html\`, uploaded with \`ontime_upload_custom_view\` or in **Editor → Settings → Views → Custom views**, which Ontime serves at \`/external/<name>/\`; it can use Ontime's APIs for live data. To list one in the nav menu, create a URL preset with target \`external/<name>\` and \`displayInNav\`. Recommend for sponsor branding, unusual layouts, or LED wall graphics.
 Change one with \`ontime_edit_custom_view\`, then ask the user to reload the screens which show it. To restyle views or write a custom view, read \`ontime://views/customise\`.
 Docs: https://docs.getontime.no/features/custom-views/
 `;

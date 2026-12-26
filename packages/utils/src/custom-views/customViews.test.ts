@@ -26,10 +26,10 @@ describe('isValidCustomViewSlug()', () => {
 });
 
 test.each([
-  ['custom/my-view', true],
+  ['external/my-view', true],
   // a project file may hold anything, and the name becomes part of an address
-  ['custom/../data', false],
-  ['custom/', false],
+  ['external/../data', false],
+  ['external/', false],
   ['my-view', false],
   ['timer', false],
 ])('isCustomViewTarget(%s) is %s', (target, expected) => {

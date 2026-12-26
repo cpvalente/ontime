@@ -214,7 +214,7 @@ function parseTarget(pathname: string): URLPreset['target'] {
   // a custom view is served at /external/<name>/, its page also by file name
   const viewPath = pathname.replace(/\/index\.html$/, '');
   const { path } = parseUrlPresetPath(viewPath);
-  const customViewTarget = `custom/${path}`;
+  const customViewTarget = `external/${path}`;
   if (viewPath.split('/').filter(Boolean).at(-2) === 'external' && isCustomViewTarget(customViewTarget)) {
     return customViewTarget;
   }

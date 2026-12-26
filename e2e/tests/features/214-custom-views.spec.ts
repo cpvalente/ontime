@@ -51,4 +51,31 @@ test.describe('custom views', () => {
     const deletedView = dataAfterDelete.views.find((v: { slug: string }) => v.slug === testSlug);
     expect(deletedView).toBeUndefined();
   });
+
+  test('open a custom view from the menu through a preset', async ({ page, request }) => {
+    const upload = await request.post(`${apiURL}/${testSlug}/upload`, {
+      multipart: {
+        indexHtml: { name: 'index.html', mimeType: 'text/html', buffer: await readFile(fixtureFile) },
+      },
+    });
+    expect(upload.status()).toBe(201);
+    const preset = await request.post('data/url-presets', {
+      data: {
+        alias: testSlug,
+        target: `external/${testSlug}`,
+        search: '',
+        enabled: true,
+        displayInNav: true,
+      },
+    });
+    expect(preset.ok()).toBeTruthy();
+
+    await page.goto('timer');
+    await page.getByTestId('navigation__toggle-menu').click();
+    await page.getByRole('button', { name: testSlug }).click();
+
+    await expect(page.frameLocator('iframe').getByTestId('custom-view-heading')).toBeVisible();
+    await expect(page.getByTestId('navigation__toggle-menu')).toBeAttached();
+    await request.delete(`data/url-presets/${testSlug}`);
+  });
 });
