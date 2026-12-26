@@ -21,6 +21,7 @@ Behaviour specs (rundown lists, teleprompter, reports, projects, roll, custom fi
 
 - English (`langEn`) is the only complete language. The others may lack texts, which show in English: a new text only needs English to ship.
 - The languages Ontime ships are changed in this repo, not by users. A project has one language of its own, `custom`, which stores only what is not English.
+- A language is a view parameter (`lang`), the project only has the default. It is the only parameter which stays when navigating to another view.
 - Name the item of a rundown in a view text only when needed: words for "event" translate poorly. A state has one word in every view.
 - Keep the view texts few and short, so that the data stands out. "Live", "On air" and "Over / under" are terms of the trade and stay in English in the western languages.
 

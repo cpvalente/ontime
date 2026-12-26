@@ -1,4 +1,22 @@
-import type { ParamField } from './viewParams.types';
+import { languageOptions } from '../../../translation/languages';
+import { OptionTitle } from './constants';
+import type { ParamField, ViewOption } from './viewParams.types';
+
+/** The TranslationProvider reads it */
+export const getLanguageSection = (projectLanguage: string): ViewOption => ({
+  title: OptionTitle.Language,
+  collapsible: true,
+  options: [
+    {
+      id: 'lang',
+      title: 'Language',
+      description: 'Stays when you go to another view. Defaults to the value from the Settings',
+      type: 'option',
+      values: languageOptions,
+      defaultValue: projectLanguage,
+    },
+  ],
+});
 
 export const getTimeOption = (timeFormat: string): ParamField => {
   const placeholder = `${timeFormat} (default)`;

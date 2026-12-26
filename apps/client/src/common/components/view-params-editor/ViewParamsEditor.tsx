@@ -5,12 +5,14 @@ import { IoClose } from 'react-icons/io5';
 import { useSearchParams } from 'react-router';
 
 import { viewLabels } from '../../../viewerConfig';
+import useSettings from '../../hooks-query/useSettings';
 import useViewSettings from '../../hooks-query/useViewSettings';
 import { useIsSmallScreen } from '../../hooks/useIsSmallScreen';
 import { useSavedViewParams } from '../../stores/savedViewParams';
 import Button from '../buttons/Button';
 import IconButton from '../buttons/IconButton';
 import Info from '../info/Info';
+import { getLanguageSection } from './common.options';
 import { ViewOption } from './viewParams.types';
 import { getPreservedSearchParams, getURLSearchParamsFromObj } from './viewParams.utils';
 import { useViewParamsEditorStore } from './viewParamsEditor.store';
@@ -25,8 +27,12 @@ interface EditFormDrawerProps {
 }
 
 export default memo(ViewParamsEditor);
-function ViewParamsEditor({ target, viewOptions }: EditFormDrawerProps) {
+function ViewParamsEditor({ target, viewOptions: ownOptions }: EditFormDrawerProps) {
+  const { data: settings } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
+  // the teleprompter has no translated texts
+  const viewOptions =
+    target === OntimeView.Teleprompter ? ownOptions : [getLanguageSection(settings.language), ...ownOptions];
   const { data: viewSettings } = useViewSettings();
   const { isOpen, close } = useViewParamsEditorStore();
   const clearSavedParams = useSavedViewParams((store) => store.clear);

@@ -2,7 +2,7 @@ import { OntimeView, URLPreset } from 'ontime-types';
 import { useSearchParams } from 'react-router';
 
 import { useViewUrlPresets } from '../../hooks-query/useUrlPresets';
-import { reservedParams } from '../../stores/savedViewParams';
+import { keepNavigationParams, reservedParams } from '../../stores/savedViewParams';
 import { cx } from '../../utils/styleUtils';
 import { parseUrlPresetAlias } from '../../utils/urlPresets';
 import Button from '../buttons/Button';
@@ -19,7 +19,7 @@ export function ViewParamsPresets({ target }: { target: OntimeView }) {
   const alias = parseUrlPresetAlias(searchParams.get('alias'));
 
   const handleRecall = (preset: URLPreset) => {
-    const newSearch = new URLSearchParams(preset.search);
+    const newSearch = new URLSearchParams(keepNavigationParams(preset.search, searchParams.toString()));
     // keep the access token and navigation lock of the current link
     reservedParams.forEach((key) => {
       const value = searchParams.get(key);

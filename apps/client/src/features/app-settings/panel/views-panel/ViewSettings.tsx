@@ -124,7 +124,11 @@ export default function ViewSettings() {
                 />
               </Panel.ListItem>
               <Panel.ListItem>
-                <Panel.Field title='Views language' error={errors.language?.message} />
+                <Panel.Field
+                  title='Views language'
+                  description='A view can use another one from its own settings'
+                  error={errors.language?.message}
+                />
                 <Select
                   triggerClassName={Panel.pendingClass(dirtyFields.language)}
                   value={watch('language')}

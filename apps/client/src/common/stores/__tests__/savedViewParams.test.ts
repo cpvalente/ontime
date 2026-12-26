@@ -1,4 +1,4 @@
-import { hasCustomParams, stripReservedParams, useSavedViewParams } from '../savedViewParams';
+import { getNavigationParams, hasCustomParams, stripReservedParams, useSavedViewParams } from '../savedViewParams';
 
 describe('savedViewParams store', () => {
   beforeEach(() => {
@@ -69,6 +69,20 @@ describe('stripReservedParams', () => {
 
   it('returns an empty string when only reserved params are present', () => {
     expect(stripReservedParams('token=abc&n=1&alias=my')).toBe('');
+  });
+});
+
+describe('getNavigationParams', () => {
+  it('keeps the language, and leaves the other params with their view', () => {
+    expect(getNavigationParams('?lang=de&main=title&token=abc', 'main=note')).toEqual({
+      leaving: 'main=title',
+      destination: 'main=note&lang=de',
+    });
+  });
+
+  it('does not bring back a language which was removed', () => {
+    const { leaving } = getNavigationParams('?lang=de&main=title');
+    expect(getNavigationParams('', leaving).destination).toBe('main=title');
   });
 });
 

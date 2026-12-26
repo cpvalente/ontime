@@ -56,8 +56,8 @@ function getApplyButton() {
   return button;
 }
 
-it('applies a preset while keeping the access token and navigation lock', async () => {
-  await renderAt('/timer?token=secret&n=1&showLeadingZeros=true');
+it('applies a preset while keeping the access token, navigation lock and language', async () => {
+  await renderAt('/timer?token=secret&n=1&lang=de&showLeadingZeros=true');
 
   await act(async () => getApplyButton().click());
 
@@ -66,5 +66,6 @@ it('applies a preset while keeping the access token and navigation lock', async 
   expect(params.get('alias')).toBe('stage');
   expect(params.get('token')).toBe('secret');
   expect(params.get('n')).toBe('1');
+  expect(params.get('lang')).toBe('de');
   expect(params.has('showLeadingZeros')).toBe(false);
 });
