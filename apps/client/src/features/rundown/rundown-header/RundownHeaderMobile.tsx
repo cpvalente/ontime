@@ -35,12 +35,11 @@ function RundownHeaderMobile({ viewMode, setViewMode }: RundownHeaderMobileProps
   return (
     <Toolbar.Root className={cx([style.header, style.extracted])}>
       <ToggleGroup value={[editorMode]} onValueChange={toggleAppMode} className={style.group}>
-        <Toolbar.Button render={<Toggle />} value={AppMode.Run} className={style.radioButton}>
-          Run
-        </Toolbar.Button>
-
         <Toolbar.Button render={<Toggle />} value={AppMode.Edit} className={style.radioButton}>
           Edit
+        </Toolbar.Button>
+        <Toolbar.Button render={<Toggle />} value={AppMode.Run} className={style.radioButton}>
+          Run
         </Toolbar.Button>
       </ToggleGroup>
 
