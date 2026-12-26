@@ -41,4 +41,5 @@ export const langEn = {
   'studio.over_under': 'Over / under',
 };
 
-export type TranslationObject = Record<keyof typeof langEn, string>;
+/** The texts of a language, what it does not have is shown in English */
+export type TranslationObject = Partial<Record<keyof typeof langEn, string>>;

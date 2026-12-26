@@ -2,13 +2,14 @@ import { TranslationObject, langEn } from 'ontime-types';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { postUserTranslation } from '../../../../../common/api/assets';
 import { maybeAxiosError } from '../../../../../common/api/utils';
 import Button from '../../../../../common/components/buttons/Button';
 import Info from '../../../../../common/components/info/Info';
 import Input from '../../../../../common/components/input/input/Input';
 import Modal from '../../../../../common/components/modal/Modal';
+import { useCustomTranslation } from '../../../../../common/hooks-query/useCustomTranslation';
 import { useOnLoadedProjectChange } from '../../../../../common/hooks-query/useProjectList';
-import { useTranslation } from '../../../../../translation/TranslationProvider';
 import * as Panel from '../../../panel-utils/PanelUtils';
 import OtherProjectWarning from './OtherProjectWarning';
 
@@ -20,7 +21,7 @@ interface CustomTranslationModalProps {
 }
 
 export default function CustomTranslationModal({ isOpen, onClose }: CustomTranslationModalProps) {
-  const { userTranslation, postUserTranslation } = useTranslation();
+  const { data: userTranslation } = useCustomTranslation();
   const [isOtherProject, setIsOtherProject] = useState(false);
   const customTranslationFormValues = useMemo(() => toFormValues(userTranslation), [userTranslation]);
 

@@ -13,6 +13,7 @@ import { useOnLoadedProjectChange } from '../../../../common/hooks-query/useProj
 import useSettings, { useUpdateSettings } from '../../../../common/hooks-query/useSettings';
 import useViewSettings, { useUpdateViewSettings } from '../../../../common/hooks-query/useViewSettings';
 import { preventEscape } from '../../../../common/utils/keyEvent';
+import { languageOptions } from '../../../../translation/languages';
 import * as Panel from '../../panel-utils/PanelUtils';
 import CodeEditorModal from './composite/StyleEditorModal';
 
@@ -160,15 +161,7 @@ export default function ViewSettings() {
                   }}
                   disabled={isLoading}
                   defaultValue='en'
-                  options={[
-                    { value: 'en', label: 'English' },
-                    { value: 'fr', label: 'French' },
-                    { value: 'de', label: 'German' },
-                    { value: 'it', label: 'Italian' },
-                    { value: 'pt', label: 'Portuguese' },
-                    { value: 'es', label: 'Spanish' },
-                    { value: 'custom', label: 'Custom' },
-                  ]}
+                  options={languageOptions}
                 />
                 <Button onClick={translationHandler.open}>Edit custom translations</Button>
               </Panel.ListItem>
