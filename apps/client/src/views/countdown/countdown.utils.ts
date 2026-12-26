@@ -185,6 +185,7 @@ export type CountdownTarget = ExtendedEntry<OntimeEvent> & {
   targetId?: EntryId; // child entry used for countdown/live/armed state checks
   reportId?: EntryId; // entry used for the report lookup (e.g. last child of a group)
   liveEntry?: ExtendedEntry<OntimeEvent> | null; // the running child while a group is live
+  lastEntry?: ExtendedEntry<OntimeEvent>; // the last child of a group
 };
 
 export type CountdownEvent = CountdownTarget & ReturnType<typeof getExpectedScheduleTimes> & { endedAt: MaybeNumber };
@@ -239,6 +240,7 @@ export function resolveSubscriptionTarget(
     targetId: firstChild.id,
     reportId: lastChild.id,
     liveEntry,
+    lastEntry: lastChild,
   };
 }
 
@@ -287,6 +289,13 @@ export function extendEventData(
 ): CountdownEvent {
   const state = { currentDay, scheduleShift, offset };
   const times = getExpectedScheduleTimes(event, state);
+  // gaps and delays inside a group move its events apart, so it ends when its last event does
+  if (event.lastEntry) {
+    const { plannedEnd, expectedEnd } = getExpectedScheduleTimes(event.lastEntry, state);
+    times.plannedEnd = plannedEnd;
+    times.expectedEnd = expectedEnd;
+  }
+
   const { endedAt } = reportData[event.reportId ?? event.id] ?? { endedAt: null };
   return { ...event, ...times, endedAt };
 }
