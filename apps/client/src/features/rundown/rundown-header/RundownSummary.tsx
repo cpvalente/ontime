@@ -30,10 +30,10 @@ interface RundownSummaryProps {
 /** The first line of a rundown: values about all of it */
 export default memo(RundownSummary);
 function RundownSummary({ showOffset }: RundownSummaryProps) {
-  const { isLoaded, followsLoaded } = useRundownScope();
+  const { isLoaded } = useRundownScope();
 
   if (!isLoaded) {
-    return <PlannedSummary showNotLive={!followsLoaded} />;
+    return <PlannedSummary />;
   }
 
   return (
@@ -48,7 +48,7 @@ function RundownSummary({ showOffset }: RundownSummaryProps) {
 }
 
 /** A rundown which is not loaded has only its plan */
-function PlannedSummary({ showNotLive }: { showNotLive: boolean }) {
+function PlannedSummary() {
   const { data } = useRundown();
   const { plannedStart, plannedEnd } = useMemo(() => getPlannedTimes(data), [data]);
   const numEvents = useMemo(
@@ -58,7 +58,6 @@ function PlannedSummary({ showNotLive }: { showNotLive: boolean }) {
 
   return (
     <div className={style.summary}>
-      {showNotLive && <span className={style.notLive}>Not live</span>}
       <Value label='Events' value={String(numEvents)} />
       <TimeValue label='Planned start' time={plannedStart} className={style.start} />
       <TimeValue label='Planned end' time={plannedEnd} className={style.end} />

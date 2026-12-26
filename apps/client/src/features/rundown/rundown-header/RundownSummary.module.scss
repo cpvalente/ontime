@@ -64,11 +64,3 @@
 .under .number {
   color: $playback-under;
 }
-
-.notLive {
-  padding: 0.125rem 0.5rem;
-  font-size: $text-caption-size;
-  color: $gray-400;
-  border: 1px solid $white-10;
-  border-radius: $component-border-radius-sm;
-}

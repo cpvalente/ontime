@@ -33,7 +33,7 @@ interface RundownHeaderProps {
 export default memo(RundownHeader);
 function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProps) {
   // only the split side chooses its rundown, the other sides follow the loaded one
-  const { followsLoaded } = useRundownScope();
+  const { followsLoaded, isLoaded } = useRundownScope();
   const isChosenSplit = !followsLoaded;
   const { editorMode, setEditorMode } = useEditorFollowMode();
 
@@ -52,7 +52,6 @@ function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProp
 
   return (
     <Toolbar.Root className={cx([style.header, isExtracted && style.extracted])}>
-      {isChosenSplit && <SplitRundownPicker />}
       {isExtracted && (
         <ToggleGroup value={[editorMode]} onValueChange={toggleAppMode} className={style.group}>
           <Tooltip
@@ -86,7 +85,14 @@ function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProp
       </ToggleGroup>
 
       {isChosenSplit ? (
-        <SplitCloseButton className={style.apart} />
+        <>
+          <SplitRundownPicker />
+          {!isLoaded && <span className={style.notLive}>Not live</span>}
+          <div className={style.apart}>
+            <AddMenu />
+            <SplitCloseButton />
+          </div>
+        </>
       ) : (
         <div className={style.apart}>
           {editorMode === AppMode.Edit && <AddMenu />}
