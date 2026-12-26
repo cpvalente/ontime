@@ -1,142 +1,107 @@
-@use '../../../theme/ontimeColours' as *;
-@use '../../../theme/ontimeStyles' as *;
+$row-height: 2rem;
 
-$font-size-current: $text-heading-size;
-$font-size-next: $text-body-size;
-$font-size-default: $text-caption-size;
+// the space is inside the slot, as the list measures it without margins
+.slot[data-apart] {
+  padding-top: 0.75rem;
+}
 
 .item {
-  --color-bar-gap: 0.5rem;
-  --color-bar-width: 4px;
-  // color bar + gap x 2
-  --title-left: calc(var(--color-bar-width) + var(--color-bar-gap) * 2);
-  --indicator-width: 2rem;
-  --chip-width: 3.25rem;
-  --chip-padding: 0.5rem;
-
-  position: relative;
   display: flex;
   align-items: center;
-  height: 2.5rem;
-  gap: 1rem;
+  gap: 0.375rem;
+  height: $row-height;
+  padding-inline: 0.375rem $element-inner-spacing;
+  border-left: 3px solid transparent;
+  color: $ui-white;
+  font-size: $text-body-size;
   cursor: pointer;
-  transition: background-color 0.15s ease;
 
   &:hover {
-    background: $white-3;
-    border-radius: $component-border-radius-md;
+    background-color: $white-7;
+  }
 
-    .title {
+  &[data-selected] {
+    background-color: $bg-active;
+  }
+
+  &[data-state='group'] {
+    color: $gray-400;
+    font-size: $text-caption-size;
+    font-weight: 600;
+
+    .info {
       color: $ui-white;
-      font-size: $font-size-current;
+      font-weight: 400;
     }
   }
 
   &[data-state='past'] {
-    opacity: 0.4;
+    color: $gray-600;
   }
 
-  &[data-state='running'],
-  &[data-state='selected'] {
-    gap: 0.25rem;
-    background: $white-7;
-    border-radius: $component-border-radius-md;
+  &[data-state='live'],
+  &[data-state='roll'] {
+    font-weight: 600;
 
-    .title {
-      color: $ui-white;
-      font-weight: 500;
-      padding-left: 0.25rem;
-      padding-right: calc(var(--chip-width) + var(--chip-padding));
-      font-size: $font-size-current;
-      text-align: left;
+    &,
+    .info {
+      color: $active-indicator;
     }
   }
 
-  &[data-state='running'] {
-    background: color-mix(in srgb, $playback-start 22%, $bg-container-l1);
-
-    .title {
-      color: $ui-white;
+  &[data-state='roll'] {
+    &,
+    .info {
+      color: $ontime-roll;
     }
   }
 
+  &[data-state='loaded'],
   &[data-state='next'] {
-    .title {
+    .info {
       color: $ui-white;
-      font-size: $font-size-next;
     }
   }
 
   &[data-skipped] {
-    opacity: 0.3;
+    color: $gray-600;
 
     .title {
       text-decoration: line-through;
     }
   }
-
-  &[data-group-end='true'] {
-    margin-bottom: $panel-gap;
-  }
-}
-
-.colourBar {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-  width: 4px;
-  height: 100%;
 }
 
 .title {
-  position: relative;
+  @include ellipsis-text;
   flex: 1;
   min-width: 0;
-  padding-block: 0.5rem;
-  padding-left: 0.25rem;
-  padding-right: calc(var(--chip-width) + var(--chip-padding));
-
-  color: $gray-400;
-  font-size: $font-size-default;
-  line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color 0.15s ease;
 }
 
-.chipSlot {
-  position: absolute;
-  right: var(--chip-padding);
-  top: 0;
-  bottom: 0;
+.info {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  min-width: var(--chip-width);
-
-  &[data-hover-only] {
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.15s ease;
-  }
-}
-
-.item:hover .chipSlot[data-hover-only] {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.chipText {
-  white-space: nowrap;
+  color: $gray-400;
   font-size: $text-caption-size;
-  color: $label-gray;
+  font-variant-numeric: tabular-nums;
 
-  &[data-chip-status='live'] {
-    color: $ui-white;
+  [data-report='over'] {
+    color: $ontime-delay-text;
   }
 
-  &[data-chip-status='due'] {
-    color: $warning-orange;
+  [data-report='under'] {
+    color: $playback-under;
   }
+}
+
+// keeps its place on every title, so they stay aligned
+.flag {
+  flex: 0 0 $text-body-size;
+  color: $active-indicator;
+  font-size: $text-body-size;
+}
+
+.due {
+  color: $playback-over;
 }
