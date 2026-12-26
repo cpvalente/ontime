@@ -19,15 +19,14 @@ import {
   useGroupTimerOverView,
   useNextFlag,
   useOffsetOverview,
-  useProgressOverview,
   useRundownExpectedEnd,
   useStartTimesOverview,
   useTimer,
 } from '../../../common/hooks/useSocket';
 import { useAutoTickingClock } from '../../../common/stores/clockStore';
 import { getOffsetState, getOffsetText } from '../../../common/utils/offset';
-import { cx, enDash, timerPlaceholder } from '../../../common/utils/styleUtils';
-import { formatDuration, formatTime } from '../../../common/utils/time';
+import { cx, timerPlaceholder } from '../../../common/utils/styleUtils';
+import { formatTime } from '../../../common/utils/time';
 import SuperscriptPeriod from '../../../views/common/superscript-time/SuperscriptPeriod';
 import { calculateEndAndDaySpan, formatDueTime, getPlannedGroupEnd } from '../overview.utils';
 import { OverUnder, TimeColumn, WrappedInTimeColumn } from './TimeLayout';
@@ -108,59 +107,6 @@ export function StartTimesRuntime({ shouldFormat }: OverviewTimeElementsProps) {
           }
         />
         <RundownExpectedEnd shouldFormat={shouldFormat} />
-      </div>
-    </div>
-  );
-}
-
-export function StartTimesPlanning({ shouldFormat }: OverviewTimeElementsProps) {
-  const { plannedEnd, plannedStart } = useStartTimesOverview();
-
-  const plannedStartText = formatTimeValue(plannedStart, shouldFormat);
-
-  const [maybePlannedEnd, maybePlannedDaySpan] = useMemo(() => calculateEndAndDaySpan(plannedEnd), [plannedEnd]);
-  const plannedEndText = formatTimeValue(maybePlannedEnd, shouldFormat);
-
-  const multipleDays = maybePlannedDaySpan > 0;
-  const plannedEndTooltip = multipleDays
-    ? `Planned end time (rundown spans over ${maybePlannedDaySpan + 1} days)`
-    : 'Planned end time';
-
-  return (
-    <div className={style.column}>
-      <div className={style.row2}>
-        <span className={style.label}>Start</span>
-        <Tooltip
-          text='Planned start time'
-          render={
-            <div className={style.labelledElement}>
-              <TbCalendarPin className={style.icon} />
-              <SuperscriptPeriod
-                className={cx([style.time, plannedStart === null && style.muted])}
-                time={plannedStartText}
-              />
-            </div>
-          }
-        />
-      </div>
-
-      <div className={style.row2}>
-        <span className={style.label}>End</span>
-        <Tooltip
-          text={plannedEndTooltip}
-          render={
-            <div className={style.labelledElement}>
-              <TbCalendarPin className={style.icon} />
-              <SuperscriptPeriod
-                className={cx([style.time, plannedEnd === null && style.muted])}
-                time={plannedEndText}
-              />
-              {multipleDays && (
-                <span className={cx([style.time, style.daySpan])} data-day-offset={maybePlannedDaySpan} />
-              )}
-            </div>
-          }
-        />
       </div>
     </div>
   );
@@ -316,15 +262,6 @@ function FlagTimes() {
   );
 }
 
-export function ProgressOverview() {
-  const { numEvents, selectedEventIndex } = useProgressOverview();
-
-  const current = selectedEventIndex !== null ? selectedEventIndex + 1 : enDash;
-  const progressText = numEvents ? `${current} of ${numEvents || enDash}` : enDash;
-
-  return <TimeColumn label='Progress' value={progressText} state={selectedEventIndex === null ? 'muted' : 'active'} />;
-}
-
 export function OffsetOverview() {
   const { offset, playback } = useOffsetOverview();
 
@@ -376,19 +313,4 @@ export function TimerOverview({
   }
 
   return <TimeColumn label={title} value={display} state={getTimerState()} className={className} />;
-}
-
-export function PlanningStats() {
-  const { numEvents } = useProgressOverview();
-  const { plannedEnd, plannedStart } = useStartTimesOverview();
-
-  const hasTimes = plannedStart !== null && plannedEnd !== null;
-  const formattedDuration = hasTimes ? formatDuration(plannedEnd - plannedStart) : timerPlaceholder;
-
-  return (
-    <>
-      <TimeColumn label='Total duration' value={formattedDuration} />
-      <TimeColumn label='Events' value={String(numEvents)} />
-    </>
-  );
 }
