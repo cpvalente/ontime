@@ -2,11 +2,12 @@ import { type ReactNode, useState } from 'react';
 import { IoOpenOutline } from 'react-icons/io5';
 
 import EmptyPage from '../../common/components/state/EmptyPage';
-import ViewLogo from '../../common/components/view-logo/ViewLogo';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { useTranslation } from '../../translation/TranslationProvider';
 import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
+import ViewClock from '../common/view-header/ViewClock';
+import ViewHeader from '../common/view-header/ViewHeader';
 
 import './ProjectInfo.scss';
 import { ProjectInfoData, useProjectInfoData } from './useProjectInfoData';
@@ -41,19 +42,11 @@ function ProjectInfo({ projectData, isMirrored }: ProjectInfoData) {
     return <EmptyPage text={getLocalizedString('common.no_data')} />;
   }
 
-  const hasHeader = Boolean(projectData.logo || projectData.title || projectData.description);
-
   return (
     <div className={`project ${isMirrored ? 'mirror' : ''}`} data-testid='project-view'>
-      {hasHeader && (
-        <div className='project-header'>
-          {projectData.logo && <ViewLogo name={projectData.logo} className='logo' />}
-          <div className='project-header__text'>
-            {projectData.title && <div className='title'>{projectData.title}</div>}
-            {projectData.description && <div className='description'>{projectData.description}</div>}
-          </div>
-        </div>
-      )}
+      <ViewHeader projectData={projectData}>
+        <ViewClock />
+      </ViewHeader>
       <div className='info'>
         {projectData.info && <InfoCard label={getLocalizedString('project.info')}>{projectData.info}</InfoCard>}
         {projectData.url && (

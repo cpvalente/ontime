@@ -1,26 +1,33 @@
-import { type CSSProperties, type Ref, memo } from 'react';
+import { MaybeNumber } from 'ontime-types';
+import { type Ref, memo } from 'react';
 
-import { getAccessibleColour } from '../../../common/utils/styleUtils';
-import { formatDuration } from '../../../common/utils/time';
+import { cx } from '../../../common/utils/styleUtils';
+import { formatDuration, formatScheduleTime } from '../../../common/utils/time';
 
 import style from './OperatorGroup.module.scss';
 
-interface OperatorGroup {
+interface OperatorGroupProps {
   title: string;
-  colour: string;
+  timeStart: MaybeNumber;
+  timeEnd: MaybeNumber;
   duration: number;
+  isDelayed: boolean;
   ref?: Ref<HTMLDivElement>;
 }
 
 export default memo(OperatorGroup);
-function OperatorGroup({ title, colour, duration, ref }: OperatorGroup) {
-  const groupColour = colour || '#929292';
-  const groupColours = getAccessibleColour(groupColour);
-
+function OperatorGroup({ title, timeStart, timeEnd, duration, isDelayed, ref }: OperatorGroupProps) {
   return (
-    <div className={style.group} style={{ ...groupColours, '--group-colour': groupColour } as CSSProperties} ref={ref}>
+    <div className={style.group} ref={ref}>
       <span className={style.title}>{title}</span>
-      <span className={style.duration}>{formatDuration(duration)}</span>
+      {timeStart !== null && timeEnd !== null && (
+        <span className={style.times}>
+          <span className={cx([isDelayed && style.delayed])}>
+            {`${formatScheduleTime(timeStart)} → ${formatScheduleTime(timeEnd)}`}
+          </span>
+          {` · ${formatDuration(duration)}`}
+        </span>
+      )}
     </div>
   );
 }

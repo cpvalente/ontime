@@ -1,18 +1,19 @@
 import { MaybeNumber, OntimeEvent, TimerState } from 'ontime-types';
-import { millisToString } from 'ontime-utils';
+import { millisToString, removeLeadingZero } from 'ontime-utils';
 
 import { getOffsetText } from '../../common/utils/offset';
-import { formatTime } from '../../common/utils/time';
+import { timerPlaceholderMin } from '../../common/utils/styleUtils';
+import { formatScheduleTime } from '../../common/utils/time';
+import { getMainText, isOvertime } from '../common/viewUtils';
 
-const timeFormat = { format12: 'h:mm a', format24: 'HH:mm' };
 export function getFormattedScheduleTimes(data: {
   offset: number;
   actualStart: MaybeNumber;
   expectedEnd: MaybeNumber;
 }) {
   return {
-    actualStart: formatTime(data.actualStart, timeFormat),
-    expectedEnd: formatTime(data.expectedEnd, timeFormat),
+    actualStart: formatScheduleTime(data.actualStart),
+    expectedEnd: formatScheduleTime(data.expectedEnd),
     offset: getOffsetText(data.offset),
   };
 }
@@ -23,9 +24,10 @@ export function getFormattedEventData(
   mainSource: keyof OntimeEvent | null,
 ) {
   return {
-    title: (eventNow?.[mainSource ?? 'title'] as string) || '-',
-    startedAt: formatTime(timer.startedAt, timeFormat),
-    expectedEnd: formatTime(timer.expectedFinish, timeFormat),
-    timer: millisToString(timer.current),
+    title: getMainText(eventNow, mainSource) || '-',
+    startedAt: formatScheduleTime(timer.startedAt),
+    // the expected finish has passed, the event ends when it is stopped
+    expectedEnd: isOvertime(timer.current) ? null : formatScheduleTime(timer.expectedFinish),
+    timer: removeLeadingZero(millisToString(timer.current, { fallback: timerPlaceholderMin })),
   };
 }

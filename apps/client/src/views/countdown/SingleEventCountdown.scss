@@ -10,7 +10,6 @@
 .event__title {
   background-color: var(--card-background-color-override, $viewer-card-bg-color);
   padding: $view-card-padding;
-  border-radius: $element-border-radius;
   font-size: clamp(40px, 4.5vw, 80px);
   line-height: 1.1;
   text-align: center;

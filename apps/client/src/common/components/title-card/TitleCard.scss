@@ -38,6 +38,6 @@
   text-transform: uppercase;
 
   &--accent {
-    color: var(--accent-color-override, $accent-color);
+    @include live-tag;
   }
 }

@@ -1,7 +1,5 @@
-import { Playback } from 'ontime-types';
-
 import { useIsSmallScreen } from '../../common/hooks/useIsSmallScreen';
-import { useStudioClockSocket } from '../../common/hooks/useSocket';
+import { useIsLive } from '../../common/hooks/useSocket';
 import { useAutoTickingClock } from '../../common/stores/clockStore';
 import { cx } from '../../common/utils/styleUtils';
 import { formatTime } from '../../common/utils/time';
@@ -24,8 +22,7 @@ export default function StudioClock({ hideCards }: StudioClockProps) {
   const { timeformat } = useStudioOptions();
   const isSmallScreen = useIsSmallScreen();
   const clock = useAutoTickingClock();
-  const { playback } = useStudioClockSocket();
-  const onAir = playback !== Playback.Stop;
+  const onAir = useIsLive();
 
   // if we are on mobile and have to show the cards
   if (isSmallScreen && !hideCards) {

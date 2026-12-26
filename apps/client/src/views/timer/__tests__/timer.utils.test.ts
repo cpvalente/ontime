@@ -9,7 +9,6 @@ import {
   getTimerSpots,
   getShowMessage,
   getShowModifiers,
-  getTotalTime,
   shouldPlayEndSound,
 } from '../timer.utils';
 
@@ -57,18 +56,6 @@ describe('getShowMessage()', () => {
   });
 });
 
-describe('getTotalTime()', () => {
-  it('adds the time added by the operator to the planned duration', () => {
-    expect(getTotalTime(60000, 5000)).toBe(65000);
-    expect(getTotalTime(60000, -10000)).toBe(50000);
-  });
-
-  it('treats missing values as zero', () => {
-    expect(getTotalTime(null, null)).toBe(0);
-    expect(getTotalTime(60000, null)).toBe(60000);
-  });
-});
-
 describe('getEstimatedFontSize()', () => {
   it('uses a smaller font for longer timers so they fit in the screen', () => {
     expect(getEstimatedFontSize('00:01:00')).toBeLessThan(getEstimatedFontSize('1:00'));
@@ -112,7 +99,14 @@ describe('getShowModifiers()', () => {
     expect(getShowModifiers(TimerType.CountUp, true, TimerPhase.Danger, false, '', false).showDanger).toBe(true);
   });
 
-  it('hides every modifier when the view is set to hide the phase', () => {
+  it('keeps the end message when the view is set to hide the phase', () => {
+    expect(getShowModifiers(TimerType.CountDown, false, TimerPhase.Overtime, true, 'msg', true)).toStrictEqual({
+      ...noModifiers,
+      showEndMessage: true,
+    });
+  });
+
+  it('hides the phase styles when the view is set to hide the phase', () => {
     expect(getShowModifiers(TimerType.CountDown, false, TimerPhase.Danger, true, 'msg', true)).toStrictEqual(
       noModifiers,
     );

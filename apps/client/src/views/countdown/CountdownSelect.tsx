@@ -1,15 +1,18 @@
 import { EntryId, OntimeEvent, OntimeGroup, isOntimeGroup } from 'ontime-types';
-import { useState } from 'react';
-import { IoArrowBack, IoClose, IoSaveOutline } from 'react-icons/io5';
+import { PropsWithChildren, useMemo, useState } from 'react';
+import { IoCheckmark } from 'react-icons/io5';
 import { useNavigate } from 'react-router';
 
 import Button from '../../common/components/buttons/Button';
-import IconButton from '../../common/components/buttons/IconButton';
+import Input from '../../common/components/input/input/Input';
+import { useIsLive } from '../../common/hooks/useSocket';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
+import { isTouchDevice } from '../../externals';
 import { useTranslation } from '../../translation/TranslationProvider';
 import ClockTime from '../common/clock-time/ClockTime';
-import { makeSubscriptionsUrl } from './countdown.utils';
+import { getGroupColours } from '../common/group-colours/groupColours';
+import { filterCandidates, getCandidateSections, makeSubscriptionsUrl } from './countdown.utils';
 
 import './Countdown.scss';
 
@@ -20,20 +23,21 @@ interface CountdownSelectProps {
 }
 
 export default function CountdownSelect({ events, subscriptions, disableEdit }: CountdownSelectProps) {
-  const [selected, setSelected] = useState<EntryId[]>(subscriptions);
+  // subscriptions to entries which no longer exist would be counted but cannot be seen
+  const [selected, setSelected] = useState<EntryId[]>(() =>
+    subscriptions.filter((id) => events.some((event) => event.id === id)),
+  );
+  const [query, setQuery] = useState('');
   const navigate = useNavigate();
+  const isLive = useIsLive();
   const { getLocalizedString } = useTranslation();
 
-  /**
-   * Toggles an entry from the selected set
-   */
-  const toggleSelect = (entryId: EntryId) => {
+  const sections = useMemo(() => getCandidateSections(filterCandidates(events, query)), [events, query]);
+
+  const toggleSelect = (entryIds: EntryId[], isSelected: boolean) => {
     setSelected((prev) => {
-      if (prev.includes(entryId)) {
-        // If the entry is already selected, remove it
-        return prev.filter((id) => id !== entryId);
-      }
-      return [...prev, entryId];
+      const others = prev.filter((id) => !entryIds.includes(id));
+      return isSelected ? [...others, ...entryIds] : others;
     });
   };
 
@@ -42,11 +46,10 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
    * and navigates to it
    */
   const applySelection = () => {
-    // we remove events that no longer exist to avoid stale subscriptions
+    // entries may have been deleted while choosing
     const filteredSelected = selected.filter((id) => events.some((event) => event.id === id));
     const url = makeSubscriptionsUrl(window.location.href, filteredSelected);
     disableEdit();
-    setSelected([]);
     navigate(url.search.toString());
   };
 
@@ -54,67 +57,152 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
   const selectedIds = new Set(selected);
 
   return (
-    <div className='list-container list-container--select'>
-      {events.map((event) => {
-        const title = event.title || getLocalizedString('countdown.no_title');
-        const isSelected = selectedIds.has(event.id);
-        const isGroup = isOntimeGroup(event);
-        const isGroupedEvent = !isGroup && event.parent !== null;
+    <div
+      className='countdown-select'
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') disableEdit();
+      }}
+    >
+      <div className='countdown-select__header'>
+        <h2 className='countdown-select__title'>{getLocalizedString('countdown.choose_events')}</h2>
+        <p className='countdown-select__hint'>{getLocalizedString('countdown.choose_hint')}</p>
+        <Input
+          type='search'
+          // on a touch screen, its keyboard would cover the list
+          autoFocus={!isTouchDevice}
+          height='large'
+          fluid
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={getLocalizedString('countdown.search')}
+          aria-label={getLocalizedString('countdown.search')}
+        />
+      </div>
 
-        return (
-          <button
-            key={event.id}
-            type='button'
-            onClick={() => toggleSelect(event.id)}
-            aria-pressed={isSelected}
-            className={cx([
-              'sub',
-              'sub--selectable',
-              isSelected && 'sub--selected',
-              !isGroup && event.skip && 'sub--skipped',
-              isGroup && 'sub--group',
-              isGroupedEvent && 'sub--in-group',
-            ])}
+      <div className='list-container list-container--select'>
+        {sections.length === 0 && <p className='countdown-select__hint'>{getLocalizedString('countdown.no_match')}</p>}
+        {sections.map(({ group, events: sectionEvents }) => (
+          <div
+            key={group?.id ?? sectionEvents[0].id}
+            className={cx(['sub-section', group && 'sub-section--group'])}
+            style={group ? getGroupColours(group.colour) : undefined}
           >
-            <div
-              className='sub__binder'
-              style={{ '--user-color': event?.colour ?? '', '--group-color': event.groupColour ?? 'transparent' }}
-            />
-            <div className='sub__schedule'>
-              <ClockTime value={event.timeStart} preferredFormat12='h:mm a' preferredFormat24='HH:mm' />
-              →
-              <ClockTime value={event.timeEnd} preferredFormat12='h:mm a' preferredFormat24='HH:mm' />
-            </div>
-            <div className='sub__title'>
-              {!isGroup && event.skip && (
-                <span className='sub__eyebrow'>{getLocalizedString('countdown.skipped')}</span>
-              )}
-              {title}
-            </div>
-          </button>
-        );
-      })}
+            {[...(group ? [group] : []), ...sectionEvents].map((entry) => (
+              <SelectableEntry
+                key={entry.id}
+                entry={entry}
+                isSelected={selectedIds.has(entry.id)}
+                isLive={!isOntimeGroup(entry) && entry.isLoaded && isLive}
+                isGroupedEvent={!isOntimeGroup(entry) && group !== null}
+                onToggle={(isSelected) => toggleSelect([entry.id], isSelected)}
+              >
+                {isOntimeGroup(entry) && (
+                  <TickEvents
+                    group={entry.title}
+                    areSelected={sectionEvents.every(({ id }) => selectedIds.has(id))}
+                    onToggle={(areSelected) =>
+                      toggleSelect(
+                        sectionEvents.map(({ id }) => id),
+                        areSelected,
+                      )
+                    }
+                  />
+                )}
+              </SelectableEntry>
+            ))}
+          </div>
+        ))}
+      </div>
 
-      <div className='fab-container fab-container--selection'>
+      <div className='countdown-select__footer'>
         <div className='selection-count'>
           {selected.length} {getLocalizedString('countdown.selected')}
         </div>
-        <IconButton
-          variant='subtle'
-          size='large'
-          onClick={disableEdit}
-          aria-label={getLocalizedString('countdown.cancel_selection')}
-          title={getLocalizedString('countdown.cancel_selection')}
-        >
-          <IoArrowBack />
-        </IconButton>
         <Button variant='subtle' size='large' onClick={() => setSelected([])} disabled={selected.length === 0}>
-          <IoClose /> {getLocalizedString('countdown.clear')}
+          {getLocalizedString('countdown.clear')}
+        </Button>
+        <Button variant='subtle' size='large' onClick={disableEdit}>
+          {getLocalizedString('countdown.cancel_selection')}
         </Button>
         <Button variant='primary' size='large' disabled={events.length < 1} onClick={applySelection}>
-          <IoSaveOutline /> {getLocalizedString('countdown.save')}
+          {getLocalizedString('countdown.save')}
         </Button>
       </div>
     </div>
+  );
+}
+
+interface SelectableEntryProps {
+  entry: ExtendedEntry<OntimeEvent | OntimeGroup>;
+  isSelected: boolean;
+  isLive: boolean;
+  isGroupedEvent: boolean;
+  onToggle: (isSelected: boolean) => void;
+}
+
+function SelectableEntry({
+  entry,
+  isSelected,
+  isLive,
+  isGroupedEvent,
+  onToggle,
+  children,
+}: PropsWithChildren<SelectableEntryProps>) {
+  const { getLocalizedString } = useTranslation();
+  const isGroup = isOntimeGroup(entry);
+
+  return (
+    <div
+      className={cx([
+        'sub',
+        'sub--selectable',
+        isSelected && 'sub--selected',
+        !isGroup && entry.skip && 'sub--skipped',
+        isGroup && 'sub--group',
+        isGroupedEvent && 'sub--in-group',
+      ])}
+    >
+      <div className='sub__binder' style={{ '--user-color': entry.colour }} />
+      <button
+        type='button'
+        role='checkbox'
+        aria-checked={isSelected}
+        className='sub__select'
+        onClick={() => onToggle(!isSelected)}
+      >
+        <span className='sub__checkbox'>{isSelected && <IoCheckmark />}</span>
+        <span className='sub__schedule'>
+          {!isGroup && <span className='sub__cue'>{entry.cue}</span>}
+          <ClockTime value={entry.timeStart} />
+          →
+          <ClockTime value={entry.timeEnd} />
+          {!isGroup && entry.skip && <span className='sub__eyebrow'>{getLocalizedString('countdown.skipped')}</span>}
+        </span>
+        <span className='sub__title'>{entry.title || getLocalizedString('countdown.no_title')}</span>
+      </button>
+      {isLive && <span className='sub__tag'>{getLocalizedString('timeline.live')}</span>}
+      {children}
+    </div>
+  );
+}
+
+interface TickEventsProps {
+  group: string;
+  areSelected: boolean;
+  onToggle: (areSelected: boolean) => void;
+}
+
+function TickEvents({ group, areSelected, onToggle }: TickEventsProps) {
+  const { getLocalizedString } = useTranslation();
+  const label = getLocalizedString(areSelected ? 'countdown.untick_events' : 'countdown.tick_events');
+  return (
+    <button
+      type='button'
+      className='sub__select-events'
+      aria-label={`${label}: ${group}`}
+      onClick={() => onToggle(!areSelected)}
+    >
+      {label}
+    </button>
   );
 }

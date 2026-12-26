@@ -98,6 +98,26 @@ export function getPropertyValue(
   return event[property as keyof OntimeEvent] as string;
 }
 
+/** The main text of an event, which shows the title when the chosen field is empty */
+export function getMainText(event: OntimeEvent | null, source: MaybeString): string | undefined {
+  if (source === 'none') return undefined;
+  return getPropertyValue(event, source ?? 'title') || event?.title;
+}
+
+/**
+ * Gets the total time from the duration and added time of an event
+ */
+export function getTotalTime(duration: MaybeNumber, addedTime: MaybeNumber): number {
+  return (duration ?? 0) + (addedTime ?? 0);
+}
+
+/**
+ * Whether the current time is in overtime
+ */
+export function isOvertime(current: MaybeNumber): boolean {
+  return (current ?? 0) < 0;
+}
+
 type FormattingOptions = {
   removeSeconds: boolean;
   removeLeadingZero: boolean;

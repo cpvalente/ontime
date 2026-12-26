@@ -1,4 +1,5 @@
 @use '../../theme/viewerDefs' as *;
+@use '../common/projectHeader' as *;
 
 .stage-timer {
   margin: 0;
@@ -39,28 +40,7 @@
 
   /* =================== CLOCK ===================*/
 
-  .clock-container {
-    margin-left: auto;
-    font-weight: 600;
-    transition: opacity $viewer-transition-time;
-
-    .label {
-      font-size: $timer-label-size;
-      color: var(--label-color-override, $viewer-label-color);
-      text-transform: uppercase;
-    }
-
-    .clock {
-      font-size: $timer-value-size;
-      color: var(--secondary-color-override, $viewer-secondary-color);
-      letter-spacing: 0.05em;
-      line-height: 0.95em;
-    }
-
-    &--hidden {
-      opacity: 0;
-    }
-  }
+  @include header-clock;
 
   /* =================== TITLES ===================*/
 
@@ -88,6 +68,8 @@
 
     width: 100%;
     overflow: hidden;
+    // the timer is sized by the width of the screen, unless the room left for it is lower than that, eg: a phone on its side
+    container-type: size;
 
     .end-message {
       text-align: center;
@@ -102,6 +84,7 @@
       opacity: 1;
       font-family: var(--timer-font, var(--font-family-override, $viewer-font-family));
       color: var(--timer-colour, var(--timer-color-override, $timer-color));
+      font-size: min(var(--timer-size), 100cqh);
       line-height: 0.9em;
       text-align: center;
       letter-spacing: 0.05em;
@@ -177,7 +160,7 @@
 
     // Bound the line box so auto-fit can scale the text with the viewer.
     > div {
-      height: clamp(112px, calc(112 * var(--viewer-font-unit, 1px)), 224px);
+      height: min(clamp(112px, calc(112 * var(--viewer-font-unit, 1px)), 224px), 40cqh);
       line-height: 1.5;
     }
 

@@ -1,51 +1,24 @@
 import { CustomFields, OntimeEvent } from 'ontime-types';
-import { use, useMemo } from 'react';
-import { useSearchParams } from 'react-router';
 
 import {
+  getMainTextOption,
+  getSecondaryTextOption,
   getTimeOption,
   getTimeOptionsFromParams,
   TimeOptions,
 } from '../../common/components/view-params-editor/common.options';
 import { OptionTitle } from '../../common/components/view-params-editor/constants';
 import { ViewOption } from '../../common/components/view-params-editor/viewParams.types';
-import { makeOptionsFromCustomFields } from '../../common/components/view-params-editor/viewParams.utils';
-import { PresetContext } from '../../common/context/PresetContext';
+import { useOptionsFromParams } from '../../common/hooks/useOptionsFromParams';
 import { isStringBoolean } from '../common/viewUtils';
 
 export const getStudioOptions = (timeFormat: string, customFields: CustomFields): ViewOption[] => {
-  const mainOptions = makeOptionsFromCustomFields(customFields, [{ value: 'title', label: 'Title' }]);
-
-  const secondaryOptions = makeOptionsFromCustomFields(customFields, [
-    { value: 'none', label: 'None' },
-    { value: 'title', label: 'Title' },
-    { value: 'note', label: 'Note' },
-    { value: 'parent', label: 'Group Title' },
-  ]);
-
   return [
     { title: OptionTitle.ClockOptions, collapsible: true, options: [getTimeOption(timeFormat)] },
     {
       title: OptionTitle.DataSources,
       collapsible: true,
-      options: [
-        {
-          id: 'main',
-          title: 'Main text',
-          description: 'Select the data source for the main text',
-          type: 'option',
-          values: mainOptions,
-          defaultValue: 'title',
-        },
-        {
-          id: 'secondary-src',
-          title: 'Event secondary text',
-          description: 'Select the data source for the secondary text shown in the now and next cards',
-          type: 'option',
-          values: secondaryOptions,
-          defaultValue: 'none',
-        },
-      ],
+      options: [getMainTextOption(customFields), getSecondaryTextOption(customFields)],
     },
     {
       title: OptionTitle.ElementVisibility,
@@ -53,8 +26,8 @@ export const getStudioOptions = (timeFormat: string, customFields: CustomFields)
       options: [
         {
           id: 'hideCards',
-          title: 'Hide cards section',
-          description: 'Hides the card section with the timers',
+          title: 'Show only the clock',
+          description: 'Hides the cards with the timers and the messages',
           type: 'boolean',
           defaultValue: false,
         },
@@ -89,13 +62,5 @@ function getOptionsFromParams(searchParams: URLSearchParams, defaultValues?: URL
  * Hook exposes the backstage view options
  */
 export function useStudioOptions(): StudioOptions {
-  const [searchParams] = useSearchParams();
-  const maybePreset = use(PresetContext);
-
-  const options = useMemo(() => {
-    const defaultValues = maybePreset ? new URLSearchParams(maybePreset.search) : undefined;
-    return getOptionsFromParams(searchParams, defaultValues);
-  }, [maybePreset, searchParams]);
-
-  return options;
+  return useOptionsFromParams(getOptionsFromParams);
 }

@@ -1,6 +1,8 @@
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, MILLIS_PER_SECOND } from 'ontime-utils';
 
-import { formatDuration, formatTime, nowInMillis } from '../time';
+import { URL_PRESETS } from '../../api/constants';
+import { ontimeQueryClient } from '../../queryClient';
+import { formatDuration, formatScheduleTime, formatTime, nowInMillis, removeSecondsFromFormat } from '../time';
 
 describe('nowInMillis()', () => {
   afterEach(() => {
@@ -42,6 +44,43 @@ describe('formatTime()', () => {
     const ms = 1 * 60 * 60 * 1000;
     const time = formatTime(-ms, { format12: 'hh:mm a', format24: 'HH:mm' }, (_format12, format24) => format24);
     expect(time).toStrictEqual('-01:00');
+  });
+});
+
+describe('formatScheduleTime()', () => {
+  const time = 13 * MILLIS_PER_HOUR + 5 * MILLIS_PER_MINUTE + 9 * MILLIS_PER_SECOND;
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+    ontimeQueryClient.removeQueries({ queryKey: URL_PRESETS });
+  });
+
+  it('follows the format of the view without its seconds', () => {
+    window.history.replaceState(null, '', '/backstage?timeformat=hh:mm:ss a');
+    expect(formatTime(time)).toBe('01:05:09 PM');
+    expect(formatScheduleTime(time)).toBe('01:05 PM');
+  });
+
+  it('follows the format of a locked preset, which is not in the URL', () => {
+    ontimeQueryClient.setQueryData(URL_PRESETS, [{ alias: 'foyer', enabled: true, search: 'timeformat=h:mm a' }]);
+    window.history.replaceState(null, '', '/preset/foyer');
+    expect(formatScheduleTime(time)).toBe('1:05 PM');
+    // a cloud stage serves the views below a prefix
+    window.history.replaceState(null, '', '/client-hash/preset/Foyer');
+    expect(formatScheduleTime(time)).toBe('1:05 PM');
+  });
+
+  it('shows a time before midnight as a time of day', () => {
+    expect(formatScheduleTime(-5 * MILLIS_PER_MINUTE)).toBe('23:55');
+  });
+
+  it.each([
+    ['HH:mm:ss', 'HH:mm'],
+    ['h:mm:ss a', 'h:mm a'],
+    ['HH:mm:ss.S', 'HH:mm'],
+    ['HH:mm', 'HH:mm'],
+  ])('removes the seconds from %s', (format, expected) => {
+    expect(removeSecondsFromFormat(format)).toBe(expected);
   });
 });
 

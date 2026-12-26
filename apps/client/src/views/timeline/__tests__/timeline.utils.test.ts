@@ -4,15 +4,15 @@ import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent } from 'ontime-utils';
 import { ExtendedEntry, initRundownMetadata } from '../../../common/utils/rundownMetadata';
 import {
   calculateTimelineLayout,
-  computeScopedRundown,
+  getBlockSize,
   getElementPosition,
-  getEndHour,
-  getStartHour,
-  getStatusLabel,
-  getTimeToStart,
+  getGroupBands,
+  getLanes,
+  getRunningPosition,
+  getSchedule,
+  getScopedRundown,
   getTimelineEvents,
   getUpcomingEvents,
-  makeTimelineSections,
 } from '../timeline.utils';
 
 function makeEvent(
@@ -211,44 +211,6 @@ describe('getElementPosition() across midnight', () => {
   });
 });
 
-describe('timeline hours', () => {
-  it('has a section for every hour touched by the schedule, and none past its end', () => {
-    const sections = (start: number, end: number) => makeTimelineSections(getStartHour(start), getEndHour(end));
-
-    expect(
-      sections(8 * MILLIS_PER_HOUR + 45 * MILLIS_PER_MINUTE, 10 * MILLIS_PER_HOUR + 15 * MILLIS_PER_MINUTE),
-    ).toStrictEqual([8, 9, 10]);
-    expect(sections(8 * MILLIS_PER_HOUR, 10 * MILLIS_PER_HOUR)).toStrictEqual([8, 9]);
-  });
-});
-
-describe('getStatusLabel()', () => {
-  it('reports events which are running or finished', () => {
-    expect(getStatusLabel(0, 'live')).toBe('live');
-    expect(getStatusLabel(-1000, 'done')).toBe('done');
-  });
-
-  it('reports events which should have started but have not as pending', () => {
-    expect(getStatusLabel(0, 'future')).toBe('pending');
-    expect(getStatusLabel(-5000, 'future')).toBe('pending');
-  });
-
-  it('counts down to the start with seconds when it is close, and without when it is far', () => {
-    expect(getStatusLabel(5 * MILLIS_PER_MINUTE + 30_000, 'future')).toBe('5m30s');
-    expect(getStatusLabel(90 * MILLIS_PER_MINUTE + 30_000, 'future')).toBe('1h30m');
-  });
-});
-
-describe('getTimeToStart()', () => {
-  it('counts the time until the event starts, including its delay, and goes negative once it is due', () => {
-    const now = 10 * MILLIS_PER_HOUR;
-    const start = 11 * MILLIS_PER_HOUR;
-    expect(getTimeToStart(now, start, 0, 0)).toBe(MILLIS_PER_HOUR);
-    expect(getTimeToStart(now, start, 5 * MILLIS_PER_MINUTE, 0)).toBe(65 * MILLIS_PER_MINUTE);
-    expect(getTimeToStart(12 * MILLIS_PER_HOUR, start, 0, 0)).toBe(-MILLIS_PER_HOUR);
-  });
-});
-
 describe('getUpcomingEvents()', () => {
   const events = [makeEvent('a', 0, 1000), makeEvent('b', 1000, 1000), makeEvent('c', 2000, 1000)];
 
@@ -274,48 +236,144 @@ describe('getUpcomingEvents()', () => {
   });
 });
 
-describe('computeScopedRundown()', () => {
-  const hour = MILLIS_PER_HOUR;
+describe('getScopedRundown()', () => {
+  const rundown = [makeEvent('a', 0, 1000), makeEvent('b', 1000, 1000), makeEvent('c', 2000, 1000)];
+  const getIds = (selectedId: string | null, hidePast: boolean, events: ExtendedEntry<OntimeEvent>[] = rundown) =>
+    getScopedRundown(events, selectedId, hidePast).map((event) => event.id);
 
-  it('returns an empty schedule for an empty rundown', () => {
-    expect(computeScopedRundown([], null, false)).toStrictEqual({ scopedRundown: [], firstStart: 0, totalDuration: 0 });
-  });
-
-  it('only schedules events which will play', () => {
-    const rundown = [makeEvent('a', 9 * hour, hour), { ...makeEvent('skipped', 10 * hour, hour), skip: true }];
-    const { scopedRundown } = computeScopedRundown(rundown, null, false);
-    expect(scopedRundown.map((event) => event.id)).toStrictEqual(['a']);
-  });
-
-  it('adds up the duration of events which follow each other', () => {
-    const rundown = [makeEvent('a', 9 * hour, hour), makeEvent('b', 10 * hour, 2 * hour)];
-    expect(computeScopedRundown(rundown, null, false)).toMatchObject({ firstStart: 9 * hour, totalDuration: 3 * hour });
-  });
-
-  it('includes the gaps between events in the total duration', () => {
-    const rundown = [makeEvent('a', 9 * hour, hour), makeEvent('b', 11 * hour, hour)];
-    expect(computeScopedRundown(rundown, null, false).totalDuration).toBe(3 * hour);
-  });
-
-  it('counts only the time an overlapping event adds to the schedule', () => {
-    const rundown = [makeEvent('a', 9 * hour, hour), makeEvent('b', 9 * hour + 30 * MILLIS_PER_MINUTE, hour)];
-    expect(computeScopedRundown(rundown, null, false).totalDuration).toBe(hour + 30 * MILLIS_PER_MINUTE);
+  it('only has events which will play', () => {
+    expect(getIds(null, false, [rundown[0], { ...rundown[1], skip: true }])).toStrictEqual(['a']);
   });
 
   it('can hide events before the selected one', () => {
-    const rundown = [makeEvent('a', 9 * hour, hour), makeEvent('b', 10 * hour, hour), makeEvent('c', 11 * hour, hour)];
-    const result = computeScopedRundown(rundown, 'b', true);
-    expect(result.scopedRundown.map((event) => event.id)).toStrictEqual(['b', 'c']);
-    expect(result).toMatchObject({ firstStart: 10 * hour, totalDuration: 2 * hour });
+    expect(getIds('b', false)).toStrictEqual(['a', 'b', 'c']);
+    expect(getIds('b', true)).toStrictEqual(['b', 'c']);
   });
 
   it('keeps the whole rundown when asked to hide past events but nothing is selected', () => {
-    const rundown = [makeEvent('a', 9 * hour, hour), makeEvent('b', 10 * hour, hour)];
-    expect(computeScopedRundown(rundown, null, true).scopedRundown).toHaveLength(2);
+    expect(getIds(null, true)).toStrictEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('getSchedule()', () => {
+  const hour = MILLIS_PER_HOUR;
+
+  it('starts with the earliest event, also if a negative delay moved it before the first', () => {
+    const events = getTimelineEvents([
+      makeEvent('a', 9 * hour, hour),
+      { ...makeEvent('b', 10 * hour, hour), delay: -2 * hour },
+    ]);
+    expect(getSchedule(events)).toStrictEqual({ start: 8 * hour, end: 10 * hour });
   });
 
-  it('starts on the day of the first event', () => {
-    const rundown = [makeEvent('a', 23 * hour, hour), { ...makeEvent('b', 0, hour), dayOffset: 1 }];
-    expect(computeScopedRundown(rundown, 'b', true).firstStart).toBe(24 * hour);
+  it('ends with the latest event, also if a longer one started before the last', () => {
+    const events = getTimelineEvents([makeEvent('a', 9 * hour, 4 * hour), makeEvent('b', 10 * hour, hour)]);
+    expect(getSchedule(events)).toStrictEqual({ start: 9 * hour, end: 13 * hour });
+  });
+
+  it('goes over midnight', () => {
+    const events = getTimelineEvents([makeEvent('a', 23 * hour, hour), { ...makeEvent('b', 0, hour), dayOffset: 1 }]);
+    expect(getSchedule(events)).toStrictEqual({ start: 23 * hour, end: 25 * hour });
+  });
+});
+
+describe('getLanes()', () => {
+  it('gives all the height to events which follow each other', () => {
+    expect(
+      getLanes([
+        { start: 0, duration: 10 },
+        { start: 10, duration: 10 },
+      ]),
+    ).toStrictEqual([
+      { lane: 0, lanes: 1 },
+      { lane: 0, lanes: 1 },
+    ]);
+  });
+
+  it('splits the height only for events which overlap', () => {
+    expect(
+      getLanes([
+        { start: 0, duration: 10 },
+        { start: 5, duration: 10 },
+        { start: 10, duration: 10 },
+        { start: 20, duration: 10 },
+      ]),
+    ).toStrictEqual([
+      { lane: 0, lanes: 2 },
+      { lane: 1, lanes: 2 },
+      { lane: 0, lanes: 2 },
+      { lane: 0, lanes: 1 },
+    ]);
+  });
+
+  it('has as many lanes as events at the same time, in any order', () => {
+    const lanes = getLanes([
+      { start: 5, duration: 10 },
+      { start: 0, duration: 10 },
+      { start: 6, duration: 1 },
+    ]);
+    expect(lanes.map(({ lane }) => lane)).toStrictEqual([1, 0, 2]);
+    expect(lanes.every(({ lanes }) => lanes === 3)).toBe(true);
+  });
+});
+
+describe('getGroupBands()', () => {
+  it('goes from the first to the last event of each group, and leaves out the others', () => {
+    const inGroup = (id: string, parent: string | null) => ({
+      event: { ...makeEvent(id, 0, 1000), parent, groupColour: parent ? 'red' : undefined },
+    });
+    const events = [inGroup('a', 'g1'), inGroup('b', 'g1'), inGroup('c', null), inGroup('d', 'g2')];
+    const positions = [0, 100, 200, 300].map((left) => ({ left, width: 100 }));
+    expect(getGroupBands(events, positions)).toStrictEqual([
+      { id: 'g1', colour: 'red', left: 0, width: 200 },
+      { id: 'g2', colour: 'red', left: 300, width: 100 },
+    ]);
+  });
+});
+
+describe('getBlockSize()', () => {
+  const wall = { isSmall: false, isLongTime: false, isDelayed: false };
+
+  it.each([
+    [30, { size: 'empty', hasTimes: false }],
+    [48, { size: 'sideways', hasTimes: false }],
+    [150, { size: 'medium', hasTimes: false }],
+    [200, { size: 'medium', hasTimes: true }],
+    [320, { size: 'full', hasTimes: true }],
+  ])('loses its texts as it gets narrower, at %ipx', (width, expected) => {
+    expect(getBlockSize(width, 'Mira Vale', wall)).toStrictEqual(expected);
+  });
+
+  it('turns sideways when the longest word does not fit', () => {
+    expect(getBlockSize(150, 'Changeover', wall).size).toBe('sideways');
+    expect(getBlockSize(200, 'Changeover', wall).size).toBe('medium');
+  });
+
+  it('keeps text upright when it can break in the middle', () => {
+    expect(getBlockSize(300, 'Registration/Accreditation', wall).size).toBe('medium');
+    expect(getBlockSize(150, '森の音楽祭オープニングセレモニー', wall).size).toBe('medium');
+  });
+
+  it('needs less space on a phone, and more for a 12 hour clock', () => {
+    expect(getBlockSize(210, 'Mira Vale', { ...wall, isSmall: true }).size).toBe('full');
+    expect(getBlockSize(330, 'Mira Vale', { ...wall, isLongTime: true }).size).toBe('medium');
+  });
+});
+
+describe('getRunningPosition()', () => {
+  const running = { position: { left: 100, width: 200 }, total: 1000, minOverrun: 14 };
+
+  it('stays in the event until it is over', () => {
+    expect(getRunningPosition({ ...running, progress: 0, current: 1000 })).toBe(100);
+    expect(getRunningPosition({ ...running, progress: 50, current: 500 })).toBe(200);
+    expect(getRunningPosition({ ...running, progress: 100, current: 0 })).toBe(300);
+  });
+
+  it('goes past the end in overtime, at the same pace', () => {
+    expect(getRunningPosition({ ...running, progress: 100, current: -500 })).toBe(400);
+  });
+
+  it('shows overtime from its first second', () => {
+    expect(getRunningPosition({ ...running, progress: 100, current: -1 })).toBe(314);
   });
 });

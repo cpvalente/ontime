@@ -1,178 +1,286 @@
 @use '@/theme/viewerDefs' as *;
 
-$timeline-height: 1rem;
-$group-band-height: 0.5rem;
-$group-band-gap: 0.25rem;
-$timeline-color: color-mix(in srgb, transparent 60%, var(--background-color-override, $viewer-background-color));
-
 .timelineContainer {
   flex: 1;
+  min-height: 0;
   color: var(--color-override, $viewer-color);
   background: var(--background-color-override, $viewer-background-color);
 
   &.scroll {
     overflow-x: scroll;
+    overflow-y: hidden;
   }
 }
 
 .timeline {
+  --blocks-top: 0px;
+  --blocks-bottom: 24px;
+  --edge-height: 8px;
+  /* the marker starts below the text of the blocks */
+  --text-height: 128px;
+  --text-inset: 24px;
+
   position: relative;
-  font-weight: 600;
   height: 100%;
-  // reserve the top region (progress bar + gap + group band) with the card background
-  box-shadow: inset 0 calc(#{$timeline-height} + #{$group-band-gap} + #{$group-band-height}) 0 0
-    var(--card-background-color-override, $viewer-card-bg-color);
+
+  &.hasGroups {
+    --blocks-top: 48px;
+  }
+
+  &.small {
+    --blocks-bottom: 12px;
+    --edge-height: 6px;
+    --text-height: 67px;
+    --text-inset: 10px;
+
+    &.hasGroups {
+      --blocks-top: 31px;
+    }
+  }
 }
 
-.groupBand {
-  height: $group-band-height;
-  margin-top: $group-band-gap;
-  width: 100%;
-  background: var(--group-colour, transparent);
-  display: flex;
-  align-items: center;
-  position: relative;
-  z-index: 2;
-  overflow: visible;
-}
-
-.column {
-  display: flex;
-  flex-direction: column;
+.group {
   position: absolute;
-  border-left: 1px solid var(--background-color-override, $viewer-background-color);
-  height: 100%;
+  top: 0;
+  height: calc(var(--blocks-top) - 4px);
+  overflow: clip;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: calc(var(--blocks-top) - 4px);
 }
 
-.maybeInline {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  flex-wrap: wrap;
+.groupTitle {
+  position: sticky;
+  left: var(--text-inset);
+  display: inline-block;
+  max-width: 100%;
+  padding-inline: 12px;
+  @include ellipsis-text;
 }
 
-// generate combined timeline
-.timelineBlock {
-  height: $timeline-height;
-  background: $timeline-color;
-  width: 100%;
+/* events at the same time share the height */
+.block,
+.played,
+.overrun,
+.marker {
+  --lane-height: calc((100% - var(--blocks-top) - var(--blocks-bottom)) / var(--lanes, 1));
+  --lane-top: calc(var(--blocks-top) + var(--lane, 0) * var(--lane-height));
+  position: absolute;
+}
+
+.block {
+  top: var(--lane-top);
+  height: calc(var(--lane-height) - 2px);
+  padding: 10px 12px;
+  overflow: clip;
+  border-top: var(--edge-height) solid var(--color, $gray-300);
+  background-color: var(--card-background-color-override, $viewer-opaque-card-bg-color);
 
   &[data-status='done'] {
-    background: $active-red;
+    opacity: 0.5;
   }
 
   &[data-status='live'] {
-    background: linear-gradient(to right, $active-red var(--progress, 0%), $timeline-color var(--progress, 0%));
-  }
-}
+    color: $viewer-live-text-color;
+    /* dark also in a light theme, for the white text */
+    background-color: color-mix(in srgb, var(--live-color-override, $viewer-live-color) 27%, $viewer-background-color);
 
-.smallArea {
-  .content {
-    gap: 0;
-    writing-mode: vertical-rl;
-    align-items: start;
-    justify-content: center;
-  }
-
-  .maybeInline {
-    flex-wrap: nowrap;
-    gap: 0.25rem;
-    overflow: hidden;
-    justify-content: center;
-  }
-
-  .timeOverview {
-    opacity: 0;
-  }
-}
-
-.hide {
-  // hide text elements
-  & > div {
-    display: none;
+    .times {
+      opacity: 1;
+    }
   }
 }
 
 .content {
-  flex: 1;
+  position: sticky;
+  left: var(--text-inset);
+  z-index: 3;
+  width: max-content;
+  max-width: min(100%, 100vw - 2 * var(--text-inset));
+}
+
+.row {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding-top: 0.25rem;
-  padding-inline-start: 0.25rem;
-  overflow: hidden;
-  line-height: 1rem;
+  align-items: baseline;
+  gap: 24px;
+  white-space: nowrap;
+}
 
-  background-color: var(--lighter, var(--card-background-color-override, $viewer-card-bg-color));
-  border-bottom: 2px solid var(--background-color-override, $viewer-background-color);
-  border-top: 2px solid var(--background-color-override, $viewer-background-color);
-  box-shadow: 0 0.25rem 0 0 var(--color, $gray-300);
+.times {
+  display: inline-flex;
+  gap: 0.4em;
+  font-size: 24px;
+  opacity: 0.85;
+}
 
-  white-space: normal;
-
-  &[data-status='done'] {
-    opacity: $opacity-disabled;
-  }
-
-  &[data-status='live'] {
-    box-shadow: 0 0.25rem 0 0 $active-red;
-  }
-
-  &[data-status='live'] .status,
-  &[data-status='future'] .status {
-    padding: 0.125rem 0.25rem;
-    border-radius: $component-border-radius-sm;
-  }
-
-  &[data-status='live'] .status {
-    background: $active-red;
-  }
-
-  &[data-status='future'] .status {
-    background: $green-500;
-  }
-
-  .status {
-    width: fit-content;
-    text-transform: uppercase;
-  }
-
-  .status.due {
-    background: $orange-600;
-  }
+.status {
+  font-size: 28px;
+  font-weight: 700;
 }
 
 .title {
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  word-break: break-word;
+  margin-top: 4px;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
-@media screen and (min-width: 1920px) {
-  .title {
-    font-size: clamp(1rem, calc(15 * var(--viewer-font-unit, 1px)), 2rem);
-    line-height: 1;
+.full .title {
+  font-size: 42px;
+}
+
+/* the marker runs below the text */
+[data-status='live'] .title {
+  @include line-clamp(2);
+}
+
+.full[data-status='live'] .title {
+  @include line-clamp(1);
+}
+
+.sideways {
+  padding: 12px 0;
+  display: flex;
+  justify-content: center;
+
+  .content {
+    position: relative;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    max-width: none;
+    max-height: 100%;
+    overflow: hidden;
+    writing-mode: vertical-rl;
+    white-space: nowrap;
   }
+
+  .status {
+    font-size: 24px;
+  }
+
+  .title {
+    display: block;
+    margin: 0;
+  }
+}
+
+.empty {
+  padding: 0;
+}
+
+.replaced {
+  text-decoration: line-through;
 }
 
 .delay {
   color: $ontime-delay-text;
 }
 
-.timeOverview {
-  padding-top: 0.25rem;
-  padding-inline-start: 0.25em;
-  height: 3rem;
+.block[data-status='live'] .delay {
+  color: inherit;
 }
 
-.cross {
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
-  text-decoration-color: $ontime-delay-text;
+.due {
+  color: $orange-400;
 }
 
-.separeLeft {
-  border-left: 1px solid var(--color, $gray-300);
+.played {
+  top: calc(var(--lane-top) + var(--edge-height));
+  height: calc(var(--lane-height) - var(--edge-height) - 2px);
+  background-color: var(--live-color-override, $viewer-live-color);
+}
+
+.overrun,
+.marker {
+  /* on short screens, some of it is always visible */
+  --marker-offset: min(var(--text-height), var(--lane-height) - 40px);
+  top: calc(var(--lane-top) + var(--marker-offset));
+  height: calc(var(--lane-height) - var(--marker-offset) - 2px);
+  pointer-events: none;
+}
+
+.overrun {
+  z-index: 2;
+  background-color: $ontime-delay;
+}
+
+.marker {
+  z-index: 4;
+  width: 10px;
+  margin-left: -5px;
+  background-color: white;
+  box-shadow: 0 0 0 3px $viewer-background-color;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -3px;
+    left: 50%;
+    width: 38px;
+    height: 26px;
+    transform: translateX(-50%);
+    background-color: white;
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+}
+
+.small {
+  .group {
+    font-size: 14px;
+  }
+
+  .groupTitle {
+    padding-inline: 6px;
+  }
+
+  .block {
+    padding: 6px 8px;
+  }
+
+  .row {
+    gap: 12px;
+  }
+
+  .times {
+    font-size: 13px;
+  }
+
+  .status {
+    font-size: 16px;
+  }
+
+  .title {
+    font-size: 18px;
+  }
+
+  .sideways {
+    padding: 8px 0;
+
+    .status {
+      font-size: 14px;
+    }
+
+    .title {
+      font-size: 16px;
+    }
+  }
+
+  .empty {
+    padding: 0;
+  }
+
+  .marker {
+    width: 6px;
+    margin-left: -3px;
+    box-shadow: 0 0 0 2px $viewer-background-color;
+
+    &::before {
+      top: -2px;
+      width: 24px;
+      height: 17px;
+    }
+  }
 }

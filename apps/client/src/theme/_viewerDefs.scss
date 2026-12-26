@@ -17,14 +17,18 @@ $timer-value-size: var(--viewer-timer-size, clamp(24px, 2.5vw, 48px));
 $header-font-size: var(--viewer-header-size, clamp(24px, 2.5vw, 48px));
 
 // General styling
-$accent-color: $red-500; // --accent-color-override
-$viewer-label-color: rgba(white, 25%);
+$accent-color: $red-500;
+$viewer-label-color: rgba(white, 45%);
 
 // Main Properties of a viewer
 $viewer-background-color: $ui-black; // --background-color-override
 $viewer-color: rgba(white, 80%); // --color-override
 $viewer-secondary-color: rgba(white, 45%); // --secondary-color-override
 $viewer-card-bg-color: rgba(white, 5%); // --card-background-color-override
+// the card colour without transparency, for what covers other content
+$viewer-opaque-card-bg-color: color-mix(in srgb, white 5%, var(--background-color-override, $viewer-background-color)); // --card-background-color-override
+$viewer-live-color: $active-green; // --live-color-override
+$viewer-live-text-color: rgba(white, 95%);
 $element-border-radius: 4px;
 
 // Generic element sizes
@@ -44,3 +48,13 @@ $external-color: rgba(white, 85%); // --external-color-override
 
 // properties related to the studio clock
 $studio-breakpoint: 1300px;
+
+/** Marks what is playing with a small tag */
+@mixin live-tag {
+  padding: 0 0.5em;
+  border-radius: $element-border-radius;
+  background-color: var(--live-color-override, $viewer-live-color);
+  color: $viewer-live-text-color;
+  font-weight: 600;
+  line-height: 1.4;
+}

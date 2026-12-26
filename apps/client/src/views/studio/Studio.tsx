@@ -1,13 +1,13 @@
 import { OntimeView } from 'ontime-types';
 import { useMemo } from 'react';
 
-import ViewLogo from '../../common/components/view-logo/ViewLogo';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { cx } from '../../common/utils/styleUtils';
 import { getDefaultFormat } from '../../common/utils/time';
 import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
+import ViewHeader from '../common/view-header/ViewHeader';
 import { getStudioOptions, useStudioOptions } from './studio.options';
 import StudioClock from './StudioClock';
 import StudioTimers from './StudioTimers';
@@ -42,12 +42,7 @@ function Studio({ customFields, projectData, isMirrored, settings }: StudioData)
     <div className={cx(['studio', isMirrored && 'mirror'])} data-testid='studio-view'>
       <ViewParamsEditor target={OntimeView.StudioClock} viewOptions={studioOptions} />
 
-      <div className='project-header'>
-        <div className={cx(['project-header__brand', !projectData?.logo && 'project-header__brand--without-logo'])}>
-          {projectData?.logo && <ViewLogo name={projectData.logo} className='logo' />}
-          <div className='title'>{projectData.title}</div>
-        </div>
-      </div>
+      <ViewHeader projectData={projectData} />
 
       <div className={cx(['studio-contents', hideCards && 'studio-contents--onecol'])}>
         <StudioClock hideCards={hideCards} />

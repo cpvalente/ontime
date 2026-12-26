@@ -1,10 +1,10 @@
 import { CustomFields, OntimeEvent, TimerType } from 'ontime-types';
 import { validateTimerType } from 'ontime-utils';
-import { use, useMemo } from 'react';
-import { useSearchParams } from 'react-router';
 
 import type { SelectOption } from '../../common/components/select/Select';
 import {
+  getMainTextOption,
+  getSecondaryTextOption,
   getTimeOption,
   getTimeOptionsFromParams,
   hideTimerSeconds,
@@ -13,8 +13,7 @@ import {
 } from '../../common/components/view-params-editor/common.options';
 import { OptionTitle } from '../../common/components/view-params-editor/constants';
 import { ViewOption } from '../../common/components/view-params-editor/viewParams.types';
-import { makeOptionsFromCustomFields } from '../../common/components/view-params-editor/viewParams.utils';
-import { PresetContext } from '../../common/context/PresetContext';
+import { useOptionsFromParams } from '../../common/hooks/useOptionsFromParams';
 import { isStringBoolean, makeColourString } from '../common/viewUtils';
 import { endSoundOptions, isEndSound, type EndSound } from './timer.sound';
 
@@ -27,17 +26,6 @@ const timerDisplayOptions: SelectOption[] = [
 ];
 
 export const getTimerOptions = (timeFormat: string, customFields: CustomFields): ViewOption[] => {
-  const mainOptions = makeOptionsFromCustomFields(customFields, [
-    { value: 'none', label: 'None' },
-    { value: 'title', label: 'Title' },
-  ]);
-  const secondaryOptions = makeOptionsFromCustomFields(customFields, [
-    { value: 'none', label: 'None' },
-    { value: 'title', label: 'Title' },
-    { value: 'note', label: 'Note' },
-    { value: 'parent', label: 'Group Title' },
-  ]);
-
   return [
     { title: OptionTitle.ClockOptions, collapsible: true, options: [getTimeOption(timeFormat)] },
     {
@@ -56,24 +44,23 @@ export const getTimerOptions = (timeFormat: string, customFields: CustomFields):
         },
         {
           id: 'freezeOvertime',
-          title: 'Freeze Overtime',
-          description: 'If active, the timer will not count into negative numbers',
+          title: 'Freeze at zero',
+          description: 'The timer stays at zero in overtime',
           type: 'boolean',
           defaultValue: false,
         },
         {
           id: 'freezeMessage',
-          title: 'Freeze Message',
-          description:
-            'An optional message to show when the timer is in overtime (must be set in combination with Freeze Overtime)',
+          title: 'Message at zero',
+          description: 'Shown in overtime in place of the timer. Needs Freeze at zero',
           type: 'string',
           defaultValue: '',
           placeholder: 'e.g. Time is up!',
         },
         {
           id: 'hidePhase',
-          title: 'Hide progress styles',
-          description: 'Whether to suppress the progress styles (warning, danger and overtime)',
+          title: 'Hide warning, danger and overtime styles',
+          description: 'The timer keeps its colour',
           type: 'boolean',
           defaultValue: false,
         },
@@ -92,22 +79,11 @@ export const getTimerOptions = (timeFormat: string, customFields: CustomFields):
       title: OptionTitle.DataSources,
       collapsible: true,
       options: [
-        {
-          id: 'main',
-          title: 'Main text',
-          description: 'Select the data source for the main text',
-          type: 'option',
-          values: mainOptions,
-          defaultValue: 'title',
-        },
-        {
-          id: 'secondary-src',
-          title: 'Secondary text',
-          description: 'Select the data source for the secondary text',
-          type: 'option',
-          values: secondaryOptions,
-          defaultValue: 'none',
-        },
+        getMainTextOption(customFields, [
+          { value: 'none', label: 'None' },
+          { value: 'title', label: 'Title' },
+        ]),
+        getSecondaryTextOption(customFields),
       ],
     },
     {
@@ -116,15 +92,15 @@ export const getTimerOptions = (timeFormat: string, customFields: CustomFields):
       options: [
         {
           id: 'hideClock',
-          title: 'Hide Time Now',
-          description: 'Hides the Time Now field',
+          title: 'Hide time now',
+          description: 'Hides the clock at the top',
           type: 'boolean',
           defaultValue: false,
         },
         {
           id: 'hideCards',
-          title: 'Hide Cards',
-          description: 'Hides the Now and Next cards',
+          title: 'Hide now and next cards',
+          description: 'Hides the cards at the bottom',
           type: 'boolean',
           defaultValue: false,
         },
@@ -137,22 +113,22 @@ export const getTimerOptions = (timeFormat: string, customFields: CustomFields):
         },
         {
           id: 'hideMessage',
-          title: 'Hide Timer Message',
-          description: 'Prevents displaying fullscreen messages in the timer',
+          title: 'Hide timer message',
+          description: 'The message sent to the timer does not cover this screen',
           type: 'boolean',
           defaultValue: false,
         },
         {
           id: 'hideSecondary',
-          title: 'Hide Auxiliary timer / Secondary message',
-          description: 'Prevents the screen from displaying the secondary timer field',
+          title: 'Hide secondary message and auxiliary timers',
+          description: 'Hides the text under the timer',
           type: 'boolean',
           defaultValue: false,
         },
         {
           id: 'hideLogo',
-          title: 'Hide the project logo',
-          description: 'Prevents the screen from displaying the given project logo',
+          title: 'Hide project logo',
+          description: 'Hides the logo at the top',
           type: 'boolean',
           defaultValue: false,
         },
@@ -171,14 +147,14 @@ export const getTimerOptions = (timeFormat: string, customFields: CustomFields):
         },
         {
           id: 'keyColour',
-          title: 'Key Colour',
-          description: 'Background or key colour for entire view. Default: #101010',
+          title: 'Background colour',
+          description: 'Can be used as a key colour. Default: #101010',
           type: 'colour',
           defaultValue: '101010',
         },
         {
           id: 'timerColour',
-          title: 'Timer Colour',
+          title: 'Timer colour',
           description: 'Timer colour. Default: #F6F6F6',
           type: 'colour',
           defaultValue: 'f6f6f6',
@@ -252,13 +228,5 @@ function getOptionsFromParams(searchParams: URLSearchParams, defaultValues?: URL
  * Hook exposes the timer view options
  */
 export function useTimerOptions(): TimerOptions {
-  const [searchParams] = useSearchParams();
-  const maybePreset = use(PresetContext);
-
-  const options = useMemo(() => {
-    const defaultValues = maybePreset ? new URLSearchParams(maybePreset.search) : undefined;
-    return getOptionsFromParams(searchParams, defaultValues);
-  }, [maybePreset, searchParams]);
-
-  return options;
+  return useOptionsFromParams(getOptionsFromParams);
 }

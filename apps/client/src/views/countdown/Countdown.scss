@@ -1,4 +1,5 @@
 @use '@/theme/viewerDefs' as *;
+@use '../common/groupHeader' as *;
 @use '../common/projectHeader' as *;
 
 .countdown {
@@ -40,14 +41,11 @@
     pointer-events: none;
   }
 
-  .fab-container--selection {
-    gap: 0.5rem;
-  }
-
   /* ========================= LIST ========================*/
   .empty-state {
     min-height: min(56vh, 36rem);
-    padding-top: clamp(4rem, 14vh, 9rem);
+    padding-top: min(14vh, 9rem);
+    overflow-y: auto;
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -63,16 +61,16 @@
     padding-bottom: 95vh;
   }
 
-  .list-container--select .sub--selectable.sub--in-group {
-    width: calc(100% - 1rem - 4px);
-  }
-
-  /* Flex prevents row margins collapsing and bounds the sticky header to its group. */
+  /* Flex bounds the sticky header to its group. */
   .sub-section {
     display: flex;
     flex-direction: column;
+    gap: 2px;
 
-    /* The select view renders the same cards in a flat list. */
+    & + .sub-section {
+      margin-top: 2px;
+    }
+
     .sub--group {
       position: sticky;
       top: 0;
@@ -80,43 +78,27 @@
     }
   }
 
+  .sub-section--group {
+    @include group-line(clamp(4px, 0.4vw, 6px));
+
+    &:not(:first-child),
+    & + .sub-section {
+      margin-top: clamp(8px, 0.6vw, 10px);
+    }
+  }
+
   /* ====================== LIST-ITEM ======================*/
   .sub {
-    margin: 2px;
     flex: 1;
     display: grid;
-    grid-template-columns: 1rem 1fr auto;
+    grid-template-columns: clamp(8px, 0.7vw, 12px) 1fr auto;
     grid-template-areas:
       'binder schedule  status'
       'binder title     timer'
       'binder secondary secondary';
-    column-gap: 1rem;
+    column-gap: clamp(10px, 1vw, 18px);
     background-color: var(--card-background-color-override, $viewer-card-bg-color);
     padding-right: 1rem;
-    border: 1px solid transparent;
-    border-radius: $element-border-radius;
-
-    &.sub--selectable {
-      width: calc(100% - 4px);
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    &.sub--selectable:hover {
-      box-shadow: inset 0 0 0 1px $gray-1000;
-    }
-
-    &.sub--selectable:focus-visible {
-      outline: 2px solid $blue-500;
-      outline-offset: 2px;
-    }
-  }
-
-  .sub--selected {
-    background-color: rgba($blue-700, 0.18);
-    box-shadow: inset 0 0 0 1px $blue-500;
   }
 
   .sub--skipped,
@@ -131,37 +113,26 @@
   }
 
   .sub--live {
-    background-color: $active-green;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, $active-green 75%, $ui-white);
+    background-color: var(--live-color-override, $viewer-live-color);
+    color: $viewer-live-text-color;
+
+    .sub__schedule,
+    .sub__schedule > *,
+    .sub__secondary {
+      color: inherit;
+    }
   }
 
   .sub--armed {
-    background-color: $gray-1325;
+    box-shadow: inset 0 0 0 2px $gray-1000;
   }
 
-  .sub--in-group {
-    position: relative;
-    margin-left: 1rem;
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: -0.5rem;
-      top: -0.25rem;
-      bottom: -0.25rem;
-      width: 2px;
-      border-radius: 1px;
-      background: var(--group-color, transparent);
-    }
-
-    .sub__binder {
-      box-shadow: inset 3px 0 0 var(--group-color, transparent);
-    }
+  .sub--done {
+    opacity: 0.6;
   }
 
   .sub__binder {
     background: var(--user-color, var(--card-background-color-override, $viewer-card-bg-color));
-    border-radius: $element-border-radius 0 0 $element-border-radius;
     grid-area: binder;
   }
 
@@ -170,9 +141,10 @@
     padding-top: 0.5rem;
 
     display: flex;
-    gap: 0.25em;
+    flex-wrap: wrap;
+    gap: 0 0.25em;
     font-size: $timer-label-size;
-    color: var(--label-color-override, $viewer-label-color);
+    color: var(--secondary-color-override, $viewer-secondary-color);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
@@ -193,61 +165,34 @@
     color: $playback-under;
   }
 
-  .sub--group {
-    box-shadow: inset 0 0 0 1px var(--user-color, $gray-1325);
-    /* The opaque base prevents rows showing through; background shorthand cannot layer this colour. */
-    background-color: var(--background-color-override, $viewer-background-color);
-    background-image:
-      linear-gradient(90deg, color-mix(in srgb, var(--user-color, transparent) 18%, transparent), transparent 42%),
-      linear-gradient(
-        var(--card-background-color-override, $viewer-card-bg-color),
-        var(--card-background-color-override, $viewer-card-bg-color)
-      );
+  .sub__group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    margin-right: 0.5em;
 
-    .sub__binder {
-      background: var(--user-color, var(--card-background-color-override, $viewer-card-bg-color));
-      box-shadow: none;
-    }
-
-    .sub__title {
-      font-weight: 700;
-    }
-
-    .sub__schedule,
-    .sub__status {
-      color: var(--secondary-color-override, $viewer-secondary-color);
+    &::before {
+      content: '';
+      width: 0.6em;
+      height: 0.6em;
+      border-radius: 50%;
+      background-color: var(--group-line-color, transparent);
     }
   }
 
-  .sub--group.sub--selected {
-    box-shadow: inset 0 0 0 1px $blue-500;
-    background:
-      linear-gradient(90deg, color-mix(in srgb, var(--user-color, transparent) 22%, transparent), transparent 42%),
-      $blue-700;
+  .sub--group:not(.sub--live) {
+    @include group-header;
 
     .sub__schedule,
     .sub__status {
-      color: $ui-white;
-    }
-  }
-
-  .list-container--select .sub--group.sub--selected {
-    background-color: rgba($blue-700, 0.18);
-    background-image: none;
-
-    .sub__schedule {
       color: inherit;
+      opacity: 0.8;
     }
   }
 
-  /* Reserve the green fill for the running event. */
-  .sub--group.sub--live {
-    box-shadow: inset 0 0 0 2px $active-green;
-  }
-
-  /* Keep the armed state quieter than the live ring. */
-  .sub--group.sub--armed {
-    box-shadow: inset 0 0 0 2px $gray-1000;
+  /* the line of the group already has its colour */
+  .sub--group .sub__binder {
+    background: none;
   }
 
   .sub__title {
@@ -256,17 +201,14 @@
     min-width: 0;
 
     font-size: $title-font-size;
+    font-weight: 600;
     line-height: 1.1em;
     overflow-wrap: anywhere;
   }
 
   .sub__eyebrow {
-    display: block;
-    margin-bottom: 0.15rem;
-    color: var(--secondary-color-override, $viewer-secondary-color);
-    font-size: $timer-label-size;
-    font-weight: 700;
-    line-height: 1;
+    margin-left: 0.5em;
+    font-weight: 600;
     text-transform: uppercase;
   }
 
@@ -304,16 +246,140 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* ================= CHOOSE WHAT TO SHOW =================*/
+  .countdown-select {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: $view-element-gap;
+    font-size: clamp(16px, 1.2vw, 24px);
+    /* the footer goes to the edges of the screen */
+    margin: 0 calc($view-inline-padding * -1) calc($view-block-padding * -1);
+
+    .list-container {
+      flex: 1;
+      padding: 0 $view-inline-padding $view-block-padding;
+    }
+
+    .sub {
+      flex: none;
+      padding-right: 0;
+      grid-template-columns: 8px 1fr auto;
+      column-gap: 0;
+    }
+
+    .sub-section--group {
+      @include group-line(4px);
+    }
+
+    .sub--selected {
+      box-shadow: inset 0 0 0 2px $blue-500;
+    }
+
+    .sub__schedule {
+      font-size: 0.9em;
+      padding: 0;
+    }
+
+    .sub__title {
+      font-size: 1.2em;
+      padding: 0;
+    }
+  }
+
+  .countdown-select__header {
+    padding-inline: $view-inline-padding;
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .countdown-select__title {
+    font-size: 1.5em;
+    font-weight: 600;
+  }
+
+  .countdown-select__hint {
+    margin: 0;
+    color: var(--secondary-color-override, rgba(white, 70%));
+  }
+
+  .countdown-select__footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: 0.5rem;
+    padding: 0.625rem $view-inline-padding;
+    background-color: var(--card-background-color-override, $viewer-opaque-card-bg-color);
+    border-top: 1px solid $gray-1000;
+  }
+
   .selection-count {
-    color: var(--label-color-override, $viewer-label-color);
-    font-size: $timer-label-size;
-    font-weight: 400;
+    margin-right: auto;
     white-space: nowrap;
   }
 
-  @media (max-width: 420px) {
-    .fab-container--selection .selection-count {
-      display: none;
+  .sub__select {
+    grid-column: 2;
+    padding: 0.5rem 1rem;
+    display: grid;
+    grid-template-columns: 1.5rem 1fr;
+    grid-template-areas:
+      'checkbox schedule'
+      'checkbox title';
+    column-gap: 1rem;
+    align-items: center;
+    text-align: left;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid $blue-500;
+      outline-offset: -2px;
+    }
+  }
+
+  .sub__checkbox {
+    grid-area: checkbox;
+    width: 1.5rem;
+    height: 1.5rem;
+    display: grid;
+    place-items: center;
+    border: 2px solid $gray-500;
+    border-radius: $element-border-radius;
+    font-size: 1.125rem;
+    color: $ui-white;
+  }
+
+  .sub--selected .sub__checkbox {
+    background-color: $blue-700;
+    border-color: $blue-500;
+  }
+
+  .sub__cue {
+    margin-right: 0.5em;
+    font-weight: 600;
+  }
+
+  .sub__tag {
+    align-self: center;
+    margin-right: 1rem;
+    font-size: 0.9em;
+    @include live-tag;
+  }
+
+  .sub__select-events {
+    padding: 0 1rem;
+    color: $blue-400;
+    font-size: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid $blue-500;
+      outline-offset: -2px;
     }
   }
 

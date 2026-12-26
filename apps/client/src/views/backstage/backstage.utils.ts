@@ -1,14 +1,8 @@
-import { MaybeNumber, OntimeEvent, Playback, TimerPhase } from 'ontime-types';
+import { OntimeEvent, Playback, RundownEntries, TimerPhase } from 'ontime-types';
+import type { CSSProperties } from 'react';
 
 import { enDash } from '../../common/utils/styleUtils';
-import { getPropertyValue } from '../common/viewUtils';
-
-/**
- * Whether the current time is in overtime
- */
-export function isOvertime(current: MaybeNumber): boolean {
-  return (current ?? 0) < 0;
-}
+import { getMainText, getPropertyValue } from '../common/viewUtils';
 
 /**
  * Whether the progress bar should be shown
@@ -25,6 +19,13 @@ export function getIsPendingStart(playback: Playback, phase: TimerPhase): boolea
 }
 
 /**
+ * The colour of an event for the line of its card
+ */
+export function getEventColour(event: OntimeEvent | null): CSSProperties {
+  return { '--user-color': event?.colour || 'transparent' } as CSSProperties;
+}
+
+/**
  * What should we be showing in the cards?
  */
 export function getCardData(
@@ -32,6 +33,7 @@ export function getCardData(
   eventNext: OntimeEvent | null,
   mainSource: keyof OntimeEvent | null,
   secondarySource: keyof OntimeEvent | null,
+  entries: RundownEntries,
   playback: Playback,
 ) {
   if (playback === Playback.Stop) {
@@ -46,10 +48,10 @@ export function getCardData(
   }
 
   // if we are loaded, we show the upcoming event as next
-  const nowMain = getPropertyValue(eventNow, mainSource ?? 'title') || enDash;
-  const nowSecondary = getPropertyValue(eventNow, secondarySource);
-  const nextMain = getPropertyValue(eventNext, mainSource ?? 'title') || enDash;
-  const nextSecondary = getPropertyValue(eventNext, secondarySource);
+  const nowMain = getMainText(eventNow, mainSource) || enDash;
+  const nowSecondary = getPropertyValue(eventNow, secondarySource, entries);
+  const nextMain = getMainText(eventNext, mainSource) || enDash;
+  const nextSecondary = getPropertyValue(eventNext, secondarySource, entries);
 
   return {
     showNow: eventNow !== null,

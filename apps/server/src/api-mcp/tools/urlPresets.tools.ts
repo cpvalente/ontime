@@ -18,7 +18,7 @@ const targetSchema = z
   );
 const searchSchema = z
   .string()
-  .describe('Query string of view settings, without the leading ?, eg "hideclock=true". Never a token');
+  .describe('Query string of view settings, without the leading ?, eg "hideClock=true". Never a token');
 const enabledSchema = z.boolean().describe('A disabled preset does not open');
 const displayInNavSchema = z.boolean().describe('List the preset in the navigation menu of the views');
 /** aliases are stored in lowercase, as the HTTP routes do */

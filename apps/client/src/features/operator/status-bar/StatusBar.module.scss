@@ -41,9 +41,18 @@
   --progress-bar-br: 0;
 }
 
+/* the menu buttons float at the start, so the timer stays in the centre */
 @media (max-width: $min-tablet) {
   .timers {
-    grid-template-columns: 1fr 1fr;
-    grid-template-areas: 'timers clock';
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  .runningTimer :nth-child(2) {
+    font-size: 2rem;
+  }
+
+  .timeNow :nth-child(2) {
+    font-size: 1.5rem;
+    line-height: 1.6;
   }
 }

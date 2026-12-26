@@ -1,6 +1,10 @@
+import type { CustomFields } from 'ontime-types';
+
 import { languageOptions } from '../../../translation/languages';
+import type { SelectOption } from '../select/Select';
 import { OptionTitle } from './constants';
 import type { ParamField, ViewOption } from './viewParams.types';
+import { makeOptionsFromCustomFields } from './viewParams.utils';
 
 /** The TranslationProvider reads it */
 export const getLanguageSection = (projectLanguage: string): ViewOption => ({
@@ -22,8 +26,8 @@ export const getTimeOption = (timeFormat: string): ParamField => {
   const placeholder = `${timeFormat} (default)`;
   return {
     id: 'timeformat',
-    title: 'Clock time format, defaults to value from the Settings',
-    description: 'Format for the Time Now field, eg. HH:mm:ss or hh:mm:ss a, see docs for help',
+    title: 'Time format',
+    description: 'How clock times are shown, eg: HH:mm:ss or hh:mm:ss a. Defaults to the value from the Settings',
     type: 'string',
     placeholder,
   };
@@ -41,6 +45,49 @@ export const showLeadingZeros: ParamField = {
   id: 'showLeadingZeros',
   title: 'Show leading zeros in timer',
   description: 'Whether to show leading zeros in the running timer',
+  type: 'boolean',
+  defaultValue: false,
+};
+
+/** @param firstOptions what the view offers before the custom fields */
+export const getMainTextOption = (
+  customFields: CustomFields,
+  firstOptions: SelectOption[] = [{ value: 'title', label: 'Title' }],
+): ParamField => ({
+  id: 'main',
+  title: 'Main text',
+  description: 'The first line of an event. Shows the title when the chosen field is empty',
+  type: 'option',
+  values: makeOptionsFromCustomFields(customFields, firstOptions),
+  defaultValue: 'title',
+});
+
+export const getSecondaryTextOption = (customFields: CustomFields): ParamField => ({
+  id: 'secondary-src',
+  title: 'Secondary text',
+  description: 'The second line of an event',
+  type: 'option',
+  values: makeOptionsFromCustomFields(customFields, [
+    { value: 'none', label: 'None' },
+    { value: 'title', label: 'Title' },
+    { value: 'note', label: 'Note' },
+    { value: 'parent', label: 'Group title' },
+  ]),
+  defaultValue: 'none',
+});
+
+export const hidePast: ParamField = {
+  id: 'hidePast',
+  title: 'Hide past events',
+  description: 'Removes the events which have ended',
+  type: 'boolean',
+  defaultValue: false,
+};
+
+export const showExpected: ParamField = {
+  id: 'showExpected',
+  title: 'Show expected times',
+  description: 'Shows when events will happen if the show is early or late',
   type: 'boolean',
   defaultValue: false,
 };

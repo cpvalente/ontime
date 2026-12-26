@@ -1,24 +1,23 @@
+@use '@/views/common/groupHeader' as *;
+
 .group {
+  @include group-header;
+
   width: 100%;
   /* Padding is kept under the min-height so a single line fits without the list having to shrink the header,
      while a taller title still grows the row. */
   min-height: 2.5rem;
   padding: 0.25rem 0.75rem;
-  border-left: 0.35rem solid var(--group-colour, $gray-500);
-  background-color: $gray-1350;
-  background: color-mix(in srgb, transparent 88%, var(--group-colour, $gray-500) 12%);
   font-size: 1.25rem;
   font-weight: 600;
 
   position: sticky;
-  /* Cover the list padding so rows cannot scroll above the header. */
-  top: -0.25rem;
+  top: 0;
   z-index: 1;
 
   display: flex;
   align-items: center;
   gap: 1rem;
-  letter-spacing: 0;
 }
 
 .title {
@@ -27,9 +26,14 @@
   @include ellipsis-text;
 }
 
-.duration {
+.times {
   flex: 0 0 auto;
-  color: color-mix(in srgb, currentColor 60%, transparent);
+  opacity: 0.8;
   font-size: $text-body-size;
-  font-weight: 500;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.delayed {
+  color: $orange-400;
 }

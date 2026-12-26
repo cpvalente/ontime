@@ -1,23 +1,18 @@
-import { MaybeString, OntimeEntry, OntimeEvent, PlayableEvent, isOntimeEvent, isPlayableEvent } from 'ontime-types';
 import {
-  MILLIS_PER_HOUR,
-  MILLIS_PER_MINUTE,
-  dayInMs,
-  getDelayedStart,
-  getEventWithId,
-  getFirstEvent,
-  getNextEvent,
-  getTimeFrom,
-  isNewLatest,
-} from 'ontime-utils';
-import { useMemo } from 'react';
+  EntryId,
+  MaybeNumber,
+  MaybeString,
+  OntimeEntry,
+  OntimeEvent,
+  PlayableEvent,
+  isOntimeEvent,
+  isPlayableEvent,
+} from 'ontime-types';
+import { dayInMs, getDelayedStart, getEventWithId, getFirstEvent, getNextEvent } from 'ontime-utils';
 
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
-import { formatDuration } from '../../common/utils/time';
-import { useTimelineOptions } from './timeline.options';
-import type { ProgressStatus } from './TimelineEntry';
 
-type CSSPosition = {
+export type CSSPosition = {
   left: number;
   width: number;
 };
@@ -44,128 +39,18 @@ export function getElementPosition(
 }
 
 /**
- * Gets rounded down hour for a given time
+ * Gathers the events which will play, optionally starting from the loaded one
  */
-export function getStartHour(startTime: number): number {
-  const hours = Math.floor(startTime / MILLIS_PER_HOUR);
-  return hours;
-}
-
-/**
- * Gets rounded up hour for a given time
- */
-export function getEndHour(endTime: number): number {
-  const hours = Math.ceil(endTime / MILLIS_PER_HOUR);
-  return hours;
-}
-
-/**
- * converts a time span into an array of hours
- */
-export function makeTimelineSections(firstHour: number, lastHour: number) {
-  const timelineSections = [];
-  for (let i = firstHour; i < lastHour; i++) {
-    timelineSections.push(i);
-  }
-  return timelineSections;
-}
-
-/**
- * Returns a formatted label for a progress status
- */
-export function getStatusLabel(timeToStart: number, status: ProgressStatus): string {
-  if (status === 'done' || status === 'live') {
-    return status;
-  }
-
-  if (timeToStart <= 0) {
-    return 'pending';
-  }
-
-  return formatDuration(timeToStart, timeToStart > MILLIS_PER_MINUTE * 10);
-}
-
-interface ScopedRundownData {
-  scopedRundown: ExtendedEntry<PlayableEvent>[];
-  firstStart: number;
-  totalDuration: number;
-}
-
-export function useScopedRundown(
-  rundown: ExtendedEntry<OntimeEntry>[],
-  selectedEventId: MaybeString,
-): ScopedRundownData {
-  const { hidePast } = useTimelineOptions();
-
-  const data = useMemo(
-    () => computeScopedRundown(rundown, selectedEventId, hidePast),
-    [hidePast, rundown, selectedEventId],
-  );
-
-  return data;
-}
-
-/**
- * Pure computation behind useScopedRundown: filters to playable events and derives timers
- */
-export function computeScopedRundown(
+export function getScopedRundown(
   rundown: ExtendedEntry<OntimeEntry>[],
   selectedEventId: MaybeString,
   hidePast: boolean,
-): ScopedRundownData {
-  if (rundown.length === 0) {
-    return { scopedRundown: [], firstStart: 0, totalDuration: 0 };
-  }
-
-  const scopedRundown: ExtendedEntry<PlayableEvent>[] = [];
-  let selectedIndex = selectedEventId ? Infinity : -1;
-  let firstStart: number | null = null;
-  let totalDuration = 0;
-  let lastEntry: ExtendedEntry<PlayableEvent> | null = null;
-
-  for (let i = 0; i < rundown.length; i++) {
-    // we only deal with playableEvents
-    const currentEntry = rundown[i];
-    if (!isOntimeEvent(currentEntry) || !isPlayableEvent(currentEntry)) {
-      continue;
-    }
-
-    if (currentEntry.id === selectedEventId) {
-      selectedIndex = i;
-    }
-
-    // maybe filter past
-    if (hidePast && i < selectedIndex) {
-      continue;
-    }
-
-    // add to scopedRundown
-    scopedRundown.push(currentEntry);
-
-    /**
-     * Derive timers
-     * This logic is partially from rundownCache.generate
-     * With the addition of deriving the current day offset
-     */
-    if (firstStart === null) {
-      firstStart = currentEntry.timeStart + currentEntry.dayOffset * dayInMs;
-    }
-
-    const timeFromPrevious: number = getTimeFrom(currentEntry, lastEntry);
-
-    if (timeFromPrevious === 0) {
-      totalDuration += currentEntry.duration;
-    } else if (timeFromPrevious > 0) {
-      totalDuration += timeFromPrevious + currentEntry.duration;
-    } else if (timeFromPrevious < 0) {
-      totalDuration += Math.max(currentEntry.duration + timeFromPrevious, 0);
-    }
-    if (isNewLatest(currentEntry, lastEntry)) {
-      lastEntry = currentEntry;
-    }
-  }
-
-  return { scopedRundown, firstStart: firstStart ?? 0, totalDuration };
+): ExtendedEntry<PlayableEvent>[] {
+  const events = rundown.filter(
+    (entry): entry is ExtendedEntry<PlayableEvent> => isOntimeEvent(entry) && isPlayableEvent(entry),
+  );
+  const selectedIndex = events.findIndex((event) => event.id === selectedEventId);
+  return hidePast && selectedIndex > 0 ? events.slice(selectedIndex) : events;
 }
 
 type UpcomingEvents = {
@@ -200,13 +85,6 @@ export function getUpcomingEvents(events: ExtendedEntry<PlayableEvent>[], select
   };
 }
 
-/**
- * Utility function calculates time to start
- */
-export function getTimeToStart(now: number, start: number, delay: number, offset: number): number {
-  return start + delay - now + offset;
-}
-
 interface TimelineEvent {
   event: ExtendedEntry<PlayableEvent>;
   start: number;
@@ -227,6 +105,14 @@ export function getTimelineEvents(rundown: ExtendedEntry<OntimeEntry>[]): Timeli
       duration: event.countToEnd ? Math.max(event.duration - (event.delay ?? 0), 0) : event.duration,
     }))
     .filter(({ duration }) => duration > 0);
+}
+
+/** From the first start to the last end, these may not be the first and last events */
+export function getSchedule(events: Pick<TimelineEvent, 'start' | 'duration'>[]): { start: number; end: number } {
+  return {
+    start: Math.min(...events.map(({ start }) => start)),
+    end: Math.max(...events.map(({ start, duration }) => start + duration)),
+  };
 }
 
 interface TimelineLayout {
@@ -285,4 +171,143 @@ export function calculateTimelineLayout(
     scale,
     totalWidth: containerWidth * scale,
   };
+}
+
+export interface Lane {
+  /** which part of the height the event has */
+  lane: number;
+  /** how many parts the height is split in */
+  lanes: number;
+}
+
+/**
+ * Events which play at the same time are drawn above each other, the others have all the height
+ */
+export function getLanes(events: Pick<TimelineEvent, 'start' | 'duration'>[]): Lane[] {
+  const result: Lane[] = events.map(() => ({ lane: 0, lanes: 1 }));
+  const byStart = events.map((_, index) => index).sort((a, b) => events[a].start - events[b].start);
+
+  // events which overlap, directly or through others, split the height in the same way
+  let cluster: number[] = [];
+  let laneEnds: number[] = [];
+  const closeCluster = () => {
+    cluster.forEach((index) => (result[index].lanes = laneEnds.length));
+    cluster = [];
+    laneEnds = [];
+  };
+
+  byStart.forEach((index) => {
+    const { start, duration } = events[index];
+    if (laneEnds.every((end) => end <= start)) {
+      closeCluster();
+    }
+    const freeLane = laneEnds.findIndex((end) => end <= start);
+    const lane = freeLane === -1 ? laneEnds.length : freeLane;
+    laneEnds[lane] = start + duration;
+    result[index].lane = lane;
+    cluster.push(index);
+  });
+  closeCluster();
+
+  return result;
+}
+
+/** Variables used by the styles to place an event in its lane */
+export function laneToStyle({ lane, lanes }: Lane) {
+  return { '--lane': lane, '--lanes': lanes };
+}
+
+export interface GroupBand extends CSSPosition {
+  id: EntryId;
+  colour: string;
+}
+
+/**
+ * Finds where to draw each group, from its first to its last event
+ */
+export function getGroupBands(events: Pick<TimelineEvent, 'event'>[], positions: CSSPosition[]): GroupBand[] {
+  const bands = new Map<EntryId, GroupBand>();
+  events.forEach(({ event }, index) => {
+    if (!event.parent) return;
+    const { left, width } = positions[index];
+    const band = bands.get(event.parent);
+    const start = Math.min(band?.left ?? left, left);
+    const end = Math.max(band ? band.left + band.width : 0, left + width);
+    bands.set(event.parent, {
+      id: event.parent,
+      colour: event.groupColour ?? '',
+      left: start,
+      width: end - start,
+    });
+  });
+  return [...bands.values()];
+}
+
+interface BlockSizeOptions {
+  isSmall: boolean;
+  /** a 12 hour clock needs more space */
+  isLongTime: boolean;
+  /** a delay shows a second time */
+  isDelayed: boolean;
+}
+
+export interface BlockSize {
+  size: 'empty' | 'sideways' | 'medium' | 'full';
+  /** whether the time fits next to the time until */
+  hasTimes: boolean;
+}
+
+/** Spaces and hyphens, and any place in scripts which have no spaces */
+const wordBreaks = /[\s-]|(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/u;
+
+/**
+ * As a block gets narrower it loses its end time, then its start time, then turns its text sideways
+ */
+export function getBlockSize(
+  width: number,
+  title: string,
+  { isSmall, isLongTime, isDelayed }: BlockSizeOptions,
+): BlockSize {
+  if (width < (isSmall ? 28 : 40)) return { size: 'empty', hasTimes: false };
+
+  // the longest word needs to fit in a line, except for those which are so long that they break anyway
+  const longestWord = Math.min(Math.max(...title.split(wordBreaks).map((word) => word.length)), 14);
+  const wordWidth = isSmall ? 18 + longestWord * 10.5 : 30 + longestWord * 16.5;
+  if (width < Math.max(isSmall ? 74 : 122, wordWidth)) return { size: 'sideways', hasTimes: false };
+
+  const timeWidth = (isSmall ? 40 : 72) * (isLongTime ? 1.6 : 1);
+  const extraWidth = isDelayed ? timeWidth : 0;
+  if (width < (isSmall ? 200 : 320) + (isLongTime ? timeWidth : 0) + extraWidth) {
+    return { size: 'medium', hasTimes: width >= (isSmall ? 67 : 115) + timeWidth + extraWidth };
+  }
+  return { size: 'full', hasTimes: true };
+}
+
+interface RunningPositionOptions {
+  position: CSSPosition;
+  progress: number;
+  current: MaybeNumber;
+  total: number;
+  /** overtime is visible from its first second */
+  minOverrun: number;
+}
+
+/**
+ * Where playback is in the timeline, in overtime it moves past the end of the event
+ */
+export function getRunningPosition({ position, progress, current, total, minOverrun }: RunningPositionOptions): number {
+  const { left, width } = position;
+  if (current !== null && current < 0 && total > 0) {
+    return left + width + Math.max((-current * width) / total, minOverrun);
+  }
+  return left + (width * progress) / 100;
+}
+
+/**
+ * How much of what has passed stays on screen
+ */
+export function getFollowSpace(screenWidth: number, hidePast: boolean, isSmall: boolean): number {
+  // the live event is at the start, until its progress gets too far
+  if (hidePast) return screenWidth * 0.4;
+  return screenWidth / (isSmall ? 3 : 6);
 }

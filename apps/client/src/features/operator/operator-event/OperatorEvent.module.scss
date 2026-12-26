@@ -1,120 +1,143 @@
 @use '@/theme/viewerDefs' as *;
 
 .event {
-  opacity: 1;
-  padding-right: 0.5rem;
   color: $white-90;
-  background-color: $viewer-card-bg-color;
+  background-color: #1c1c1c;
+  padding-right: 0.625rem;
+  min-height: 3rem;
 
   display: grid;
-  align-items: center;
-  column-gap: 0.5rem;
-  row-gap: 0.5rem;
-  grid-template-rows: auto auto auto;
-  grid-template-columns: 1.5rem 1fr auto;
+  align-content: start;
+  column-gap: 0.625rem;
+  row-gap: 0.25rem;
+  grid-template-columns: 3.25rem 1fr auto;
   grid-template-areas:
-    'binder main      schedule'
-    'binder secondary running'
-    'binder fields    fields';
+    'cue main      schedule'
+    'cue secondary duration'
+    'cue fields    fields';
 
-  &.grouped {
-    position: relative;
-    padding-left: 0.35rem;
-    background:
-      linear-gradient(90deg, color-mix(in srgb, transparent 88%, var(--group-colour, $gray-500) 12%), transparent 8rem),
-      $viewer-card-bg-color;
+  /* padding on the content, the cue fills the height of the row */
+  > :not(.cue) {
+    margin-top: 0.5rem;
+  }
+
+  > .secondaryField,
+  > .duration,
+  > .fields {
+    margin-top: 0;
+  }
+
+  &::after {
+    content: '';
+    grid-column: 2 / -1;
+    height: 0.25rem;
   }
 
   &.running {
-    background-color: var(--operator-running-bg-override, $active-green);
-  }
-
-  &.grouped.running {
-    background:
-      linear-gradient(90deg, color-mix(in srgb, transparent 82%, var(--group-colour, $gray-500) 18%), transparent 8rem),
-      var(--operator-running-bg-override, $active-green);
+    color: $viewer-live-text-color;
+    background-color: var(--operator-running-bg-override, var(--live-color-override, $viewer-live-color));
   }
 
   &.past {
-    opacity: 0.4;
+    opacity: 0.6;
+  }
+
+  /* shows which event is about to be edited */
+  &.editable:active {
+    position: relative;
+    outline: 2px solid $blue-500;
+    outline-offset: -2px;
   }
 }
 
-.groupRail {
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  width: 0.35rem;
-  background-color: var(--group-colour, $gray-500);
-}
-
-.binder {
-  grid-area: binder;
-  color: $section-white;
-  height: 100%;
+.cue {
+  grid-area: cue;
+  grid-row-end: span 4;
+  padding: 0.25rem 0.125rem;
   display: grid;
   place-content: center;
-  position: relative;
-  background-color: $gray-1050; // to override inline
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.main {
+  grid-area: main;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  font-size: 1.375rem;
   font-weight: 600;
-
-  .cue {
-    @include ellipsis-text;
-    text-align: center;
-    width: 6em;
-
-    rotate: -90deg;
-    letter-spacing: 0.5px;
-  }
 }
 
 .mainField {
-  grid-area: main;
   min-width: 0;
-  font-size: 1.5rem;
   color: $ui-white;
-
-  @include ellipsis-text;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .secondaryField {
   grid-area: secondary;
-  font-size: 1.25rem;
-  line-height: 1em;
-  // allow multi-line text but trim before
+  font-size: 1.125rem;
+  line-height: 1.25;
+  opacity: 0.85;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .plannedStart,
-.timeUntil,
-.runningTime {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  border-radius: $component-border-radius-md;
-  padding: 0.25rem 0.5rem;
-  line-height: 1;
-}
-
-.plannedStart {
-  font-size: 1.5rem;
-  margin-right: 0.5rem;
-  display: inline;
+.timeUntil {
+  flex: none;
+  padding: 0 0.5rem;
+  border-radius: $component-border-radius-sm;
   background-color: $white-20;
-  letter-spacing: 1px;
+  color: $ui-white;
+  font-weight: 600;
+  line-height: 1.875rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .timeUntil {
   grid-area: schedule;
-  font-size: $text-body-size;
   justify-self: end;
-  background-color: $white-20;
-  letter-spacing: 1px;
+  align-self: start;
+  font-size: 1.125rem;
 }
 
-.live {
-  color: $ui-black;
-  background-color: $ui-white;
+.plannedStart {
+  display: inline-flex;
+  gap: 0.35em;
+}
+
+.replaced {
+  font-weight: 400;
+  text-decoration: line-through;
+}
+
+.delay {
+  color: $orange-400;
+}
+
+.running {
+  .secondaryField,
+  .duration,
+  .field {
+    opacity: 1;
+  }
+
+  .plannedStart {
+    background-color: rgba(black, 35%);
+  }
+
+  .timeUntil {
+    color: $ui-black;
+    background-color: $ui-white;
+  }
 }
 
 .due {
@@ -122,62 +145,77 @@
   background-color: $orange-500;
 }
 
-.done {
-  color: $white-60;
-  background-color: $white-7;
-}
-
-.runningTime {
-  grid-area: running;
-  font-size: 1.25rem;
+.duration {
+  grid-area: duration;
   justify-self: end;
-  background-color: $white-7;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 1.0625rem;
+  opacity: 0.8;
+  white-space: nowrap;
 }
 
 .fields {
   grid-area: fields;
   min-width: 0;
+  margin-top: 0.125rem;
+  display: grid;
+  grid-template-columns: repeat(var(--columns-small), minmax(0, 1fr));
+  gap: 0.5rem 0.875rem;
+}
 
-  .field {
-    font-weight: 600;
-    padding-inline: 0.25rem;
-  }
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  opacity: 0.85;
+}
 
-  .noColour {
-    outline: 0.15rem solid $ui-white;
-    outline-offset: -0.15rem;
-    padding-right: 0.3rem;
-    color: $ui-white;
-  }
+.value {
+  color: $ui-white;
+  font-size: var(--operator-customfield-font-size-override, 1.1875rem);
+  line-height: 1.25;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 
-  .value {
-    display: inline-flex;
-    padding-inline: 0.25rem;
-    background-color: $gray-1250;
-    color: $ui-white;
-    // allow multi-line text but trim before
-    white-space: pre-line;
-  }
-
-  .optionMarker {
-    flex-shrink: 0;
-    align-self: center;
-    width: 0.75em;
-    height: 0.75em;
+  .marker {
     margin-right: 0.35em;
-    border-radius: $component-border-radius-full;
+  }
+}
+
+.marker {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: $component-border-radius-full;
+}
+
+.emptyField {
+  display: none;
+}
+
+@media (min-width: $min-tablet) {
+  .event {
+    grid-template-columns: 5rem 1fr auto 4.5rem;
+    grid-template-areas:
+      'cue main      schedule duration'
+      'cue secondary secondary secondary'
+      'cue fields    fields    fields';
+
+    > .duration {
+      margin-top: 0.5rem;
+      line-height: 1.875rem;
+    }
   }
 
-  &.fieldsWithContent {
-    margin-top: 0.25rem;
-    padding-block: 0.5rem;
+  .fields {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  }
 
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-    gap: 0.25rem 0.75rem;
-    line-height: 1.25em;
-    font-size: var(--operator-customfield-font-size-override, 1.25rem);
-    font-weight: 400;
-    color: $ui-black;
+  .emptyField {
+    display: block;
   }
 }

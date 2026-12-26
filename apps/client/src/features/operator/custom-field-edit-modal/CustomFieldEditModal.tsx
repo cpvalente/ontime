@@ -26,6 +26,7 @@ export default function CustomFieldEditModal(props: CustomFieldEditModalProps) {
   // the field as it is now, its options can change while the modal is open
   const { fieldsByKey } = useCustomFields();
   const [loading, setLoading] = useState(false);
+  const [hasError, setHasError] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement[]>(new Array<HTMLTextAreaElement>());
   // option fields are picked rather than typed
   const [pickedOptions, setPickedOptions] = useState<Record<string, string>>({});
@@ -33,6 +34,7 @@ export default function CustomFieldEditModal(props: CustomFieldEditModalProps) {
   const handleSave = async () => {
     if (!inputRef.current) return;
     setLoading(true);
+    setHasError(false);
 
     const patchObject: Partial<OntimeEvent> = { id: event.id };
 
@@ -51,7 +53,13 @@ export default function CustomFieldEditModal(props: CustomFieldEditModalProps) {
     }
 
     if (patchObject.custom) {
-      await updateEntry(patchObject);
+      const isSaved = await updateEntry(patchObject);
+      if (!isSaved) {
+        // stay open, the text would be lost
+        setLoading(false);
+        setHasError(true);
+        return;
+      }
     }
 
     setLoading(false);
@@ -68,8 +76,10 @@ export default function CustomFieldEditModal(props: CustomFieldEditModalProps) {
       <Dialog.Portal>
         <Dialog.Popup className={style.editModal}>
           <div className={style.title}>
-            {`Editing fields in cue ${event.cue}`}
-            <IconButton variant='subtle-white' onClick={onClose} disabled={loading}>
+            <Dialog.Title render={<span />}>
+              {['Edit', event.cue, event.title && `· ${event.title}`].filter(Boolean).join(' ')}
+            </Dialog.Title>
+            <IconButton variant='subtle-white' aria-label='Close' onClick={onClose} disabled={loading}>
               <IoClose />
             </IconButton>
           </div>
@@ -122,6 +132,11 @@ export default function CustomFieldEditModal(props: CustomFieldEditModalProps) {
           </div>
 
           <div className={style.footer}>
+            {hasError && (
+              <span className={style.error} role='alert'>
+                Could not save, try again
+              </span>
+            )}
             <Button variant='subtle' size='large' onClick={onClose} disabled={loading}>
               Cancel
             </Button>
