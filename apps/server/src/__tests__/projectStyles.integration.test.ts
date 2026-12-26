@@ -2,10 +2,9 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { RefetchKey, langEn } from 'ontime-types';
+import { RefetchKey } from 'ontime-types';
 
 import { defaultCss } from '../bundle/bundledCss.js';
-import { defaultTranslation } from '../bundle/bundledTranslations.js';
 import { hashPassword } from '../utils/hash.js';
 import { type TestServer, appDataDir, createDataDir, loadedProject, startTestServer } from './testServer.js';
 
@@ -16,7 +15,7 @@ async function startWithDataDir() {
   return { server, projectsDir: join(appDataDir(dataDir), 'projects') };
 }
 
-const customTranslation = { ...langEn, 'common.now': 'Go' };
+const customTranslation = { 'common.now': 'Go' };
 
 const postCss = (server: TestServer, css: string) => server.send('POST', '/data/assets/css', { css, enabled: false });
 const postTranslation = (server: TestServer, translation: object) =>
@@ -95,14 +94,14 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
   });
 
   describe('translations', () => {
-    test('a project without a file gets the bundled default, and reading does not write it', async () => {
+    test('a project without a file has no texts, and reading does not write it', async () => {
       const { server, projectsDir } = await startWithDataDir();
       const { id } = await loadedProject(server);
 
       const response = await server.get('/data/assets/translations');
 
       expect(response.headers.get('content-type')).toMatch(/json/);
-      expect(await response.json()).toEqual(JSON.parse(defaultTranslation));
+      expect(await response.json()).toEqual({});
       expect(existsSync(join(projectsDir, id, 'translations.json'))).toBe(false);
     });
 
@@ -125,13 +124,13 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
       await postTranslation(server, customTranslation);
 
       expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
-      expect(await (await server.get('/data/assets/translations')).json()).toEqual(JSON.parse(defaultTranslation));
+      expect(await (await server.get('/data/assets/translations')).json()).toEqual({});
 
       expect((await server.send('POST', `/data/projects/${demoId}/load`)).status).toBe(201);
       expect(await (await server.get('/data/assets/translations')).json()).toEqual(customTranslation);
     });
 
-    test('only string values are served, and a file which is not an object gets the default', async () => {
+    test('only texts the views have are served, and a file which is not an object has no texts', async () => {
       const { server, projectsDir } = await startWithDataDir();
       const { id } = await loadedProject(server);
       const file = join(projectsDir, id, 'translations.json');
@@ -139,13 +138,18 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
 
       await writeFile(
         file,
-        JSON.stringify({ 'common.now': 'Go', 'common.next': { nested: true }, 'common.minutes': 5 }),
+        JSON.stringify({
+          'common.now': 'Go',
+          'common.next': { nested: true },
+          'common.minutes': 5,
+          'an.old.text': 'x',
+        }),
       );
       expect(await (await server.get('/data/assets/translations')).json()).toEqual({ 'common.now': 'Go' });
 
       for (const content of ['[1, 2]', '"text"', 'null', '{ not json']) {
         await writeFile(file, content);
-        expect(await (await server.get('/data/assets/translations')).json()).toEqual(JSON.parse(defaultTranslation));
+        expect(await (await server.get('/data/assets/translations')).json()).toEqual({});
       }
     });
   });
