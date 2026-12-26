@@ -1,0 +1,68 @@
+.cell {
+  display: grid;
+  grid-template-rows: 1.25rem 1.125rem;
+  justify-items: stretch;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.set {
+  color: var(--row-set, #{$ui-white});
+  font-weight: 600;
+}
+
+.worked {
+  color: var(--row-worked, #{$gray-500});
+}
+
+.display {
+  display: block;
+  overflow: visible;
+}
+
+.below {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  font-size: $text-caption-size;
+  line-height: 1.125rem;
+}
+
+.delayed {
+  color: var(--row-delay, #{$ontime-delay});
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.toggle {
+  display: grid;
+  place-content: center;
+  width: 1.5rem;
+  height: 100%;
+  margin-right: -0.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: $component-border-radius-sm;
+  background: none;
+  color: var(--row-muted, #{$gray-600});
+  cursor: pointer;
+
+  &.active {
+    color: var(--row-lock, #{$blue-400});
+  }
+
+  &:hover {
+    color: $ui-white;
+  }
+
+  &:focus-visible {
+    outline: 1px solid $blue-500;
+  }
+}
