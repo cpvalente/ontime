@@ -22,6 +22,7 @@ vi.mock('@dnd-kit/sortable', () => ({
     transition: undefined,
   }),
 }));
+vi.mock('../../useEventSelection', () => ({ useEventSelection: () => vi.fn() }));
 vi.mock('../DelayInput', () => ({ default: () => null }));
 
 const delay = { id: 'delay-1', type: SupportedEntry.Delay, duration: 60_000 } as OntimeDelay;
@@ -50,7 +51,7 @@ afterEach(async () => {
 });
 
 async function mountWithCursor() {
-  await act(async () => root.render(<RundownDelay data={delay} hasCursor />));
+  await act(async () => root.render(<RundownDelay data={delay} hasCursor isEditMode onMenu={vi.fn()} />));
   return container.querySelector('[data-testid="rundown-delay"]')?.contains(document.activeElement) ?? false;
 }
 

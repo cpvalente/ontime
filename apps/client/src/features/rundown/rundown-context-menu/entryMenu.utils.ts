@@ -10,7 +10,7 @@ const groupDurationFitDescription = {
 };
 
 export interface EntryMenuActions {
-  /** null where the entry is edited beside the rundown, so there is nothing to open */
+  /** null where the entry is already open beside the rundown, so there is nothing to open */
   edit: (() => void) | null;
   /** edits the whole selection */
   editSelection: () => void;
@@ -123,7 +123,7 @@ export function getEntryMenu({
     label: entry.title || ('cue' in entry && entry.cue) || entry.type,
   };
   const editItems: DropdownMenuOption[] = actions.edit
-    ? [item(`Edit ${entry.type}`, actions.edit, { shortcut: 'Enter' }), divider]
+    ? [item(`Edit ${entry.type}`, actions.edit, { shortcut: isEditing ? undefined : 'Enter' }), divider]
     : [];
   const arrangeItems: DropdownMenuOption[] = [
     ...insertItems,

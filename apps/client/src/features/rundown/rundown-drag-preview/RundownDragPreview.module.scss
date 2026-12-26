@@ -1,27 +1,35 @@
 @use '../blockMixins' as *;
 
 /**
- * The overlay is a compact card so that it does not cover the drop line
+ * The overlay is as low as a row so that it does not cover the drop line
  * or the entries the user is dragging over
  */
 .preview {
-  @include block-styling;
-
   box-sizing: border-box;
-  min-width: 0;
   width: 100%;
-  height: 3rem;
+  height: $row-height;
+  padding-inline: 0.5rem;
 
-  display: grid;
-  grid-template-columns: $block-binder-width 1fr;
+  display: flex;
+  gap: 0.75rem;
   align-items: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 
   // the overlay floats above the rundown, so it needs to be opaque and lifted
   // the border matches the drop line: the card and the line are the same operation
-  background-color: $block-bg;
-  border-color: $action-blue;
-  box-shadow: rgba(0, 0, 0, 0.6) 0 0.5rem 1rem -0.25rem;
+  color: $ui-white;
+  background-color: $gray-1250;
+  border: 1px solid $action-blue;
+  border-radius: $component-border-radius-md;
+  box-shadow: $black-60 0 0.5rem 1rem -0.25rem;
   cursor: grabbing;
+  overflow: hidden;
+
+  &.group {
+    border-left: 4px solid var(--group-colour);
+    background-color: color-mix(in srgb, var(--group-colour) 17%, $gray-1300);
+  }
 
   &.notAllowed {
     border-color: $error-red;
@@ -29,44 +37,32 @@
   }
 }
 
-.binder {
-  height: 100%;
-  display: grid;
-  place-content: center;
-  font-size: $text-body-size;
-  background-color: var(--user-bg, $gray-1050);
-  color: $section-white;
+.grip {
+  color: $gray-500;
 }
 
-.content {
-  display: grid;
-  gap: 0.125rem;
-  padding-inline: 0.5rem;
-  overflow: hidden;
+.cue {
+  @include cue-chip;
+
+  flex: none;
+  width: 3rem;
 }
 
 .title {
-  display: flex;
-  align-items: baseline;
-  gap: 0.375rem;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25rem;
 }
 
 .index {
-  color: $label-gray;
+  margin-right: 0.375rem;
+  color: $gray-600;
   font-weight: 400;
-  font-variant-numeric: tabular-nums;
 }
 
 .meta {
   font-size: $text-caption-size;
-  color: $label-gray;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.125rem;
+  color: $gray-500;
 }
 
 .notAllowed .meta {
