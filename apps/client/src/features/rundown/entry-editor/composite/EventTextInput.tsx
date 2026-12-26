@@ -8,18 +8,17 @@ import { GroupEditorUpdateTextFields } from '../GroupEditor';
 
 interface EntryEditorTextInputProps extends InputProps {
   field: EventEditorUpdateFields | GroupEditorUpdateTextFields;
-  label: string;
+  /** omitted when the caller labels the field itself */
+  label?: string;
   initialValue: string;
   placeholder?: string;
   submitHandler: (field: EventEditorUpdateFields, value: string) => void;
 }
 
 export default function EntryEditorTextInput({
-  className,
   field,
   label,
   initialValue,
-  style: givenStyles,
   submitHandler,
   maxLength,
   placeholder,
@@ -34,9 +33,7 @@ export default function EntryEditorTextInput({
 
   return (
     <div>
-      <Editor.Label className={className} htmlFor={field} style={givenStyles}>
-        {label}
-      </Editor.Label>
+      {label && <Editor.Label htmlFor={field}>{label}</Editor.Label>}
       <Input
         id={field}
         ref={ref}
