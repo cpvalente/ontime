@@ -1,4 +1,5 @@
 import { useHotkeys } from '@mantine/hooks';
+import { useEffect } from 'react';
 
 import { setPlayback } from '../../../common/hooks/useSocket';
 import { runtimeStore } from '../../../common/stores/runtime';
@@ -9,6 +10,12 @@ const pressable = 'button, a, summary, [role="button"], [role="checkbox"], [role
 
 function isFocusOn(event: KeyboardEvent, selector: string): boolean {
   return event.target instanceof Element && event.target.closest(selector) !== null;
+}
+
+/** A button clicked with a pointer keeps the focus, and Space would press it again instead of starting the show */
+function releaseClickedButton(event: MouseEvent) {
+  const isPointerClick = event.detail > 0;
+  if (isPointerClick && event.target instanceof Element) event.target.closest('button')?.blur();
 }
 
 /**
@@ -44,6 +51,13 @@ export function usePlaybackKeys(isEnabled: boolean) {
     event.preventDefault();
     if (!event.repeat && !getControls().disableNext) setPlayback.next();
   };
+
+  useEffect(() => {
+    if (!isEnabled) return;
+    // on the way down, as the buttons of a row stop the event
+    document.addEventListener('click', releaseClickedButton, { capture: true });
+    return () => document.removeEventListener('click', releaseClickedButton, { capture: true });
+  }, [isEnabled]);
 
   useHotkeys(
     isEnabled

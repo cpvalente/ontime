@@ -79,3 +79,15 @@ it('leaves the keys to buttons, fields and open menus', async () => {
   expect(setPlayback.startNext).not.toHaveBeenCalled();
   expect(setPlayback.next).not.toHaveBeenCalled();
 });
+
+it('releases a button after a pointer click, not after a click from the keyboard', async () => {
+  await act(async () => root.render(<Keys isEnabled />));
+  const button = container.querySelector('button')!;
+
+  button.focus();
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+  expect(document.activeElement).toBe(button);
+
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+  expect(document.activeElement).not.toBe(button);
+});
