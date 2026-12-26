@@ -26,6 +26,7 @@ import {
 import { useAutoTickingClock } from '../../../common/stores/clockStore';
 import { getOffsetState, getOffsetText } from '../../../common/utils/offset';
 import { cx, timerPlaceholder } from '../../../common/utils/styleUtils';
+import { formatTime } from '../../../common/utils/time';
 import SuperscriptPeriod from '../../../views/common/superscript-time/SuperscriptPeriod';
 import { calculateEndAndDaySpan, formatDueTime, getPlannedGroupEnd } from '../overview.utils';
 import { OverUnder, TimeColumn, WrappedInTimeColumn } from './TimeLayout';

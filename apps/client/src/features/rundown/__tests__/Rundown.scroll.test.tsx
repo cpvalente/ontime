@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 // @vitest-environment happy-dom
 import { Playback } from 'ontime-types';
 import { createEvent, createGroup } from 'ontime-utils';
@@ -49,6 +50,7 @@ vi.mock('../../../common/hooks-query/useAutomationSettings', () => ({
   default: () => ({ data: { enabledAutomations: false }, status: 'success' }),
 }));
 
+const queryClient = new QueryClient();
 let scope: rundownScope.RundownScopeValue;
 let mode: AppMode;
 let props: ComponentProps<typeof Rundown>;
@@ -75,7 +77,13 @@ function collapseGroups(groupIds: string[]) {
 }
 
 async function render() {
-  await act(async () => root.render(<Harness />));
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <Harness />
+      </QueryClientProvider>,
+    ),
+  );
 }
 
 beforeEach(() => {
