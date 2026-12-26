@@ -148,7 +148,7 @@ export function computeScopedRundown(
      * With the addition of deriving the current day offset
      */
     if (firstStart === null) {
-      firstStart = currentEntry.timeStart;
+      firstStart = currentEntry.timeStart + currentEntry.dayOffset * dayInMs;
     }
 
     const timeFromPrevious: number = getTimeFrom(currentEntry, lastEntry);
