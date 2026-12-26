@@ -1,4 +1,4 @@
-import { RenumberCues } from 'ontime-types';
+import { RenumberCues, isOntimeEvent } from 'ontime-types';
 import { useForm } from 'react-hook-form';
 import { create } from 'zustand';
 
@@ -34,11 +34,15 @@ export default function RenumberCuesDialog() {
     formState: { errors, isSubmitting },
   } = useForm<RenumberCueData>();
 
-  const onSubmit = async (data: RenumberCueData) => {
+  const onSubmit = async (form: RenumberCueData) => {
     clearErrors();
     try {
-      const { prefix, start, increment } = data;
-      const orderedEvents = orderEntries(Array.from(selectedEvents), flatOrder);
+      const { prefix, start, increment } = form;
+      // without a selection of several, the whole rundown is renumbered
+      const orderedEvents =
+        selectedEvents.size > 1
+          ? orderEntries(Array.from(selectedEvents), flatOrder)
+          : flatOrder.filter((id) => isOntimeEvent(data.entries[id]));
       await renumberCues(orderedEvents, prefix, start, increment);
       onClose();
     } catch (error) {

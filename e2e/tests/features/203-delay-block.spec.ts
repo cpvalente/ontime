@@ -10,8 +10,8 @@ test('cuesheet keyboard navigation skips hidden delays', async ({ context }) => 
   await editor.getByRole('menuitem', { name: 'Clear all' }).click();
   await editor.getByRole('button', { name: 'Delete all' }).click();
   await editor.getByRole('button', { name: 'Create Event' }).click();
-  await editor.getByRole('button', { name: 'Event', exact: true }).nth(1).click();
-  await editor.getByRole('button', { name: 'Delay' }).nth(1).click();
+  await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
+  await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Delay' }).click();
 
   await expect(cuesheet.getByTestId('cuesheet-delay-hidden')).toBeAttached();
   const titles = cuesheet.getByTestId('cuesheet-cell-title');
@@ -41,7 +41,8 @@ test('delays add time to events', async ({ page }) => {
   await page.getByTestId('rundown').getByPlaceholder('Duration').press('Enter');
 
   // add delay
-  await page.getByRole('button', { name: 'Delay' }).nth(0).click();
+  await page.getByRole('button', { name: 'Insert above' }).click();
+  await page.getByRole('menuitem', { name: 'Delay' }).click();
 
   // fill positive delay
   await page.getByTestId('delay-input').click();
@@ -55,11 +56,12 @@ test('delays add time to events', async ({ page }) => {
 
   // apply delay
   await page.getByRole('button', { name: 'Make permanent' }).click();
-  await expect(page.getByTestId('rundown').getByTestId('time-input-timeStart')).toHaveValue('00:08:00');
+  await expect(page.getByTestId('rundown').getByTestId('time-input-timeStart')).toHaveText('00:08');
 
   // add new delay
-  await page.getByTestId('rundown').getByPlaceholder('Start').click();
-  await page.getByRole('button', { name: 'Delay' }).nth(0).click();
+  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).click();
+  await page.getByRole('button', { name: 'Insert above' }).click();
+  await page.getByRole('menuitem', { name: 'Delay' }).click();
   await page.getByTestId('delay-input').click();
   await page.getByTestId('delay-input').fill('10m');
   await page.getByTestId('delay-input').press('Enter');
@@ -67,7 +69,7 @@ test('delays add time to events', async ({ page }) => {
 
   // cancel delay
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByTestId('rundown').getByTestId('time-input-timeStart')).toHaveValue('00:08:00');
+  await expect(page.getByTestId('rundown').getByTestId('time-input-timeStart')).toHaveText('00:08');
   await expect(page.getByText('New start 00:18')).toHaveCount(0);
 });
 
@@ -81,7 +83,6 @@ test('delays are shown in the editor, cuesheet and backstage', async ({ page }) 
   await page.getByRole('button', { name: 'Delete all' }).click();
   await page.getByRole('button', { name: 'Create Event' }).click();
 
-  await page.getByTestId('time-input-timeStart').click();
   await page.getByTestId('rundown').getByTestId('time-input-timeStart').click();
   await page.getByTestId('rundown').getByTestId('time-input-timeStart').fill('10');
   await page.getByTestId('rundown').getByTestId('time-input-timeStart').press('Enter');
@@ -94,7 +95,8 @@ test('delays are shown in the editor, cuesheet and backstage', async ({ page }) 
   await expect(page.getByTestId('entry-1').locator('#entry-status')).toHaveAttribute('data-timerType', 'count-down');
 
   // add a delay
-  await page.getByRole('button', { name: 'Delay' }).nth(0).click();
+  await page.getByRole('button', { name: 'Insert above' }).click();
+  await page.getByRole('menuitem', { name: 'Delay' }).click();
   await page.getByTestId('delay-input').click();
   await page.getByTestId('delay-input').fill('1');
   await page.getByTestId('delay-input').press('Enter');

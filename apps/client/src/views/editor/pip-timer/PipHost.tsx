@@ -1,8 +1,9 @@
 import { ErrorBoundary } from '@sentry/react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { TbPictureInPicture } from 'react-icons/tb';
 
-import { CornerPipButton } from '../../../common/components/editor-utils/EditorUtils';
+import IconButton from '../../../common/components/buttons/IconButton';
 import { PipTimer } from './PipTimer';
 
 export default function PipTimerHost() {
@@ -58,7 +59,15 @@ export default function PipTimerHost() {
 
   return (
     <>
-      <CornerPipButton onClick={openPictureInPicture} />
+      <IconButton
+        size='small'
+        variant='ghosted-white'
+        aria-label='Picture in picture'
+        title='Picture in picture'
+        onClick={openPictureInPicture}
+      >
+        <TbPictureInPicture />
+      </IconButton>
       {pipContainer &&
         createPortal(
           <ErrorBoundary>

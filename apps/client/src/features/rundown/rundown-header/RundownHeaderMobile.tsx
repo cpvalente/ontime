@@ -3,6 +3,7 @@ import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { memo } from 'react';
 
+import { cx } from '../../../common/utils/styleUtils';
 import { AppMode } from '../../../ontimeConfig';
 import { RundownViewMode } from '../rundown.options';
 import { useEditorFollowMode } from '../useEditorFollowMode';
@@ -32,14 +33,13 @@ function RundownHeaderMobile({ viewMode, setViewMode }: RundownHeaderMobileProps
   };
 
   return (
-    <Toolbar.Root className={style.header}>
+    <Toolbar.Root className={cx([style.header, style.extracted])}>
       <ToggleGroup value={[editorMode]} onValueChange={toggleAppMode} className={style.group}>
-        <Toolbar.Button render={<Toggle />} value={AppMode.Run} className={style.radioButton}>
-          Run
-        </Toolbar.Button>
-
         <Toolbar.Button render={<Toggle />} value={AppMode.Edit} className={style.radioButton}>
           Edit
+        </Toolbar.Button>
+        <Toolbar.Button render={<Toggle />} value={AppMode.Run} className={style.radioButton}>
+          Run
         </Toolbar.Button>
       </ToggleGroup>
 

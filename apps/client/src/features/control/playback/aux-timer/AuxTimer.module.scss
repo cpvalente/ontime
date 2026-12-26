@@ -1,46 +1,41 @@
-.label {
-  display: block;
-  margin-top: 1rem;
-  // aux timers sit in a 3 column grid, without this a long name would grow its column
-  // instead of shrinking to it, breaking the equal column layout
-  min-width: 0;
-}
-
-.labelText {
-  @include ellipsis-text;
-  display: block;
-  font-size: $text-caption-size;
-  color: $label-gray;
-}
-
-.controls {
-  margin-top: 0.25rem;
-}
-
-.buttons {
-  margin-top: 0.25rem;
+.timer {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.25rem;
-  height: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) 6rem repeat(3, 1.5rem);
+  align-items: center;
+  gap: $element-spacing;
+  color: $gray-400;
+
+  &[data-active] {
+    color: $ui-white;
+  }
 }
 
-.fakeInput {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 7.5em;
-  height: 2rem;
+.name {
+  @include ellipsis-text;
+  font-size: $text-body-size;
+}
+
+.timer .input {
+  // the input sets its own width inline
+  width: 100% !important;
+}
+
+.time {
   display: grid;
   place-content: center;
-
+  height: 2rem;
   font-size: $text-body-size;
-  font-weight: 400;
-  color: $gray-200;
-  border-radius: $component-border-radius-md;
-  border: 1px solid transparent;
-  letter-spacing: 0.5px;
   font-variant-numeric: tabular-nums;
+}
 
-  padding-inline: 0.5em;
-  outline: none;
+.timer .start {
+  color: $green-500;
+}
+
+.timer .pause {
+  color: $playback-over;
+}
+
+.timer .stop {
+  color: $ontime-stop;
 }

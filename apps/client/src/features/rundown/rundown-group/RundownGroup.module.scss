@@ -1,103 +1,99 @@
 @use '../blockMixins' as *;
 
 .group {
-  @include block-styling;
+  @include row;
+  @include row-outlines;
 
-  margin-block: 0.5rem;
-  display: grid;
-  grid-template-columns: $block-binder-width 1fr;
-  grid-template-areas: 'binder header';
-  align-items: center;
-
-  @include block-outlines;
+  height: 2.75rem;
+  margin-left: -4px;
+  border-left: 4px solid var(--group-colour);
+  border-radius: $component-border-radius-md;
+  background-color: color-mix(in srgb, var(--group-colour) 17%, $gray-1300);
+  font-weight: 600;
 
   &.expanded {
-    margin-block: 0.5rem 0;
-    border-radius: $block-border-radius $block-border-radius 0 0;
-    border-bottom: 1px solid color-mix(in srgb, transparent 90%, var(--user-bg, transparent) 10%);
+    border-bottom-left-radius: 0;
   }
+}
 
-  .binder {
-    @include drag-surface;
+.collapse {
+  // in line with the event numbers
+  width: $row-number-width;
+  height: 1.75rem;
+  margin-left: -0.5rem;
+}
 
-    grid-area: binder;
-    height: 100%;
-    background-color: var(--user-bg, $gray-1050);
-    color: $section-white;
-    font-size: $text-body-size;
-    display: grid;
-    place-content: center;
-    position: relative;
-  }
+.title {
+  position: relative;
+  grid-column: 2 / 4;
+  min-width: 0;
+}
 
-  .header {
-    grid-area: header;
-    padding-inline: 0.5rem;
-    padding-bottom: 0.25rem;
-    background-color: $block-bg2;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-
-  .titleRow {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .metaRow {
-    display: flex;
-    gap: $block-clearance; // same as RundownEvent.eventTimers
-    padding-left: 0.125rem;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .metaEntry {
-    width: 8rem; // timeInput + button
-
-    &:first-of-type {
-      width: 4.5rem; // binder + buttons
-    }
-  }
-
-  .metaLabel {
-    color: $muted-gray;
-    font-size: $text-caption-size;
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
+.time {
+  text-align: right;
 }
 
 .duration {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  color: $ui-white;
-
-  &.warning {
-    .strike {
-      text-decoration: wavy underline;
-      text-decoration-color: $playback-over;
-    }
-    .offsetLabel {
-      background-color: $playback-over;
-    }
-  }
-}
-
-.lockIcon {
-  color: $muted-gray;
+  text-align: right;
+  line-height: 1.25rem;
 }
 
 .target {
-  display: contents;
+  display: flex;
+  align-items: center;
+  justify-content: safe flex-end;
+  gap: 0.25rem;
 }
 
-.drag {
-  @include drag-style;
-  position: absolute;
-  margin-top: 0.25rem;
+.lockIcon {
+  flex: none;
+  font-size: $text-caption-size;
+  color: $gray-400;
+}
+
+.offset {
+  display: block;
+  font-size: $text-caption-size;
+  line-height: 1rem;
+  color: $playback-over;
+}
+
+.last {
+  grid-column: -2;
+  align-self: stretch;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  font-size: $text-caption-size;
+  font-weight: 400;
+  color: $gray-400;
+}
+
+.handle {
+  @include row-handle;
+
+  grid-area: 1 / 1;
+  grid-template-columns: auto;
+  width: 1.875rem;
+  margin: 0;
+  opacity: 0;
+
+  .grip {
+    display: block;
+  }
+}
+
+.group:hover,
+.group.selected {
+  .handle {
+    opacity: 1;
+  }
+
+  .handle + .entries {
+    visibility: hidden;
+  }
+}
+
+.entries {
+  grid-area: 1 / 1;
 }

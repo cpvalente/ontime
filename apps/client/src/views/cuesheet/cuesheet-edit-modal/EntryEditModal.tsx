@@ -39,6 +39,7 @@ function EntryEditModal() {
     <Modal
       isOpen
       onClose={closeModal}
+      size='small'
       title='Edit entry'
       showCloseButton
       bodyElements={<CuesheetEntryEditor entryId={entryId} rundown={rundown} />}

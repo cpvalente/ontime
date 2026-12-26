@@ -6,30 +6,32 @@ import { IoChevronBack, IoChevronDown, IoChevronForward } from 'react-icons/io5'
 import { getRundownCacheKey } from '../../../common/api/constants';
 import { DropdownMenu } from '../../../common/components/dropdown-menu/DropdownMenu';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
+import { cx } from '../../../common/utils/styleUtils';
 import { getAdjacentDayStarts } from '../rundown.utils';
 import { useSelectAndRevealEntry } from '../useSelectAndRevealEntry';
-import { formatDelay, formatGap } from './rundownEvent.utils';
+import { formatGap } from './rundownEvent.utils';
 
 import style from './RundownIndicators.module.scss';
 
 interface RundownIndicatorProps {
-  timeStart: number;
   isNextDay: boolean;
   dayOffset: Day;
-  delay: number;
   gap: number;
 }
 
-export default function RundownIndicators({ timeStart, delay, gap, isNextDay, dayOffset }: RundownIndicatorProps) {
+/** What is between an event and the one before it */
+export default function RundownIndicators({ gap, isNextDay, dayOffset }: RundownIndicatorProps) {
   const gapLabel = formatGap(gap);
-  const delayLabel = formatDelay(timeStart, delay);
 
   return (
-    <div className={style.indicators}>
-      {delayLabel && <div className={style.delay}>{delayLabel}</div>}
-      {isNextDay && <DayMenu dayOffset={dayOffset} />}
-      {gapLabel && <div className={style.gap}>{gapLabel}</div>}
-    </div>
+    <>
+      {gapLabel && <div className={cx([style.strip, gap < 0 ? style.overlap : style.gap])}>{gapLabel}</div>}
+      {isNextDay && (
+        <div className={cx([style.strip, style.day])}>
+          <DayMenu dayOffset={dayOffset} />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -49,31 +51,28 @@ function DayMenu({ dayOffset }: { dayOffset: Day }) {
   };
 
   return (
-    // the menu renders in a portal, react still bubbles its clicks to the event row
-    <div onClick={(event) => event.stopPropagation()}>
-      <DropdownMenu
-        className={style.dayTrigger}
-        onOpenChange={handleOpenChange}
-        items={[
-          {
-            type: 'item',
-            label: 'Previous day',
-            icon: IoChevronBack,
-            disabled: !days.previous,
-            onClick: () => days.previous && selectAndRevealEntry(days.previous),
-          },
-          {
-            type: 'item',
-            label: 'Next day',
-            icon: IoChevronForward,
-            disabled: !days.next,
-            onClick: () => days.next && selectAndRevealEntry(days.next),
-          },
-        ]}
-      >
-        Day {dayOffset + 1}
-        <IoChevronDown className={style.dayCaret} />
-      </DropdownMenu>
-    </div>
+    <DropdownMenu
+      className={style.dayTrigger}
+      onOpenChange={handleOpenChange}
+      items={[
+        {
+          type: 'item',
+          label: 'Previous day',
+          icon: IoChevronBack,
+          disabled: !days.previous,
+          onClick: () => days.previous && selectAndRevealEntry(days.previous),
+        },
+        {
+          type: 'item',
+          label: 'Next day',
+          icon: IoChevronForward,
+          disabled: !days.next,
+          onClick: () => days.next && selectAndRevealEntry(days.next),
+        },
+      ]}
+    >
+      Day {dayOffset + 1}
+      <IoChevronDown className={style.dayCaret} />
+    </DropdownMenu>
   );
 }

@@ -1,13 +1,19 @@
 .header {
-  padding-inline: 1rem 2rem;
+  flex-shrink: 0;
+  padding-inline: 0.875rem;
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.5rem;
 
   :is([data-target='small-device']) & {
     padding-inline: 0;
     overflow-x: auto;
   }
+}
+
+// its own window has the navigation button in the corner
+.header.extracted {
+  padding-left: 3.5rem;
 }
 
 /** styles should match CuesheetTableSettings.module.scss */
@@ -58,17 +64,22 @@
   }
 }
 
-.toggleTooltipTrigger {
-  display: flex;
-}
-
 .apart {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
   margin-left: auto;
 }
 
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  align-self: start;
+.splitOpen {
+  background: $blue-700;
+}
+
+.notLive {
+  flex-shrink: 0;
+  padding: 0.125rem 0.5rem;
+  font-size: $text-caption-size;
+  color: $gray-400;
+  border: 1px solid $white-10;
+  border-radius: $component-border-radius-sm;
 }

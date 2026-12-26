@@ -64,14 +64,18 @@ function TimeInputFlow({
   return (
     <>
       <div className={style.inputWrapper}>
-        {showLabels && <Editor.Label className={style.sectionTitle}>Start time</Editor.Label>}
-        <Editor.Label className={style.hoverLabel}>Start</Editor.Label>
-        <TimeInputGroup hasDelay={hasDelay}>
+        {showLabels ? (
+          <Editor.Label htmlFor='timeStart'>Start</Editor.Label>
+        ) : (
+          <Editor.Label className={style.hoverLabel}>Start</Editor.Label>
+        )}
+        <TimeInputGroup hasDelay={hasDelay} filled={showLabels}>
           <TimeInput
+            id={showLabels ? 'timeStart' : undefined}
             name='timeStart'
             submitHandler={handleSubmit}
             time={timeStart ?? null}
-            placeholder='Start'
+            placeholder={showLabels ? 'Multiple' : 'Start'}
             align='left'
             disabled={linkStart}
             shouldFormat
@@ -87,14 +91,18 @@ function TimeInputFlow({
       </div>
 
       <div className={style.inputWrapper}>
-        {showLabels && <Editor.Label>End time</Editor.Label>}
-        <Editor.Label className={style.hoverLabel}>End</Editor.Label>
-        <TimeInputGroup hasDelay={hasDelay}>
+        {showLabels ? (
+          <Editor.Label htmlFor='timeEnd'>End</Editor.Label>
+        ) : (
+          <Editor.Label className={style.hoverLabel}>End</Editor.Label>
+        )}
+        <TimeInputGroup hasDelay={hasDelay} filled={showLabels}>
           <TimeInput
+            id={showLabels ? 'timeEnd' : undefined}
             name='timeEnd'
             submitHandler={handleSubmit}
             time={timeEnd ?? null}
-            placeholder='End'
+            placeholder={showLabels ? 'Multiple' : 'End'}
             align='left'
             disabled={isLockedDuration}
             shouldFormat
@@ -111,14 +119,18 @@ function TimeInputFlow({
       </div>
 
       <div className={style.inputWrapper}>
-        {showLabels && <Editor.Label>Duration</Editor.Label>}
-        <Editor.Label className={style.hoverLabel}>Duration</Editor.Label>
-        <TimeInputGroup hasDelay={hasDelay}>
+        {showLabels ? (
+          <Editor.Label htmlFor='duration'>Duration</Editor.Label>
+        ) : (
+          <Editor.Label className={style.hoverLabel}>Duration</Editor.Label>
+        )}
+        <TimeInputGroup hasDelay={hasDelay} filled={showLabels}>
           <TimeInput
+            id={showLabels ? 'duration' : undefined}
             name='duration'
             submitHandler={handleSubmit}
             time={duration ?? null}
-            placeholder='Duration'
+            placeholder={showLabels ? 'Multiple' : 'Duration'}
             align='left'
             disabled={isLockedEnd}
           />
@@ -137,14 +149,14 @@ function TimeInputFlow({
         (warnings.length > 0 ? (
           <Tooltip
             text={warnings.join(' - ')}
-            className={style.timerNote}
+            className={showLabels ? style.warningText : style.timerNote}
             data-testid='event-warning'
             render={<span />}
           >
-            <IoAlertCircleOutline />
+            {showLabels ? warnings.join(' - ') : <IoAlertCircleOutline />}
           </Tooltip>
         ) : (
-          <span className={`${style.timerNote} ${style.timerNotePlaceholder}`} aria-hidden='true' />
+          !showLabels && <span className={`${style.timerNote} ${style.timerNotePlaceholder}`} aria-hidden='true' />
         ))}
     </>
   );

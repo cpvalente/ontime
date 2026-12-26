@@ -1,0 +1,33 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: $element-spacing;
+  padding: 0.75rem 1rem 1rem;
+
+  & + & {
+    border-top: 1px solid $white-10;
+  }
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $element-spacing;
+  min-height: 1.5rem;
+}
+
+.title {
+  color: $ui-white;
+  font-size: $text-body-size;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: $element-inner-spacing;
+  color: $gray-400;
+  font-size: $text-caption-size;
+  white-space: nowrap;
+}

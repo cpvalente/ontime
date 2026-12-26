@@ -1,45 +1,43 @@
-/** binder + gap + pb-actions */
-$gap-left: calc(2rem + 0.25rem + 3rem);
-
-.indicators {
-  font-size: $text-caption-size;
-  position: absolute;
-  top: -1em;
-  z-index: $zindex-floating;
-  margin-left: $gap-left;
-
+.strip {
   display: flex;
-  gap: 0.5rem;
-  font-weight: 600;
-}
-
-@mixin indicator($bg-colour) {
-  padding: 0 0.5rem;
-  border-radius: $component-border-radius-sm;
-  background-color: $bg-colour;
-  color: $ui-white;
-}
-
-.delay {
-  @include indicator($ontime-delay);
+  align-items: center;
+  height: 1.25rem;
+  // lines up with the titles
+  padding-left: var(--row-title);
+  font-size: $text-caption-size;
 }
 
 .gap {
-  @include indicator($blue-500);
+  color: $blue-300;
+  background: repeating-linear-gradient(135deg, $white-3 0 4px, transparent 4px 9px);
+}
+
+.overlap {
+  color: $orange-400;
+  background-color: rgba($ontime-delay, 0.15);
+}
+
+.day {
+  height: 1.5rem;
+  color: $blue-200;
+  background-color: rgba($blue-600, 0.2);
 }
 
 .dayTrigger {
-  @include indicator($blue-500);
   display: flex;
   align-items: center;
   gap: 0.25em;
+  padding: 0;
   border: none;
+  background: none;
+  color: inherit;
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
 
   &:hover,
   &[data-popup-open] {
-    background-color: $blue-700;
+    color: $ui-white;
   }
 
   &:focus-visible {

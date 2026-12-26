@@ -4,15 +4,26 @@ import { KeyboardEvent, useState } from 'react';
 import Input from '../../../common/components/input/input/Input';
 import Select from '../../../common/components/select/Select';
 import { setMessage, useSecondaryInput, useTimerMessageInput } from '../../../common/hooks/useSocket';
+import ControlSection from '../control-section/ControlSection';
+import ExtractButton from '../control-section/ExtractButton';
 import InputRow from './InputRow';
-import TimerControlsPreview from './TimerViewControl';
+import TimerViewControl from './TimerViewControl';
 
-export default function MessageControl() {
+interface MessageControlProps {
+  isExtracted: boolean;
+}
+
+export default function MessageControl({ isExtracted }: MessageControlProps) {
   return (
     <>
-      <TimerControlsPreview />
-      <SecondaryInput />
-      <TimerMessageInput />
+      <TimerViewControl />
+      <ControlSection
+        title='Message'
+        actions={!isExtracted && <ExtractButton subject='messages' location='messagecontrol' />}
+      >
+        <TimerMessageInput />
+        <SecondaryInput />
+      </ControlSection>
     </>
   );
 }

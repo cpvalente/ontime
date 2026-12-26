@@ -18,11 +18,28 @@
 }
 
 .active {
-  color: $active-indicator;
+  color: $blue-400;
 }
 
 .inputWrapper {
   position: relative;
+
+  // grey is a time Ontime works out, from the link or the locked strategy
+  input:disabled {
+    opacity: 1;
+    color: $muted-gray;
+  }
+
+  // disabled counts as read only, which hides the placeholder of several events
+  input:disabled::placeholder {
+    opacity: 1;
+  }
+}
+
+.warningText {
+  grid-column: 1 / -1;
+  font-size: $text-caption-size;
+  color: $blue-500;
 }
 
 .hoverLabel {

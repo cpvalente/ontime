@@ -2,6 +2,8 @@ import { useHotkeys } from '@mantine/hooks';
 import { EntryId, type OntimeEntry, SupportedEntry } from 'ontime-types';
 
 import { useEntryCopy } from '../../../common/stores/entryCopyStore';
+import { AppMode } from '../../../ontimeConfig';
+import { useEditorFollowMode } from '../useEditorFollowMode';
 import { useEventSelection } from '../useEventSelection';
 
 interface UseRundownKeyboardOptions {
@@ -23,6 +25,8 @@ interface UseRundownKeyboardOptions {
   setEntryCopyIds: (ids: EntryId[], mode?: 'copy' | 'cut') => void;
   jumpToCurrent: () => void;
   followMove: (cursor: EntryId | null, move: Promise<void>) => void;
+  /** opens an entry for editing, in Run */
+  editEntry: (id: EntryId) => void;
 }
 
 /**
@@ -47,15 +51,17 @@ export function useRundownKeyboard({
   setEntryCopyIds,
   jumpToCurrent,
   followMove,
+  editEntry,
 }: UseRundownKeyboardOptions) {
   const scrollToEntry = useEventSelection((state) => state.scrollToEntry);
   const getCopyIds = useEventSelection((state) => state.getCopyIds);
+  const { editorMode } = useEditorFollowMode();
 
   const moveAndFollow = (direction: 'up' | 'down') => {
     followMove(cursor, commands.moveEntry(cursor, direction));
   };
 
-  const hotkeys: Parameters<typeof useHotkeys>[0] = [
+  const followingKeys: Parameters<typeof useHotkeys>[0] = [
     [
       'alt + ArrowDown',
       () => {
@@ -141,9 +147,6 @@ export function useRundownKeyboard({
 
     ['alt + L', () => jumpToCurrent(), { preventDefault: true, usePhysicalKeys: true }],
 
-    ['alt + mod + ArrowDown', () => moveAndFollow('down'), { preventDefault: true, usePhysicalKeys: true }],
-    ['alt + mod + ArrowUp', () => moveAndFollow('up'), { preventDefault: true, usePhysicalKeys: true }],
-
     [
       'Escape',
       (event) => {
@@ -156,6 +159,25 @@ export function useRundownKeyboard({
       },
       { usePhysicalKeys: true },
     ],
+
+    [
+      'mod + C',
+      (event) => {
+        const copyIds = getCopyIds();
+        if (copyIds.length === 0 || isEditableElement(event.target)) {
+          return;
+        }
+        event.preventDefault();
+        setEntryCopyIds(copyIds);
+      },
+      { usePhysicalKeys: true },
+    ],
+  ];
+
+  /** arranging the rundown happens in Edit only */
+  const arrangingKeys: Parameters<typeof useHotkeys>[0] = [
+    ['alt + mod + ArrowDown', () => moveAndFollow('down'), { preventDefault: true, usePhysicalKeys: true }],
+    ['alt + mod + ArrowUp', () => moveAndFollow('up'), { preventDefault: true, usePhysicalKeys: true }],
 
     [
       'alt + Backspace',
@@ -213,18 +235,6 @@ export function useRundownKeyboard({
     ],
 
     [
-      'mod + C',
-      (event) => {
-        const copyIds = getCopyIds();
-        if (copyIds.length === 0 || isEditableElement(event.target)) {
-          return;
-        }
-        event.preventDefault();
-        setEntryCopyIds(copyIds);
-      },
-      { usePhysicalKeys: true },
-    ],
-    [
       'mod + X',
       (event) => {
         if (cursor === null || isEditableElement(event.target)) {
@@ -259,6 +269,24 @@ export function useRundownKeyboard({
       { usePhysicalKeys: true },
     ],
   ];
+
+  const runKeys: Parameters<typeof useHotkeys>[0] = [
+    [
+      'Enter',
+      (event) => {
+        // a focused button or an open menu keeps its Enter
+        if (event.target instanceof Element && event.target.closest('button, a, [role="menu"], [role="dialog"]')) {
+          return;
+        }
+        if (cursor === null) return;
+        event.preventDefault();
+        editEntry(cursor);
+      },
+      { usePhysicalKeys: true },
+    ],
+  ];
+
+  const hotkeys = [...followingKeys, ...(editorMode === AppMode.Edit ? arrangingKeys : runKeys)];
 
   useHotkeys(enabled ? hotkeys : []);
 }

@@ -19,7 +19,6 @@ interface RundownEventChipProps {
   dayOffset: Day;
   isPast: boolean;
   isLoaded: boolean;
-  className: string;
   totalGap: number;
   overlapPush: number;
   isLinkedToLoaded: boolean;
@@ -42,7 +41,6 @@ function LoadedRundownChip({
   dayOffset,
   isPast,
   isLoaded,
-  className,
   totalGap,
   overlapPush,
   id,
@@ -57,11 +55,11 @@ function LoadedRundownChip({
   const playbackActive = isPlaybackActive(playback);
 
   if (!playbackActive || isPast) {
-    return <EventReport className={className} id={id} />;
+    return <EventReport id={id} />;
   }
 
   return (
-    <Tooltip text='Expected time until start' render={<span />} className={className}>
+    <Tooltip text='Expected time until start' render={<span />}>
       <EventUntil
         timeStart={timeStart}
         delay={delay}
@@ -96,11 +94,10 @@ function EventUntil({ timeStart, delay, dayOffset, totalGap, overlapPush, isLink
 }
 
 interface EventReportProps {
-  className: string;
   id: string;
 }
 
-function EventReport({ className, id }: EventReportProps) {
+function EventReport({ id }: EventReportProps) {
   const { data } = useReport();
   const currentReport = data[id];
 
@@ -128,7 +125,7 @@ function EventReport({ className, id }: EventReportProps) {
   }
 
   return (
-    <Tooltip text={tooltip} render={<span />} className={cx([style.chip, style[overUnderStyle], className])}>
+    <Tooltip text={tooltip} render={<span />} className={cx([style.chip, style[overUnderStyle]])}>
       {value === 'ontime' ? <IoCheckmarkCircle size='1.1rem' /> : value}
     </Tooltip>
   );

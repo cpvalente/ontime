@@ -1,121 +1,159 @@
-import { Day, OntimeEvent } from 'ontime-types';
-import { MILLIS_PER_MINUTE, MILLIS_PER_SECOND } from 'ontime-utils';
-import { memo, useCallback } from 'react';
+import { OntimeEvent, Playback, RuntimeStore, TimerPhase, isOntimeGroup } from 'ontime-types';
+import { MILLIS_PER_MINUTE, MILLIS_PER_SECOND, getEventVariance, isPlaybackActive, millisToString } from 'ontime-utils';
+import { MouseEvent, memo, useEffect, useRef } from 'react';
+import { TbFlagFilled } from 'react-icons/tb';
 
-import Tooltip from '../../../common/components/tooltip/Tooltip';
+import useReport from '../../../common/hooks-query/useReport';
+import { useRuntimeStore } from '../../../common/stores/runtime';
+import { getOffsetText } from '../../../common/utils/offset';
 import { ExtendedEntry } from '../../../common/utils/rundownMetadata';
-import { formatDuration, useTimeUntilExpectedStart } from '../../../common/utils/time';
-import { AppMode } from '../../../ontimeConfig';
+import { formatDuration, formatTime, normaliseWallClock, useTimeUntilExpectedStart } from '../../../common/utils/time';
+import { TitleEntry } from './titleList.utils';
 
 import style from './TitleListItem.module.scss';
 
 interface TitleListItemProps {
-  entry: ExtendedEntry<OntimeEvent>;
-  currentEventIndex: number;
-  upcomingChipLimit: number;
-  isRunning: boolean;
-  mode: AppMode;
-  isGroupEnd: boolean;
-  onSelect: (params: { id: string; index: number }) => void;
+  entry: TitleEntry;
+  playback: Playback;
+  isLiveGroup: boolean;
+  isNext: boolean;
+  isSelected: boolean;
+  /** the next flag, kept at the end of the list while its own title is out of view */
+  isPinned: boolean;
+  /** set on the title whose visibility the list needs to know */
+  visibilityRoot: HTMLElement | null;
+  onVisibilityChange: (isVisible: boolean) => void;
+  onSelect: (entry: TitleEntry) => void;
+  onEdit: (entry: TitleEntry) => void;
+  onMenu: (event: MouseEvent<HTMLElement>, entry: TitleEntry) => void;
 }
 
 export default memo(TitleListItem);
 function TitleListItem({
   entry,
-  currentEventIndex,
-  upcomingChipLimit,
-  isRunning,
-  mode,
-  isGroupEnd,
+  playback,
+  isLiveGroup,
+  isNext,
+  isSelected,
+  isPinned,
+  visibilityRoot,
+  onVisibilityChange,
   onSelect,
+  onEdit,
+  onMenu,
 }: TitleListItemProps) {
-  const handleClick = useCallback(() => {
-    onSelect({ id: entry.id, index: entry.eventIndex - 1 });
-  }, [onSelect, entry.id, entry.eventIndex]);
+  const itemRef = useRef<HTMLDivElement>(null);
 
-  // Show "next" highlight for 2 events after current
-  const isNext =
-    currentEventIndex > 0 && entry.eventIndex > currentEventIndex && entry.eventIndex <= currentEventIndex + 2;
-  const isPast = mode === AppMode.Run && entry.isPast;
+  // tells the list whether this title is on screen, a title which is not rendered is not
+  useEffect(() => {
+    if (!visibilityRoot || !itemRef.current) return;
+    const observer = new IntersectionObserver(([item]) => onVisibilityChange(item.isIntersecting), {
+      root: visibilityRoot,
+      threshold: 0.9,
+    });
+    observer.observe(itemRef.current);
+    return () => {
+      observer.disconnect();
+      onVisibilityChange(false);
+    };
+  }, [onVisibilityChange, visibilityRoot]);
+
+  const isGroup = isOntimeGroup(entry);
+  const isActive = isPlaybackActive(playback);
 
   const state = (() => {
-    if (entry.isLoaded) {
-      return mode === AppMode.Run ? 'running' : 'selected';
-    }
-    if (isPast) return 'past';
-    if (isNext) return 'next';
-    return 'default';
+    if (isGroup) return 'group';
+    if (entry.isLoaded) return isActive ? (playback === Playback.Roll ? 'roll' : 'live') : 'loaded';
+    if (entry.isPast) return 'past';
+    return isNext ? 'next' : 'default';
   })();
 
-  const shouldRenderChip = isRunning && !entry.isLoaded && !entry.isPast && !entry.skip;
-  const showChipByDefault = shouldRenderChip && entry.eventIndex <= upcomingChipLimit;
-
   return (
-    <li
-      data-state={state}
-      data-skipped={entry.skip || undefined}
-      data-group-end={isGroupEnd || undefined}
-      className={style.item}
-      onClick={handleClick}
-    >
-      <div className={style.colourBar} style={{ backgroundColor: entry.groupColour || 'transparent' }} />
-      <span className={style.title}>{entry.title || 'Untitled'}</span>
-      {shouldRenderChip && (
-        <TitleListTimeUntilChip
-          timeStart={entry.timeStart}
-          delay={entry.delay}
-          dayOffset={entry.dayOffset}
-          totalGap={entry.totalGap}
-          overlapPush={entry.overlapPush}
-          isLinkedToLoaded={entry.isLinkedToLoaded}
-          isLoaded={entry.isLoaded}
-          showOnHover={!showChipByDefault}
-        />
-      )}
-    </li>
+    <div className={style.slot} data-apart={(entry.isApart && !isPinned) || undefined}>
+      <div
+        ref={itemRef}
+        role='listitem'
+        className={style.item}
+        style={{ borderColor: entry.groupColour || 'transparent' }}
+        data-state={state}
+        data-selected={isSelected || undefined}
+        data-skipped={(!isGroup && entry.skip) || undefined}
+        onClick={() => onSelect(entry)}
+        onDoubleClick={() => onEdit(entry)}
+        onContextMenu={(event) => onMenu(event, entry)}
+      >
+        <span className={style.flag}>{!isGroup && entry.flag && <TbFlagFilled aria-label='Flagged' />}</span>
+        <span className={style.title} title={entry.title}>
+          {entry.title || 'Untitled'}
+        </span>
+        {isGroup
+          ? isLiveGroup && isActive && <GroupEnd />
+          : !entry.skip && (
+              <span className={style.info}>
+                <EventInfo entry={entry} isActive={isActive} />
+              </span>
+            )}
+      </div>
+    </div>
   );
 }
 
-interface TitleListTimeUntilChipProps {
-  timeStart: number;
-  delay: number;
-  dayOffset: Day;
-  totalGap: number;
-  overlapPush: number;
-  isLinkedToLoaded: boolean;
-  isLoaded: boolean;
-  showOnHover: boolean;
+const selectGroupEnd = (state: RuntimeStore) =>
+  state.timer.phase === TimerPhase.Pending ? null : state.offset.expectedGroupEnd;
+
+function GroupEnd() {
+  const expectedEnd = useRuntimeStore(selectGroupEnd);
+  if (expectedEnd === null) return null;
+
+  return (
+    <span className={style.info} title='Expected end of the group'>
+      ends {formatTime(normaliseWallClock(expectedEnd), { format12: 'hh:mm a', format24: 'HH:mm' })}
+    </span>
+  );
 }
 
-const TitleListTimeUntilChip = memo(TitleListTimeUntilChipImpl);
-function TitleListTimeUntilChipImpl({
-  timeStart,
-  delay,
-  dayOffset,
-  totalGap,
-  overlapPush,
-  isLinkedToLoaded,
-  isLoaded,
-  showOnHover,
-}: TitleListTimeUntilChipProps) {
+interface EventInfoProps {
+  entry: ExtendedEntry<OntimeEvent>;
+  isActive: boolean;
+}
+
+/** How a finished event did, or how long until the next ones */
+function EventInfo({ entry, isActive }: EventInfoProps) {
+  if (entry.isLoaded) return isActive ? <LiveWord /> : <span>Loaded</span>;
+  if (!isActive || entry.isPast) return <EventReport id={entry.id} />;
+  return <TimeUntil entry={entry} />;
+}
+
+const selectIsWaiting = (state: RuntimeStore) => state.timer.phase === TimerPhase.Pending;
+
+function LiveWord() {
+  // roll loads the next event before its start
+  const isWaiting = useRuntimeStore(selectIsWaiting);
+  return <span>{isWaiting ? 'Waiting' : 'Live'}</span>;
+}
+
+function EventReport({ id }: { id: string }) {
+  const { data } = useReport();
+  // compares with the schedule recorded when the event ran, so later edits do not change it
+  const { status, delta } = getEventVariance(data[id]);
+
+  if (status === 'not-run') return null;
+  if (status === 'ontime') return <span title='Finished on time'>0:00</span>;
+
+  return (
+    <span data-report={status} title={`Ran ${status} time by ${millisToString(Math.abs(delta))}`}>
+      {getOffsetText(delta)}
+    </span>
+  );
+}
+
+function TimeUntil({ entry }: { entry: ExtendedEntry<OntimeEvent> }) {
+  const { timeStart, delay, dayOffset, totalGap, overlapPush, isLinkedToLoaded } = entry;
   const timeUntil = useTimeUntilExpectedStart(
     { timeStart, delay, dayOffset },
     { totalGap, overlapPush, isLinkedToLoaded },
   );
-  const isDue = !isLoaded && timeUntil < MILLIS_PER_SECOND;
 
-  let timeUntilString = 'LIVE';
-  if (!isLoaded) {
-    timeUntilString = isDue ? 'DUE' : formatDuration(Math.abs(timeUntil), timeUntil > 2 * MILLIS_PER_MINUTE);
-  }
-
-  const chipStatus = isLoaded ? 'live' : isDue ? 'due' : 'pending';
-
-  return (
-    <Tooltip text='Expected time until start' className={style.chipSlot} data-hover-only={showOnHover || undefined}>
-      <span data-chip-status={chipStatus} className={style.chipText}>
-        {timeUntilString}
-      </span>
-    </Tooltip>
-  );
+  if (timeUntil < MILLIS_PER_SECOND) return <span className={style.due}>Due</span>;
+  return <span title='Expected time until start'>{formatDuration(timeUntil, timeUntil > 2 * MILLIS_PER_MINUTE)}</span>;
 }
