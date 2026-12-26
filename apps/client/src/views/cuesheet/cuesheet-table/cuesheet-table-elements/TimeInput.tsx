@@ -1,7 +1,7 @@
 import { parseUserTime } from 'ontime-utils';
 import { PropsWithChildren, memo, useCallback, useEffect, useRef, useState } from 'react';
 
-import { formatTime } from '../../../../common/utils/time';
+import { formatTimeForInput } from '../../../../common/utils/time';
 import SingleLineCell from './SingleLineCell';
 import TextLikeInput from './TextLikeInput';
 
@@ -93,7 +93,7 @@ function TimeInputDuration({
     [initialValue, lockedValue, onSubmit],
   );
 
-  const timeString = formatTime(value);
+  const timeString = formatTimeForInput(value);
 
   return isEditing ? (
     <SingleLineCell
