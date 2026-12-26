@@ -218,7 +218,7 @@
     background-color: var(--event-background);
   }
   50% {
-    background-color: var(--card-background-color-blink-override, $playback-start);
+    background-color: var(--card-background-color-blink-override, $gray-1000);
   }
   100% {
     background-color: var(--event-background);

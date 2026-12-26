@@ -20,7 +20,7 @@ import OperatorEvent from './operator-event/OperatorEvent';
 import OperatorGroup from './operator-group/OperatorGroup';
 import { getOperatorOptions, useOperatorOptions } from './operator.options';
 import type { EditEvent } from './operator.types';
-import { getEventData, getSubscribedFields } from './operator.utils';
+import { getEventData, getGroupTimes, getSubscribedFields } from './operator.utils';
 import StatusBar from './status-bar/StatusBar';
 import { OperatorData, useOperatorData } from './useOperatorData';
 
@@ -181,8 +181,7 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
                   <OperatorGroup
                     ref={isCurrentParent ? stickyHeaderRef : undefined}
                     title={entry.title}
-                    timeStart={entry.timeStart}
-                    timeEnd={entry.timeEnd}
+                    {...getGroupTimes(entry, rundown.entries)}
                     duration={entry.duration}
                   />
                   {entry.entries.map((nestedEntryId) => {

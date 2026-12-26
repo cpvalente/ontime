@@ -3,13 +3,11 @@ import { CSSProperties, ReactNode } from 'react';
 
 import { cx } from '../../../common/utils/styleUtils';
 import EventTimes from '../../common/event-times/EventTimes';
-import { getPlannedTimes } from '../timeline.utils';
+import { getPlannedTimes } from '../../common/event-times/eventTimes.utils';
 
 const timeClassNames = {
   replaced: 'section__times--replaced',
   delay: 'section__times--delay',
-  over: '',
-  under: '',
 };
 
 interface TimelineSectionProps {
@@ -44,7 +42,7 @@ export default function TimelineSection({
       data-testid={category}
     >
       <div className='section__times'>
-        {event && <EventTimes times={getPlannedTimes(event)} showExpected={false} classNames={timeClassNames} />}
+        {event && <EventTimes times={getPlannedTimes(event)} classNames={timeClassNames} />}
       </div>
       <div className='section__label'>{label}</div>
       <div className='section__title'>{title}</div>

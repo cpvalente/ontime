@@ -24,6 +24,7 @@ import {
   useTimer,
 } from '../../../common/hooks/useSocket';
 import { useAutoTickingClock } from '../../../common/stores/clockStore';
+import { getIsLive } from '../../../common/utils/eventStatus';
 import { getOffsetState, getOffsetText } from '../../../common/utils/offset';
 import { cx, timerPlaceholder } from '../../../common/utils/styleUtils';
 import { formatTime } from '../../../common/utils/time';
@@ -159,7 +160,7 @@ function GroupTimes() {
   const group = useLoadedEntry(currentGroupId) as OntimeGroup | null;
   const { data: rundown } = useLoadedRundown();
 
-  const hasRunningTimer = phase !== TimerPhase.Pending && isPlaybackActive(playback);
+  const hasRunningTimer = getIsLive(playback, phase);
 
   const plannedGroupEnd = (() => {
     if (!hasRunningTimer) return null;
@@ -211,7 +212,7 @@ function FlagTimes() {
   const { id, expectedStart } = useNextFlag();
   const entry = useLoadedEntry(id) as OntimeEvent | null;
 
-  const hasRunningTimer = phase !== TimerPhase.Pending && isPlaybackActive(playback);
+  const hasRunningTimer = getIsLive(playback, phase);
 
   const plannedFlagStart = (() => {
     if (!hasRunningTimer) return null;

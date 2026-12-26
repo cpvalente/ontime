@@ -3,12 +3,11 @@
 // Expects the variables from getGroupColours()
 @mixin group-header {
   color: var(--color-override, white);
-  /* opaque, the events of the group scroll behind it */
-  background-color: color-mix(
-    in srgb,
-    var(--group-color, transparent) 22%,
-    var(--card-background-color-override, $viewer-row-bg-color)
-  );
+  /* the events of the group scroll behind it, the base keeps it opaque if someone uses a translucent card */
+  background-color: var(--background-color-override, $viewer-background-color);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--group-color, transparent) 22%, transparent) 0 100%),
+    linear-gradient(var(--card-background-color-override, $viewer-opaque-card-bg-color) 0 100%);
 }
 
 @mixin group-line($width) {

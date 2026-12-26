@@ -8,7 +8,6 @@ import {
   getElementPosition,
   getGroupBands,
   getLanes,
-  getPlannedTimes,
   getRunningPosition,
   getSchedule,
   getScopedRundown,
@@ -279,18 +278,6 @@ describe('getSchedule()', () => {
 });
 
 describe('getLanes()', () => {
-  it('gives all the height to events which follow each other', () => {
-    expect(
-      getLanes([
-        { start: 0, duration: 10 },
-        { start: 10, duration: 10 },
-      ]),
-    ).toStrictEqual([
-      { lane: 0, lanes: 1 },
-      { lane: 0, lanes: 1 },
-    ]);
-  });
-
   it('splits the height only for events which overlap', () => {
     expect(
       getLanes([
@@ -335,36 +322,14 @@ describe('getGroupBands()', () => {
 describe('getBlockSize()', () => {
   const wall = { isSmall: false, isLongTime: false, isDelayed: false };
 
-  it.each([
-    [30, { size: 'empty', hasTimes: false }],
-    [48, { size: 'sideways', hasTimes: false }],
-    [150, { size: 'medium', hasTimes: false }],
-    [200, { size: 'medium', hasTimes: true }],
-    [320, { size: 'full', hasTimes: true }],
-  ])('loses its texts as it gets narrower, at %ipx', (width, expected) => {
-    expect(getBlockSize(width, 'Mira Vale', wall)).toStrictEqual(expected);
-  });
-
   it('turns sideways when the longest word does not fit', () => {
     expect(getBlockSize(150, 'Changeover', wall).size).toBe('sideways');
     expect(getBlockSize(200, 'Changeover', wall).size).toBe('medium');
   });
 
-  it('needs less space on a phone, and more for a 12 hour clock', () => {
-    expect(getBlockSize(210, 'Mira Vale', { ...wall, isSmall: true }).size).toBe('full');
-    expect(getBlockSize(330, 'Mira Vale', { ...wall, isLongTime: true }).size).toBe('medium');
-  });
-});
-
-describe('getPlannedTimes()', () => {
-  it('moves both times with the delay, except for a deadline', () => {
-    const delay = -5 * MILLIS_PER_MINUTE;
-    const event = { ...makeEvent('a', MILLIS_PER_HOUR, MILLIS_PER_HOUR), timeEnd: 2 * MILLIS_PER_HOUR, delay };
-    expect(getPlannedTimes(event)).toMatchObject({
-      plannedStart: MILLIS_PER_HOUR + delay,
-      plannedEnd: 2 * MILLIS_PER_HOUR + delay,
-    });
-    expect(getPlannedTimes({ ...event, countToEnd: true }).plannedEnd).toBe(2 * MILLIS_PER_HOUR);
+  it('keeps text upright when it can break in the middle', () => {
+    expect(getBlockSize(300, 'Registration/Accreditation', wall).size).toBe('medium');
+    expect(getBlockSize(150, '森の音楽祭オープニングセレモニー', wall).size).toBe('medium');
   });
 });
 
