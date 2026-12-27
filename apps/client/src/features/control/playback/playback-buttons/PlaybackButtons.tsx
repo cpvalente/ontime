@@ -47,11 +47,10 @@ export default function PlaybackButtons({ playback, numEvents, selectedEventInde
       <TapButton
         onClick={playPauseAction}
         disabled={disablePlayPause}
-        theme={isPaused ? Playback.Pause : Playback.Play}
-        active={isPlaying || isPaused}
+        theme={isPlaying ? Playback.Pause : Playback.Play}
         label={isPlaying ? 'Pause' : isPaused ? 'Resume' : 'Play'}
       >
-        {/* the icon is what a press does, the fill is the current state */}
+        {/* the icon and its colour are what a press does, the timer above shows the current state */}
         {isPlaying ? <IoPause /> : <IoPlay />}
       </TapButton>
       <TapButton onClick={setPlayback.stop} disabled={disableStop} theme={Playback.Stop} label='Stop'>

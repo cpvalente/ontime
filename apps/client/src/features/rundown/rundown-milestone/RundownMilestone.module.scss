@@ -6,8 +6,10 @@
 
   --milestone: #{$violet-400};
 
-  height: 2rem;
-  font-size: $text-caption-size;
+  height: 2.5rem;
+  font-size: $text-body-size;
+  // the same line as below an event
+  box-shadow: inset 0 -1px $white-7;
   color: $gray-400;
 
   &:hover,
@@ -22,8 +24,8 @@
 
 // a diamond, in line with the event numbers
 .index {
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 0.625rem;
+  height: 0.625rem;
   rotate: 45deg;
   background-color: var(--milestone);
 }
@@ -33,6 +35,9 @@
   display: flex;
   gap: var(--row-gap);
   min-width: 0;
+  font-weight: 600;
+  // the colour of the user, light enough to read
+  color: color-mix(in srgb, var(--milestone) 60%, $ui-white);
 }
 
 .cue {
@@ -40,9 +45,6 @@
   // titles line up with the ones of the events, a longer cue pushes its own
   min-width: var(--cue-column);
   max-width: 40%;
-  font-weight: 600;
-  // the colour of the user, light enough to read
-  color: color-mix(in srgb, var(--milestone) 60%, $ui-white);
 }
 
 .title {

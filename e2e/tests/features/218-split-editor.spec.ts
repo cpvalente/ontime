@@ -30,7 +30,7 @@ test('the split pastes into the loaded rundown and keeps the reference as it is'
 
   // a shortcut does not reach the rundown behind the edit modal
   await copied.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Edit event' }).click();
+  await page.getByRole('menuitem', { name: 'Edit in modal' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Alt+Backspace');
   await page.keyboard.press('Escape');

@@ -67,11 +67,11 @@ export default function EntryEditorCustomFields({ customFields, handleSubmit, en
                 <Editor.Label htmlFor={fieldName}>{field.label}</Editor.Label>
                 <Select
                   id={fieldName}
+                  fluid
                   options={makeOptionSelectItems(field, initialValue)}
                   value={initialValue || null}
                   placeholder={placeholder ?? 'Select an option'}
                   triggerStyle={getOptionTint(field, initialValue)}
-                  triggerClassName={style.optionSelect}
                   onValueChange={(value) => {
                     if (value !== null && value !== sharedValue) handleSubmit(fieldName, value);
                   }}

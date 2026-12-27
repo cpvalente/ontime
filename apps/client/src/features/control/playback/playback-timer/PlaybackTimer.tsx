@@ -1,13 +1,12 @@
 import { MaybeNumber, Playback, RuntimeStore } from 'ontime-types';
-import { millisToString, removeLeadingZero } from 'ontime-utils';
-import { CSSProperties } from 'react';
+import { millisToString } from 'ontime-utils';
 
 import AppLink from '../../../../common/components/link/app-link/AppLink';
 import useReport from '../../../../common/hooks-query/useReport';
 import { useTimerProgress } from '../../../../common/hooks/useSocket';
 import { useRuntimeStore } from '../../../../common/stores/runtime';
 import { getOffsetText } from '../../../../common/utils/offset';
-import { enDash } from '../../../../common/utils/styleUtils';
+import { cx, enDash } from '../../../../common/utils/styleUtils';
 import { formatTime, normaliseWallClock } from '../../../../common/utils/time';
 import SuperscriptPeriod from '../../../../views/common/superscript-time/SuperscriptPeriod';
 import ExtractButton from '../../control-section/ExtractButton';
@@ -85,22 +84,31 @@ export default function PlaybackTimer() {
 function TimerDigits({ time }: { time: MaybeNumber }) {
   if (time === null) {
     return (
-      <div className={style.empty} role='img' aria-label='No timer'>
-        <i />
-        <i />
-        <b />
-        <i />
-        <i />
+      <div className={cx([style.digits, style.empty])} role='img' aria-label='No timer'>
+        <span className={style.sign} />
+        <Dashes />:<Dashes />:<Dashes />
       </div>
     );
   }
 
-  const display = removeLeadingZero(millisToString(time));
+  // always hours, minutes and seconds, with room for the sign, so the digits never move or change size
+  const display = millisToString(time);
+  const isNegative = display.startsWith('-');
   return (
-    // a longer time gets smaller digits, so it fits the column
-    <div className={style.digits} style={{ '--glyphs': display.length } as CSSProperties}>
-      {display}
+    <div className={style.digits}>
+      <span className={style.sign}>{isNegative && '-'}</span>
+      {isNegative ? display.slice(1) : display}
     </div>
+  );
+}
+
+/** Two digits without a value, each dash is as wide as the digit it stands for */
+function Dashes() {
+  return (
+    <>
+      <span className={style.dash}>{enDash}</span>
+      <span className={style.dash}>{enDash}</span>
+    </>
   );
 }
 

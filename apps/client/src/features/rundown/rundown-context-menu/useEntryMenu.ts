@@ -15,7 +15,7 @@ import { useSidePanel } from '../../../views/editor/useSidePanel';
 import { useSplitRundown } from '../../../views/editor/useSplitRundown';
 import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
 import { pasteClipboard } from '../rundownClipboard';
-import { useEditEntry } from '../useEditEntry';
+import { useEditInModal } from '../useEditEntry';
 import { useEditorFollowMode } from '../useEditorFollowMode';
 import { selectSwapEventId, useEventIdSwapping } from '../useEventIdSwapping';
 import { getEntryMenu } from './entryMenu.utils';
@@ -30,7 +30,7 @@ export function useEntryMenu() {
   const queryClient = useQueryClient();
   const scope = useRundownScope();
   const entryActions = useEntryActionsContext();
-  const editEntry = useEditEntry();
+  const editInModal = useEditInModal();
   const { editorMode, setEditorMode } = useEditorFollowMode();
   const { hasSplit } = useSplitRundown();
   const { isOpen: isSideOpen, open: openSide } = useSidePanel(AppMode.Edit);
@@ -77,7 +77,7 @@ export function useEntryMenu() {
         selectedEvents,
         isEditing,
         actions: {
-          edit: isEditorOpen ? null : () => editEntry(entryId, getSelectionIndex(entries, flatOrder, entryId)),
+          edit: isEditorOpen ? null : () => editInModal(entryId, getSelectionIndex(entries, flatOrder, entryId)),
           editSelection: () => {
             setEditorMode(AppMode.Edit);
             openSide();
@@ -128,7 +128,7 @@ export function useEntryMenu() {
     },
     [
       addEntry,
-      editEntry,
+      editInModal,
       editorMode,
       entryActions,
       hasSplit,
