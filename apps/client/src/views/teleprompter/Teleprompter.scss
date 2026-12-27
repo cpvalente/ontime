@@ -82,10 +82,8 @@
 
   &--heading {
     text-overflow: ellipsis;
-    text-transform: uppercase;
     font-size: 0.38em;
     font-weight: 600;
-    letter-spacing: 0.05em;
     color: $viewer-secondary-color;
 
     &[data-loaded] {
@@ -194,6 +192,10 @@
   padding-inline: 0;
   flex-shrink: 0;
   font-size: 1.25rem;
+
+  &[aria-pressed='true']:not(:active):not(:disabled) {
+    background: $active-green;
+  }
 }
 
 .teleprompter__speed {
@@ -269,10 +271,10 @@
 
 .teleprompter__badge {
   padding: 0.25em 0.75em;
-  border: 1px solid $accent-color;
+  border: 1px solid $gray-700;
   border-radius: $component-border-radius-sm;
   background: rgba(black, 60%);
-  color: $accent-color;
+  color: $gray-400;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;

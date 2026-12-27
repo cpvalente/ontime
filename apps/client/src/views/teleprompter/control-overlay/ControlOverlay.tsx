@@ -115,7 +115,7 @@ export default function ControlOverlay({
       <div className='teleprompter__group' role='group' aria-label='Transport'>
         <Button
           className='teleprompter__play'
-          variant={isPlaying ? 'primary' : 'subtle-white'}
+          variant='subtle-white'
           size='large'
           aria-pressed={isPlaying}
           aria-label={isPlaying ? 'Pause' : 'Play'}

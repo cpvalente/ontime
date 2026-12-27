@@ -17,7 +17,6 @@ $timer-value-size: var(--viewer-timer-size, clamp(24px, 2.5vw, 48px));
 $header-font-size: var(--viewer-header-size, clamp(24px, 2.5vw, 48px));
 
 // General styling
-$accent-color: $red-500;
 $viewer-label-color: rgba(white, 45%);
 
 // Main Properties of a viewer
@@ -49,7 +48,6 @@ $external-color: rgba(white, 85%); // --external-color-override
 // properties related to the studio clock
 $studio-breakpoint: 1300px;
 
-/** Marks what is playing with a small tag */
 @mixin live-tag {
   padding: 0 0.5em;
   border-radius: $element-border-radius;
