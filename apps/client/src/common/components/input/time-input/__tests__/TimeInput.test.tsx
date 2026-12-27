@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import TimeInput from '../TimeInput';
@@ -30,6 +30,30 @@ it('keeps what the user is typing when a new time comes from the server', async 
 
   await render(20 * 60_000);
   expect(input.value).toBe('00:20:00');
+
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+it('selects its time when it is focused as it appears', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+
+  // as a row of the rundown does, when a click on a time turns it into a field
+  function Row() {
+    const ref = useRef<HTMLDivElement>(null);
+    useEffect(() => ref.current?.querySelector('input')?.focus(), []);
+    return (
+      <div ref={ref}>
+        <TimeInput name='duration' time={60_000} submitHandler={vi.fn()} />
+      </div>
+    );
+  }
+  await act(async () => root.render(<Row />));
+
+  const input = container.querySelector('input')!;
+  expect([input.selectionStart, input.selectionEnd]).toStrictEqual([0, '00:01:00'.length]);
 
   await act(async () => root.unmount());
   container.remove();
