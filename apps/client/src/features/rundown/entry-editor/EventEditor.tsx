@@ -5,7 +5,7 @@ import AppLink from '../../../common/components/link/app-link/AppLink';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
 import CustomFieldsSection from './composite/CustomFieldsSection';
 import EditorSection from './composite/EditorSection';
-import EventEditorFooter from './composite/EventEditorFooter';
+import EntryIdField from './composite/EntryIdField';
 import EventEditorTimes from './composite/EventEditorTimes';
 import EventEditorTitles from './composite/EventEditorTitles';
 import EventEditorTriggers from './composite/EventEditorTriggers';
@@ -52,13 +52,13 @@ export default function EventEditor({ events, menu }: EventEditorProps) {
       <CustomFieldsSection entries={events} handleSubmit={handleSubmit} />
       {event && (
         <>
-          <EventEditorFooter event={event} />
           <EditorSection
             title='Automations'
             action={isEditor && <AppLink search='settings=integrations'>Manage</AppLink>}
           >
             <EventEditorTriggers triggers={event.triggers} eventId={event.id} />
           </EditorSection>
+          <EntryIdField label='Event ID' entryId={event.id} />
         </>
       )}
     </>

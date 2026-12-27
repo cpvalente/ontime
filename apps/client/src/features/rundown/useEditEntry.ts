@@ -8,18 +8,17 @@ import { useSidePanel } from '../../views/editor/useSidePanel';
 import { useSplitRundown } from '../../views/editor/useSplitRundown';
 import { useEditorFollowMode } from './useEditorFollowMode';
 import { useEventSelection } from './useEventSelection';
-import { useSelectAndRevealEntry } from './useSelectAndRevealEntry';
 
 /** Selects an entry and opens its editor in a modal, over the mode the user is in */
 export function useEditInModal() {
   const { rundownId, scopeId } = useRundownScope();
   const setEditableEntry = useEditModal((state) => state.setEditableEntry);
-  const selectEntry = useEventSelection((state) => state.setSelectedEvents);
+  const selectEntry = useEventSelection((state) => state.select);
 
   return useCallback(
-    (id: EntryId, index: number) => {
+    (id: EntryId) => {
       // does not scroll to it, which would stop Run from following the live event
-      selectEntry({ id, index, selectMode: 'click' });
+      selectEntry(id);
       setEditableEntry(id, rundownId, scopeId);
     },
     [rundownId, scopeId, selectEntry, setEditableEntry],
@@ -34,16 +33,16 @@ export function useEditEntry() {
   const { editorMode } = useEditorFollowMode();
   const { hasSplit } = useSplitRundown();
   const { open: openSide } = useSidePanel(AppMode.Edit);
-  const selectAndReveal = useSelectAndRevealEntry();
+  const selectAndReveal = useEventSelection((state) => state.selectAndReveal);
   const editInModal = useEditInModal();
 
   return useCallback(
-    (id: EntryId, index: number) => {
+    (id: EntryId) => {
       if (editorMode !== AppMode.Edit || hasSplit) {
-        editInModal(id, index);
+        editInModal(id);
         return;
       }
-      selectAndReveal({ id, index });
+      selectAndReveal(id);
       openSide();
     },
     [editInModal, editorMode, hasSplit, openSide, selectAndReveal],

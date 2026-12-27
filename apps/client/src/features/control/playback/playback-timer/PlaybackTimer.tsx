@@ -2,6 +2,7 @@ import { MaybeNumber, Playback, RuntimeStore } from 'ontime-types';
 import { millisToString } from 'ontime-utils';
 
 import Button from '../../../../common/components/buttons/Button';
+import TimerProgress from '../../../../common/components/timer-progress/TimerProgress';
 import useReport from '../../../../common/hooks-query/useReport';
 import { useTimerProgress } from '../../../../common/hooks/useSocket';
 import { useRuntimeStore } from '../../../../common/stores/runtime';
@@ -12,7 +13,6 @@ import SuperscriptPeriod from '../../../../views/common/superscript-time/Supersc
 import useAppSettingsNavigation from '../../../app-settings/useAppSettingsNavigation';
 import ExtractButton from '../../control-section/ExtractButton';
 import { getTimerState, TimerState } from './playbackTimer.utils';
-import TimerProgress from './TimerProgress';
 
 import style from './PlaybackTimer.module.scss';
 

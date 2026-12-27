@@ -158,7 +158,7 @@ function EditorActions() {
         render={<IconButton variant='ghosted-white' />}
         aria-label='Open in new window'
         title='Open in new window'
-        onClick={(event) => handleLinks('rundown', event)}
+        onClick={(event) => handleLinks(`rundown?mode=${editorMode}`, event)}
       >
         <LuArrowUpRight />
       </Toolbar.Button>

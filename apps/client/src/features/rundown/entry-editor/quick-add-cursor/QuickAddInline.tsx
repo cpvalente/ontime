@@ -37,10 +37,10 @@ function QuickAddInline({ referenceEntryId, parentGroup, placement }: QuickAddIn
           {
             type: 'item',
             label: 'Group',
-            description: parentGroup ? 'Groups cannot be nested' : undefined,
-            shortcut: parentGroup ? undefined : shortcut('G'),
+            // groups do not nest
+            description: parentGroup ? 'Beside this group' : undefined,
+            shortcut: shortcut('G'),
             onClick: () => add(SupportedEntry.Group),
-            disabled: parentGroup !== null,
           },
           { type: 'item', label: 'Milestone', shortcut: shortcut('M'), onClick: () => add(SupportedEntry.Milestone) },
           { type: 'item', label: 'Delay', shortcut: shortcut('D'), onClick: () => add(SupportedEntry.Delay) },

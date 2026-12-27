@@ -1,4 +1,12 @@
-import { EntryId, Rundown, RundownEntries, SupportedEntry, isOntimeEvent, isOntimeGroup } from 'ontime-types';
+import {
+  EntryId,
+  MaybeString,
+  Rundown,
+  RundownEntries,
+  SupportedEntry,
+  isOntimeEvent,
+  isOntimeGroup,
+} from 'ontime-types';
 import type { CalculateViewLocation } from 'react-virtuoso';
 
 /**
@@ -289,28 +297,34 @@ export function makePinLocation(margin: number): CalculateViewLocation {
   };
 }
 
-type DayStart = { id: EntryId; index: number };
-
 /**
  * Finds the first events of the days before and after a day, in a single pass
  * Relies on dayOffset only increasing along the rundown order
- * The index counts events only, matching the index the selection store expects
  */
 export function getAdjacentDayStarts(rundown: Pick<Rundown, 'entries' | 'flatOrder'>, dayOffset: number) {
-  let previous: DayStart | null = null;
-  let eventIndex = 0;
+  let previous: EntryId | null = null;
   for (const id of rundown.flatOrder) {
     const entry = rundown.entries[id];
     if (!isOntimeEvent(entry)) {
       continue;
     }
     if (previous === null && entry.dayOffset === dayOffset - 1) {
-      previous = { id, index: eventIndex };
+      previous = id;
     }
     if (entry.dayOffset > dayOffset) {
-      return { previous, next: { id, index: eventIndex } };
+      return { previous, next: id };
     }
-    eventIndex++;
   }
   return { previous, next: null };
+}
+
+/** The entry to add beside. Groups do not nest, a new group goes beside the group of the entry */
+export function getInsertAnchor(
+  type: SupportedEntry,
+  anchorId: MaybeString | undefined,
+  entries: Rundown['entries'],
+): EntryId | undefined {
+  const anchor = anchorId ? entries[anchorId] : undefined;
+  if (type !== SupportedEntry.Group || !anchor || !('parent' in anchor)) return anchorId ?? undefined;
+  return anchor.parent ?? anchor.id;
 }

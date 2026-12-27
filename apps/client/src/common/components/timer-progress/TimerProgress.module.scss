@@ -1,6 +1,6 @@
 .track {
   position: relative;
-  height: 5px;
+  height: var(--progress-height, 5px);
   overflow: hidden;
   background-color: $gray-1000;
 

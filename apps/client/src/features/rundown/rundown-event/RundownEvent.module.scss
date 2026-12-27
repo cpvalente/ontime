@@ -149,9 +149,7 @@ $row-padding: calc(($row-height - $lines-height) / 2);
 .progress {
   position: absolute;
   inset: auto 0 0;
-  height: 3px;
-  background-color: $white-20;
-  overflow: hidden;
+  --progress-height: 3px;
 }
 
 .state {
@@ -162,6 +160,11 @@ $row-padding: calc(($row-height - $lines-height) / 2);
   justify-items: end;
   font-size: $text-caption-size;
   font-weight: 600;
+}
+
+.timeUntil {
+  color: $gray-400;
+  font-weight: 400;
 }
 
 .overtime {
