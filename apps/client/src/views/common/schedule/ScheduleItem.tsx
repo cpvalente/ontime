@@ -68,7 +68,7 @@ export default function ScheduleItem({
             duration={duration}
             colour={colour}
           />
-        ) : delay > 0 ? (
+        ) : delay !== 0 ? (
           <DelayedScheduleItem
             timeStart={timeStart}
             delay={delay}
@@ -112,8 +112,8 @@ function DelayedScheduleItem({
 }: Pick<ScheduleItemProps, 'timeStart' | 'timeEnd' | 'colour' | 'delay' | 'countToEnd'>) {
   const start = formatTime(timeStart, formatOptions);
   const end = formatTime(timeEnd, formatOptions);
-  const delayedStart = formatTime(timeStart + delay, formatOptions);
-  const delayedEnd = formatTime(getDelayedEnd({ timeEnd, delay, countToEnd }), formatOptions);
+  const delayedStart = formatTime(normaliseWallClock(timeStart + delay), formatOptions);
+  const delayedEnd = formatTime(normaliseWallClock(getDelayedEnd({ timeEnd, delay, countToEnd })), formatOptions);
 
   return (
     <>
