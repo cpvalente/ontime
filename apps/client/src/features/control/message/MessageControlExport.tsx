@@ -4,6 +4,7 @@ import ErrorBoundary from '../../../common/components/error-boundary/ErrorBounda
 import ViewNavigationMenu from '../../../common/components/navigation-menu/ViewNavigationMenu';
 import ProtectRoute from '../../../common/components/protect-route/ProtectRoute';
 import { getIsNavigationLocked } from '../../../externals';
+import PipWindow from '../../../views/editor/pip-timer/PipWindow';
 import AuxTimers from '../playback/aux-timer/AuxTimers';
 import MessageControl from './MessageControl';
 
@@ -31,6 +32,7 @@ function MessageControlExport() {
         <ErrorBoundary>
           <MessageControl isExtracted />
         </ErrorBoundary>
+        <PipWindow />
       </div>
     </ProtectRoute>
   );
