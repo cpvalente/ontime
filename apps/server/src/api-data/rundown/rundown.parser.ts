@@ -17,6 +17,7 @@ import {
   isPlayableEvent,
 } from 'ontime-types';
 import {
+  absorbDelay,
   createDelay,
   createEvent,
   createGroup,
@@ -241,7 +242,6 @@ export type ProcessedRundownMetadata = RundownMetadata & {
   previousEvent: PlayableEvent | null; // The playableEvent from the previous iteration
   previousTimedEvent: PlayableEvent | null; // The last playableEvent with a duration, days are counted from it
   latestEvent: PlayableEvent | null; // The playableEvent most forwards in time processed so far
-  previousEntry: OntimeEntry | null; // The entry processed in the previous iteration
   assignedCustomFields: Record<CustomFieldKey, string[]>; // Custom fields assigned to events
 };
 
@@ -257,9 +257,8 @@ export function makeRundownMetadata(customFields: Readonly<CustomFields>, option
   const mutate = options?.mutate ?? false;
   const knownFields = getCustomFieldsByKey(customFields);
   const rundownMeta: ProcessedRundownMetadata = {
-    totalDelay: 0,
+    ...startPosition,
     totalDuration: 0,
-    totalDays: 0,
     firstStart: null,
     lastEnd: null,
 
@@ -271,10 +270,6 @@ export function makeRundownMetadata(customFields: Readonly<CustomFields>, option
 
     entries: {},
     order: [],
-    previousEvent: null,
-    previousTimedEvent: null,
-    latestEvent: null,
-    previousEntry: null,
   };
 
   function process<T extends OntimeEntry>(entry: T, childOfGroup: EntryId | null): T {
@@ -286,6 +281,45 @@ export function makeRundownMetadata(customFields: Readonly<CustomFields>, option
   }
 
   return { process, getMetadata };
+}
+
+/** What the events before an event decide about its day, gap and delay */
+export type RundownPosition = Pick<
+  ProcessedRundownMetadata,
+  'totalDays' | 'totalDelay' | 'previousEvent' | 'previousTimedEvent' | 'latestEvent'
+>;
+
+export const startPosition: Readonly<RundownPosition> = {
+  totalDays: 0,
+  totalDelay: 0,
+  previousEvent: null,
+  previousTimedEvent: null,
+  latestEvent: null,
+};
+
+/**
+ * Works out the day, gap and delay of an event from its planned times, and writes them to the event
+ * @returns the position for the event after it
+ */
+export function placeEvent(position: RundownPosition, event: PlayableEvent): RundownPosition {
+  const { previousTimedEvent, latestEvent } = position;
+
+  // events without a duration never move the day, so days are counted from the last event with one
+  const totalDays = position.totalDays + calculateDayOffset(event, previousTimedEvent);
+  const isAfterMidnight = isCueAfterMidnight(event, position.totalDays, previousTimedEvent, latestEvent);
+  event.dayOffset = (totalDays + (isAfterMidnight ? 1 : 0)) as Day;
+  event.gap = getTimeFrom(event, latestEvent);
+
+  const { delay, remaining } = absorbDelay(position.totalDelay, event);
+  event.delay = delay;
+
+  return {
+    totalDays,
+    totalDelay: remaining,
+    previousEvent: event,
+    previousTimedEvent: event.duration !== 0 ? event : previousTimedEvent,
+    latestEvent: isNewLatest(event, latestEvent) ? event : latestEvent,
+  };
 }
 
 /**
@@ -339,11 +373,7 @@ function processEntry<T extends OntimeEntry>(
 
     // update rundown metadata, it only concerns playable events
     if (isPlayableEvent(entry)) {
-      // events without a duration never move the day, so days are counted from the last event with one
-      const { totalDays, previousTimedEvent, latestEvent } = rundownMetadata;
-      rundownMetadata.totalDays += calculateDayOffset(entry, previousTimedEvent);
-      entry.dayOffset = rundownMetadata.totalDays as Day;
-      if (isCueAfterMidnight(entry, totalDays, previousTimedEvent, latestEvent)) entry.dayOffset++;
+      Object.assign(rundownMetadata, placeEvent(rundownMetadata, entry));
       rundownMetadata.playableEventOrder.push(entry.id);
 
       // first start is always the first event
@@ -355,8 +385,6 @@ function processEntry<T extends OntimeEntry>(
       if (entry.flag) {
         rundownMetadata.flags.push(entry.id);
       }
-
-      entry.gap = getTimeFrom(entry, rundownMetadata.latestEvent);
 
       if (entry.gap === 0) {
         // event starts on previous finish, we add its duration
@@ -371,42 +399,7 @@ function processEntry<T extends OntimeEntry>(
         rundownMetadata.totalDuration += Math.max(entry.duration + entry.gap, 0);
       }
 
-      // remove eventual gaps from the accumulated delay
-      // we only affect positive delays (time forwards)
-      if (rundownMetadata.totalDelay > 0 && entry.gap > 0) {
-        let correctedDelay = 0;
-        // we need to separate the delay that is accumulated from one that may exist after the gap
-        if (isOntimeDelay(rundownMetadata.previousEntry)) {
-          correctedDelay = rundownMetadata.previousEntry.duration;
-          rundownMetadata.totalDelay -= correctedDelay;
-        }
-        rundownMetadata.totalDelay = Math.max(rundownMetadata.totalDelay - entry.gap, 0);
-        rundownMetadata.totalDelay += correctedDelay;
-      }
-
-      // current event delay is the current accumulated delay
-      // a count to end event cannot start after its deadline, so it is delayed by at most its duration
-      entry.delay = entry.countToEnd
-        ? Math.min(rundownMetadata.totalDelay, entry.duration)
-        : rundownMetadata.totalDelay;
-
-      // a count to end event ends on its deadline whatever its start, so it absorbs the delay
-      // only a delay longer than the event reaches the events after it
-      if (entry.countToEnd) {
-        rundownMetadata.totalDelay = Math.max(rundownMetadata.totalDelay - entry.duration, 0);
-      }
-
-      // assign data for next iteration
-      rundownMetadata.previousEvent = entry;
-      if (entry.duration !== 0) {
-        rundownMetadata.previousTimedEvent = entry;
-      }
-
-      // lastEntry is the event with the latest end time
-      if (isNewLatest(entry, rundownMetadata.latestEvent)) {
-        rundownMetadata.latestEvent = entry;
-        rundownMetadata.lastEnd = entry.timeEnd;
-      }
+      rundownMetadata.lastEnd = rundownMetadata.latestEvent?.timeEnd ?? null;
     }
   } else if (isOntimeDelay(entry)) {
     // !!! this must happen after handling the links
@@ -417,7 +410,6 @@ function processEntry<T extends OntimeEntry>(
     rundownMetadata.order.push(entry.id);
   }
   rundownMetadata.entries[entry.id] = entry;
-  rundownMetadata.previousEntry = entry;
 
   return entry;
 }

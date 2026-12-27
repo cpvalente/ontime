@@ -109,7 +109,8 @@ describe('roll schedule', () => {
   test('a delay which moves an event past midnight: roll waits across midnight and starts it on its delayed time', () => {
     const { rundown, metadata } = prepare([
       event('show', 22 * hour, 23 * hour),
-      makeOntimeDelay({ duration: 30 * minute }),
+      // the gap absorbs 50 minutes
+      makeOntimeDelay({ duration: 80 * minute }),
       event('late show', 23 * hour + 50 * minute, 30 * minute),
     ]);
     at(23 * hour + 10 * minute);
@@ -394,7 +395,8 @@ describe('roll and rundown edits', () => {
 
     const edited = prepare([
       event('A', 9 * hour, 10 * hour),
-      makeOntimeDelay({ duration: 10 * minute }),
+      // the gap absorbs an hour
+      makeOntimeDelay({ duration: 70 * minute }),
       event('B', 11 * hour, 12 * hour),
     ]);
     updateAll(edited.rundown, edited.metadata);
