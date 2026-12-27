@@ -17,7 +17,6 @@ import {
   CustomFields,
   EntryId,
   InsertOptions,
-  isOntimeDelay,
   isOntimeEvent,
   isOntimeGroup,
   isPlayableEvent,
@@ -27,16 +26,12 @@ import {
   OntimeMilestone,
   OntimeGroup,
   PatchWithId,
-  PlayableEvent,
   Rundown,
 } from 'ontime-types';
 import {
   addToRundown,
-  calculateDuration,
   createGroup,
   customFieldLabelToKey,
-  dayInMs,
-  getDelayedStart,
   getInsertAfterId,
   insertAtIndex,
   sortCustomFields,
@@ -47,8 +42,9 @@ import type { DeepReadonly } from 'ts-essentials';
 import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { consoleError } from '../../utils/console.js';
 import { mergeCustomFieldList } from '../custom-fields/customFields.utils.js';
+import { applyDelay } from './rundown.delays.js';
 import { EntryNotFoundError, InvalidEntryOperationError, RundownNotFoundError } from './rundown.errors.js';
-import { ProcessedRundownMetadata, makeRundownMetadata, placeEvent, startPosition } from './rundown.parser.js';
+import { ProcessedRundownMetadata, makeRundownMetadata } from './rundown.parser.js';
 import type { RundownMetadata } from './rundown.types.js';
 import {
   applyPatchToEntry,
@@ -356,98 +352,6 @@ function reorder(rundown: Rundown, eventFrom: OntimeEntry, eventTo: OntimeEntry,
 
   // Insert into destination array
   destinationArray.splice(toIndex, 0, eventFrom.id);
-}
-
-/**
- * Makes a delay part of the planned times, as if the rundown was flat
- * The crew was told the delayed times, so every event which plays keeps the start it was announced at
- * Mutates the given rundown
- * An event stays on its plan if no planned start can keep its announced one,
- * eg: at or before the start of the event above it, which Ontime reads as the next day
- */
-function applyDelay(rundown: Rundown, delay: OntimeDelay) {
-  let withDelay = startPosition;
-  let withoutDelay = startPosition;
-  // days are counted from the first event, which may move over midnight
-  let dayShift: number | null = null;
-
-  for (const entryId of rundown.flatOrder) {
-    const entry = rundown.entries[entryId];
-
-    if (isOntimeDelay(entry)) {
-      withDelay = { ...withDelay, totalDelay: withDelay.totalDelay + entry.duration };
-      if (entry.id !== delay.id) {
-        withoutDelay = { ...withoutDelay, totalDelay: withoutDelay.totalDelay + entry.duration };
-      }
-      continue;
-    }
-
-    if (!isOntimeEvent(entry)) continue;
-
-    if (!isPlayableEvent(entry)) {
-      // nobody was told its time, it follows the events around it
-      const shift = withDelay.totalDelay - withoutDelay.totalDelay;
-      if (shift !== 0)
-        Object.assign(entry, moveStart(entry, entry.timeStart + shift), { revision: entry.revision + 1 });
-      continue;
-    }
-
-    const announced = { ...entry };
-    withDelay = placeEvent(withDelay, announced);
-    const announcedStart = getDelayedStart(announced);
-    const getDifference = (event: PlayableEvent) => getStartInRundown(event) - getStartInRundown(announced);
-
-    // the other delays still move the event, unless there is a gap before it which absorbs them
-    const fitting = [
-      entry,
-      moveStart(entry, announcedStart - withoutDelay.totalDelay),
-      moveStart(entry, announcedStart),
-    ]
-      .map((event) => ({ ...event }))
-      .find((event) => {
-        placeEvent(withoutDelay, event);
-        // planned past its deadline, a count to end event would run until the next day
-        if (getRunTime(event) !== getRunTime(announced)) return false;
-        // the day of an event without a duration is only a guess, see isCueAfterMidnight()
-        if (dayShift === null || entry.duration === 0) return getDifference(event) % dayInMs === 0;
-        return getDifference(event) === dayShift;
-      });
-    if (fitting && entry.duration !== 0) dayShift ??= getDifference(fitting);
-    const planned = fitting ?? entry;
-
-    // a link would bring the event back to the end of the one before it
-    const { previousEvent } = withoutDelay;
-    const linkStart = entry.linkStart && (previousEvent === null || planned.timeStart === previousEvent.timeEnd);
-    if (planned.timeStart !== entry.timeStart || linkStart !== entry.linkStart) {
-      Object.assign(entry, planned, { linkStart, revision: entry.revision + 1 });
-    }
-    withoutDelay = placeEvent(withoutDelay, entry);
-  }
-}
-
-/** The delayed start of an event, counted from midnight of the first day */
-function getStartInRundown(event: PlayableEvent): number {
-  return event.dayOffset * dayInMs + getDelayedStart(event);
-}
-
-/** How long an event plays from its delayed start, a delay takes from the time to a deadline */
-function getRunTime({ countToEnd, duration, delay }: PlayableEvent): number {
-  return countToEnd ? duration - delay : duration;
-}
-
-/** An event with another start, which only a count to end event takes out of its duration */
-function moveStart<T extends OntimeEvent>(event: T, newStart: number): T {
-  const timeStart = normaliseTimeOfDay(newStart);
-  // a skipped event never plays, so it has no deadline to keep
-  if (event.countToEnd && !event.skip) {
-    return { ...event, timeStart, duration: calculateDuration(timeStart, event.timeEnd) };
-  }
-  return { ...event, timeStart, timeEnd: normaliseTimeOfDay(timeStart + event.duration) };
-}
-
-/** A delay may move an event over midnight in either direction */
-function normaliseTimeOfDay(time: number): number {
-  return ((time % dayInMs) + dayInMs) % dayInMs;
 }
 
 /**
