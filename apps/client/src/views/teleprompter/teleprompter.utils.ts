@@ -5,7 +5,7 @@ import type { TeleprompterViewCommand } from './teleprompter.keymap';
 
 type TeleprompterPayload = Extract<ApiAction, { tag: 'teleprompter' }>['payload'];
 
-/** Flip Screen in the navigation menu is a rotation, which the view composes with its own mirror flips */
+/** Flip screen in the navigation menu is a rotation, which the view composes with its own mirror flips */
 export function composeFlip(flipH: boolean, flipV: boolean, isMirrored: boolean): { flipH: boolean; flipV: boolean } {
   return { flipH: flipH !== isMirrored, flipV: flipV !== isMirrored };
 }

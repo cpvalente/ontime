@@ -39,7 +39,7 @@ export default function GenerateLinkFormExport({ lockedPath }: GenerateLinkFormE
       { value: '<<companion>>', label: 'Companion' },
       ...urlPresetData.map((preset) => ({
         value: `preset-${preset.alias}`,
-        label: `URL Preset: ${preset.alias}`,
+        label: `URL preset: ${preset.alias}`,
       })),
     ];
   }, [lockedPath, urlPresetData]);

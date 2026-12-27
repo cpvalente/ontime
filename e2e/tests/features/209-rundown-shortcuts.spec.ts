@@ -10,7 +10,7 @@ test('Copy-paste', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete all' }).click();
 
   // create event
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await page.getByTestId('entry-1').click();
   await page.getByLabel('Cue', { exact: true }).click();
   await page.getByLabel('Cue', { exact: true }).fill('4');
@@ -41,7 +41,7 @@ test('Cut-paste', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete all' }).click();
 
   // create events
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await page.getByTestId('entry-1').getByTestId('entry__title').click();
   await page.getByTestId('entry-1').getByTestId('entry__title').fill('first');
   await page.getByTestId('entry-1').getByTestId('entry__title').press('Enter');
@@ -80,7 +80,7 @@ test('Move', async ({ page }) => {
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
 
   // create events
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await page.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(2);
@@ -116,7 +116,7 @@ test('Add group', async ({ page }) => {
   await expect(page.getByTestId('rundown-group')).toHaveCount(0);
 
   // create events
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await expect(page.getByTestId('rundown-group')).toHaveCount(0);
   await page.getByPlaceholder(/event title/i).fill('test');
@@ -157,7 +157,7 @@ test('Add delay', async ({ page }) => {
   await expect(page.getByTestId('rundown-delay')).toHaveCount(0);
 
   // create events
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await expect(page.getByTestId('rundown-delay')).toHaveCount(0);
   await page.getByTestId('entry-1').click();
@@ -193,7 +193,7 @@ test('Add event', async ({ page }) => {
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
 
   // create events
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await page.getByTestId('entry-1').click();
   await page.getByTestId('entry__title').press('Escape');
@@ -220,15 +220,15 @@ test('Delete event', async ({ page }) => {
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
 
   // create event
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
 
   // delete event
   await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).click();
   await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).press('Alt+Backspace');
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Create Event' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create Group' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create event' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create group' })).toBeVisible();
 });
 
 test('Finder searches the rundown and reveals a result', async ({ page }) => {
@@ -242,7 +242,7 @@ test('Finder searches the rundown and reveals a result', async ({ page }) => {
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
 
   // two events, where the one we are looking for is identified only by its note
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await page.getByTestId('entry-1').click();
   await page.getByTestId('entry__title').press('Escape');
@@ -303,7 +303,7 @@ test('Type titles and times from the keyboard', async ({ page }) => {
   await page.getByRole('button', { name: 'Rundown menu' }).click();
   await page.getByRole('menuitem', { name: 'Clear all' }).click();
   await page.getByRole('button', { name: 'Delete all' }).click();
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   for (const count of [2, 3]) {
     await page.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();

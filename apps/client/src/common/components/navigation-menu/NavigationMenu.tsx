@@ -88,20 +88,20 @@ function NavigationMenu({ isOpen, onClose }: NavigationMenuProps) {
               <NavigationMenuToggle
                 checked={mirror}
                 icon={<IoSwapVertical />}
-                label='Flip Screen'
+                label='Flip screen'
                 onToggle={() => toggleMirror()}
               />
               {canUseWakeLock && (
                 <NavigationMenuToggle
                   checked={keepAwake}
                   icon={<LuCoffee />}
-                  label='Keep Awake'
+                  label='Keep awake'
                   onToggle={toggleKeepAwake}
                 />
               )}
               <NavigationMenuItem onClick={handlers.open}>
                 <IoPencilOutline />
-                Rename Client
+                Rename client
               </NavigationMenuItem>
             </MenuGroup>
 

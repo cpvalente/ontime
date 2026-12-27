@@ -14,7 +14,7 @@ test('operator runs a show from the editor and the output views follow', async (
   await editor.getByRole('button', { name: 'Delete all' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(0);
 
-  await editor.getByRole('button', { name: 'Create Event' }).click();
+  await editor.getByRole('button', { name: 'Create event' }).click();
   await editor.getByTestId('entry-1').getByTestId('entry__title').fill('Opening');
   await editor.getByTestId('entry-1').getByTestId('entry__title').press('Enter');
   await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();

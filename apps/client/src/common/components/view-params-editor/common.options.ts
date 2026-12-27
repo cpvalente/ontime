@@ -22,8 +22,8 @@ export const getTimeOption = (timeFormat: string): ParamField => {
   const placeholder = `${timeFormat} (default)`;
   return {
     id: 'timeformat',
-    title: 'Clock time format, defaults to value from the Settings',
-    description: 'Format for the Time Now field, eg. HH:mm:ss or hh:mm:ss a, see docs for help',
+    title: 'Time format',
+    description: 'How clock times are shown, eg: HH:mm:ss or hh:mm:ss a. Defaults to the value from the Settings',
     type: 'string',
     placeholder,
   };

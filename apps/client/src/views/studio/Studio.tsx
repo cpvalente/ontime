@@ -18,7 +18,7 @@ import { StudioData, useStudioData } from './useStudioData';
 export default function StudioLoader() {
   const { data, status } = useStudioData();
 
-  useWindowTitle('Studio Clock');
+  useWindowTitle('Studio clock');
 
   if (status === 'pending') {
     return <Loader />;
