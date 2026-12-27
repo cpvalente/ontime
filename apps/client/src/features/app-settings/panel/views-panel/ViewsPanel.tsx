@@ -1,6 +1,5 @@
 import useScrollIntoView from '../../../../common/hooks/useScrollIntoView';
 import type { PanelBaseProps } from '../../panel-list/PanelList';
-import * as Panel from '../../panel-utils/PanelUtils';
 import CustomViews from './CustomViews';
 import TeleprompterSettings from './TeleprompterSettings';
 import ViewSettings from './ViewSettings';
@@ -12,7 +11,6 @@ export default function ViewsPanel({ location }: PanelBaseProps) {
 
   return (
     <>
-      <Panel.Header>Views</Panel.Header>
       <div ref={viewRef}>
         <ViewSettings />
       </div>

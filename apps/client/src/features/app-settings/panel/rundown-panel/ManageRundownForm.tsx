@@ -73,7 +73,7 @@ export function ManageRundownForm({ onClose }: ManageRundownForm) {
       footerElements={
         <>
           {errors.root && <Panel.Error>{errors.root.message}</Panel.Error>}
-          <Button variant='ghosted' disabled={isSubmitting} onClick={onClose}>
+          <Button variant='subtle-white' disabled={isSubmitting} onClick={onClose}>
             Cancel
           </Button>
           <Button type='submit' form={formId} variant='primary' disabled={isSubmitting || !!errors.title}>

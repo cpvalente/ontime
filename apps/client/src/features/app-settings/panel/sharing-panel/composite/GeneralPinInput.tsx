@@ -44,7 +44,7 @@ export default function GeneralPinInput({
       <IconButton
         onMouseDown={() => setVisible(true)}
         onMouseUp={() => setVisible(false)}
-        variant='ghosted'
+        variant='ghosted-white'
         aria-label='Show pin code'
       >
         <IoEyeOutline />

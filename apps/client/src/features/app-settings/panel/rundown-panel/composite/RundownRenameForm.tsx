@@ -60,7 +60,7 @@ export default function RundownRenameForm({ onSubmit, onCancel, initialTitle }: 
       </label>
       {errors.root && <Panel.Error>{errors.root.message}</Panel.Error>}
       <Panel.InlineElements relation='inner' align='end'>
-        <Button variant='ghosted' onClick={onCancel}>
+        <Button variant='subtle-white' onClick={onCancel}>
           Cancel
         </Button>
         <Button type='submit' variant='primary' disabled={!canSubmit} loading={isSubmitting}>

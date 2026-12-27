@@ -76,7 +76,7 @@ function CopyLinkButton({ url }: { url: string }) {
   };
 
   return (
-    <Button variant='subtle' fluid disabled={!url || !clipboardAvailable} onClick={handleCopy}>
+    <Button variant='subtle-white' fluid disabled={!url || !clipboardAvailable} onClick={handleCopy}>
       {copied ? <IoCheckmark /> : <IoCopy />}
       Copy link
     </Button>
@@ -224,7 +224,9 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
   return (
     <form onSubmit={handleFormSubmit} className={style.form}>
       {!isLockedToView && (
-        <Info>You can generate a link to share with your team or to use in automation (such as companion).</Info>
+        <Panel.Help>
+          You can generate a link to share with your team or to use in automation (such as companion).
+        </Panel.Help>
       )}
       <div className={style.layout}>
         <div className={style.options}>
@@ -348,7 +350,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
           <CopyLinkButton key={url} url={url} />
           <Button
             type='submit'
-            variant={canSubmit ? 'primary' : 'subtle'}
+            variant={canSubmit ? 'primary' : 'subtle-white'}
             loading={formState === 'loading'}
             disabled={noReadAccess}
             fluid

@@ -8,7 +8,7 @@ test('import a JSON file', async ({ page }) => {
   // Try to close welcome modal if it appears (times out silently if not present)
   try {
     // the title depends on how the server started, the close button is always there
-    const closeWelcome = page.getByRole('button', { name: 'close welcome modal' });
+    const closeWelcome = page.getByRole('button', { name: 'Close welcome screen' });
     await closeWelcome.waitFor({ timeout: 1000 });
     await closeWelcome.click();
   } catch {

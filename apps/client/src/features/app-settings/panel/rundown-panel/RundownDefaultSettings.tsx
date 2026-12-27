@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { maybeAxiosError } from '../../../../common/api/utils';
-import Button from '../../../../common/components/buttons/Button';
 import PhaseThresholdInput from '../../../../common/components/input/phase-threshold-input/PhaseThresholdInput';
 import TimeInput from '../../../../common/components/input/time-input/TimeInput';
 import Select from '../../../../common/components/select/Select';
@@ -65,23 +64,18 @@ export default function RundownDefaultSettings() {
       <Panel.Card>
         <Panel.SubHeader>
           Rundown defaults
-          <Panel.InlineElements>
-            <Button disabled={!isDirty || isSubmitting} variant='ghosted' onClick={onReset}>
-              Revert to saved
-            </Button>
-            <Button type='submit' loading={isSubmitting} disabled={!isDirty} variant='primary'>
-              Save
-            </Button>
-          </Panel.InlineElements>
+          <Panel.SaveActions isDirty={isDirty} isSubmitting={isSubmitting} onRevert={onReset} />
         </Panel.SubHeader>
-        <Panel.Divider />
         <Panel.Section>
           <Panel.Loader isLoading={isLoading} />
           <Panel.Error>{errors.root?.message}</Panel.Error>
           <Panel.Title>Default settings for new events</Panel.Title>
           <Panel.ListGroup>
             <Panel.ListItem>
-              <Panel.Field title='Link previous' description='Start new events when the previous one ends' />
+              <Panel.Field
+                title='Link previous'
+                description='New events take their start time from the end of the event before'
+              />
               <Switch
                 size='large'
                 className={Panel.pendingClass(dirtyFields.rundownDefaults?.linkPrevious)}
@@ -147,7 +141,7 @@ export default function RundownDefaultSettings() {
               />
             </Panel.ListItem>
             <Panel.ListItem>
-              <Panel.Field title='End Action' />
+              <Panel.Field title='End action' />
               <Select
                 triggerClassName={Panel.pendingClass(dirtyFields.rundownDefaults?.endAction)}
                 value={rundownDefaults.endAction}

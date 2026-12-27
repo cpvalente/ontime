@@ -223,7 +223,7 @@ describe('custom views', () => {
     await render(
       <CustomViewsList views={[{ slug: 'clock' }]} onOpenUpload={vi.fn()} onMutate={vi.fn()} onError={vi.fn()} />,
     );
-    await act(async () => (document.querySelector('[aria-label="Delete custom view"]') as HTMLButtonElement).click());
+    await act(async () => (document.querySelector('[aria-label="Delete clock"]') as HTMLButtonElement).click());
     expect(document.body.textContent).toContain('Delete clock? This cannot be undone.');
 
     await loadAnotherProject();

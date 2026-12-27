@@ -21,7 +21,7 @@ export default function InfoNif() {
         const address = linkToOtherHost(nif.address);
 
         return (
-          <CopyTag key={nif.name} copyValue={address} onClick={() => handleClick(address)}>
+          <CopyTag key={nif.name} copyValue={address} label={address} onClick={() => handleClick(address)}>
             {`${nif.name} - ${nif.address}`} <IoArrowUp className={style.goIcon} />
           </CopyTag>
         );

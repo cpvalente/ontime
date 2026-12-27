@@ -204,7 +204,7 @@ export default function CustomFieldForm({
       footerElements={
         <>
           {errors.root && <Panel.Error>{errors.root.message}</Panel.Error>}
-          <Button variant='ghosted' onClick={onCancel}>
+          <Button variant='subtle-white' onClick={onCancel}>
             Cancel
           </Button>
           <Button type='submit' form={formId} variant='primary' disabled={!canSubmit} loading={isSubmitting}>
@@ -275,7 +275,7 @@ function OptionRows({ control, register, setValue, rows }: OptionRowsProps) {
           </div>
         );
       })}
-      <Button variant='ghosted' size='small' onClick={() => append(emptyRow)}>
+      <Button variant='ghosted-white' size='small' onClick={() => append(emptyRow)}>
         <IoAdd /> Add option
       </Button>
     </>

@@ -2,12 +2,9 @@ import { useForm } from 'react-hook-form';
 
 import { editAutomationSettings } from '../../../../common/api/automation';
 import { maybeAxiosError } from '../../../../common/api/utils';
-import Button from '../../../../common/components/buttons/Button';
 import Info from '../../../../common/components/info/Info';
 import Input from '../../../../common/components/input/input/Input';
-import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
 import Switch from '../../../../common/components/switch/Switch';
-import Tag from '../../../../common/components/tag/Tag';
 import { preventEscape } from '../../../../common/utils/keyEvent';
 import { isOnlyNumbers } from '../../../../common/utils/regex';
 import { capabilities } from '../../../../externals';
@@ -15,12 +12,13 @@ import * as Panel from '../../panel-utils/PanelUtils';
 
 const oscApiDocsUrl = 'https://docs.getontime.no/api/protocols/osc/';
 
-interface AutomationSettingsProps {
+interface AutomationSettings {
   enabledAutomations: boolean;
   enabledOscIn: boolean;
   oscPortIn: number;
-  automationState?: boolean;
-  oscInputState?: boolean;
+}
+
+interface AutomationSettingsFormProps extends AutomationSettings {
   isLoading?: boolean;
 }
 
@@ -28,10 +26,8 @@ export default function AutomationSettingsForm({
   enabledAutomations,
   enabledOscIn,
   oscPortIn,
-  automationState,
-  oscInputState,
   isLoading,
-}: AutomationSettingsProps) {
+}: AutomationSettingsFormProps) {
   const {
     handleSubmit,
     reset,
@@ -40,7 +36,7 @@ export default function AutomationSettingsForm({
     watch,
     setValue,
     formState: { errors, isSubmitting, isDirty, isValid, dirtyFields },
-  } = useForm<AutomationSettingsProps>({
+  } = useForm<AutomationSettings>({
     mode: 'onChange',
     defaultValues: { enabledAutomations, enabledOscIn, oscPortIn },
     resetOptions: {
@@ -48,7 +44,7 @@ export default function AutomationSettingsForm({
     },
   });
 
-  const onSubmit = async (formData: AutomationSettingsProps) => {
+  const onSubmit = async (formData: AutomationSettings) => {
     try {
       await editAutomationSettings(formData);
       reset(formData);
@@ -62,7 +58,6 @@ export default function AutomationSettingsForm({
     reset({ enabledAutomations, enabledOscIn, oscPortIn });
   };
 
-  const canSubmit = !isSubmitting && isDirty && isValid;
   const automationsEnabled = watch('enabledAutomations');
   const oscInputEnabled = watch('enabledOscIn');
 
@@ -72,31 +67,17 @@ export default function AutomationSettingsForm({
         <Panel.Loader isLoading={Boolean(isLoading)} />
         <Panel.SubHeader>
           Automation and OSC input
-          <Panel.InlineElements>
-            <Button variant='ghosted' onClick={onReset} disabled={!canSubmit}>
-              Revert to saved
-            </Button>
-            <Button
-              variant='primary'
-              type='submit'
-              form='automation-settings-form'
-              disabled={!canSubmit}
-              loading={isSubmitting}
-            >
-              Save
-            </Button>
-          </Panel.InlineElements>
+          <Panel.SaveActions
+            isDirty={isDirty}
+            isSubmitting={isSubmitting}
+            isValid={isValid}
+            hasSaveError={errors.root !== undefined}
+            form='automation-settings-form'
+            onRevert={onReset}
+          />
         </Panel.SubHeader>
-        {errors?.root && <Panel.Error>{errors.root.message}</Panel.Error>}
-
-        <Panel.Divider />
-
-        <Panel.Section>
-          <Info>
-            <span>An automation is what to send, a trigger is when to send it.</span>
-            <ExternalLink href={oscApiDocsUrl}>See the docs</ExternalLink>
-          </Info>
-        </Panel.Section>
+        <Panel.Error>{errors.root?.message}</Panel.Error>
+        <Panel.Help docsUrl={oscApiDocsUrl}>An automation is what to send, a trigger is when to send it.</Panel.Help>
 
         <Panel.Section
           as='form'
@@ -108,18 +89,8 @@ export default function AutomationSettingsForm({
           <Panel.ListGroup>
             <Panel.ListItem>
               <Panel.Field
-                title={
-                  <>
-                    <span>Enable automations</span>
-                    {automationState === false && <Tag variant='warning'>OFF</Tag>}
-                  </>
-                }
-                description={
-                  automationState === false
-                    ? 'Automations are OFF. Triggers stay configured, but Ontime will not send messages.'
-                    : undefined
-                }
-                descriptionTone={automationState === false ? 'warning' : 'default'}
+                title='Enable automations'
+                description='Send messages when triggers fire'
                 error={errors.enabledAutomations?.message}
               />
               <Switch
@@ -132,26 +103,15 @@ export default function AutomationSettingsForm({
               />
             </Panel.ListItem>
           </Panel.ListGroup>
-          <Panel.Title>OSC Input</Panel.Title>
-
+          <Panel.Title>OSC input</Panel.Title>
           <Panel.ListGroup>
             {!capabilities.canUseOsc && (
               <Info>For security reasons OSC integrations are not available in the cloud service.</Info>
             )}
             <Panel.ListItem>
               <Panel.Field
-                title={
-                  <>
-                    <span>OSC input</span>
-                    {oscInputState === false && <Tag variant='warning'>OFF</Tag>}
-                  </>
-                }
-                description={
-                  oscInputState === false
-                    ? 'OSC input is OFF. Ontime will not listen for incoming OSC control messages.'
-                    : 'Allow control of Ontime through OSC'
-                }
-                descriptionTone={oscInputState === false ? 'warning' : 'default'}
+                title='OSC input'
+                description='Let other devices control Ontime over OSC'
                 error={errors.enabledOscIn?.message}
               />
               <Switch

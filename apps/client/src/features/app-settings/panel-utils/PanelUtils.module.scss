@@ -1,25 +1,21 @@
 $card-padding: 2rem;
 
-.header {
-  font-size: $text-title-size;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid $white-10;
-  font-weight: 600;
-}
-
 .subheader {
   font-size: $text-heading-size;
-  padding-bottom: 0.5rem;
   font-weight: 600;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
+  min-height: 2rem;
+  margin: 0 calc(var(--panel-card-padding) * -1) 1rem;
+  padding: 0 var(--panel-card-padding) 1.25rem;
+  border-bottom: 1px solid $white-10;
 }
 
 .title {
   font-size: $text-body-size;
-  padding: 0 var(--panel-card-padding, #{$card-padding});
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -36,20 +32,24 @@ $card-padding: 2rem;
 }
 
 // width is owned by the panel content column, which caps and centres itself.
-// sections must stay full width so top level cards line up with Panel.Header
+// sections must stay full width so top level cards line up with the title of the page
 // and nested sections fill their card rather than shrinking to fit
 .section {
   position: relative;
   margin-top: 2rem;
 }
 
+.card .section {
+  margin-top: 1.5rem;
+}
+
+.subheader + .section {
+  margin-top: 0;
+}
+
 .indent {
   padding: 1rem;
   background-color: $gray-1350;
-}
-
-.paragraph {
-  padding: 0.5rem 0;
 }
 
 .card {
@@ -68,39 +68,28 @@ $card-padding: 2rem;
   padding-inline: 0.25rem;
 }
 
-.blockquote {
-  padding-left: 0.5rem;
-  border-left: 2px solid $gray-100;
-  background-color: $white-3;
-}
-
 // tables scroll with the panel rather than owning a nested scroll area,
 // which keeps the sticky table head anchored to the panel viewport
-.pad {
-  padding: 0 var(--panel-card-padding, #{$card-padding});
-}
-
 .table {
   width: 100%;
   border-collapse: collapse;
   font-size: $text-caption-size;
   text-align: left;
-  margin-bottom: 2rem;
 
   thead {
     position: sticky;
     top: 0;
     z-index: $zindex-floating;
-    background-color: $gray-1350;
+    // opaque, rows scroll behind it
+    background-color: $gray-1300;
+    box-shadow: inset 0 -1px $white-10;
   }
 
   th {
-    font-weight: 600;
-    color: $gray-300;
-    letter-spacing: 0.02em;
+    font-weight: 400;
+    color: $gray-400;
     vertical-align: bottom;
     white-space: nowrap;
-    text-transform: uppercase;
   }
 
   th,
@@ -108,19 +97,12 @@ $card-padding: 2rem;
     padding: 0.5rem;
   }
 
-  tr:nth-child(even) {
-    background-color: $white-1;
+  tbody tr:not(:last-child) {
+    border-bottom: 1px solid $white-7;
   }
 
-  // active rows use a panel-local class today; keep the treatment here so all
-  // settings tables share the same state without each panel owning its colours
-  tr[class*='current'] {
-    background-color: $bg-active;
-
-    > td:first-child {
-      box-shadow: inset 3px 0 $blue-400;
-      font-weight: 500;
-    }
+  tr[data-current='true'] {
+    background-color: $bg-current;
   }
 
   // allow highlighting table elements
@@ -130,9 +112,12 @@ $card-padding: 2rem;
   }
 }
 
-.listGroup {
-  padding: 0 var(--panel-card-padding, #{$card-padding});
+.rowActions {
+  width: 1%;
+  white-space: nowrap;
+}
 
+.listGroup {
   > li:not(:last-child) {
     border-bottom: 1px solid $white-10;
   }
@@ -146,8 +131,8 @@ $card-padding: 2rem;
   padding: 0.5rem 0;
 
   &.interactive {
-    margin-inline: calc(var(--panel-card-padding, #{$card-padding}) * -1);
-    padding: 0.75rem var(--panel-card-padding, #{$card-padding});
+    margin-inline: calc(var(--panel-card-padding, 0rem) * -1);
+    padding: 0.75rem var(--panel-card-padding, 0rem);
     transition: background-color $transition-time-action;
 
     &:hover,
@@ -155,6 +140,14 @@ $card-padding: 2rem;
       background-color: $white-3;
     }
   }
+}
+
+.help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  font-size: $text-caption-size;
+  color: $gray-400;
 }
 
 .fieldTitle {

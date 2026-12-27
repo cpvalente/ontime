@@ -85,41 +85,39 @@ export default function CustomViewsListItem({ slug, index, onDelete, onError }: 
           )}
         </div>
       </td>
-      <td className={style.actionsCell}>
-        <Panel.InlineElements relation='inner' align='end' className={style.actionsGroup}>
-          <IconButton
-            variant='ghosted-white'
-            onClick={handlePreview}
-            aria-label='Preview custom view'
-            data-testid={`custom-view__preview_${index}`}
-          >
-            <IoOpenOutline />
-          </IconButton>
-          <IconButton
-            variant='ghosted-white'
-            onClick={handleCopy}
-            aria-label='Copy custom view link'
-            data-testid={`custom-view__copy_${index}`}
-          >
-            {copied ? <IoCheckmark /> : <IoCopyOutline />}
-          </IconButton>
-          <IconButton
-            variant='ghosted-white'
-            onClick={handleDownload}
-            aria-label='Download custom view'
-            data-testid={`custom-view__download_${index}`}
-          >
-            <IoDownloadOutline />
-          </IconButton>
-          <IconButton
-            variant='ghosted-destructive'
-            onClick={() => onDelete(slug)}
-            aria-label='Delete custom view'
-            data-testid={`custom-view__delete_${index}`}
-          >
-            <IoTrash />
-          </IconButton>
-        </Panel.InlineElements>
+      <Panel.RowActions>
+        <IconButton
+          variant='ghosted-white'
+          onClick={handlePreview}
+          aria-label={`Preview ${slug}`}
+          data-testid={`custom-view__preview_${index}`}
+        >
+          <IoOpenOutline />
+        </IconButton>
+        <IconButton
+          variant='ghosted-white'
+          onClick={handleCopy}
+          aria-label={`Copy link to ${slug}`}
+          data-testid={`custom-view__copy_${index}`}
+        >
+          {copied ? <IoCheckmark /> : <IoCopyOutline />}
+        </IconButton>
+        <IconButton
+          variant='ghosted-white'
+          onClick={handleDownload}
+          aria-label={`Download ${slug}`}
+          data-testid={`custom-view__download_${index}`}
+        >
+          <IoDownloadOutline />
+        </IconButton>
+        <IconButton
+          variant='ghosted-destructive'
+          onClick={() => onDelete(slug)}
+          aria-label={`Delete ${slug}`}
+          data-testid={`custom-view__delete_${index}`}
+        >
+          <IoTrash />
+        </IconButton>
         <Dialog
           isOpen={linkToCopy !== null}
           onClose={() => setLinkToCopy(null)}
@@ -133,12 +131,12 @@ export default function CustomViewsListItem({ slug, index, onDelete, onError }: 
             </div>
           }
           footerElements={
-            <Button size='large' onClick={() => setLinkToCopy(null)}>
+            <Button variant='subtle-white' size='large' onClick={() => setLinkToCopy(null)}>
               Close
             </Button>
           }
         />
-      </td>
+      </Panel.RowActions>
     </tr>
   );
 }
