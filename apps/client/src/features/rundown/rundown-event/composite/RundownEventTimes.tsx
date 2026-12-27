@@ -1,4 +1,4 @@
-import { EntryId, TimeField, TimeStrategy } from 'ontime-types';
+import { EntryId, MaybeNumber, TimeField, TimeStrategy } from 'ontime-types';
 import { PropsWithChildren, memo } from 'react';
 import { IoLink, IoLockClosed, IoLockOpenOutline, IoUnlink } from 'react-icons/io5';
 
@@ -42,7 +42,7 @@ function RundownEventTimes({
   const isLockedEnd = timeStrategy === TimeStrategy.LockEnd;
   const isLockedDuration = timeStrategy === TimeStrategy.LockDuration;
 
-  const submit = (field: TimeField, value: string) => updateTimer(eventId, field, value);
+  const submit = (field: TimeField, value: MaybeNumber) => updateTimer(eventId, field, value);
 
   return (
     <>
@@ -128,7 +128,7 @@ interface TimeCellProps {
   display: string;
   isSet: boolean;
   isEditing: boolean;
-  submit: (field: TimeField, value: string) => void;
+  submit: (field: TimeField, value: MaybeNumber) => void;
 }
 
 /** A time, with what belongs to it underneath */
@@ -154,11 +154,11 @@ function TimeCell({
           <TimeInput
             name={field}
             submitHandler={submit}
+            onClear={() => submit(field, null)}
             time={time}
             placeholder={label}
             align='left'
             shouldFormat={field !== 'duration'}
-            isLocked={isSet}
             className={fieldStyle.timeField}
           />
         )}

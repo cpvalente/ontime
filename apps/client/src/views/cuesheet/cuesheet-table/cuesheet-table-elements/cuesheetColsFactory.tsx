@@ -1,6 +1,7 @@
 import {
   CustomFieldType,
   CustomFields,
+  MaybeNumber,
   OntimeEntry,
   TimeStrategy,
   URLPreset,
@@ -41,7 +42,8 @@ function MakeStart({ getValue, row, table, column }: CuesheetCellContext) {
     return <MutedText numeric>{formatTime(getValue() as number, formatOpts)}</MutedText>;
   }
 
-  const update = (newValue: string) => table.options.meta?.handleUpdateTimer(row.original.id, 'timeStart', newValue);
+  const update = (newValue: MaybeNumber) =>
+    table.options.meta?.handleUpdateTimer(row.original.id, 'timeStart', newValue);
 
   const startTime = getValue() as number;
   const isStartLocked = !event.linkStart;
@@ -78,7 +80,7 @@ function MakeEnd({ getValue, row, table, column }: CuesheetCellContext) {
     return <MutedText numeric>{formatTime(getValue() as number, formatOpts)}</MutedText>;
   }
 
-  const update = (newValue: string) => table.options.meta?.handleUpdateTimer(row.original.id, 'timeEnd', newValue);
+  const update = (newValue: MaybeNumber) => table.options.meta?.handleUpdateTimer(row.original.id, 'timeEnd', newValue);
 
   const endTime = getValue() as number;
   const isEndLocked = event.timeStrategy === TimeStrategy.LockEnd;
@@ -116,7 +118,8 @@ function MakeDuration({ getValue, row, table, column }: CuesheetCellContext) {
     return <MutedText numeric>{formatDuration(duration, false)}</MutedText>;
   }
 
-  const update = (newValue: string) => table.options.meta?.handleUpdateTimer(row.original.id, 'duration', newValue);
+  const update = (newValue: MaybeNumber) =>
+    table.options.meta?.handleUpdateTimer(row.original.id, 'duration', newValue);
 
   const duration = getValue() as number;
   const isDurationLocked = event.timeStrategy === TimeStrategy.LockDuration;

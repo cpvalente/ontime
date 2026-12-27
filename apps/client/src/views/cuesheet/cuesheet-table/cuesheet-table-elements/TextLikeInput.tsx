@@ -1,45 +1,24 @@
-import { HTMLAttributes, PropsWithChildren, forwardRef, memo, useImperativeHandle, useRef } from 'react';
+import { HTMLAttributes, PropsWithChildren, memo } from 'react';
 
 import { cx } from '../../../../common/utils/styleUtils';
 
 import style from './TextLikeInput.module.scss';
 
-interface TextLikeInputProps extends HTMLAttributes<HTMLSpanElement> {
-  offset?: 'over' | 'under' | 'muted' | null;
+interface TextLikeInputProps extends HTMLAttributes<HTMLDivElement> {
+  offset?: 'over' | 'under';
   muted?: boolean;
-  disabled?: boolean;
 }
 
-const TextLikeInput = forwardRef(
-  (
-    { offset, muted, disabled, children, className, ...elementProps }: PropsWithChildren<TextLikeInputProps>,
-    textRef,
-  ) => {
-    const ref = useRef<HTMLDivElement | null>(null);
-    const classes = cx([
-      style.textInput,
-      offset && style[offset],
-      muted && style.muted,
-      disabled && style.disabled,
-      className,
-    ]);
-
-    useImperativeHandle(textRef, () => {
-      return {
-        focusParentElement() {
-          ref.current?.parentElement?.focus();
-        },
-      };
-    });
-
-    return (
-      <div className={classes} tabIndex={disabled ? -1 : 0} {...elementProps} ref={ref}>
-        {children}
-      </div>
-    );
-  },
-);
-
-TextLikeInput.displayName = 'TextLikeInput';
-
 export default memo(TextLikeInput);
+
+function TextLikeInput({ offset, muted, children, className, ...elementProps }: PropsWithChildren<TextLikeInputProps>) {
+  return (
+    <div
+      className={cx([style.textInput, offset && style[offset], muted && style.muted, className])}
+      tabIndex={0}
+      {...elementProps}
+    >
+      {children}
+    </div>
+  );
+}
