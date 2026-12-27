@@ -1,38 +1,22 @@
 .inputGroup {
-  border: 1px solid transparent;
-  width: fit-content;
+  width: 100%;
   display: flex;
   align-items: center;
+  border: 1px solid transparent;
   border-radius: $component-border-radius-md;
+  background-color: $gray-1200;
 
   &.delayed {
-    border: 1px solid $ontime-delay-text;
+    border-color: $ontime-delay-text;
   }
-
-  input {
-    max-width: fit-content;
-    border-radius: $component-border-radius-md 0 0 $component-border-radius-md;
-    border: none;
-    padding-right: 0;
-  }
-
-  button {
-    width: 1.5rem;
-    height: 2rem;
-    border-radius: 0 $component-border-radius-md $component-border-radius-md 0;
-    border: none;
-  }
-}
-
-.inputGroup.filled {
-  width: 100%;
-  background-color: $gray-1200;
 
   input {
     flex: 1;
     min-width: 0;
     max-width: none;
     height: 24px;
+    border: none;
+    border-radius: $component-border-radius-md 0 0 $component-border-radius-md;
     background-color: transparent;
     // TimeInput sizes itself inline
     width: 100% !important;
@@ -45,5 +29,7 @@
     flex-shrink: 0;
     width: 18px;
     height: 24px;
+    border: none;
+    border-radius: 0 $component-border-radius-md $component-border-radius-md 0;
   }
 }

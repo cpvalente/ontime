@@ -1,10 +1,9 @@
 import { useSearchParams } from 'react-router';
 
 import { useProjectRundowns } from '../../common/hooks-query/useProjectRundowns';
-import { useEditorFollowMode } from '../../features/rundown/useEditorFollowMode';
+import { splitParam, useEditorFollowMode } from '../../features/rundown/useEditorFollowMode';
 import { AppMode } from '../../ontimeConfig';
 
-const splitParam = 'split';
 const lastSplitKey = 'editor-last-split';
 
 /**

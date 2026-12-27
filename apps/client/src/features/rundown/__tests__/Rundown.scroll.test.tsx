@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { Playback } from 'ontime-types';
+import { Playback, type Rundown as RundownData } from 'ontime-types';
 import { createEvent, createGroup } from 'ontime-utils';
 import { act, type ComponentProps, type Ref, useImperativeHandle } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -14,7 +14,7 @@ import Rundown from '../Rundown';
 import * as entryMenuHook from '../rundown-context-menu/useEntryMenu';
 import * as editEntryHook from '../useEditEntry';
 import * as followMode from '../useEditorFollowMode';
-import { useSelectAndRevealEntry } from '../useSelectAndRevealEntry';
+import { useEventSelection } from '../useEventSelection';
 
 const { scrollToIndex, scrollIntoView, move } = vi.hoisted(() => ({
   scrollToIndex: vi.fn(),
@@ -57,10 +57,10 @@ let root: Root;
 let container: HTMLDivElement;
 
 function Harness() {
-  const reveal = useSelectAndRevealEntry();
+  const reveal = useEventSelection((state) => state.selectAndReveal);
   return (
     <>
-      <button onClick={() => reveal({ id: 'inside', index: 1 })}>Reveal</button>
+      <button onClick={() => reveal('inside')}>Reveal</button>
       <Rundown {...props} />
     </>
   );
@@ -97,7 +97,7 @@ beforeEach(() => {
     scopeId: 'scope',
     rundownId: 'test',
     isLoaded: true,
-    selectionStore: createEventSelectionStore(() => undefined),
+    selectionStore: createEventSelectionStore(() => props as unknown as RundownData),
   };
   props = {
     id: 'test',

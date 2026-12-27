@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { type Rundown } from 'ontime-types';
+import { type Rundown, SupportedEntry } from 'ontime-types';
 import { createEvent } from 'ontime-utils';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -11,6 +11,7 @@ import { createEventSelectionStore } from '../../../../common/stores/eventSelect
 import { useRundownCommands } from '../useRundownCommands';
 
 const pasteEntries = vi.fn(() => Promise.resolve(['pasted-1', 'pasted-2']));
+const addEntry = vi.fn();
 const reorderEntry = vi.fn(() => Promise.resolve());
 
 // the rundown already has the entries the paste answers with
@@ -27,14 +28,14 @@ async function run(command: (commands: ReturnType<typeof useRundownCommands>) =>
   let commands: ReturnType<typeof useRundownCommands>;
   function Harness() {
     commands = useRundownCommands({
-      entries: { a: createEvent({ id: 'a' })!, b: createEvent({ id: 'b' })! },
+      entries: { a: createEvent({ id: 'a' })!, b: { ...createEvent({ id: 'b' })!, parent: 'group' } },
       flatOrder: ['a', 'b'],
       entryActions: {
         getEntryById: (id: string) => rundown.entries[id],
+        addEntry,
         pasteEntries,
         reorderEntry,
       } as unknown as EntryActions,
-      selectEntry: vi.fn(),
       handleCollapseGroup: vi.fn(),
     });
     return null;
@@ -61,6 +62,15 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   useEntryCopy.getState().setEntryCopyIds([], null);
+});
+
+describe('insertAtId()', () => {
+  it('adds a group beside the group of the entry, not inside it', async () => {
+    await run(({ insertAtId }) => insertAtId({ type: SupportedEntry.Group }, 'b'));
+    expect(addEntry).toHaveBeenLastCalledWith({ type: SupportedEntry.Group }, { after: 'group' });
+    await run(({ insertAtId }) => insertAtId({ type: SupportedEntry.Event }, 'b', true));
+    expect(addEntry).toHaveBeenLastCalledWith({ type: SupportedEntry.Event }, { before: 'b' });
+  });
 });
 
 describe('insertCopyAtId()', () => {

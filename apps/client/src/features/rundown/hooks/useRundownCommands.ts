@@ -4,9 +4,8 @@ import { useCallback } from 'react';
 
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import type { EntryActions } from '../../../common/hooks/useEntryAction';
-import { getSelectionIndex } from '../../../common/stores/eventSelectionStore';
+import { getInsertAnchor } from '../rundown.utils';
 import { pasteClipboard } from '../rundownClipboard';
-import { SelectionMode } from '../useEventSelection';
 
 const PAGE_SIZE = 5;
 
@@ -14,7 +13,6 @@ interface UseRundownCommandsOptions {
   entries: Rundown['entries'];
   flatOrder: EntryId[];
   entryActions: EntryActions;
-  selectEntry: (selection: { id: EntryId; selectMode: SelectionMode; index: number }) => void;
   handleCollapseGroup: (collapsed: boolean, groupId: EntryId) => void;
 }
 
@@ -25,19 +23,12 @@ export function useRundownCommands({
   entries,
   flatOrder,
   entryActions,
-  selectEntry: applySelection,
   handleCollapseGroup,
 }: UseRundownCommandsOptions) {
   const { rundownId, selectionStore } = useRundownScope();
   const { addEntry, clone, deleteEntry, move } = entryActions;
 
-  // positions found in the flat order count every entry, the selection counts events only
-  const selectById = useCallback(
-    (id: EntryId) => {
-      applySelection({ id, selectMode: 'click', index: getSelectionIndex(entries, flatOrder, id) });
-    },
-    [entries, flatOrder, applySelection],
-  );
+  const selectById = useCallback((id: EntryId) => selectionStore.getState().select(id), [selectionStore]);
 
   const deleteAtCursor = useCallback(
     (cursor: string | null) => {
@@ -68,12 +59,10 @@ export function useRundownCommands({
    */
   const insertAtId = useCallback(
     (patch: Partial<OntimeEntry> & { type: SupportedEntry }, id: EntryId | null, above = false) => {
-      addEntry(patch, {
-        after: id && !above ? id : undefined,
-        before: id && above ? id : undefined,
-      });
+      const anchorId = getInsertAnchor(patch.type, id, entries);
+      addEntry(patch, { [above ? 'before' : 'after']: anchorId });
     },
-    [addEntry],
+    [addEntry, entries],
   );
 
   const selectGroup = useCallback(

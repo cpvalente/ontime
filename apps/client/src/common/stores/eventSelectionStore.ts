@@ -145,6 +145,11 @@ export function createEventSelectionStore(getRundown: () => Rundown | undefined)
       const rundownData = getRundown();
       // the scope may have moved to another rundown while the entry was on its way
       if (!rundownData?.entries[id]) return;
+      // only events take part in a multiple selection
+      if (!isOntimeEvent(rundownData.entries[id])) {
+        get().setSingleEntrySelection({ id });
+        return;
+      }
       const index = getSelectionIndex(rundownData.entries, rundownData.flatOrder, id);
       get().setSelectedEvents({ id, index, selectMode: 'click' });
     },
