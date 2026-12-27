@@ -12,6 +12,7 @@ import { getDelayedEnd, millisToString } from 'ontime-utils';
 import { useCallback } from 'react';
 
 import DelayIndicator from '../../../../common/components/delay-indicator/DelayIndicator';
+import { getStrategyNote } from '../../../../common/components/input/time-input/timeInput.utils';
 import { formatDuration, formatTime } from '../../../../common/utils/time';
 import { AppMode } from '../../../../ontimeConfig';
 import { getCuesheetColumnAccessPolicy } from '../../cuesheet.policies';
@@ -100,7 +101,13 @@ function MakeEnd({ getValue, row, table, column }: CuesheetCellContext) {
   }
 
   return (
-    <TimeInput initialValue={endTime} onSubmit={update} lockedValue={isEndLocked} delayed={endDelay !== 0}>
+    <TimeInput
+      initialValue={endTime}
+      onSubmit={update}
+      getNote={(value) => getStrategyNote(event, 'timeEnd', value)}
+      lockedValue={isEndLocked}
+      delayed={endDelay !== 0}
+    >
       {formattedTime}
       <DelayIndicator delayValue={endDelay} tooltipPrefix={millisToString(endTime)} />
     </TimeInput>
@@ -131,7 +138,13 @@ function MakeDuration({ getValue, row, table, column }: CuesheetCellContext) {
   }
 
   return (
-    <TimeInput isDuration initialValue={duration} onSubmit={update} lockedValue={isDurationLocked}>
+    <TimeInput
+      isDuration
+      initialValue={duration}
+      onSubmit={update}
+      getNote={(value) => getStrategyNote(event, 'duration', value)}
+      lockedValue={isDurationLocked}
+    >
       {formattedDuration}
     </TimeInput>
   );

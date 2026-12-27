@@ -159,3 +159,24 @@ it.each([
   await act(async () => root.unmount());
   container.remove();
 });
+
+it('says so when the text is not a time, until the user leaves', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(<TimeInput name='timeEnd' time={60_000} submitHandler={vi.fn()} />));
+
+  const input = container.querySelector('input')!;
+  await act(async () => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'abc');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(document.body.textContent).toContain('Not a time. Stays at 00:01:00');
+
+  await act(async () => input.blur());
+  expect(document.body.textContent).not.toContain('Not a time');
+
+  await act(async () => root.unmount());
+  container.remove();
+});

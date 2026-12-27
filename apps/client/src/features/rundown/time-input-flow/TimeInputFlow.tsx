@@ -1,4 +1,4 @@
-import { TimeField, TimeStrategy } from 'ontime-types';
+import { MaybeNumber, TimeField, TimeStrategy } from 'ontime-types';
 import { dayInMs } from 'ontime-utils';
 import { memo } from 'react';
 import { IoLink, IoLockClosed, IoLockOpenOutline, IoUnlink } from 'react-icons/io5';
@@ -6,6 +6,7 @@ import { IoLink, IoLockClosed, IoLockOpenOutline, IoUnlink } from 'react-icons/i
 import IconButton from '../../../common/components/buttons/IconButton';
 import * as Editor from '../../../common/components/editor-utils/EditorUtils';
 import TimeInput from '../../../common/components/input/time-input/TimeInput';
+import { getStrategyNote } from '../../../common/components/input/time-input/timeInput.utils';
 import Tooltip from '../../../common/components/tooltip/Tooltip';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
 import { multipleLabel } from '../entry-editor/entryEditor.utils';
@@ -35,6 +36,12 @@ function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, li
 
   const handleClear = (field: TimeField) => {
     updateTimer(eventId, field, null);
+  };
+
+  // several events which differ cannot be typed in
+  const getNote = (field: TimeField) => (value: MaybeNumber) => {
+    if (timeStart === undefined || duration === undefined || timeStrategy === undefined) return null;
+    return getStrategyNote({ timeStart, duration, timeStrategy }, field, value);
   };
 
   const handleChangeStrategy = (timeStrategy: TimeStrategy) => {
@@ -84,6 +91,7 @@ function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, li
             name='timeEnd'
             submitHandler={handleSubmit}
             onClear={handleClear}
+            getNote={getNote('timeEnd')}
             time={timeEnd ?? null}
             placeholder={multipleLabel}
             align='left'
@@ -109,6 +117,7 @@ function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, li
             name='duration'
             submitHandler={handleSubmit}
             onClear={handleClear}
+            getNote={getNote('duration')}
             time={duration ?? null}
             placeholder={multipleLabel}
             align='left'

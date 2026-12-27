@@ -14,6 +14,8 @@ interface TimeInputProps {
   isDuration?: boolean;
   /** null when the user clears the time */
   onSubmit: (value: MaybeNumber) => void;
+  /** says what else a time changes while it is typed */
+  getNote?: (value: MaybeNumber) => string | null;
 }
 
 export default memo(TimeInput);
@@ -25,6 +27,7 @@ function TimeInput({
   delayed,
   isDuration,
   onSubmit,
+  getNote,
   children,
 }: PropsWithChildren<TimeInputProps>) {
   const [isEditing, setIsEditing] = useState(false);
@@ -69,6 +72,7 @@ function TimeInput({
         time={initialValue}
         submitHandler={(_field, value) => onSubmit(value)}
         onClear={() => onSubmit(null)}
+        getNote={getNote}
         shouldFormat={!isDuration}
         align='left'
         className={style.field}
