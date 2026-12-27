@@ -49,7 +49,14 @@ function TimeInput({
 
   if (!isEditing) {
     return (
-      <TextLikeInput onFocus={() => setIsEditing(true)} muted={!lockedValue} offset={delayed ? 'over' : undefined}>
+      <TextLikeInput
+        // Tab stops at the cell, which opens this with Enter, F2 or typing
+        tabIndex={-1}
+        data-opens-field
+        onFocus={() => setIsEditing(true)}
+        muted={!lockedValue}
+        offset={delayed ? 'over' : undefined}
+      >
         {children}
       </TextLikeInput>
     );
