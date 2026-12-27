@@ -68,6 +68,50 @@ test('cuesheet datagrid saves a typed time on tab-out and cancels it on escape',
   await expect(durationCell).not.toContainText('1h23m');
 });
 
+test('cuesheet datagrid moves between cells with tab and opens them by typing', async ({ page }) => {
+  await page.goto('cuesheet');
+
+  const firstEvent = page.getByTestId('cuesheet-event').first();
+  const start = firstEvent.getByTestId('cuesheet-cell-timeStart');
+  const end = firstEvent.getByTestId('cuesheet-cell-timeEnd');
+  const duration = firstEvent.getByTestId('cuesheet-cell-duration');
+  const title = firstEvent.getByTestId('cuesheet-cell-title');
+
+  // tab goes through the cells without opening them
+  await start.click();
+  const originalStart = await start.locator('input').inputValue();
+  await page.keyboard.press('Tab');
+  await expect(end).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(duration).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(end).toBeFocused();
+  await expect(page.getByTestId('cuesheet').locator('input:focus')).toHaveCount(0);
+
+  // enter and F2 open a cell, and escape goes back to it
+  for (const key of ['Enter', 'F2']) {
+    await page.keyboard.press(key);
+    await expect(end.locator('input')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(end).toBeFocused();
+  }
+
+  // typing replaces a time or a text
+  await page.keyboard.type('12');
+  await expect(end.locator('input')).toHaveValue('12');
+  await page.keyboard.press('Escape');
+  await title.locator('input').click();
+  await page.keyboard.press('Escape');
+  await title.focus();
+  await page.keyboard.type('Typed over');
+  await expect(title.locator('input')).toHaveValue('Typed over');
+  await page.keyboard.press('Escape');
+
+  // passing through changed nothing
+  await start.click();
+  await expect(start.locator('input')).toHaveValue(originalStart);
+});
+
 test('cuesheet datagrid keeps keyboard focus flow while editing text cells', async ({ page }) => {
   await page.goto('cuesheet');
 
