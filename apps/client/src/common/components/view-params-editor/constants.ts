@@ -3,14 +3,14 @@
  */
 export enum OptionTitle {
   Language = 'Language',
-  ClockOptions = 'Clock Options',
-  TimerOptions = 'Timer Options',
+  ClockOptions = 'Clock',
+  TimerOptions = 'Timer',
   DataSources = 'Data sources',
   ElementVisibility = 'Element visibility',
   BehaviourOptions = 'View behaviour',
-  StyleOverride = 'View style override',
+  StyleOverride = 'Style',
   Animation = 'View animation',
-  Schedule = 'Schedule options',
+  Schedule = 'Schedule',
   ReadingLayout = 'Reading layout',
   Playback = 'Playback',
 

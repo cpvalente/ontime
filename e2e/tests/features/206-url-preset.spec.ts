@@ -53,7 +53,7 @@ test.describe('URL Preset', () => {
 
     // select options
     await page.getByRole('combobox').filter({ hasText: 'Timer' }).click();
-    await page.getByText('URL Preset: testing').click();
+    await page.getByText('URL preset: testing').click();
 
     // create and verify link
     await page.getByRole('button', { name: 'Create share link' }).click();
@@ -84,7 +84,7 @@ test.describe('URL Preset', () => {
 
     // select options
     await page.getByRole('combobox').filter({ hasText: 'Timer' }).click();
-    await page.getByText('URL Preset: testing').click();
+    await page.getByText('URL preset: testing').click();
     await page.getByTestId('lockNav').click();
     await page.getByTestId('lockConfig').click();
 
@@ -118,7 +118,7 @@ test.describe('Sharing from cuesheet', () => {
     await page.getByRole('button', { name: 'Rundown menu' }).click();
     await page.getByRole('menuitem', { name: 'Clear all' }).click();
     await page.getByRole('button', { name: 'Delete all' }).click();
-    await page.getByRole('button', { name: 'Create Event' }).click();
+    await page.getByRole('button', { name: 'Create event' }).click();
     await page.getByTestId('entry-1').getByTestId('entry__title').click();
     await page.getByTestId('entry-1').getByTestId('entry__title').fill('title 1');
     // closing the page before the request completes would drop the title

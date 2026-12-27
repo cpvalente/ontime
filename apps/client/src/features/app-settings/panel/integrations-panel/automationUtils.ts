@@ -51,8 +51,8 @@ const staticSelectProperties = [
 
 const staticNextSelectProperties = [
   { value: 'eventNext.id', label: 'Next ID' },
-  { value: 'eventNext.title', label: 'Next Title' },
-  { value: 'eventNext.cue', label: 'Next Cue' },
+  { value: 'eventNext.title', label: 'Next title' },
+  { value: 'eventNext.cue', label: 'Next cue' },
 ];
 
 type SelectableField = {

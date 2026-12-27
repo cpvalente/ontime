@@ -28,7 +28,7 @@ export default function OscOutputForm({ index, output, register, rowErrors }: Os
         <Panel.Error>{rowErrors?.targetIP?.message}</Panel.Error>
       </label>
       <label>
-        Target Port
+        Target port
         <Input
           {...register(`outputs.${index}.targetPort`, {
             required: { value: true, message: 'Required field' },
