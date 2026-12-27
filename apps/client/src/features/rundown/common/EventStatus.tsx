@@ -12,7 +12,6 @@ export type EventStatusProps = Pick<
   ExtendedEntry<OntimeEvent>,
   'id' | 'timeStart' | 'delay' | 'dayOffset' | 'isPast' | 'totalGap' | 'overlapPush' | 'isLinkedToLoaded'
 > & {
-  /** whether a show is running */
   isActive: boolean;
 };
 

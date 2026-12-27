@@ -1,14 +1,11 @@
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { EntryId } from 'ontime-types';
-import { MouseEvent, ReactNode, useEffect, useRef } from 'react';
+import { EntryId, SupportedEntry } from 'ontime-types';
+import { MouseEvent, ReactNode } from 'react';
 import { IoReorderTwo } from 'react-icons/io5';
 
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx } from '../../../common/utils/styleUtils';
-import { applyFieldFocus, getFieldOf, requestFieldFocus } from '../common/fieldFocus';
 import RowText from '../common/RowText';
-import { useEventSelection } from '../useEventSelection';
+import { useSingleSelectRow } from '../common/useRundownRow';
 
 import style from './RundownMilestone.module.scss';
 
@@ -37,72 +34,28 @@ export default function RundownMilestone({
 }: RundownMilestoneProps) {
   'use memo';
 
-  const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
   const isCopyTarget = useIsEntryCopyTarget(entryId);
-  const isEditing = isEditMode && hasCursor;
-  const rowRef = useRef<HTMLDivElement | null>(null);
-
-  const {
-    attributes: dragAttributes,
-    listeners: dragListeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    isDragging,
-    transform,
-    transition,
-  } = useSortable({
-    id: entryId,
-    data: {
-      type: 'milestone',
-    },
-    animateLayoutChanges: () => false,
-    disabled: { draggable: !isEditMode },
-  });
-
-  // the click which selected the milestone, or whoever added it, may ask to type in one of its fields
-  useEffect(() => {
-    if (isEditing) applyFieldFocus(entryId, rowRef.current);
-  }, [isEditing, entryId]);
-
-  const handleClick = (event: MouseEvent) => {
-    event.stopPropagation();
-    const field = getFieldOf(event.target);
-    if (isEditMode && !isEditing && field) requestFieldFocus(entryId, field);
-    selectSingleEntry({ id: entryId });
-  };
-
-  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
-    // the menu acts on this entry alone, so the selection should show that
-    selectSingleEntry({ id: entryId });
-    onMenu(event, entryId);
-  };
-
-  const rowStyle = {
-    zIndex: isDragging ? 2 : undefined,
-    opacity: isDragging ? 0.5 : undefined,
-    transform: CSS.Translate.toString(transform),
-    transition,
-    ...(colour ? { '--milestone': colour } : {}),
-  };
+  const { isEditing, setNodeRef, setHandleRef, handleProps, dragStyle, handleClick, handleContextMenu } =
+    useSingleSelectRow({
+      id: entryId,
+      type: SupportedEntry.Milestone,
+      isEditMode,
+      canType: isEditMode,
+      isOnlySelected: hasCursor,
+      onMenu,
+    });
 
   return (
     <div
       className={cx([style.milestone, hasCursor && style.selected, isCopyTarget && style.copyTarget])}
-      ref={(element) => {
-        setNodeRef(element);
-        rowRef.current = element;
-      }}
+      ref={setNodeRef}
       onClick={handleClick}
       onDoubleClick={() => onEdit(entryId)}
       onContextMenu={handleContextMenu}
-      style={rowStyle}
+      style={{ ...dragStyle, ...(colour ? { '--milestone': colour } : {}) }}
       data-testid='rundown-milestone'
     >
-      <div
-        className={style.handle}
-        ref={setActivatorNodeRef}
-        {...(isEditMode ? { ...dragAttributes, ...dragListeners } : {})}
-      >
+      <div className={style.handle} ref={setHandleRef} {...handleProps}>
         <span className={style.index} />
         <IoReorderTwo className={style.grip} />
       </div>

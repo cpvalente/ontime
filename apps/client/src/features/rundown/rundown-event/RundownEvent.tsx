@@ -1,15 +1,13 @@
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { Day, EntryId, Playback, TimeStrategy, TimerType } from 'ontime-types';
+import { Day, EntryId, Playback, SupportedEntry, TimeStrategy, TimerType } from 'ontime-types';
 import { isPlaybackActive } from 'ontime-utils';
-import { MouseEvent, ReactNode, useEffect, useRef } from 'react';
+import { MouseEvent, ReactNode } from 'react';
 import { IoReorderTwo } from 'react-icons/io5';
 import { TbFlagFilled } from 'react-icons/tb';
 
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
-import { applyFieldFocus, getFieldOf, requestFieldFocus } from '../common/fieldFocus';
+import { useRundownRow } from '../common/useRundownRow';
 import { getSelectionMode, useEventSelection } from '../useEventSelection';
 import RundownEventInner from './RundownEventInner';
 import RundownIndicators from './RundownIndicators';
@@ -98,38 +96,18 @@ export default function RundownEvent({
   );
   const selectEntry = useEventSelection((state) => state.setSelectedEvents);
   const isCopyTarget = useIsEntryCopyTarget(eventId);
-  const isEditing = isEditMode && isOnlySelected;
-  const rowRef = useRef<HTMLDivElement | null>(null);
-
-  const {
-    isDragging,
-    attributes: dragAttributes,
-    listeners: dragListeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-  } = useSortable({
+  const { isEditing, setNodeRef, setHandleRef, handleProps, dragStyle, requestFieldAt } = useRundownRow({
     id: eventId,
-    data: {
-      type: 'event',
-      parent,
-    },
-    animateLayoutChanges: () => false,
-    disabled: { draggable: !isEditMode },
+    type: SupportedEntry.Event,
+    parent,
+    isEditMode,
+    canType: isEditMode,
+    isOnlySelected,
   });
-
-  // the click which selected the row, or whoever added it, may ask to type in one of its fields
-  useEffect(() => {
-    if (isEditing) applyFieldFocus(eventId, rowRef.current);
-  }, [isEditing, eventId]);
 
   const cueColours = colour ? getAccessibleColour(colour) : undefined;
   const rowStyle = {
-    zIndex: isDragging ? 2 : undefined,
-    opacity: isDragging ? 0.5 : undefined,
-    transform: CSS.Translate.toString(transform),
-    transition,
+    ...dragStyle,
     ...(cueColours && { '--cue-bg': cueColours.backgroundColor, '--cue-text': cueColours.color }),
   };
 
@@ -137,10 +115,7 @@ export default function RundownEvent({
     event.stopPropagation();
 
     const selectMode = getSelectionMode(event);
-    const field = getFieldOf(event.target);
-    if (isEditMode && !isEditing && selectMode === 'click' && field) {
-      requestFieldFocus(eventId, field);
-    }
+    if (selectMode === 'click') requestFieldAt(event.target);
     // UI indexes are 1 based
     selectEntry({ id: eventId, index: eventIndex - 1, selectMode });
   };
@@ -168,10 +143,7 @@ export default function RundownEvent({
           isSelected && style.selected,
           isCopyTarget && style.copyTarget,
         ])}
-        ref={(element) => {
-          setNodeRef(element);
-          rowRef.current = element;
-        }}
+        ref={setNodeRef}
         style={rowStyle}
         onClick={handleClick}
         onDoubleClick={() => onEdit(eventId)}
@@ -180,11 +152,7 @@ export default function RundownEvent({
         data-selected={isSelected}
         {...(isPlaying ? { 'data-running': true } : {})}
       >
-        <div
-          className={style.handle}
-          ref={setActivatorNodeRef}
-          {...(isEditMode ? { ...dragAttributes, ...dragListeners } : {})}
-        >
+        <div className={style.handle} ref={setHandleRef} {...handleProps}>
           <span className={style.index}>{eventIndex}</span>
           <IoReorderTwo className={style.grip} />
           {flag && <TbFlagFilled className={style.flag} role='img' aria-label='Flag' />}
