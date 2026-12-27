@@ -1,6 +1,8 @@
 import { HotkeyItem, getHotkeyHandler } from '@mantine/hooks';
 import { ChangeEvent, KeyboardEvent, RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useOnUnmount } from '../../../hooks/useOnUnmount';
+
 interface UseReactiveTextInputReturn {
   value: string;
   onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
@@ -29,8 +31,11 @@ export default function useReactiveTextInput(
   const isEscaping = useRef(false);
   // track tab-out to prevent blur from submitting (used by timer cells)
   const isTabbing = useRef(false);
+  // track text which was typed and neither submitted nor cancelled
+  const isUnsaved = useRef(false);
 
   useEffect(() => {
+    isUnsaved.current = false;
     if (typeof initialText === 'undefined') {
       setText('');
     } else {
@@ -45,6 +50,7 @@ export default function useReactiveTextInput(
   const handleChange = useCallback(
     (newValue: string) => {
       if (newValue !== text) {
+        isUnsaved.current = true;
         setText(newValue);
       }
     },
@@ -57,6 +63,7 @@ export default function useReactiveTextInput(
    */
   const handleSubmit = useCallback(
     (valueToSubmit: string) => {
+      isUnsaved.current = false;
       // No need to update if it hasn't changed
       const cleanVal = valueToSubmit.trim();
       const isUnchanged = valueToSubmit === initialText || cleanVal === initialText;
@@ -72,6 +79,11 @@ export default function useReactiveTextInput(
     },
     [initialText, options, submitCallback],
   );
+
+  // a row which scrolls out of view takes its field away without a blur
+  useOnUnmount(() => {
+    if (isUnsaved.current) handleSubmit(text);
+  });
 
   /**
    * @description Leaves the input after a keyboard submit
@@ -93,6 +105,7 @@ export default function useReactiveTextInput(
    */
   const handleEscape = useCallback(() => {
     isEscaping.current = true;
+    isUnsaved.current = false;
     // No need to update if it hasn't changed
     setText(initialText);
     // force the text to be the initial value
@@ -182,6 +195,7 @@ export default function useReactiveTextInput(
     onBlur: (event) => {
       if (isTabbing.current) {
         isTabbing.current = false;
+        isUnsaved.current = false;
         (options?.onTabCancel ?? options?.onCancelUpdate)?.();
         return;
       }

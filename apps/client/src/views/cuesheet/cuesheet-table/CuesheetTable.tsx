@@ -109,7 +109,7 @@ export default function CuesheetTable({
       },
       handleUpdateTimer: (eventId: string, field: TimeField, payload: string) => {
         // the timer element already contains logic to avoid submitting a unchanged value
-        updateTimer(eventId, field, payload, true);
+        updateTimer(eventId, field, payload);
       },
       options,
     }),

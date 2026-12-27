@@ -62,6 +62,19 @@ function EventEditorEmpty() {
         </ShortcutGroup>
 
         <ShortcutGroup title='Editing'>
+          <Shortcut label='Type in selected entry'>
+            <Combo keys={['Enter']} />
+          </Shortcut>
+          <Shortcut label='Next / previous field'>
+            <Combo keys={['Tab']} />
+            <Separator />
+            <Combo keys={['Shift', 'Tab']} />
+          </Shortcut>
+          <Shortcut label='Same field above / below'>
+            <Combo keys={['↑']} />
+            <Separator />
+            <Combo keys={['↓']} />
+          </Shortcut>
           <Shortcut label='Reorder selected entry'>
             <Combo keys={[deviceAlt, deviceMod, '↑']} />
             <Separator />
