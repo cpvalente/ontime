@@ -51,7 +51,8 @@ test('delays add time to events', async ({ page }) => {
   await expect(page.getByText('New start 00:12')).toBeVisible();
 
   // make negative delay
-  await page.getByText('Subtract time').click();
+  await page.getByTestId('delay-input').fill('-2m');
+  await page.getByTestId('delay-input').press('Enter');
   await expect(page.getByText('New start 00:08')).toBeVisible();
 
   // apply delay
@@ -68,7 +69,7 @@ test('delays add time to events', async ({ page }) => {
   await expect(page.getByText('New start 00:18')).toBeVisible();
 
   // cancel delay
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(page.getByTestId('rundown').getByTestId('time-input-timeStart')).toHaveText('00:08:00');
   await expect(page.getByText('New start 00:18')).toHaveCount(0);
 });
@@ -111,4 +112,141 @@ test('delays are shown in the editor, cuesheet and backstage', async ({ page }) 
   // delay is shown in the backstage view
   await page.goto('backstage');
   await expect(page.getByText('00:11→00:21')).toBeVisible();
+});
+
+test('a delay can be announced, changed and removed in Run', async ({ page }) => {
+  await page.goto('editor');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Rundown menu' }).click();
+  await page.getByRole('menuitem', { name: 'Clear all' }).click();
+  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
+  await page.getByTestId('rundown').getByPlaceholder('Start').fill('1h');
+  await page.getByTestId('rundown').getByPlaceholder('Start').press('Enter');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+
+  // announce it from the event
+  await page.getByTestId('rundown-event').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delay from here' }).click();
+  await page.getByRole('textbox', { name: 'Delay' }).fill('10');
+  await expect(page.getByTestId('delay-preview')).toContainText('01:10');
+  await page.getByRole('button', { name: 'Announce delay' }).click();
+  await expect(page.getByText('New start 01:10')).toBeVisible();
+
+  // change it in its row
+  await page.getByTestId('delay-value').click();
+  await page.getByTestId('delay-input').fill('-5');
+  await page.getByTestId('delay-input').press('Enter');
+  await expect(page.getByText('New start 00:55')).toBeVisible();
+
+  // the schedule only changes in Edit
+  await expect(page.getByRole('button', { name: 'Make permanent' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.getByTestId('rundown-delay')).toHaveCount(0);
+});
+
+test('the delay dialog previews the new start and keeps the keyboard', async ({ page }) => {
+  await page.goto('editor');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Rundown menu' }).click();
+  await page.getByRole('menuitem', { name: 'Clear all' }).click();
+  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
+  await page.getByTestId('rundown').getByPlaceholder('Duration').fill('10m');
+  await page.getByTestId('rundown').getByPlaceholder('Duration').press('Enter');
+
+  // a second event, 5 minutes after the end of the first
+  await page.getByTestId('quick-add-buttons').last().getByRole('button', { name: 'Event' }).click();
+  const second = page.getByTestId('entry-2');
+  await second.getByPlaceholder('Start').fill('15m');
+  await second.getByPlaceholder('Start').press('Enter');
+  await expect(second.getByPlaceholder('Start')).toHaveValue('00:15:00');
+
+  await second.getByTestId('rundown-event').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delay from here' }).click();
+  await expect(page.getByRole('textbox', { name: 'Delay' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Announce delay' })).toBeDisabled();
+
+  // the gap absorbs 5 minutes
+  await page.getByRole('button', { name: '5 min later' }).click();
+  await expect(page.getByTestId('delay-preview')).toContainText('the gap absorbs this delay');
+  await page.getByRole('button', { name: '5 min later' }).click();
+  await expect(page.getByTestId('delay-preview')).toContainText('00:20');
+
+  // the event behind the dialog is selected, the focus is on a button of the dialog
+  await page.keyboard.press('Alt+Backspace');
+  await page.getByRole('button', { name: 'Announce delay' }).click();
+  await expect(page.getByTestId('rundown-event')).toHaveCount(2);
+  await expect(page.getByText('New start 00:20')).toBeVisible();
+  await expect(page.getByTestId('rundown-delay')).toContainText('5m late, ');
+});
+
+test('an untouched delay dialog follows another client', async ({ page, request }) => {
+  await page.goto('editor');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Rundown menu' }).click();
+  await page.getByRole('menuitem', { name: 'Clear all' }).click();
+  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
+  await page.getByTestId('rundown').getByPlaceholder('Start').fill('1h');
+  await page.getByTestId('rundown').getByPlaceholder('Start').press('Enter');
+
+  const openDialog = async () => {
+    await page.getByTestId('rundown-event').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delay from here' }).click();
+  };
+  await openDialog();
+  await page.getByRole('textbox', { name: 'Delay' }).fill('10');
+  await page.getByRole('button', { name: 'Announce delay' }).click();
+  await expect(page.getByText('New start 01:10')).toBeVisible();
+
+  await openDialog();
+  const rundown = await (await request.get('data/rundowns/current')).json();
+  const delayId = rundown.flatOrder.find((id: string) => rundown.entries[id].type === 'delay');
+  await request.put(`data/rundowns/${rundown.id}/entry`, { data: { id: delayId, duration: 20 * 60 * 1000 } });
+  await expect(page.getByRole('textbox', { name: 'Delay' })).toHaveValue('+20m');
+  await expect(page.getByTestId('delay-preview')).toContainText('01:20');
+
+  // it closes when the event is skipped, and does not come back with it
+  const eventId = rundown.flatOrder.find((id: string) => rundown.entries[id].type === 'event');
+  const setSkip = (skip: boolean) => request.put(`data/rundowns/${rundown.id}/entry`, { data: { id: eventId, skip } });
+  await setSkip(true);
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await setSkip(false);
+  await expect(page.getByText('New start 01:20')).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await openDialog();
+
+  await page.getByRole('button', { name: 'Announce delay' }).click();
+  await expect(page.getByTestId('delay-value')).toContainText('+20m');
+  await expect(page.getByText('New start 01:20')).toBeVisible();
+});
+
+test('making a delay permanent names the events which lose their announced start', async ({ page }) => {
+  await page.goto('editor');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Rundown menu' }).click();
+  await page.getByRole('menuitem', { name: 'Clear all' }).click();
+  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
+  await page.getByTestId('rundown').getByPlaceholder('Start').fill('1h');
+  await page.getByTestId('rundown').getByPlaceholder('Start').press('Enter');
+  await page.getByTestId('rundown').getByPlaceholder('Duration').fill('10m');
+  await page.getByTestId('rundown').getByPlaceholder('Duration').press('Enter');
+  await page.getByTestId('quick-add-buttons').last().getByRole('button', { name: 'Event' }).click();
+
+  // announced before the start of the event above it, which cannot be planned
+  await page.getByTestId('entry-2').getByTestId('rundown-event').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delay from here' }).click();
+  await page.getByRole('textbox', { name: 'Delay' }).fill('-15');
+  await page.getByRole('button', { name: 'Announce delay' }).click();
+  await expect(page.getByText('New start 00:55')).toBeVisible();
+
+  await page.getByTestId('rundown-delay').click();
+  await page.getByRole('button', { name: 'Make permanent' }).click();
+  const notice = page.getByRole('dialog');
+  await expect(notice).toContainText('Announced start changed');
+  await expect(notice).toContainText('00:55:00 → 01:10:00');
+  await notice.getByRole('button', { name: 'Close' }).last().click();
+  await expect(page.getByTestId('rundown-delay')).toHaveCount(0);
 });
