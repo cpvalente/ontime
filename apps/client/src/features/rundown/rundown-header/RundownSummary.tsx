@@ -1,20 +1,11 @@
-import { MaybeNumber, Playback, isOntimeEvent } from 'ontime-types';
-import { dayInMs, isPlaybackActive } from 'ontime-utils';
+import { MaybeNumber, isOntimeEvent } from 'ontime-types';
+import { dayInMs } from 'ontime-utils';
 import { memo, useMemo } from 'react';
 
-import Button from '../../../common/components/buttons/Button';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import useRundown from '../../../common/hooks-query/useRundown';
-import {
-  clearOffsetReset,
-  resetOffset,
-  useOffsetOverview,
-  useProgressOverview,
-  useRundownExpectedEnd,
-  useStartTimesOverview,
-} from '../../../common/hooks/useSocket';
-import { getOffsetState, getOffsetText } from '../../../common/utils/offset';
-import { cx, enDash, timerPlaceholder } from '../../../common/utils/styleUtils';
+import { useProgressOverview, useRundownExpectedEnd, useStartTimesOverview } from '../../../common/hooks/useSocket';
+import { enDash, timerPlaceholder } from '../../../common/utils/styleUtils';
 import { formatDuration, formatTime } from '../../../common/utils/time';
 import SuperscriptPeriod from '../../../views/common/superscript-time/SuperscriptPeriod';
 import { calculateEndAndDaySpan } from '../../overview/overview.utils';
@@ -23,30 +14,27 @@ import { getPlannedTimes } from './rundownSummary.utils';
 import style from './RundownSummary.module.scss';
 
 interface RundownSummaryProps {
-  /** a rundown in its own window has no left side to show over and under */
-  showOffset?: boolean;
   /** in the heading of the list, the times stand over their columns */
   inColumns?: boolean;
 }
 
 /** The first line of a rundown: values about all of it */
 export default memo(RundownSummary);
-function RundownSummary({ showOffset, inColumns }: RundownSummaryProps) {
+function RundownSummary({ inColumns }: RundownSummaryProps) {
   const { isLoaded } = useRundownScope();
 
   return (
     <div className={inColumns ? style.columns : style.summary}>
-      {isLoaded ? <RunningSummary showOffset={showOffset} /> : <PlannedSummary />}
+      {isLoaded ? <RunningSummary /> : <PlannedSummary />}
     </div>
   );
 }
 
-function RunningSummary({ showOffset }: Pick<RundownSummaryProps, 'showOffset'>) {
+function RunningSummary() {
   return (
     <>
       <div className={style.lead}>
         <Progress />
-        {showOffset && <Offset />}
       </div>
       <div className={style.times}>
         <StartTime />
@@ -110,38 +98,6 @@ function EndTime() {
 function PlannedDuration() {
   const { plannedStart, plannedEnd } = useStartTimesOverview();
   return <Value label='Duration' value={getDurationText(plannedStart, plannedEnd)} />;
-}
-
-function Offset() {
-  const { offset, playback, isReset } = useOffsetOverview();
-  const activeOffset = isPlaybackActive(playback) ? offset : null;
-  const canReset = playback === Playback.Play || playback === Playback.Pause;
-  const state = getOffsetState(activeOffset);
-
-  return (
-    <>
-      <div className={cx([style.value, style.offset, state && style[state]])}>
-        <span className={style.label}>Over / Under</span>
-        <span className={style.number} data-testid='offset'>
-          {getOffsetText(activeOffset)}
-        </span>
-      </div>
-      <Button
-        variant='subtle'
-        size='small'
-        aria-label='Reset offset'
-        onClick={resetOffset}
-        disabled={!canReset || offset === 0}
-      >
-        Reset
-      </Button>
-      {isReset && (
-        <Button variant='subtle' size='small' onClick={clearOffsetReset}>
-          Plan
-        </Button>
-      )}
-    </>
-  );
 }
 
 function getDurationText(start: MaybeNumber, end: MaybeNumber): string {
