@@ -551,9 +551,18 @@ async function addNewProject(
  * Creates a new project from a patch and applies its result
  * @param name name of the project
  * @param initialData patch of DB to initialize the project with
+ * @param rundownTitle title of its first rundown, which keeps the default title without one
  */
-export async function createProjectWithPatch(name: string, initialData: Partial<DatabaseModel>): Promise<ProjectRef> {
+export async function createProjectWithPatch(
+  name: string,
+  initialData: Partial<DatabaseModel>,
+  rundownTitle?: string,
+): Promise<ProjectRef> {
   const newProject = makeNewProject();
+  if (rundownTitle) {
+    const [firstRundown] = Object.values(newProject.rundowns);
+    firstRundown.title = rundownTitle;
+  }
   const { data } = parseStoredProject(toStoredProject(safeMerge(newProject, initialData)));
   return exclusive(() => addAndLoad(() => addNewProject(data, { name })));
 }
