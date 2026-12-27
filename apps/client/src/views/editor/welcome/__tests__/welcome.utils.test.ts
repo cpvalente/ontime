@@ -1,6 +1,6 @@
 import { ProjectStartup } from 'ontime-types';
 
-import { getStartupMessage, getWelcomeTitle } from '../welcome.utils';
+import { filterProjects, getStartupMessage, getWelcomeTitle } from '../welcome.utils';
 
 describe('getStartupMessage()', () => {
   const recovered: ProjectStartup = {
@@ -47,5 +47,22 @@ describe('getWelcomeTitle()', () => {
 
   it.each([null, { reason: 'first-run', project: 'demo project' } as const])('welcomes otherwise', (startup) => {
     expect(getWelcomeTitle(startup)).toBe('Welcome to Ontime');
+  });
+});
+
+describe('filterProjects()', () => {
+  const projects = [
+    { id: 'b', name: 'Élan gala', title: '', updatedAt: '' },
+    { id: 'a', name: 'summit', title: 'Annual Innovation Summit', updatedAt: '' },
+    { id: 'c', name: 'elan rehearsal', title: '', updatedAt: '' },
+  ];
+
+  it.each([
+    ['ignores case and accents and keeps the order', 'ELAN', ['b', 'c']],
+    ['finds a project by its title', 'innovation', ['a']],
+    ['keeps every project without a query', ' ', ['b', 'a', 'c']],
+    ['may find nothing', 'broadcast', []],
+  ])('%s', (_name, query, expected) => {
+    expect(filterProjects(projects, query).map(({ id }) => id)).toEqual(expected);
   });
 });
