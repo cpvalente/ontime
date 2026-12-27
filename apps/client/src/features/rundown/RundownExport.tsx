@@ -16,7 +16,6 @@ import { AppMode } from '../../ontimeConfig';
 import RundownEntryEditor from './entry-editor/RundownEntryEditor';
 import FinderPlacement from './placements/FinderPlacement';
 import RundownHeader from './rundown-header/RundownHeader';
-import RundownHeaderMobile from './rundown-header/RundownHeaderMobile';
 import RundownSummary from './rundown-header/RundownSummary';
 import RundownTable from './rundown-table/RundownTable';
 import { RundownViewMode } from './rundown.options';
@@ -112,11 +111,12 @@ function RundownRoot({ isSmallDevice, isExtracted, viewMode, setViewMode }: Rund
 
   return (
     <div className={style.rundownRoot}>
-      {isSmallDevice ? (
-        <RundownHeaderMobile viewMode={viewMode} setViewMode={setViewMode} />
-      ) : (
-        <RundownHeader isExtracted={isExtracted} viewMode={viewMode} setViewMode={setViewMode} />
-      )}
+      <RundownHeader
+        isSmallDevice={isSmallDevice}
+        isExtracted={isExtracted}
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+      />
       {!isSummaryInList && <RundownSummary />}
       {viewMode === RundownViewMode.List ? <RundownList showSummary={isSummaryInList} /> : <RundownTable />}
     </div>
