@@ -25,51 +25,47 @@ test('cuesheet persists column visibility', async ({ page }) => {
   await expect(noteCell).toBeHidden();
 });
 
-test('cuesheet datagrid does not submit timer cells on tab-out or escape', async ({ page }) => {
+test('cuesheet datagrid saves a typed time on tab-out and cancels it on escape', async ({ page }) => {
   await page.goto('cuesheet');
 
   const firstEvent = page.getByTestId('cuesheet-event').first();
   await expect(firstEvent).toBeVisible();
 
   const durationCell = firstEvent.getByTestId('cuesheet-cell-duration');
-
-  /**
-   * 1. Tab out of a timer cell should not submit the typed value
-   */
-  await durationCell.click();
   const durationInput = durationCell.locator('input');
-  await expect(durationInput).toBeVisible();
+  await durationCell.click();
+  await expect(durationInput).toBeFocused();
   const originalDuration = await durationInput.inputValue();
 
-  await durationInput.fill('01:00:00');
+  // leaving an untouched time keeps it, and so does text which is not a time
   await durationInput.press('Tab');
-
-  // cell should exit edit mode without submitting
-  await expect(durationInput).not.toBeVisible();
-
-  // re-enter edit mode: original value should be unchanged
+  await expect(durationInput).toBeHidden();
   await durationCell.click();
-  // tabbing selects the next input field so we have to click twice to first leave input field and then select
+  await expect(durationInput).toHaveValue(originalDuration);
+  await durationInput.fill('abc');
+  await durationInput.press('Tab');
   await durationCell.click();
-  await expect(durationCell.locator('input')).toHaveValue(originalDuration);
-  await durationCell.locator('input').press('Escape');
+  await expect(durationInput).toHaveValue(originalDuration);
 
-  /**
-   * 2. Escape on a timer cell should not submit, should revert to original value
-   */
+  // escape cancels
+  await durationInput.fill('02:00:00');
+  await durationInput.press('Escape');
+  await expect(durationInput).toBeHidden();
+  await expect(durationCell).toBeFocused();
   await durationCell.click();
-  await expect(durationCell.locator('input')).toBeVisible();
+  await expect(durationInput).toHaveValue(originalDuration);
 
-  await durationCell.locator('input').fill('02:00:00');
-  await durationCell.locator('input').press('Escape');
+  // tab saves
+  await durationInput.fill('01:23:00');
+  await durationInput.press('Tab');
+  await expect(durationInput).toBeHidden();
+  await expect(durationCell).toContainText('1h23m');
 
-  // cell should exit edit mode without submitting
-  await expect(durationCell.locator('input')).not.toBeVisible();
-
-  // re-enter edit mode: original value should be unchanged
+  // leave the time as it was
   await durationCell.click();
-  await expect(durationCell.locator('input')).toHaveValue(originalDuration);
-  await durationCell.locator('input').press('Escape');
+  await durationInput.fill(originalDuration);
+  await durationInput.press('Enter');
+  await expect(durationCell).not.toContainText('1h23m');
 });
 
 test('cuesheet datagrid keeps keyboard focus flow while editing text cells', async ({ page }) => {

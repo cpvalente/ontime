@@ -1,6 +1,7 @@
 import { type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   EntryId,
+  MaybeNumber,
   MaybeString,
   OntimeDelay,
   OntimeEntry,
@@ -12,21 +13,17 @@ import {
   Rundown,
   SupportedEntry,
   TimeField,
-  TimeStrategy,
   isOntimeEvent,
   isOntimeGroup,
 } from 'ontime-types';
 import {
-  MILLIS_PER_SECOND,
   addToRundown,
   createDelay,
   createEvent,
   createGroup,
   createMilestone,
-  dayInMs,
   generateId,
   getInsertAfterId,
-  parseUserTime,
   resolveInsertParent,
   swapEventData,
 } from 'ontime-utils';
@@ -55,6 +52,7 @@ import { logAxiosError } from '../api/utils';
 import {
   AnnouncedChange,
   getAnnouncedChanges,
+  getTimePatch,
   isStaleRundown,
   optimisticDeleteEntries,
   patchEntry,
@@ -369,10 +367,10 @@ export function useEntryActions(scopedRundownId: string) {
    * Updates time of existing event
    * @param eventId {EntryId} - id of the event
    * @param field {TimeField} - field to update
-   * @param value {string} - new value string to be parsed
+   * @param value {MaybeNumber} - the new time, null leaves it for Ontime to work out
    */
   const updateTimer = useCallback(
-    async (eventId: EntryId, field: TimeField, value: string) => {
+    async (eventId: EntryId, field: TimeField, value: MaybeNumber) => {
       const rundown = getCurrentRundownData();
       if (!rundown?.id) {
         throw new Error('Rundown not initialised');
@@ -381,79 +379,11 @@ export function useEntryActions(scopedRundownId: string) {
       const event = rundown.entries[eventId];
       // a field saves as it goes away, also when another client deleted its event
       if (!event || !isOntimeEvent(event)) return;
-      const currentTime = event[field];
-
-      const newEvent: Partial<OntimeEvent> = {
-        id: eventId,
-      };
-
-      // setting a time locks it, an empty value leaves it for Ontime to work out
-      const isEmpty = value === '';
-      const newValue = isEmpty ? undefined : calculateNewValue();
-      if (field === 'timeStart') {
-        newEvent.linkStart = isEmpty;
-        newEvent.timeStart = newValue;
-      } else if (field === 'timeEnd') {
-        newEvent.timeStrategy = isEmpty ? TimeStrategy.LockDuration : TimeStrategy.LockEnd;
-        newEvent.timeEnd = newValue;
-      } else {
-        newEvent.timeStrategy = isEmpty ? TimeStrategy.LockEnd : TimeStrategy.LockDuration;
-        newEvent.duration = newValue;
-      }
 
       try {
-        await updateEntryMutation([rundownId, newEvent]);
+        await updateEntryMutation([rundownId, { id: eventId, ...getTimePatch(field, value) }]);
       } catch (error) {
         logAxiosError('Error updating event', error);
-      }
-
-      /**
-       * Utility function to calculate the new time value
-       */
-      function calculateNewValue(): number {
-        let newValMillis = 0;
-
-        // check for previous keyword
-        if (value === 'p' || value === 'prev' || value === 'previous') {
-          newValMillis = getPreviousEnd();
-
-          // check for adding time keyword
-        } else if (value.startsWith('+') || value.startsWith('p+') || value.startsWith('p +')) {
-          // TODO: is this logic solid?
-          const remainingString = value.substring(1);
-          newValMillis = getPreviousEnd() + parseUserTime(remainingString);
-        } else {
-          newValMillis = parseUserTime(value);
-          // a field shows whole seconds, so locking a time as it is keeps what the text leaves out
-          if (newValMillis === currentTime - (currentTime % MILLIS_PER_SECOND)) return currentTime;
-        }
-        // dont allow timer values over 23:59:59
-        return Math.min(newValMillis, dayInMs - MILLIS_PER_SECOND);
-      }
-
-      /**
-       * Utility function to get the previous event end time
-       */
-      function getPreviousEnd(): number {
-        const cachedRundown = getCurrentRundownData();
-
-        if (!cachedRundown?.order || !cachedRundown?.entries) {
-          return 0;
-        }
-
-        const index = cachedRundown.order.indexOf(eventId);
-        if (index === 0) {
-          return 0;
-        }
-        let previousEnd = 0;
-        for (let i = index - 1; i >= 0; i--) {
-          const event = cachedRundown.entries[cachedRundown.order[i]];
-          if (isOntimeEvent(event)) {
-            previousEnd = event.timeEnd;
-            break;
-          }
-        }
-        return previousEnd;
       }
     },
     [getCurrentRundownData, updateEntryMutation],
