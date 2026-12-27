@@ -1,6 +1,7 @@
 import { RuntimeStore, SimpleDirection, SimplePlayback, TimerMessage, TimerType } from 'ontime-types';
 import { getScheduleShift } from 'ontime-utils';
 
+import { hasTimerPhases } from '../../views/common/viewUtils';
 import { useRuntimeStore } from '../stores/runtime';
 import { getIsLive } from '../utils/eventStatus';
 import { sendSocket } from '../utils/socket';
@@ -177,13 +178,16 @@ export const useNextFlag = createSelector((state: RuntimeStore) => ({
 }));
 
 /** Used by the progress bar components */
-export const useProgressData = createSelector((state: RuntimeStore) => ({
-  current: state.timer.current,
-  duration: state.timer.duration,
-  eventId: state.eventNow?.id ?? null,
-  timeWarning: state.timer.timeWarning,
-  timeDanger: state.timer.timeDanger,
-}));
+export const useProgressData = createSelector((state: RuntimeStore) => {
+  const hasPhases = state.eventNow !== null && hasTimerPhases(state.eventNow.timerType, state.eventNow.countToEnd);
+  return {
+    current: state.timer.current,
+    duration: state.timer.duration,
+    eventId: state.eventNow?.id ?? null,
+    timeWarning: hasPhases ? state.timer.timeWarning : null,
+    timeDanger: hasPhases ? state.timer.timeDanger : null,
+  };
+});
 
 const selectExpectedScheduleData = (state: RuntimeStore) => ({
   offset: state.offset.relative,
