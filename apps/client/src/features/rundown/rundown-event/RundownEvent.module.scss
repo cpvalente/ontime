@@ -1,5 +1,9 @@
 @use '../blockMixins' as *;
 
+// a title and one line below it, a note with more lines makes the row taller
+$lines-height: 2.375rem;
+$row-padding: calc(($row-height - $lines-height) / 2);
+
 @mixin on-live-fill() {
   box-shadow: none;
   --row-muted: #{$ui-white};
@@ -15,7 +19,10 @@
   @include row;
   @include row-outlines;
 
-  height: $row-height;
+  min-height: $row-height;
+  // everything stays beside the title when the row grows
+  align-items: start;
+  padding-block: $row-padding;
   box-shadow: inset 0 -1px $white-7;
 
   &.past,
@@ -76,20 +83,31 @@
 
 .handle {
   @include row-handle;
+  grid-template-rows: $lines-height;
+  align-content: start;
+  padding-block: $row-padding;
+  margin-block: calc(-1 * $row-padding);
 }
 
 .cue {
   @include cue-chip;
+  margin-top: calc(($lines-height - 1.5rem) / 2);
 }
 
 .titles {
   display: grid;
-  grid-template-rows: 1.25rem 1.125rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  // a title on its own has the height of both lines
+  align-content: stretch;
+  min-height: $lines-height;
   min-width: 0;
 }
 
 .titleLine {
   position: relative;
+  // in line with the cue when there is no note
+  align-self: center;
   min-width: 0;
   line-height: 1.25rem;
 }
@@ -103,23 +121,29 @@
   font-size: 1.125rem;
 }
 
-.secondLine {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-width: 0;
+.note {
+  @include ellipsis-overflow;
+  grid-column: 1 / -1;
   font-size: $text-caption-size;
   line-height: 1.125rem;
   color: var(--row-text, #{$gray-500});
+  // keeps the line breaks of the note, each line is cut where it does not fit
+  white-space: pre;
 }
 
-.note {
-  @include ellipsis-overflow;
-}
-
+// icons at the end of the title, in line with the times
 .settings {
-  flex: none;
-  color: var(--row-text, #{$gray-400});
+  align-self: start;
+  height: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  // the blue of an active link or lock
+  color: var(--row-lock, #{$blue-400});
+}
+
+.turnedOff {
+  opacity: $opacity-disabled;
 }
 
 .progress {
@@ -132,7 +156,7 @@
 
 .state {
   position: relative;
-  height: 100%;
+  height: $lines-height;
   display: grid;
   align-items: center;
   justify-items: end;
@@ -195,5 +219,18 @@
 @media (hover: none) {
   .actions {
     pointer-events: none;
+  }
+}
+
+// a skipped event keeps its skip button, the other actions show as in any row
+// a loaded event says its state there
+.rundownEvent.skip:not(.loaded) {
+  .actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  &:not(.selected, :hover, :has(.actions :focus-visible)) .actions button:not(.toggleSkip) {
+    visibility: hidden;
   }
 }

@@ -3,7 +3,6 @@ import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { ErrorBoundary } from '@sentry/react';
 import { RuntimeStore } from 'ontime-types';
 import { PropsWithChildren, memo } from 'react';
-import { useSearchParams } from 'react-router';
 
 import ConnectionIndicator from '../../common/components/connection-indicator/ConnectionIndicator';
 import { useLoadedRundownAuxData } from '../../common/hooks-query/useLoadedRundown';
@@ -11,7 +10,6 @@ import useProjectData from '../../common/hooks-query/useProjectData';
 import { useIsOnline } from '../../common/hooks/useSocket';
 import { useRuntimeStore } from '../../common/stores/runtime';
 import { AppMode } from '../../ontimeConfig';
-import { useSidePanel } from '../../views/editor/useSidePanel';
 import { getShowMessage } from '../../views/timer/timer.utils';
 import { useEditorFollowMode } from '../rundown/useEditorFollowMode';
 import { ClockOverview } from './composite/TimeElements';
@@ -26,12 +24,16 @@ function EditorOverview({ children }: PropsWithChildren) {
   return (
     <div className={style.overview} data-offline={!isOnline || undefined}>
       <ErrorBoundary>
-        <ConnectionIndicator />
-        <div className={style.nav}>{children}</div>
-        <Titles />
-        {editorMode === AppMode.Edit && <OnScreenNotice />}
+        <div className={style.left}>
+          <ConnectionIndicator />
+          <div className={style.nav}>{children}</div>
+          <Titles />
+        </div>
         <ModeSwitch />
-        <ClockOverview shouldFormat className={style.clock} />
+        <div className={style.right}>
+          {editorMode === AppMode.Edit && <OnScreenNotice />}
+          <ClockOverview shouldFormat className={style.clock} />
+        </div>
       </ErrorBoundary>
     </div>
   );
@@ -86,28 +88,10 @@ const selectOnScreen = ({ message }: RuntimeStore) => {
   return getShowMessage(message.timer) ? 'Timer message on' : null;
 };
 
-/** What covers the timer screens is controlled in Run, so Edit says so and leads there */
+/** What covers the timer screens is controlled in Run, so Edit says so */
 function OnScreenNotice() {
   const notice = useRuntimeStore(selectOnScreen);
-  const [, setSearchParams] = useSearchParams();
-  const { open: openControls } = useSidePanel(AppMode.Run);
-
   if (notice === null) return null;
 
-  const goToControls = () => {
-    openControls();
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.set('mode', AppMode.Run);
-      // the settings would cover the controls
-      next.delete('settings');
-      return next;
-    });
-  };
-
-  return (
-    <button type='button' className={style.notice} title='Go to its controls in Run' onClick={goToControls}>
-      {notice}
-    </button>
-  );
+  return <span className={style.notice}>{notice}</span>;
 }

@@ -69,7 +69,6 @@ export default function RundownEntry({
         linkStart={data.linkStart}
         flag={data.flag}
         countToEnd={data.countToEnd}
-        endAction={data.endAction}
         timerType={data.timerType}
         title={data.title}
         note={data.note}

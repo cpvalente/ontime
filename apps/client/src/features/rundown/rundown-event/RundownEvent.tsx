@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Day, EndAction, EntryId, Playback, TimeStrategy, TimerType } from 'ontime-types';
+import { Day, EntryId, Playback, TimeStrategy, TimerType } from 'ontime-types';
 import { isPlaybackActive } from 'ontime-utils';
 import { MouseEvent, ReactNode, useEffect, useRef } from 'react';
 import { IoReorderTwo } from 'react-icons/io5';
@@ -10,6 +10,7 @@ import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { applyFieldFocus, getClickedField, requestFieldFocus } from '../common/fieldFocus';
+import { useTabToTitle } from '../common/useTabToTitle';
 import { getSelectionMode, useEventSelection } from '../useEventSelection';
 import RundownEventInner from './RundownEventInner';
 import RundownIndicators from './RundownIndicators';
@@ -27,7 +28,6 @@ interface RundownEventProps {
   flag: boolean;
   countToEnd: boolean;
   eventIndex: number;
-  endAction: EndAction;
   timerType: TimerType;
   title: string;
   note: string;
@@ -65,7 +65,6 @@ export default function RundownEvent({
   flag,
   countToEnd,
   eventIndex,
-  endAction,
   timerType,
   title,
   note,
@@ -125,6 +124,8 @@ export default function RundownEvent({
   useEffect(() => {
     if (isEditing) applyFieldFocus(eventId, rowRef.current);
   }, [isEditing, eventId]);
+  // after the effect above, which may have focused a field
+  useTabToTitle(rowRef, isEditing);
 
   const cueColours = colour ? getAccessibleColour(colour) : undefined;
   const rowStyle = {
@@ -202,7 +203,6 @@ export default function RundownEvent({
           linkStart={linkStart}
           timeStrategy={timeStrategy}
           countToEnd={countToEnd}
-          endAction={endAction}
           timerType={timerType}
           title={title}
           note={note}

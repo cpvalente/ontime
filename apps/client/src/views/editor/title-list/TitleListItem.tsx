@@ -8,7 +8,7 @@ import { useRuntimeStore } from '../../../common/stores/runtime';
 import { getOffsetText } from '../../../common/utils/offset';
 import { ExtendedEntry } from '../../../common/utils/rundownMetadata';
 import { formatDuration, formatTime, normaliseWallClock, useTimeUntilExpectedStart } from '../../../common/utils/time';
-import { TitleEntry } from './titleList.utils';
+import { getTitlePosition, TitleEntry, TitlePosition } from './titleList.utils';
 
 import style from './TitleListItem.module.scss';
 
@@ -18,11 +18,12 @@ interface TitleListItemProps {
   isLiveGroup: boolean;
   isNext: boolean;
   isSelected: boolean;
-  /** the next flag, kept at the end of the list while its own title is out of view */
+  /** the next flag, kept at the edge of the list while its own title is out of view */
   isPinned: boolean;
-  /** set on the title whose visibility the list needs to know */
-  visibilityRoot: HTMLElement | null;
-  onVisibilityChange: (isVisible: boolean) => void;
+  /** set on the title whose position the list needs to know */
+  positionRoot: HTMLElement | null;
+  /** null once the title is not rendered, or not tracked */
+  onPositionChange: (position: TitlePosition | null) => void;
   onSelect: (entry: TitleEntry) => void;
   onEdit: (entry: TitleEntry) => void;
   onMenu: (event: MouseEvent<HTMLElement>, entry: TitleEntry) => void;
@@ -36,33 +37,34 @@ function TitleListItem({
   isNext,
   isSelected,
   isPinned,
-  visibilityRoot,
-  onVisibilityChange,
+  positionRoot,
+  onPositionChange,
   onSelect,
   onEdit,
   onMenu,
 }: TitleListItemProps) {
   const itemRef = useRef<HTMLDivElement>(null);
 
-  // tells the list whether this title is on screen, a title which is not rendered is not
+  // tells the list whether this title is on screen, or on which side it left
   useLayoutEffect(() => {
     const item = itemRef.current;
-    if (!visibilityRoot || !item) return;
+    if (!positionRoot || !item) return;
+    const report = () =>
+      onPositionChange(getTitlePosition(item.getBoundingClientRect(), positionRoot.getBoundingClientRect()));
     // the observer reports after a paint, by then the pinned title would have flashed
-    const { top, bottom } = item.getBoundingClientRect();
-    const root = visibilityRoot.getBoundingClientRect();
-    onVisibilityChange(top >= root.top && bottom <= root.bottom);
+    report();
 
-    const observer = new IntersectionObserver(([itemEntry]) => onVisibilityChange(itemEntry.isIntersecting), {
-      root: visibilityRoot,
-      threshold: 0.9,
-    });
+    // a jump can take the title from one side to the other, which the observer does not see
+    positionRoot.addEventListener('scroll', report, { passive: true });
+    // the title can also move without a scroll, eg: when the list changes
+    const observer = new IntersectionObserver(report, { root: positionRoot, threshold: 0.9 });
     observer.observe(item);
     return () => {
+      positionRoot.removeEventListener('scroll', report);
       observer.disconnect();
-      onVisibilityChange(false);
+      onPositionChange(null);
     };
-  }, [onVisibilityChange, visibilityRoot]);
+  }, [onPositionChange, positionRoot]);
 
   const isGroup = isOntimeGroup(entry);
   const isActive = isPlaybackActive(playback);

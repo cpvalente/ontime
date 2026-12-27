@@ -7,30 +7,45 @@ import { useEditModal } from '../../views/cuesheet/cuesheet-edit-modal/useEditMo
 import { useSidePanel } from '../../views/editor/useSidePanel';
 import { useSplitRundown } from '../../views/editor/useSplitRundown';
 import { useEditorFollowMode } from './useEditorFollowMode';
+import { useEventSelection } from './useEventSelection';
 import { useSelectAndRevealEntry } from './useSelectAndRevealEntry';
 
-/**
- * Opens an entry for editing, since nothing is edited in Run: selects it, goes to Edit
- * and shows its editor, in a dialog while a split takes the place of the side
- */
-export function useEditEntry() {
+/** Selects an entry and opens its editor in a modal, over the mode the user is in */
+export function useEditInModal() {
   const { rundownId, scopeId } = useRundownScope();
-  const { editorMode, setEditorMode } = useEditorFollowMode();
-  const { hasSplit } = useSplitRundown();
-  const { open: openSide } = useSidePanel(AppMode.Edit);
   const setEditableEntry = useEditModal((state) => state.setEditableEntry);
-  const selectAndReveal = useSelectAndRevealEntry();
+  const selectEntry = useEventSelection((state) => state.setSelectedEvents);
 
   return useCallback(
     (id: EntryId, index: number) => {
-      selectAndReveal({ id, index });
-      if (editorMode !== AppMode.Edit) setEditorMode(AppMode.Edit);
-      if (hasSplit) {
-        setEditableEntry(id, rundownId, scopeId);
-      } else {
-        openSide();
-      }
+      // does not scroll to it, which would stop Run from following the live event
+      selectEntry({ id, index, selectMode: 'click' });
+      setEditableEntry(id, rundownId, scopeId);
     },
-    [editorMode, hasSplit, openSide, rundownId, scopeId, selectAndReveal, setEditableEntry, setEditorMode],
+    [rundownId, scopeId, selectEntry, setEditableEntry],
+  );
+}
+
+/**
+ * Opens an entry for editing: at the side in Edit,
+ * in a modal where the side shows something else, in Run or beside a split
+ */
+export function useEditEntry() {
+  const { editorMode } = useEditorFollowMode();
+  const { hasSplit } = useSplitRundown();
+  const { open: openSide } = useSidePanel(AppMode.Edit);
+  const selectAndReveal = useSelectAndRevealEntry();
+  const editInModal = useEditInModal();
+
+  return useCallback(
+    (id: EntryId, index: number) => {
+      if (editorMode !== AppMode.Edit || hasSplit) {
+        editInModal(id, index);
+        return;
+      }
+      selectAndReveal({ id, index });
+      openSide();
+    },
+    [editInModal, editorMode, hasSplit, openSide, selectAndReveal],
   );
 }

@@ -109,6 +109,9 @@ interface RundownRootProps {
 }
 
 function RundownRoot({ isSmallDevice, isExtracted, viewMode, setViewMode }: RundownRootProps) {
+  // the list shows the summary over its columns, a phone has no room for that
+  const isSummaryInList = !isSmallDevice && viewMode === RundownViewMode.List;
+
   return (
     <div className={style.rundownRoot}>
       {isSmallDevice ? (
@@ -116,8 +119,12 @@ function RundownRoot({ isSmallDevice, isExtracted, viewMode, setViewMode }: Rund
       ) : (
         <RundownHeader isExtracted={isExtracted} viewMode={viewMode} setViewMode={setViewMode} />
       )}
-      <RundownSummary showOffset={isExtracted} />
-      {viewMode === RundownViewMode.List ? <RundownList /> : <RundownTable />}
+      {!isSummaryInList && <RundownSummary showOffset={isExtracted} />}
+      {viewMode === RundownViewMode.List ? (
+        <RundownList showSummary={isSummaryInList} showOffset={isExtracted} />
+      ) : (
+        <RundownTable />
+      )}
       <EntryEditModal />
       <RenumberCuesDialog />
     </div>

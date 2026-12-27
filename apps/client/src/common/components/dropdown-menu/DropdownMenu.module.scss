@@ -97,6 +97,8 @@
 .shortcut {
   color: $gray-500;
   font-size: $text-caption-size;
+  // the same as the label, so that both stand on one line
+  line-height: 1.2;
   letter-spacing: 0.02em;
 }
 

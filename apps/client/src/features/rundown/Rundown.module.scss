@@ -8,37 +8,32 @@
   -webkit-touch-callout: none;
 }
 
-/** Number, cue, title, start, end, duration and playback: the columns of the heading and of every row */
+/** Number, cue, title, start, end, duration and playback: the columns of the summary and of every row */
 .table {
   --row-gap: 0.75rem;
   --row-cue: 3.5rem;
   --row-title: 7.875rem;
   --cue-column: 3.625rem;
   --playback-column: 5.875rem;
-  --time-column: 3rem;
+  --time-column: 4.5rem;
   --time-field: 5.25rem;
+  // more room before the end and duration, so that the times stand under the ones of the overview
+  --time-space: 1rem;
   --until-column: ;
-  --row-columns: 2.25rem var(--cue-column) minmax(0, 1fr) var(--time-column) var(--time-column) 4rem var(--until-column)
+  --row-columns: 2.25rem var(--cue-column) minmax(0, 1fr) var(--time-column)
+    calc(var(--time-column) + var(--time-space)) calc(4rem + var(--time-space)) var(--until-column)
     var(--playback-column);
 
   // the other columns, with room for some words of the title
-  min-width: calc(29.5rem + 2 * var(--time-column) + var(--until-room, 0rem));
+  min-width: calc(29.5rem + 2 * (var(--time-column) + var(--time-space)) + var(--until-room, 0rem));
   box-sizing: border-box;
   height: 100%;
   display: flex;
   flex-direction: column;
 
-  &.seconds {
-    --time-column: 4.5rem;
-  }
-
   &.twelveHour {
-    --time-column: 4.625rem;
+    --time-column: 6.25rem;
     --time-field: 6.75rem;
-
-    &.seconds {
-      --time-column: 6.25rem;
-    }
   }
 
   // the window of the rundown has no titles at the left, its rows say when they start
@@ -50,6 +45,7 @@
   // side by side with another rundown
   @container (max-width: 42rem) {
     --row-gap: 0.5rem;
+    --time-space: 0.5rem;
     --row-cue: 3.25rem;
     --row-title: 7.25rem;
     --cue-column: 3.5rem;
@@ -69,24 +65,6 @@
   scrollbar-gutter: stable;
   flex: none;
   padding-inline: calc(1rem + 4px) 1rem;
-}
-
-.headingRow {
-  display: grid;
-  grid-template-columns: var(--row-columns);
-  column-gap: var(--row-gap);
-  padding-inline: 0.5rem;
-  line-height: 1.5rem;
-  color: $gray-500;
-  font-size: $text-caption-size;
-
-  span:first-child {
-    grid-column: 2;
-  }
-}
-
-.headingTime {
-  text-align: right;
 }
 
 .scroller {
@@ -109,6 +87,11 @@
   border-radius: 2px;
   position: relative;
   z-index: 1;
+}
+
+// room for the add button over the edge of the first row
+.topSpace {
+  height: 0.625rem;
 }
 
 .spacer {
