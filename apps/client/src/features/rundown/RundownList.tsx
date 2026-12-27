@@ -10,16 +10,14 @@ import Rundown from './Rundown';
 import RundownSummary from './rundown-header/RundownSummary';
 
 /** a rundown which is not loaded has no playback to follow */
-const idleFeatureData = { playback: Playback.Stop, selectedEventId: null, nextEventId: null };
+const idleFeatureData = { playback: Playback.Stop, selectedEventId: null };
 
 interface RundownListProps {
   showSummary?: boolean;
-  /** a rundown in its own window also shows over and under */
-  showOffset?: boolean;
 }
 
 export default memo(RundownList);
-function RundownList({ showSummary, showOffset }: RundownListProps) {
+function RundownList({ showSummary }: RundownListProps) {
   const { isLoaded } = useRundownScope();
   const { data, status, rundownMetadata } = useRundownWithMetadata();
   const runtimeFeatureData = useRundownEditor();
@@ -43,7 +41,7 @@ function RundownList({ showSummary, showOffset }: RundownListProps) {
       id={data.id}
       rundownMetadata={rundownMetadata}
       featureData={featureData}
-      summary={showSummary && <RundownSummary inColumns showOffset={showOffset} />}
+      summary={showSummary && <RundownSummary inColumns />}
     />
   );
 }

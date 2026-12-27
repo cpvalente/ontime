@@ -370,4 +370,13 @@ test('Type titles and times from the keyboard', async ({ page }) => {
   await expect(row.getByLabel('Lock end')).toHaveAttribute('aria-pressed', 'true');
   await expect(duration(2)).toHaveValue('00:13:00');
   await expect(row.getByLabel('Link start to previous end')).toHaveAttribute('aria-pressed', 'true');
+
+  // Enter locks a time as it is, and clearing one releases it
+  await duration(2).click();
+  await page.keyboard.press('Enter');
+  await expect(row.getByLabel('Lock duration')).toHaveAttribute('aria-pressed', 'true');
+  await duration(2).fill('');
+  await page.keyboard.press('Enter');
+  await expect(row.getByLabel('Lock end')).toHaveAttribute('aria-pressed', 'true');
+  await expect(duration(2)).toHaveValue('00:13:00');
 });

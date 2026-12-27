@@ -137,9 +137,11 @@ test('time until follows the plan', async ({ context }) => {
 });
 
 test('time until after an offset reset', async ({ context }) => {
-  // time until start and over / under show in the rundown view
+  // time until start shows in the rundown view, over / under belongs to playback
   const editor = await context.newPage();
   await editor.goto('rundown');
+  const playback = await context.newPage();
+  await playback.goto('timercontrol');
 
   await editor.getByRole('button', { name: 'Edit' }).click();
   await editor.getByRole('button', { name: 'Rundown menu' }).click();
@@ -159,8 +161,8 @@ test('time until after an offset reset', async ({ context }) => {
   await editor.getByTestId('entry-1').getByLabel('Start event').click();
   await expect(editor.getByTestId('entry-1').getByLabel('Pause event')).toBeVisible();
   // a reset measures from now, so the schedule moves to where playback is, allowing for a second to pass
-  await editor.getByRole('button', { name: 'Reset offset' }).click();
-  await expect(editor.getByTestId('offset')).toHaveText(/^[+-]?0:0[01]$/);
+  await playback.getByRole('button', { name: 'Reset offset' }).click();
+  await expect(playback.getByTestId('offset')).toHaveText(/^[+-]?0:0[01]$/);
   await editor.getByTestId('entry-1').getByLabel('Pause event').click();
   await expect(editor.getByTestId('entry-1').getByLabel('Start event')).toBeVisible();
 

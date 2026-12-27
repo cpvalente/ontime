@@ -158,6 +158,7 @@ function TimeCell({
             placeholder={label}
             align='left'
             shouldFormat={field !== 'duration'}
+            isLocked={isSet}
             className={fieldStyle.timeField}
           />
         )}

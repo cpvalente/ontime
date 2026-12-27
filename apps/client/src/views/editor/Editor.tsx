@@ -3,7 +3,6 @@ import { lazy } from 'react';
 import { RundownScopeProvider, useActivateRundownScopeProps } from '../../common/context/RundownScopeContext';
 import AppSettings from '../../features/app-settings/AppSettings';
 import useAppSettingsNavigation from '../../features/app-settings/useAppSettingsNavigation';
-import { usePlaybackKeys } from '../../features/control/playback/usePlaybackKeys';
 import RundownEntryEditor from '../../features/rundown/entry-editor/RundownEntryEditor';
 import RundownOverlays from '../../features/rundown/RundownOverlays';
 import { useEditorFollowMode } from '../../features/rundown/useEditorFollowMode';
@@ -25,12 +24,9 @@ const MessageControl = lazy(() => import('../../features/control/message/Message
  * the entry editor or a second rundown in Edit
  */
 export default function Editor() {
-  const { editorMode } = useEditorFollowMode();
   const { isOpen: isSettingsOpen } = useAppSettingsNavigation();
   // the titles belong to the scope, so clicking them gives it the keyboard as the rundown does
   const activateProps = useActivateRundownScopeProps();
-
-  usePlaybackKeys(editorMode === AppMode.Run && !isSettingsOpen);
 
   return (
     <div id='panels' className={styles.panels}>
