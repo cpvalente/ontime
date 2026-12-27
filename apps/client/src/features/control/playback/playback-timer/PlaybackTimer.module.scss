@@ -120,11 +120,13 @@
 }
 
 // covers the times rather than replacing them, so nothing moves
-.report {
+.lastRun {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: $element-spacing;
   padding-inline: 1rem;
   background-color: $gray-1325;
 }
