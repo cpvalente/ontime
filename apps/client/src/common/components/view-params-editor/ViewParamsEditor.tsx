@@ -113,7 +113,7 @@ function ViewParamsEditor({ target, viewOptions: ownOptions }: EditFormDrawerPro
             </form>
           </div>
           <div className={style.footer}>
-            <Button variant='subtle' size='large' onClick={resetParams} type='reset'>
+            <Button variant='subtle-white' size='large' onClick={resetParams} type='reset'>
               Reset to default
             </Button>
             <Button

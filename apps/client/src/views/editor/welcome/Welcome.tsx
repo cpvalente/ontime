@@ -1,5 +1,5 @@
 import { ProjectStartup, ProjectSummary } from 'ontime-types';
-import { KeyboardEvent, useRef, useState } from 'react';
+import { CSSProperties, KeyboardEvent, useRef, useState } from 'react';
 import { IoClose } from 'react-icons/io5';
 
 import { loadDemo, loadProject } from '../../../common/api/projects';
@@ -33,7 +33,7 @@ interface WelcomeProps {
 }
 
 export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: WelcomeProps) {
-  const { data } = useOrderedProjectList();
+  const { data, status } = useOrderedProjectList();
   const { confirmStop, stopTimerDialog } = useStopTimerConfirm();
   const [isCreating, setIsCreating] = useState(false);
   const [query, setQuery] = useState('');
@@ -114,6 +114,11 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
     if (event.key === 'Enter' && projects.length > 0) chooseProject(projects[0]);
   };
 
+  // opens with the loaded project in the list, rather than empty for a moment
+  if (status === 'pending') {
+    return null;
+  }
+
   if (isCreating) {
     return <QuickStart onCancel={() => setIsCreating(false)} onCreated={onClose} />;
   }
@@ -151,7 +156,10 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleSearchKeyDown}
             />
-            <div className={style.projects}>
+            <div
+              className={style.projects}
+              style={{ '--project-count': data.reorderedProjectFiles.length } as CSSProperties}
+            >
               <Panel.Table>
                 <thead>
                   <tr>

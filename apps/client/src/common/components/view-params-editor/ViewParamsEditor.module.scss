@@ -25,7 +25,7 @@
   display: flex;
   flex-direction: column;
 
-  background-color: $ui-black;
+  background-color: $gray-1325;
   color: $ui-white;
   border-left: 1px solid $gray-1100;
   outline: none;
@@ -59,6 +59,7 @@
   gap: 1rem;
   min-height: 4rem;
   padding: 0.75rem 1rem;
+  border-bottom: 1px solid $white-10;
 }
 
 .headerText {
@@ -75,7 +76,7 @@
 
 .target {
   font-size: $text-caption-size;
-  color: $gray-600;
+  color: $gray-400;
 }
 
 .body {
@@ -97,7 +98,6 @@
   align-items: center;
   justify-content: flex-end;
 
-  background-color: $ui-black;
   border-top: 1px solid $white-10;
 }
 
