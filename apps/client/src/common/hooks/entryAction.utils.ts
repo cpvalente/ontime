@@ -1,16 +1,37 @@
 import {
   EntryId,
+  MaybeNumber,
   OntimeEntry,
+  OntimeEvent,
   PlayableEvent,
   Rundown,
+  TimeField,
+  TimeStrategy,
   isOntimeEvent,
   isOntimeGroup,
   isOntimeMilestone,
   isPlayableEvent,
 } from 'ontime-types';
-import { getDelayedStart } from 'ontime-utils';
+import { MILLIS_PER_SECOND, dayInMs, getDelayedStart } from 'ontime-utils';
 
 import { normaliseWallClock } from '../utils/time';
+
+/**
+ * What changes in an event when the user sets one of its times
+ * Setting a time locks it, null leaves it for Ontime to work out
+ */
+export function getTimePatch(field: TimeField, value: MaybeNumber): Partial<OntimeEvent> {
+  if (value === null) {
+    if (field === 'timeStart') return { linkStart: true };
+    return { timeStrategy: field === 'timeEnd' ? TimeStrategy.LockDuration : TimeStrategy.LockEnd };
+  }
+
+  // times go up to 23:59:59
+  const time = Math.min(value, dayInMs - MILLIS_PER_SECOND);
+  if (field === 'timeStart') return { linkStart: false, timeStart: time };
+  if (field === 'timeEnd') return { timeStrategy: TimeStrategy.LockEnd, timeEnd: time };
+  return { timeStrategy: TimeStrategy.LockDuration, duration: time };
+}
 
 /**
  * Applies a patch the way the server does, revision included,

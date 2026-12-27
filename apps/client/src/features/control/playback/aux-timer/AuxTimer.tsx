@@ -1,5 +1,5 @@
 import { SimpleDirection, SimplePlayback } from 'ontime-types';
-import { millisToString, parseUserTime } from 'ontime-utils';
+import { millisToString } from 'ontime-utils';
 import { IoArrowDown, IoArrowUp, IoPause, IoPlay, IoStop } from 'react-icons/io5';
 
 import IconButton from '../../../../common/components/buttons/IconButton';
@@ -97,7 +97,7 @@ function AuxTimerInput({ index, isActive }: AuxTimerInputProps) {
     <TimeInput
       id={`aux${index}`}
       name={`aux${index}`}
-      submitHandler={(_field, value) => setDuration(index, parseUserTime(value))}
+      submitHandler={(_field, value) => setDuration(index, value)}
       time={time}
       placeholder={`Aux ${index}`}
       className={style.input}

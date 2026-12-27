@@ -1,5 +1,5 @@
 import { EndAction, Settings, TimeStrategy, TimerType } from 'ontime-types';
-import { defaultRundownDefaults, millisToString, parseUserTime } from 'ontime-utils';
+import { defaultRundownDefaults, millisToString } from 'ontime-utils';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -124,9 +124,7 @@ export default function RundownDefaultSettings() {
               <TimeInput<'duration'>
                 name='duration'
                 className={Panel.pendingClass(dirtyFields.rundownDefaults?.duration)}
-                submitHandler={(_field, value) =>
-                  setValue('rundownDefaults.duration', parseUserTime(value), { shouldDirty: true })
-                }
+                submitHandler={(_field, value) => setValue('rundownDefaults.duration', value, { shouldDirty: true })}
                 time={rundownDefaults.duration}
                 placeholder={millisToString(defaultRundownDefaults.duration)}
               />

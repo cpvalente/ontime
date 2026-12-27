@@ -1,6 +1,5 @@
 import { MaybeNumber } from 'ontime-types';
-import { millisToString, parsePhaseTimeInput, parseUserTime } from 'ontime-utils';
-import { useState } from 'react';
+import { maxDuration } from 'ontime-utils';
 import { IoArrowUndo } from 'react-icons/io5';
 
 import IconButton from '../../../../common/components/buttons/IconButton';
@@ -25,33 +24,17 @@ interface PhaseOverrideInputProps {
 
 export default function PhaseOverrideInput({ field, label, value, resolved, submitHandler }: PhaseOverrideInputProps) {
   const isOwn = value !== null;
-  // the input shows whole seconds, so we compare and keep values at that precision
-  const shown = resolved === undefined ? undefined : parseUserTime(millisToString(resolved));
-
-  // remounting brings back the shown value after text which is not a time
-  const [rejected, setRejected] = useState(0);
-
-  const handleSubmit = (_field: PhaseField, newValue: string) => {
-    const millis = parsePhaseTimeInput(newValue);
-    if (millis === null) {
-      setRejected((count) => count + 1);
-      return;
-    }
-    if (millis === shown) return;
-    submitHandler(field, millis);
-  };
 
   return (
     <div>
       <Editor.Label htmlFor={field}>{label}</Editor.Label>
       <TimeInputGroup>
         <TimeInput
-          key={rejected}
           id={field}
           name={field}
           time={resolved ?? null}
           placeholder={resolved === undefined ? multipleLabel : undefined}
-          submitHandler={handleSubmit}
+          submitHandler={(_field, newValue) => submitHandler(field, Math.min(newValue, maxDuration))}
           className={isOwn ? undefined : style.inactive}
         />
         {isOwn && (

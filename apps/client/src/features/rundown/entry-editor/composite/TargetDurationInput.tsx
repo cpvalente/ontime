@@ -3,7 +3,7 @@ import { IoLockClosed, IoLockOpenOutline } from 'react-icons/io5';
 
 import IconButton from '../../../../common/components/buttons/IconButton';
 import * as Editor from '../../../../common/components/editor-utils/EditorUtils';
-import NullableTimeInput from '../../../../common/components/input/time-input/NullableTimeInput';
+import TimeInput from '../../../../common/components/input/time-input/TimeInput';
 import Tooltip from '../../../../common/components/tooltip/Tooltip';
 import { enDash } from '../../../../common/utils/styleUtils';
 import TimeInputGroup from '../../time-input-flow/TimeInputGroup';
@@ -23,11 +23,12 @@ export default function TargetDurationInput({ duration, targetDuration, submitHa
     <div>
       <Editor.Label htmlFor='targetDuration'>Target duration</Editor.Label>
       <TimeInputGroup hasDelay={isLocked && targetDuration !== duration}>
-        <NullableTimeInput
+        <TimeInput
           name='targetDuration'
           time={targetDuration}
           submitHandler={submitHandler}
-          emptyDisplay={enDash}
+          onClear={(field) => submitHandler(field, null)}
+          placeholder={enDash}
           className={isLocked ? '' : style.inactive}
         />
         <Tooltip

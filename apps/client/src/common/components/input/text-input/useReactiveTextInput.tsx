@@ -17,10 +17,6 @@ export default function useReactiveTextInput(
   options?: {
     submitOnEnter?: boolean;
     submitOnCtrlEnter?: boolean;
-    submitOnTab?: boolean;
-    onCancelUpdate?: () => void;
-    onTabCancel?: () => void;
-    allowSubmitSameValue?: boolean;
     allowKeyboardNavigation?: boolean;
   },
 ): UseReactiveTextInputReturn {
@@ -29,8 +25,6 @@ export default function useReactiveTextInput(
   const isKeyboardSubmitting = useRef(false);
   // track escape to prevent the subsequent blur from submitting
   const isEscaping = useRef(false);
-  // track tab-out to prevent blur from submitting (used by timer cells)
-  const isTabbing = useRef(false);
   // track text which was typed and neither submitted nor cancelled
   const isUnsaved = useRef(false);
 
@@ -67,9 +61,8 @@ export default function useReactiveTextInput(
       // No need to update if it hasn't changed
       const cleanVal = valueToSubmit.trim();
       const isUnchanged = valueToSubmit === initialText || cleanVal === initialText;
-      if (isUnchanged && !options?.allowSubmitSameValue) {
+      if (isUnchanged) {
         setText(initialText);
-        options?.onCancelUpdate?.();
       } else {
         submitCallback(cleanVal);
         if (cleanVal !== valueToSubmit) {
@@ -77,7 +70,7 @@ export default function useReactiveTextInput(
         }
       }
     },
-    [initialText, options, submitCallback],
+    [initialText, submitCallback],
   );
 
   // a row which scrolls out of view takes its field away without a blur
@@ -112,10 +105,9 @@ export default function useReactiveTextInput(
     if (ref.current) {
       ref.current.value = initialText;
     }
-    options?.onCancelUpdate?.();
     // leave at once, a shortcut pressed right after would still go to the field
     ref.current?.blur();
-  }, [initialText, options, ref]);
+  }, [initialText, ref]);
 
   const keyHandler = useMemo(() => {
     const hotKeys: HotkeyItem[] = [
@@ -172,33 +164,14 @@ export default function useReactiveTextInput(
         event.stopPropagation();
       }
 
-      // for cells that opt out of tab-submit, track tab-out without preventing navigation
-      if (event.key === 'Tab' && options?.submitOnTab === false) {
-        isTabbing.current = true;
-      }
-
       hotKeyHandler(event);
     };
-  }, [
-    handleEscape,
-    handleSubmit,
-    leaveInput,
-    options?.submitOnCtrlEnter,
-    options?.submitOnEnter,
-    options?.submitOnTab,
-    text,
-  ]);
+  }, [handleEscape, handleSubmit, leaveInput, options?.submitOnCtrlEnter, options?.submitOnEnter, text]);
 
   return {
     value: text,
     onChange: (event) => handleChange(event.target.value),
     onBlur: (event) => {
-      if (isTabbing.current) {
-        isTabbing.current = false;
-        isUnsaved.current = false;
-        (options?.onTabCancel ?? options?.onCancelUpdate)?.();
-        return;
-      }
       if (isEscaping.current) {
         isEscaping.current = false;
         return;

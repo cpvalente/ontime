@@ -7,7 +7,7 @@ import {
   tableFeatures,
 } from '@tanstack/react-table';
 import type { CellContext, Column, ColumnDef, Header, HeaderGroup, Table } from '@tanstack/react-table';
-import type { CustomField, EntryId, OntimeEntry, TimeField } from 'ontime-types';
+import type { CustomField, EntryId, MaybeNumber, OntimeEntry, TimeField } from 'ontime-types';
 
 import type { AppMode } from '../../../ontimeConfig';
 
@@ -22,7 +22,7 @@ import type { AppMode } from '../../../ontimeConfig';
  */
 export interface CuesheetTableMeta {
   handleUpdate: (entryId: EntryId, accessor: string, payload: string, isCustom: boolean) => void;
-  handleUpdateTimer: (eventId: string, field: TimeField, payload: string) => void;
+  handleUpdateTimer: (eventId: string, field: TimeField, payload: MaybeNumber) => void;
   options: {
     showDelayedTimes: boolean;
     hideTableSeconds: boolean;

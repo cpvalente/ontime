@@ -28,7 +28,7 @@
     opacity: 0.4;
   }
 
-  &:hover:not(.disabled) {
+  &:hover {
     background-color: $gray-1100;
     cursor: text;
   }
