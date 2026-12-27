@@ -5,6 +5,7 @@ import { IoAdd } from 'react-icons/io5';
 import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import { deviceAlt } from '../../../../common/utils/deviceUtils';
 import { cx } from '../../../../common/utils/styleUtils';
+import { addableEntries } from '../../addableEntries';
 import { useAddEntry } from '../../rundown-context-menu/useAddEntry';
 
 import style from './QuickAddInline.module.scss';
@@ -33,17 +34,14 @@ function QuickAddInline({ referenceEntryId, parentGroup, placement }: QuickAddIn
       <DropdownMenu
         items={[
           { type: 'header', label: parentGroup ? `${label}, in the group` : label },
-          { type: 'item', label: 'Event', shortcut: shortcut('E'), onClick: () => add(SupportedEntry.Event) },
-          {
-            type: 'item',
-            label: 'Group',
+          ...addableEntries.map(({ type, label, shortcutKey }) => ({
+            type: 'item' as const,
+            label,
             // groups do not nest
-            description: parentGroup ? 'Beside this group' : undefined,
-            shortcut: shortcut('G'),
-            onClick: () => add(SupportedEntry.Group),
-          },
-          { type: 'item', label: 'Milestone', shortcut: shortcut('M'), onClick: () => add(SupportedEntry.Milestone) },
-          { type: 'item', label: 'Delay', shortcut: shortcut('D'), onClick: () => add(SupportedEntry.Delay) },
+            description: parentGroup && type === SupportedEntry.Group ? 'Beside this group' : undefined,
+            shortcut: shortcut(shortcutKey),
+            onClick: () => add(type),
+          })),
         ]}
         className={style.button}
         aria-label={label}
