@@ -1,4 +1,5 @@
-import { ProjectSummary } from 'ontime-types';
+import { MaybeString, ProjectSummary } from 'ontime-types';
+import { RefObject } from 'react';
 
 import { ProjectModified, ProjectName, dateCell } from '../../../../common/components/project-list/ProjectListCells';
 import * as Panel from '../../../../features/app-settings/panel-utils/PanelUtils';
@@ -10,6 +11,9 @@ interface WelcomeProjectListProps {
   loadedProjectId: string;
   query: string;
   hasError: boolean;
+  highlightedId: MaybeString;
+  highlightedRef: RefObject<HTMLTableRowElement | null>;
+  onHighlight: (id: string) => void;
   onChoose: (project: ProjectSummary) => void;
 }
 
@@ -18,6 +22,9 @@ export default function WelcomeProjectList({
   loadedProjectId,
   query,
   hasError,
+  highlightedId,
+  highlightedRef,
+  onHighlight,
   onChoose,
 }: WelcomeProjectListProps) {
   return (
@@ -28,9 +35,17 @@ export default function WelcomeProjectList({
       )}
       {projects.map((project) => {
         const isLoaded = project.id === loadedProjectId;
+        const isSelected = project.id === highlightedId;
 
         return (
-          <tr key={project.id} data-current={isLoaded} className={style.row} onClick={() => onChoose(project)}>
+          <tr
+            key={project.id}
+            ref={isSelected ? highlightedRef : undefined}
+            data-selected={isSelected}
+            className={style.row}
+            onClick={() => onChoose(project)}
+            onPointerEnter={() => onHighlight(project.id)}
+          >
             <td>
               <button
                 type='button'
@@ -45,6 +60,7 @@ export default function WelcomeProjectList({
             </td>
             <td className={dateCell}>
               <ProjectModified updatedAt={project.updatedAt} isLoaded={isLoaded} />
+              <span className={style.go}>Go ⏎</span>
             </td>
           </tr>
         );

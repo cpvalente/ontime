@@ -57,10 +57,22 @@
 
 .row {
   cursor: pointer;
+  // the header covers the top of the list
+  scroll-margin-top: 2.5rem;
 
-  &:not([data-current='true']):hover {
-    background-color: $white-3;
+  &[data-selected='true'] {
+    background-color: $bg-current;
+
+    .go {
+      visibility: visible;
+    }
   }
+}
+
+// keeps its space, so the columns stay still while the highlight moves
+.go {
+  visibility: hidden;
+  float: right;
 }
 
 .nameButton {

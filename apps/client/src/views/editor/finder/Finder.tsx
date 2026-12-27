@@ -1,10 +1,11 @@
 import { MaybeString } from 'ontime-types';
-import { KeyboardEvent, useDeferredValue, useEffect, useRef, useState } from 'react';
+import { KeyboardEvent, useDeferredValue, useRef, useState } from 'react';
 
 import ToggleButton from '../../../common/components/buttons/ToggleButton';
 import Input from '../../../common/components/input/input/Input';
 import Kbd from '../../../common/components/kbd/Kbd';
 import Modal from '../../../common/components/modal/Modal';
+import { useListHighlight } from '../../../common/hooks/useListHighlight';
 import { getAccessibleColour } from '../../../common/utils/styleUtils';
 import useFinder, { FinderResult } from './useFinder';
 
@@ -18,7 +19,6 @@ interface FinderProps {
 export default function Finder({ isOpen, onClose }: FinderProps) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<MaybeString>(null);
-  const [selectedId, setSelectedId] = useState<MaybeString>(null);
 
   /**
    * Keeps typing responsive while the list re-renders.
@@ -28,22 +28,16 @@ export default function Finder({ isOpen, onClose }: FinderProps) {
   const { select, results, error, total, filters, appliedFilter } = useFinder(deferredSearch, filter);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const activeRef = useRef<HTMLLIElement>(null);
 
-  /**
-   * We track the selection by ID so that it survives the result list changing under us:
-   * an entry that no longer exists falls back to the first result instead of dangling past the end
-   */
-  const activeIndex = Math.max(
-    0,
-    results.findIndex((entry) => entry.id === selectedId),
+  const submit = (entry: FinderResult) => {
+    select(entry);
+    onClose();
+  };
+
+  const { highlightedId, highlightedRef, highlight, handleKeyDown } = useListHighlight<FinderResult, HTMLLIElement>(
+    results,
+    submit,
   );
-  const activeEntry = results.at(activeIndex);
-
-  /** keep the highlighted entry in view while navigating with the keyboard */
-  useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [activeEntry?.id]);
 
   const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
     // pressing the search shortcut again selects the query, ready to be replaced
@@ -53,29 +47,7 @@ export default function Finder({ isOpen, onClose }: FinderProps) {
       return;
     }
 
-    // all operations need results
-    if (results.length === 0) {
-      return;
-    }
-    if (event.key === 'ArrowDown') {
-      setSelectedId(results[(activeIndex + 1) % results.length].id);
-    }
-    if (event.key === 'ArrowUp') {
-      setSelectedId(results[(activeIndex - 1 + results.length) % results.length].id);
-    }
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      event.stopPropagation();
-      submit(activeEntry);
-    }
-  };
-
-  const submit = (entry: FinderResult | undefined) => {
-    if (!entry) {
-      return;
-    }
-    select(entry);
-    onClose();
+    handleKeyDown(event);
   };
 
   /** Scopes the search to a single field, or back to all fields when tapped again */
@@ -120,19 +92,19 @@ export default function Finder({ isOpen, onClose }: FinderProps) {
             {error && <li className={style.error}>{error}</li>}
             {!error && results.length === 0 && <li className={style.empty}>No results</li>}
             {results.map((entry) => {
-              const isSelected = activeEntry?.id === entry.id;
+              const isSelected = entry.id === highlightedId;
               // the title and cue are already on the row, a match anywhere else needs showing
               const showMatch = entry.match !== null && entry.match.key !== 'title' && entry.match.key !== 'cue';
 
               return (
                 <li
                   key={entry.id}
-                  ref={isSelected ? activeRef : undefined}
+                  ref={isSelected ? highlightedRef : undefined}
                   className={style.entry}
                   data-testid='finder-result'
                   data-selected={isSelected}
                   onClick={() => submit(entry)}
-                  onPointerEnter={() => setSelectedId(entry.id)}
+                  onPointerEnter={() => highlight(entry.id)}
                 >
                   <div className={style.data}>
                     <div className={style.index} style={getAccessibleColour(entry.colour)}>
