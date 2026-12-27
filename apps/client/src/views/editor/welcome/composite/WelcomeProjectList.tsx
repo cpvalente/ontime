@@ -1,34 +1,33 @@
+import { ProjectSummary } from 'ontime-types';
+
 import { ProjectModified, ProjectName, dateCell } from '../../../../common/components/project-list/ProjectListCells';
-import { useOrderedProjectList } from '../../../../common/hooks-query/useProjectList';
-import { cx } from '../../../../common/utils/styleUtils';
+import * as Panel from '../../../../features/app-settings/panel-utils/PanelUtils';
 
 import style from '../Welcome.module.scss';
 
 interface WelcomeProjectListProps {
-  loadProject: (id: string) => Promise<void>;
-  onClose: () => void;
+  projects: ProjectSummary[];
+  loadedProjectId: string;
+  query: string;
+  onChoose: (project: ProjectSummary) => void;
 }
 
-export default function WelcomeProjectList(props: WelcomeProjectListProps) {
-  const { loadProject, onClose } = props;
-  const { data } = useOrderedProjectList();
-
+export default function WelcomeProjectList({ projects, loadedProjectId, query, onChoose }: WelcomeProjectListProps) {
   return (
     <tbody>
-      {data.reorderedProjectFiles.map((project) => {
-        const isLoaded = project.id === data.loadedProjectId;
-        // the loaded project is already there, choosing it closes the dialog
-        const choose = () => (isLoaded ? onClose() : loadProject(project.id));
+      {projects.length === 0 && query && <Panel.TableEmpty title={`No project matches "${query.trim()}"`} />}
+      {projects.map((project) => {
+        const isLoaded = project.id === loadedProjectId;
 
         return (
-          <tr key={project.id} className={cx([style.row, isLoaded && style.current])} onClick={choose}>
+          <tr key={project.id} data-current={isLoaded} className={style.row} onClick={() => onChoose(project)}>
             <td>
               <button
                 type='button'
                 className={style.nameButton}
                 onClick={(event) => {
                   event.stopPropagation();
-                  choose();
+                  onChoose(project);
                 }}
               >
                 <ProjectName name={project.name} title={project.title} />

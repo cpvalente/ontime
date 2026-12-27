@@ -47,7 +47,6 @@
 
 .projects {
   // a sunken well, so the list reads as one block inside the dialog
-  --panel-card-padding: 0;
   height: 350px;
   overflow-y: auto;
   background-color: $gray-1300;
@@ -55,23 +54,12 @@
   border-radius: 3px;
 }
 
-.table {
-  margin-bottom: 0;
+.row {
+  cursor: pointer;
 
-  // nested to outrank the shared table's striped rows
-  .row:not(.current) {
-    cursor: pointer;
-
-    &:hover,
-    &:focus-within {
-      background-color: $white-7;
-    }
+  &:not([data-current='true']):hover {
+    background-color: $white-3;
   }
-}
-
-// a name with "current" takes the shared table's loaded row treatment
-.current {
-  cursor: default;
 }
 
 .nameButton {
