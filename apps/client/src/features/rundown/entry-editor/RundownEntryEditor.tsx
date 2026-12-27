@@ -8,7 +8,6 @@ import EntryEditor from './EntryEditor';
 import { getEditTarget, getSelectedEvents } from './entryEditor.utils';
 import EventEditorEmpty from './EventEditorEmpty';
 
-/** Edits the selection, beside the rundown */
 export default function RundownEntryEditor() {
   const selectedEvents = useEventSelection((state) => state.selectedEvents);
   const cursor = useEventSelection((state) => state.cursor);

@@ -29,7 +29,6 @@ export default memo(TimeInputFlow);
 function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, linkStart, delay }: TimeInputFlowProps) {
   const { updateEntry, updateTimer } = useEntryActionsContext();
 
-  // In sync with EventEditorTimes
   const handleSubmit = (field: TimeField, value: number) => {
     updateTimer(eventId, field, value);
   };

@@ -66,15 +66,13 @@ function RundownEventTimes({
           </span>
         )}
         {isEditing && (
-          <Tooltip
-            text='Link start to previous end'
+          <RowToggle
+            label='Link start to previous end'
+            isActive={linkStart}
             onClick={() => updateEntry({ id: eventId, linkStart: !linkStart })}
-            render={<button type='button' className={cx([style.toggle, linkStart && style.active])} />}
-            aria-label='Link start to previous end'
-            aria-pressed={linkStart}
           >
             {linkStart ? <IoLink /> : <IoUnlink />}
-          </Tooltip>
+          </RowToggle>
         )}
       </TimeCell>
       <TimeCell
@@ -88,16 +86,14 @@ function RundownEventTimes({
         getNote={getNote}
       >
         {isEditing && (
-          <Tooltip
-            text='Lock end'
+          <RowToggle
+            label='Lock end'
+            isActive={isLockedEnd}
             onClick={() => updateEntry({ id: eventId, timeStrategy: TimeStrategy.LockEnd })}
-            render={<button type='button' className={cx([style.toggle, isLockedEnd && style.active])} />}
-            aria-label='Lock end'
-            aria-pressed={isLockedEnd}
-            data-testid='lock__end'
+            testId='lock__end'
           >
             {isLockedEnd ? <IoLockClosed /> : <IoLockOpenOutline />}
-          </Tooltip>
+          </RowToggle>
         )}
       </TimeCell>
       <TimeCell
@@ -111,16 +107,14 @@ function RundownEventTimes({
         getNote={getNote}
       >
         {isEditing && (
-          <Tooltip
-            text='Lock duration'
+          <RowToggle
+            label='Lock duration'
+            isActive={isLockedDuration}
             onClick={() => updateEntry({ id: eventId, timeStrategy: TimeStrategy.LockDuration })}
-            render={<button type='button' className={cx([style.toggle, isLockedDuration && style.active])} />}
-            aria-label='Lock duration'
-            aria-pressed={isLockedDuration}
-            data-testid='lock__duration'
+            testId='lock__duration'
           >
             {isLockedDuration ? <IoLockClosed /> : <IoLockOpenOutline />}
-          </Tooltip>
+          </RowToggle>
         )}
       </TimeCell>
     </>
@@ -174,5 +168,27 @@ function TimeCell({
       </span>
       <span className={style.below}>{children}</span>
     </div>
+  );
+}
+
+interface RowToggleProps {
+  label: string;
+  isActive: boolean;
+  onClick: () => void;
+  testId?: string;
+}
+
+function RowToggle({ label, isActive, onClick, testId, children }: PropsWithChildren<RowToggleProps>) {
+  return (
+    <Tooltip
+      text={label}
+      onClick={onClick}
+      render={<button type='button' className={cx([style.toggle, isActive && style.active])} />}
+      aria-label={label}
+      aria-pressed={isActive}
+      data-testid={testId}
+    >
+      {children}
+    </Tooltip>
   );
 }
