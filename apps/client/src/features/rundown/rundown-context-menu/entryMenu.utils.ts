@@ -10,8 +10,8 @@ const groupDurationFitDescription = {
 };
 
 export interface EntryMenuActions {
-  /** opens the entry in a modal, null where it is already open beside the rundown */
-  edit: (() => void) | null;
+  /** opens the entry in a modal */
+  edit: () => void;
   /** edits the whole selection */
   editSelection: () => void;
   /** null where this rundown takes no playback */
@@ -79,12 +79,17 @@ export function getEntryMenu({
     const header: DropdownMenuOption = { type: 'header', label: `${selectedEvents.size} events` };
     if (!isEditing) return [header, item('Edit events', actions.editSelection)];
 
+    const isAnyGrouped = Array.from(selectedEvents).some((id) => {
+      const selected = entries[id];
+      return isOntimeEvent(selected) && selected.parent !== null;
+    });
+
     return [
       header,
       item('Link to previous', () => actions.linkSelection(true)),
       item('Unlink from previous', () => actions.linkSelection(false)),
       divider,
-      item('Group', actions.groupSelection, { disabled: entry.parent !== null }),
+      item('Group', actions.groupSelection, { disabled: isAnyGrouped }),
       item('Renumber cues', actions.renumberSelection),
       divider,
       copyItem,
@@ -122,9 +127,7 @@ export function getEntryMenu({
     type: 'header',
     label: entry.title || ('cue' in entry && entry.cue) || entry.type,
   };
-  const editItems: DropdownMenuOption[] = actions.edit
-    ? [item('Edit in modal', actions.edit, { shortcut: isEditing ? undefined : 'Enter' }), divider]
-    : [];
+  const editItem = item('Edit in modal', actions.edit, { shortcut: isEditing ? undefined : 'Enter' });
   const arrangeItems: DropdownMenuOption[] = [
     ...insertItems,
     divider,
@@ -136,11 +139,12 @@ export function getEntryMenu({
   ];
 
   if (isOntimeGroup(entry)) {
-    if (!isEditing) return [header, ...editItems.slice(0, 1)];
+    if (!isEditing) return [header, editItem];
     const isMatching = entry.targetDuration !== null && entry.targetDuration === entry.duration;
     return [
       header,
-      ...editItems,
+      editItem,
+      divider,
       {
         ...item('Match content duration', () => actions.update({ targetDuration: entry.duration }), {
           disabled: isMatching,
@@ -158,8 +162,8 @@ export function getEntryMenu({
   }
 
   if (!isOntimeEvent(entry)) {
-    if (!isEditing) return [header, ...editItems.slice(0, 1)];
-    return [header, ...editItems, ...arrangeItems, deleteItem];
+    if (!isEditing) return [header, editItem];
+    return [header, editItem, divider, ...arrangeItems, deleteItem];
   }
 
   const { playback } = actions;
@@ -177,14 +181,15 @@ export function getEntryMenu({
     item(entry.flag ? 'Remove flag' : 'Add flag', () => actions.update({ flag: !entry.flag })),
   ];
 
-  if (!isEditing) return [header, ...editItems, ...showItems];
+  if (!isEditing) return [header, editItem, divider, ...showItems];
 
   const parent = entry.parent ? entries[entry.parent] : null;
   const fit = parent && isOntimeGroup(parent) ? getGroupDurationFit(parent) : null;
 
   return [
     header,
-    ...editItems,
+    editItem,
+    divider,
     ...showItems,
     {
       ...item('Match group target', actions.matchGroupDuration, { disabled: fit === null }),

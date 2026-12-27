@@ -12,9 +12,11 @@ const TestScope = vi.hoisted(() => ({ context: null as unknown as Context<Scope>
 vi.mock('../../../../common/context/RundownScopeContext', () => ({
   useRundownScope: () => useContext(TestScope.context),
 }));
-vi.mock('../../../../common/hooks-query/useRundown', () => ({ default: () => ({ data: {} }) }));
+vi.mock('../../../../common/hooks-query/useRundown', () => ({
+  default: () => ({ data: { entries: { entry: { id: 'entry' } } } }),
+}));
 vi.mock('../../../../common/components/modal/Modal', () => ({ default: () => createElement('div', { id: 'modal' }) }));
-vi.mock('../../../../features/rundown/entry-editor/CuesheetEventEditor', () => ({ default: () => null }));
+vi.mock('../../../../features/rundown/entry-editor/EntryEditor', () => ({ default: () => null }));
 
 describe('EntryEditModal', () => {
   let root: Root;

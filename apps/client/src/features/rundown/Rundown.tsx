@@ -1,7 +1,14 @@
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable';
 import { useLongPress } from '@mantine/hooks';
-import { type EntryId, Playback, type Rundown as RundownType, isOntimeEvent, isOntimeGroup } from 'ontime-types';
+import {
+  type EntryId,
+  Playback,
+  type Rundown as RundownType,
+  isOntimeDelay,
+  isOntimeEvent,
+  isOntimeGroup,
+} from 'ontime-types';
 import {
   Fragment,
   type HTMLProps,
@@ -108,7 +115,6 @@ export default function Rundown({
 
   const clearSelectedEvents = useEventSelection((state) => state.clearSelectedEvents);
   const cursor = useEventSelection((state) => state.cursor);
-  const selectEntry = useEventSelection((state) => state.setSelectedEvents);
 
   const virtuosoRef = useRef<VirtuosoHandle | null>(null);
 
@@ -131,7 +137,6 @@ export default function Rundown({
     entries,
     flatOrder,
     entryActions,
-    selectEntry,
     handleCollapseGroup,
   });
 
@@ -202,12 +207,10 @@ export default function Rundown({
   // the rows are not editable in Run, so a double click opens the entry
   const handleEdit = useCallback(
     (entryId: EntryId) => {
-      if (isEditMode) return;
-      const { eventIndex } = metadata[entryId];
-      // the index of an event counts itself
-      editEntry(entryId, isOntimeEvent(entries[entryId]) ? eventIndex - 1 : eventIndex);
+      // a delay has nothing else to edit
+      if (!isEditMode && !isOntimeDelay(entries[entryId])) editEntry(entryId);
     },
-    [isEditMode, editEntry, entries, metadata],
+    [isEditMode, editEntry, entries],
   );
 
   // Keyboard shortcuts

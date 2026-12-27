@@ -1,4 +1,4 @@
-import { OntimeEvent, Playback, RuntimeStore, TimerPhase, isOntimeGroup } from 'ontime-types';
+import { EntryId, OntimeEvent, Playback, RuntimeStore, TimerPhase, isOntimeGroup } from 'ontime-types';
 import { MILLIS_PER_MINUTE, MILLIS_PER_SECOND, getEventVariance, isPlaybackActive, millisToString } from 'ontime-utils';
 import { MouseEvent, memo, useLayoutEffect, useRef } from 'react';
 import { TbFlagFilled } from 'react-icons/tb';
@@ -24,8 +24,8 @@ interface TitleListItemProps {
   positionRoot: HTMLElement | null;
   /** null once the title is not rendered, or not tracked */
   onPositionChange: (position: TitlePosition | null) => void;
-  onSelect: (entry: TitleEntry) => void;
-  onEdit: (entry: TitleEntry) => void;
+  onSelect: (id: EntryId) => void;
+  onEdit: (id: EntryId) => void;
   onMenu: (event: MouseEvent<HTMLElement>, entry: TitleEntry) => void;
 }
 
@@ -86,8 +86,8 @@ function TitleListItem({
         data-state={state}
         data-selected={isSelected || undefined}
         data-skipped={(!isGroup && entry.skip) || undefined}
-        onClick={() => onSelect(entry)}
-        onDoubleClick={() => onEdit(entry)}
+        onClick={() => onSelect(entry.id)}
+        onDoubleClick={() => onEdit(entry.id)}
         onContextMenu={(event) => onMenu(event, entry)}
       >
         <span className={style.flag}>{!isGroup && entry.flag && <TbFlagFilled aria-label='Flagged' />}</span>

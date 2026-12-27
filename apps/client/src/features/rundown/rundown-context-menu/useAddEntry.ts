@@ -8,6 +8,7 @@ import { useEntryActionsContext } from '../../../common/context/EntryActionsCont
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import type { EventOptions } from '../../../common/hooks/useEntryAction';
 import { requestFieldFocus } from '../common/fieldFocus';
+import { getInsertAnchor } from '../rundown.utils';
 
 /** Adds an entry to the rundown of the scope and selects it, ready to type its title */
 export function useAddEntry() {
@@ -23,13 +24,6 @@ export function useAddEntry() {
       const entries = readEntries();
       const id = generateId();
 
-      // groups do not nest, a group goes beside the group of its anchor
-      const outOfGroups = (anchorId: MaybeString = null) => {
-        const anchor = anchorId ? entries[anchorId] : undefined;
-        if (type !== SupportedEntry.Group || !anchor || !('parent' in anchor)) return anchorId ?? undefined;
-        return anchor.parent ?? anchor.id;
-      };
-
       // the entry shows before the server replies and is selected then,
       // a later selection would take the focus from what the user does next
       let isSelected = false;
@@ -41,9 +35,9 @@ export function useAddEntry() {
       };
       const unsubscribe = queryClient.getQueryCache().subscribe(selectOnceShown);
 
-      await addEntry({ id, type, ...(parent && { parent }) } as Partial<OntimeEntry>, {
-        after: outOfGroups(options?.after),
-        before: outOfGroups(options?.before),
+      await addEntry({ id, type, ...(parent && type !== SupportedEntry.Group && { parent }) } as Partial<OntimeEntry>, {
+        after: getInsertAnchor(type, options?.after, entries),
+        before: getInsertAnchor(type, options?.before, entries),
       });
       unsubscribe();
       selectOnceShown();

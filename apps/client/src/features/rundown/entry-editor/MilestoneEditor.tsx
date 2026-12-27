@@ -1,12 +1,11 @@
 import { OntimeMilestone } from 'ontime-types';
 import { ReactNode, useCallback } from 'react';
 
-import * as Editor from '../../../common/components/editor-utils/EditorUtils';
-import Input from '../../../common/components/input/input/Input';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
 import ColourSelect from './composite/ColourSelect';
 import CustomFieldsSection from './composite/CustomFieldsSection';
 import EditorSection from './composite/EditorSection';
+import EntryIdField from './composite/EntryIdField';
 import EventTextArea from './composite/EventTextArea';
 import EntryEditorTextInput from './composite/EventTextInput';
 
@@ -55,12 +54,7 @@ export default function MilestoneEditor({ milestone, menu }: MilestoneEditorProp
 
       <CustomFieldsSection entries={[milestone]} handleSubmit={handleSubmit} />
 
-      <EditorSection>
-        <div>
-          <Editor.Label htmlFor='entryId'>Milestone ID (read only)</Editor.Label>
-          <Input id='entryId' data-testid='input-textfield' value={milestone.id} readOnly fluid />
-        </div>
-      </EditorSection>
+      <EntryIdField label='Milestone ID' entryId={milestone.id} />
     </>
   );
 }

@@ -8,11 +8,9 @@ import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { getMenuPosition } from '../../../common/hooks/useContextMenu';
 import { setEventPlayback } from '../../../common/hooks/useSocket';
 import { useEntryCopy } from '../../../common/stores/entryCopyStore';
-import { getSelectionIndex } from '../../../common/stores/eventSelectionStore';
 import { runtimeStore } from '../../../common/stores/runtime';
 import { AppMode } from '../../../ontimeConfig';
 import { useSidePanel } from '../../../views/editor/useSidePanel';
-import { useSplitRundown } from '../../../views/editor/useSplitRundown';
 import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
 import { pasteClipboard } from '../rundownClipboard';
 import { useEditInModal } from '../useEditEntry';
@@ -32,8 +30,7 @@ export function useEntryMenu() {
   const entryActions = useEntryActionsContext();
   const editInModal = useEditInModal();
   const { editorMode, setEditorMode } = useEditorFollowMode();
-  const { hasSplit } = useSplitRundown();
-  const { isOpen: isSideOpen, open: openSide } = useSidePanel(AppMode.Edit);
+  const { open: openSide } = useSidePanel(AppMode.Edit);
   const addEntry = useAddEntry();
   const setContextMenu = useContextMenuStore((state) => state.setContextMenu);
 
@@ -45,12 +42,11 @@ export function useEntryMenu() {
       const rundown = queryClient.getQueryData<Rundown>(getRundownCacheKey(rundownId));
       if (!rundown) return;
 
-      const { entries, flatOrder } = rundown;
+      const { entries } = rundown;
       const { selectedEvents, getCopyIds, clearSelectedEvents, unselect } = selectionStore.getState();
       const isMulti = selectedEvents.size > 1 && selectedEvents.has(entryId);
       const selectedIds = () => Array.from(selectedEvents);
       const isEditing = editorMode === AppMode.Edit;
-      const isEditorOpen = isEditing && isSideOpen && !hasSplit;
 
       const { swap, markForSwap } = (() => {
         const store = useEventIdSwapping.getState();
@@ -77,9 +73,10 @@ export function useEntryMenu() {
         selectedEvents,
         isEditing,
         actions: {
-          edit: isEditorOpen ? null : () => editInModal(entryId, getSelectionIndex(entries, flatOrder, entryId)),
+          edit: () => editInModal(entryId),
           editSelection: () => {
-            setEditorMode(AppMode.Edit);
+            // only the side edits several, a split would take its place
+            setEditorMode(AppMode.Edit, { closeSplit: true });
             openSide();
           },
           playback:
@@ -126,18 +123,6 @@ export function useEntryMenu() {
       if (options.length === 0) return;
       setContextMenu(getMenuPosition(event), options, scopeId);
     },
-    [
-      addEntry,
-      editInModal,
-      editorMode,
-      entryActions,
-      hasSplit,
-      isSideOpen,
-      openSide,
-      queryClient,
-      scope,
-      setContextMenu,
-      setEditorMode,
-    ],
+    [addEntry, editInModal, editorMode, entryActions, openSide, queryClient, scope, setContextMenu, setEditorMode],
   );
 }

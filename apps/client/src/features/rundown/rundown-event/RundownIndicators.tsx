@@ -8,7 +8,7 @@ import { DropdownMenu } from '../../../common/components/dropdown-menu/DropdownM
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { cx } from '../../../common/utils/styleUtils';
 import { getAdjacentDayStarts } from '../rundown.utils';
-import { useSelectAndRevealEntry } from '../useSelectAndRevealEntry';
+import { useEventSelection } from '../useEventSelection';
 import { formatGap } from './rundownEvent.utils';
 
 import style from './RundownIndicators.module.scss';
@@ -42,7 +42,7 @@ export default function RundownIndicators({ gap, isNextDay, dayOffset }: Rundown
 function DayMenu({ dayOffset }: { dayOffset: Day }) {
   const queryClient = useQueryClient();
   const { rundownId } = useRundownScope();
-  const selectAndRevealEntry = useSelectAndRevealEntry();
+  const selectAndReveal = useEventSelection((state) => state.selectAndReveal);
   const [days, setDays] = useState<ReturnType<typeof getAdjacentDayStarts>>({ previous: null, next: null });
 
   const handleOpenChange = (open: boolean) => {
@@ -60,14 +60,14 @@ function DayMenu({ dayOffset }: { dayOffset: Day }) {
           label: 'Previous day',
           icon: IoChevronBack,
           disabled: !days.previous,
-          onClick: () => days.previous && selectAndRevealEntry(days.previous),
+          onClick: () => days.previous && selectAndReveal(days.previous),
         },
         {
           type: 'item',
           label: 'Next day',
           icon: IoChevronForward,
           disabled: !days.next,
-          onClick: () => days.next && selectAndRevealEntry(days.next),
+          onClick: () => days.next && selectAndReveal(days.next),
         },
       ]}
     >
