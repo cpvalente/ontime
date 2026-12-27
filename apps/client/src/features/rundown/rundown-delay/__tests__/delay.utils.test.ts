@@ -1,7 +1,7 @@
-import { OntimeEntry, SupportedEntry } from 'ontime-types';
+import { OntimeDelay, OntimeEntry, OntimeEvent, SupportedEntry } from 'ontime-types';
 import { MILLIS_PER_MINUTE, createEvent } from 'ontime-utils';
 
-import { formatDelay, getDelayBefore, getDelayTarget, parseDelay } from '../delay.utils';
+import { formatDelay, getDelayBefore, getDelayReach, getDelays, parseDelay } from '../delay.utils';
 
 describe('parseDelay()', () => {
   it.each([
@@ -22,25 +22,72 @@ describe('parseDelay()', () => {
 });
 
 describe('delays and their events', () => {
-  const list: OntimeEntry[] = [
-    createEvent({ id: 'first' })!,
-    { id: 'delay', type: SupportedEntry.Delay, duration: 1, parent: null },
-    { id: 'milestone', type: SupportedEntry.Milestone } as OntimeEntry,
-    createEvent({ id: 'skipped', skip: true })!,
-    createEvent({ id: 'second' })!,
-    { id: 'last-delay', type: SupportedEntry.Delay, duration: 1, parent: null },
-  ];
-  const entries = Object.fromEntries(list.map((entry) => [entry.id, entry]));
-  const order = list.map(({ id }) => id);
+  const minute = MILLIS_PER_MINUTE;
+  const makeDelay = (id: string, minutes: number): OntimeDelay => ({
+    id,
+    type: SupportedEntry.Delay,
+    duration: minutes * minute,
+    parent: null,
+  });
+  const makeEvent = (id: string, patch: Partial<OntimeEvent> = {}) =>
+    createEvent({ id, title: id, duration: 10 * minute, ...patch })!;
 
-  it('finds the first event which a delay moves', () => {
-    expect(getDelayTarget('delay', entries, order)).toBe(entries.second);
-    expect(getDelayTarget('last-delay', entries, order)).toBeNull();
+  function makeList(...list: OntimeEntry[]) {
+    const entries = Object.fromEntries(list.map((entry) => [entry.id, entry]));
+    return [entries, list.map(({ id }) => id)] as const;
+  }
+
+  it('finds the delay before an event, not the one before another event which plays', () => {
+    const delay = makeDelay('delay', 1);
+    const [entries, order] = makeList(
+      makeEvent('first'),
+      delay,
+      { id: 'milestone', type: SupportedEntry.Milestone } as OntimeEntry,
+      makeEvent('skipped', { skip: true }),
+      makeEvent('second'),
+      makeEvent('third'),
+    );
+    expect(getDelayBefore('skipped', entries, order)).toBe(delay);
+    expect(getDelayBefore('second', entries, order)).toBe(delay);
+    expect(getDelayBefore('third', entries, order)).toBeNull();
+    expect(getDelayBefore('first', entries, order)).toBeNull();
   });
 
-  it('finds the delay before an event, not the one before another event', () => {
-    expect(getDelayBefore('skipped', entries, order)).toBe(entries.delay);
-    expect(getDelayBefore('second', entries, order)).toBeNull();
-    expect(getDelayBefore('first', entries, order)).toBeNull();
+  it('previews a changed delay from all of it, not from what is left of it', () => {
+    const [entries, order] = makeList(makeDelay('delay', 30), makeEvent('deadline', { countToEnd: true }));
+    expect(getDelays(entries, order).get('deadline')).toBe(10 * minute);
+    const change = { from: 'delay', by: -15 * minute };
+    expect(getDelays(entries, order, change).get('deadline')).toBe(10 * minute);
+  });
+
+  it('previews a new delay, which the gap before the event absorbs', () => {
+    const [entries, order] = makeList(makeEvent('first'), { ...makeEvent('second'), gap: 5 * minute });
+    expect(getDelays(entries, order, { from: 'second', by: 3 * minute }).get('second')).toBe(0);
+    expect(getDelays(entries, order, { from: 'second', by: 8 * minute }).get('second')).toBe(3 * minute);
+  });
+
+  it.each([
+    { name: 'all of it', delays: [8], gap: 0, reach: 'show onwards' },
+    { name: 'what a gap leaves', delays: [8], gap: 5, reach: 'show onwards, 3m late in total' },
+    { name: 'nothing, in a longer gap', delays: [3], gap: 5, reach: 'Absorbed, moves no event' },
+    { name: 'nothing, without a value', delays: [0], gap: 0, reach: 'Moves no event' },
+    { name: 'back to plan', delays: [-8, 8], gap: 0, reach: 'show onwards, on plan in total' },
+    { name: 'the sum of several', delays: [-2, -8], gap: 5, reach: 'show onwards, 10m early in total' },
+  ])('says what a delay moves: $name', ({ delays, gap, reach }) => {
+    const [delay, ...others] = delays.map((value, index) => makeDelay(String(index), value));
+    const [entries, order] = makeList(delay, ...others, makeEvent('skipped', { skip: true }), {
+      ...makeEvent('show'),
+      gap: gap * minute,
+    });
+    expect(getDelayReach(delay, entries, order)).toBe(reach);
+  });
+
+  it('names the event a delay reaches, past one which cannot start later', () => {
+    // the first delay already brings the deadline event to its deadline
+    const second = makeDelay('second', 5);
+    const deadline = makeEvent('deadline', { countToEnd: true });
+    const [entries, order] = makeList(makeDelay('first', 10), second, deadline, makeEvent('show'));
+    expect(getDelayReach(second, entries, order)).toBe('show onwards');
+    expect(getDelayReach(second, ...makeList(second))).toBe('No event after it');
   });
 });

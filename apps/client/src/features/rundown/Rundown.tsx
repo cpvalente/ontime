@@ -46,7 +46,7 @@ import { useRundownKeyboard } from './hooks/useRundownKeyboard';
 import { useContextMenuStore } from './rundown-context-menu/RundownContextMenu';
 import { useAddEntry } from './rundown-context-menu/useAddEntry';
 import { useEntryMenu } from './rundown-context-menu/useEntryMenu';
-import { getDelayTarget } from './rundown-delay/delay.utils';
+import { getDelayReach } from './rundown-delay/delay.utils';
 import { useDelayDialog } from './rundown-delay/DelayDialog';
 import RundownDragPreview from './rundown-drag-preview/RundownDragPreview';
 import RundownGroup from './rundown-group/RundownGroup';
@@ -223,6 +223,10 @@ export default function Rundown({
   );
 
   const { scopeId } = useRundownScope();
+  // the dialog closes with its event, which another client may delete
+  const isDelaying = useDelayDialog(
+    (state) => state.openScopeId === scopeId && isOntimeEvent(entries[state.entryId ?? '']),
+  );
   const addEntry = useAddEntry();
   const insertEntry = (type: SupportedEntry, besideId: EntryId | null, above = false) =>
     void addEntry(type, besideId ? { [above ? 'before' : 'after']: besideId } : undefined, null, false);
@@ -233,8 +237,8 @@ export default function Rundown({
 
   // Keyboard shortcuts
   useRundownKeyboard({
-    // behind the edit modal, a shortcut would change the rundown out of sight
-    enabled: isActiveScope && !isEditingInModal,
+    // behind the edit modal and the delay dialog, a shortcut would change the rundown out of sight
+    enabled: isActiveScope && !isEditingInModal && !isDelaying,
     cursor,
     commands,
     insertEntry,
@@ -386,7 +390,7 @@ export default function Rundown({
                 totalGap={entryMetadata.totalGap}
                 overlapPush={entryMetadata.overlapPush}
                 isLinkedToLoaded={entryMetadata.isLinkedToLoaded}
-                delayTarget={isOntimeDelay(entry) ? getDelayTarget(entry.id, entries, flatOrder) : undefined}
+                delayReach={isOntimeDelay(entry) ? getDelayReach(entry, entries, flatOrder) : undefined}
                 quickAdd={quickAdd}
                 onEdit={handleEdit}
                 onMenu={openMenu}

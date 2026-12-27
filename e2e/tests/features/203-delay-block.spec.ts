@@ -144,3 +144,39 @@ test('a delay can be announced, changed and removed in Run', async ({ page }) =>
   await page.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(page.getByTestId('rundown-delay')).toHaveCount(0);
 });
+
+test('the delay dialog previews the new start and keeps the keyboard', async ({ page }) => {
+  await page.goto('editor');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Rundown menu' }).click();
+  await page.getByRole('menuitem', { name: 'Clear all' }).click();
+  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
+  await page.getByTestId('rundown').getByPlaceholder('Duration').fill('10m');
+  await page.getByTestId('rundown').getByPlaceholder('Duration').press('Enter');
+
+  // a second event, 5 minutes after the end of the first
+  await page.getByTestId('quick-add-buttons').last().getByRole('button', { name: 'Event' }).click();
+  const second = page.getByTestId('entry-2');
+  await second.getByPlaceholder('Start').fill('15m');
+  await second.getByPlaceholder('Start').press('Enter');
+  await expect(second.getByPlaceholder('Start')).toHaveValue('00:15:00');
+
+  await second.getByTestId('rundown-event').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delay from here' }).click();
+  await expect(page.getByRole('textbox', { name: 'Delay' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Announce delay' })).toBeDisabled();
+
+  // the gap absorbs 5 minutes
+  await page.getByRole('button', { name: '5 min later' }).click();
+  await expect(page.getByTestId('delay-preview')).toContainText('on plan');
+  await page.getByRole('button', { name: '5 min later' }).click();
+  await expect(page.getByTestId('delay-preview')).toContainText('00:20');
+
+  // the event behind the dialog is selected, the focus is on a button of the dialog
+  await page.keyboard.press('Alt+Backspace');
+  await page.getByRole('button', { name: 'Announce delay' }).click();
+  await expect(page.getByTestId('rundown-event')).toHaveCount(2);
+  await expect(page.getByText('New start 00:20')).toBeVisible();
+  await expect(page.getByTestId('rundown-delay')).toContainText('onwards, 5m late in total');
+});

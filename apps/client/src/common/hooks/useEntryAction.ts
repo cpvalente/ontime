@@ -51,7 +51,7 @@ import {
   requestUngroup,
   requestFitGroupTarget,
 } from '../api/rundown';
-import { logAxiosError } from '../api/utils';
+import { logAxiosError, maybeAxiosError } from '../api/utils';
 import { isStaleRundown, optimisticDeleteEntries, patchEntry } from './entryAction.utils';
 
 export type EventOptions = Partial<{
@@ -733,9 +733,10 @@ export function useEntryActions(scopedRundownId: string) {
 
   /**
    * Applies a given delay
+   * @returns why it was not applied, if so
    */
   const applyDelay = useCallback(
-    async (delayEventId: EntryId) => {
+    async (delayEventId: EntryId): Promise<string | null> => {
       try {
         const rundownId = getCurrentRundownData()?.id;
         if (!rundownId) {
@@ -743,8 +744,10 @@ export function useEntryActions(scopedRundownId: string) {
         }
 
         await applyDelayMutation([rundownId, delayEventId]);
+        return null;
       } catch (error) {
         logAxiosError('Error applying delay', error);
+        return maybeAxiosError(error);
       }
     },
     [applyDelayMutation, getCurrentRundownData],

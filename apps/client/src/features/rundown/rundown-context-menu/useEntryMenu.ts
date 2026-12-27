@@ -107,7 +107,8 @@ export function useEntryMenu() {
               ? () => pasteClipboard(entryId, { rundownId, selectionStore }, entryActions)
               : null,
           ungroup: () => entryActions.ungroup(entryId),
-          delayFromHere: () => useDelayDialog.getState().onOpen(scopeId, entryId),
+          // a closing menu gives the focus back, which the dialog takes after it
+          delayFromHere: () => requestAnimationFrame(() => useDelayDialog.getState().onOpen(scopeId, entryId)),
           makePermanent: () => entryActions.applyDelay(entryId),
           remove: () => {
             if (isMulti) {

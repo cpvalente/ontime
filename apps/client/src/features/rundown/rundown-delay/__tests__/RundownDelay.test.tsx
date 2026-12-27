@@ -51,7 +51,7 @@ afterEach(async () => {
 });
 
 async function mountWithCursor() {
-  await act(async () => root.render(<RundownDelay data={delay} target={null} hasCursor isEditMode onMenu={vi.fn()} />));
+  await act(async () => root.render(<RundownDelay data={delay} reach='' hasCursor isEditMode onMenu={vi.fn()} />));
   return container.querySelector('[data-testid="rundown-delay"]')?.contains(document.activeElement) ?? false;
 }
 

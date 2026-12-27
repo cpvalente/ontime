@@ -9,7 +9,6 @@ import {
 } from 'ontime-types';
 import { MouseEvent, ReactNode } from 'react';
 
-import type { DelayTarget } from './rundown-delay/delay.utils';
 import RundownDelay from './rundown-delay/RundownDelay';
 import RundownEvent from './rundown-event/RundownEvent';
 import RundownMilestone from './rundown-milestone/RundownMilestone';
@@ -30,8 +29,8 @@ interface RundownEntryProps {
   totalGap: number;
   overlapPush: number;
   isLinkedToLoaded: boolean;
-  /** the first event a delay moves */
-  delayTarget?: DelayTarget | null;
+  /** which events a delay moves */
+  delayReach?: string;
   /** adds entries above and below, on the row with the cursor */
   quickAdd?: ReactNode;
   onEdit: (id: EntryId) => void;
@@ -53,7 +52,7 @@ export default function RundownEntry({
   totalGap,
   overlapPush,
   isLinkedToLoaded,
-  delayTarget = null,
+  delayReach = '',
   quickAdd,
   onEdit,
   onMenu,
@@ -103,7 +102,7 @@ export default function RundownEntry({
     return (
       <RundownDelay
         data={data}
-        target={delayTarget}
+        reach={delayReach}
         hasCursor={hasCursor}
         isEditMode={isEditMode}
         quickAdd={quickAdd}

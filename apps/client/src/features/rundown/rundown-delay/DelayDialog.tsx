@@ -10,7 +10,7 @@ import { useEntryActionsContext } from '../../../common/context/EntryActionsCont
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import useRundown from '../../../common/hooks-query/useRundown';
 import { formatDelayedStart, formatRowTime } from '../rundown-event/rundownEvent.utils';
-import { formatDelay, getDelayBefore, parseDelay } from './delay.utils';
+import { formatDelay, getDelayBefore, getDelays, parseDelay } from './delay.utils';
 
 import style from './DelayDialog.module.scss';
 
@@ -39,20 +39,25 @@ function DelayForm({ event, rundown, onClose }: DelayFormProps) {
   // delaying from the same event again changes its delay, rather than add another
   const existing = getDelayBefore(event.id, rundown.entries, rundown.flatOrder);
   const existingDuration = existing?.duration ?? 0;
-  const [value, setValue] = useState(() => formatDelay(existingDuration));
+  // until the user changes it, the value follows the changes of other clients
+  const [typed, setTyped] = useState<string | null>(null);
+  const value = typed ?? formatDelay(existingDuration);
 
-  const duration = parseDelay(value);
-  const newDelay = event.delay + (duration ?? existingDuration) - existingDuration;
-  // a count to end event cannot start after its deadline
-  const eventDelay = event.countToEnd ? Math.min(newDelay, event.duration) : newDelay;
+  const duration = typed === null ? existingDuration : parseDelay(typed);
+  const delays = getDelays(rundown.entries, rundown.flatOrder, {
+    from: existing?.id ?? event.id,
+    by: (duration ?? existingDuration) - existingDuration,
+  });
+  const eventDelay = delays.get(event.id) ?? 0;
+  const isEmpty = !existing && duration === 0;
 
   const handleSubmit = (submitEvent: FormEvent) => {
     submitEvent.preventDefault();
-    if (duration === null) return;
+    if (duration === null || isEmpty) return;
     if (existing) {
       if (duration === 0) deleteEntry([existing.id]);
       else if (duration !== existing.duration) updateEntry({ id: existing.id, duration });
-    } else if (duration !== 0) {
+    } else {
       addEntry({ type: SupportedEntry.Delay, duration }, { before: event.id });
     }
     onClose();
@@ -77,7 +82,7 @@ function DelayForm({ event, rundown, onClose }: DelayFormProps) {
               aria-describedby='delay-hint'
               value={value}
               onFocus={(focusEvent) => focusEvent.target.select()}
-              onChange={(changeEvent) => setValue(changeEvent.target.value)}
+              onChange={(changeEvent) => setTyped(changeEvent.target.value)}
               maxLength={10}
             />
             {steps.map((step) => (
@@ -86,23 +91,28 @@ function DelayForm({ event, rundown, onClose }: DelayFormProps) {
                 type='button'
                 size='large'
                 aria-label={step < 0 ? `${-step} min earlier` : `${step} min later`}
-                onClick={() => setValue(formatDelay((duration ?? 0) + step * MILLIS_PER_MINUTE))}
+                onClick={() => setTyped(formatDelay((duration ?? 0) + step * MILLIS_PER_MINUTE))}
               >
                 {step < 0 ? step : `+${step}`}
               </Button>
             ))}
           </div>
           <div id='delay-hint' className={style.hint}>
-            Moves this event and the ones after it, until a gap makes up for it. Use a minus sign to start earlier.
+            Changes start times from this event on. Gaps absorb late starts, up to their length. Use a minus sign to
+            start earlier.
           </div>
           <div className={style.preview}>
             <span>New start</span>
-            <span>
-              {formatRowTime(event.timeStart)} →{' '}
-              <span className={eventDelay < 0 ? style.ahead : style.late} data-testid='delay-preview'>
-                {formatDelayedStart(event.timeStart, eventDelay)}
+            {eventDelay === 0 ? (
+              <span data-testid='delay-preview'>{formatRowTime(event.timeStart)}, on plan</span>
+            ) : (
+              <span>
+                {formatRowTime(event.timeStart)} →{' '}
+                <span className={eventDelay < 0 ? style.ahead : style.late} data-testid='delay-preview'>
+                  {formatDelayedStart(event.timeStart, eventDelay)}
+                </span>
               </span>
-            </span>
+            )}
           </div>
         </form>
       }
@@ -111,7 +121,7 @@ function DelayForm({ event, rundown, onClose }: DelayFormProps) {
           <Button type='button' variant='subtle-white' onClick={onClose}>
             Cancel
           </Button>
-          <Button type='submit' variant='primary' form='delay-form' disabled={duration === null}>
+          <Button type='submit' variant='primary' form='delay-form' disabled={duration === null || isEmpty}>
             {existing && duration === 0 ? 'Remove delay' : 'Announce delay'}
           </Button>
         </>

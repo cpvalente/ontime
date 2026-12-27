@@ -7,7 +7,7 @@ import {
   isOntimeEvent,
   isPlayableEvent,
 } from 'ontime-types';
-import { parseUserTime } from 'ontime-utils';
+import { absorbDelay, parseUserTime } from 'ontime-utils';
 
 import { formatDuration } from '../../../common/utils/time';
 
@@ -29,22 +29,52 @@ export function parseDelay(value: string): number | null {
   return sign === '-' && millis !== 0 ? -millis : millis;
 }
 
-/** The first event a delay moves, with all the delay it has */
-export type DelayTarget = Pick<OntimeEvent, 'title' | 'cue' | 'delay'>;
-
-export function getDelayTarget(
-  delayId: EntryId,
+/**
+ * The delay of each event which plays, with the same calculation as the server
+ * @param change more delay, or less, from an entry on
+ */
+export function getDelays(
   entries: Rundown['entries'],
   flatOrder: EntryId[],
-): DelayTarget | null {
-  for (let i = flatOrder.indexOf(delayId) + 1; i < flatOrder.length; i++) {
-    const entry = entries[flatOrder[i]];
-    if (isOntimeEvent(entry) && isPlayableEvent(entry)) return entry;
+  change?: { from: EntryId; by: number },
+): Map<EntryId, number> {
+  const delays = new Map<EntryId, number>();
+  let totalDelay = 0;
+  for (const id of flatOrder) {
+    const entry = entries[id];
+    if (id === change?.from) totalDelay += change.by;
+    if (isOntimeDelay(entry)) totalDelay += entry.duration;
+    if (isOntimeEvent(entry) && isPlayableEvent(entry)) {
+      const { delay, remaining } = absorbDelay(totalDelay, entry);
+      delays.set(id, delay);
+      totalDelay = remaining;
+    }
   }
-  return null;
+  return delays;
 }
 
-/** The closest delay which starts at this event, with no other event between them */
+/** Which events a delay moves, and by how much in all when other delays or a gap change it */
+export function getDelayReach({ id, duration }: OntimeDelay, entries: Rundown['entries'], flatOrder: EntryId[]) {
+  const eventsAfter = flatOrder.slice(flatOrder.indexOf(id) + 1).filter((entryId) => {
+    const entry = entries[entryId];
+    return isOntimeEvent(entry) && isPlayableEvent(entry);
+  });
+  if (eventsAfter.length === 0) return 'No event after it';
+
+  const delays = getDelays(entries, flatOrder);
+  const delaysWithout = getDelays(entries, flatOrder, { from: id, by: -duration });
+  const firstMoved = eventsAfter.find((entryId) => delays.get(entryId) !== delaysWithout.get(entryId));
+  if (firstMoved === undefined) return duration === 0 ? 'Moves no event' : 'Absorbed, moves no event';
+
+  const { title, cue } = entries[firstMoved] as OntimeEvent;
+  const from = `${title || cue || 'Untitled'} onwards`;
+  const total = delays.get(firstMoved) ?? 0;
+  if (total === duration) return from;
+  if (total === 0) return `${from}, on plan in total`;
+  return `${from}, ${formatDuration(Math.abs(total), false)} ${total < 0 ? 'early' : 'late'} in total`;
+}
+
+/** The closest delay which starts at this event, with no event which plays between them */
 export function getDelayBefore(
   eventId: EntryId,
   entries: Rundown['entries'],
@@ -53,7 +83,7 @@ export function getDelayBefore(
   for (let i = flatOrder.indexOf(eventId) - 1; i >= 0; i--) {
     const entry = entries[flatOrder[i]];
     if (isOntimeDelay(entry)) return entry;
-    if (isOntimeEvent(entry)) return null;
+    if (isOntimeEvent(entry) && isPlayableEvent(entry)) return null;
   }
   return null;
 }

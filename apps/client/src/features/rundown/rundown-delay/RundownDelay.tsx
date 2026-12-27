@@ -9,10 +9,9 @@ import { useEntryActionsContext } from '../../../common/context/EntryActionsCont
 import { useReadIsActiveRundownScope } from '../../../common/context/RundownScopeContext';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx } from '../../../common/utils/styleUtils';
-import { formatDuration } from '../../../common/utils/time';
 import { applyFieldFocus, getFieldOf, requestFieldFocus } from '../common/fieldFocus';
 import { useEventSelection } from '../useEventSelection';
-import { DelayTarget, formatDelay } from './delay.utils';
+import { formatDelay } from './delay.utils';
 import DelayInput from './DelayInput';
 
 import fieldStyle from '../common/RowField.module.scss';
@@ -20,15 +19,15 @@ import style from './RundownDelay.module.scss';
 
 interface RundownDelayProps {
   data: OntimeDelay;
-  /** the first event it moves */
-  target: DelayTarget | null;
+  /** which events it moves */
+  reach: string;
   hasCursor: boolean;
   isEditMode: boolean;
   quickAdd?: ReactNode;
   onMenu: (event: MouseEvent<HTMLElement>, id: EntryId) => void;
 }
 
-export default function RundownDelay({ data, target, hasCursor, isEditMode, quickAdd, onMenu }: RundownDelayProps) {
+export default function RundownDelay({ data, reach, hasCursor, isEditMode, quickAdd, onMenu }: RundownDelayProps) {
   'use memo';
 
   const { applyDelay, deleteEntry } = useEntryActionsContext();
@@ -101,7 +100,7 @@ export default function RundownDelay({ data, target, hasCursor, isEditMode, quic
         <IoReorderTwo className={style.grip} />
       </div>
       <span className={style.label}>Delay</span>
-      <span className={style.reach}>{getReach(data.duration, target)}</span>
+      <span className={style.reach}>{reach}</span>
       <span
         className={cx([fieldStyle.time, hasCursor && fieldStyle.editingTime, style.value])}
         data-field='duration'
@@ -138,13 +137,4 @@ export default function RundownDelay({ data, target, hasCursor, isEditMode, quic
       {quickAdd}
     </div>
   );
-}
-
-/** Which events move, and by how much in all when other delays already move them */
-function getReach(duration: number, target: DelayTarget | null): string {
-  if (!target) return 'No event after it';
-  const from = `${target.title || target.cue || 'Untitled'} onwards`;
-  if (target.delay === duration) return from;
-  if (target.delay === 0) return `${from}, on plan in total`;
-  return `${from}, ${formatDuration(Math.abs(target.delay), false)} ${target.delay < 0 ? 'early' : 'late'} in total`;
 }
