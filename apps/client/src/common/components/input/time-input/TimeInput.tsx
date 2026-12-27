@@ -2,8 +2,9 @@ import { MaybeNumber } from 'ontime-types';
 import { millisToString, parseUserTime } from 'ontime-utils';
 import { FocusEvent, KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+import { useOnUnmount } from '../../../hooks/useOnUnmount';
 import { cx } from '../../../utils/styleUtils';
-import { formatTime, getFormatFromSettings } from '../../../utils/time';
+import { formatTimeForInput, getFormatFromSettings } from '../../../utils/time';
 import Input from '../input/Input';
 
 import style from './TimeInput.module.scss';
@@ -20,6 +21,10 @@ interface TimeInputProps<T extends string> {
   delayed?: boolean;
   className?: string;
   shouldFormat?: boolean;
+  /**
+   * for a time which can be locked: Enter locks one which is not, even unchanged, and clearing it releases the lock
+   */
+  isLocked?: boolean;
 }
 
 export default function TimeInput<T extends string>({
@@ -33,12 +38,14 @@ export default function TimeInput<T extends string>({
   delayed,
   className,
   shouldFormat,
+  isLocked,
 }: TimeInputProps<T>) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   // formatted from the first render, a field which is focused as it appears selects its text
   const [value, setValue] = useState(() => formatFieldTime(time, shouldFormat));
   const ignoreChange = useRef(false);
   const isTyping = useRef(false);
+  const isConfirming = useRef(false);
   const formatAs12Hr = useMemo(() => shouldFormat && getFormatFromSettings() === '12', [shouldFormat]);
 
   /**
@@ -63,7 +70,9 @@ export default function TimeInput<T extends string>({
     (newValue: string) => {
       // Check if there is anything there
       if (newValue === '') {
-        return false;
+        const canRelease = isLocked !== undefined && time !== null;
+        if (canRelease) submitHandler(name, newValue);
+        return canRelease;
       }
 
       // we dont know the values in the rundown, escalate to handler
@@ -73,14 +82,14 @@ export default function TimeInput<T extends string>({
       }
 
       const valueInMillis = parseUserTime(newValue);
-      if (valueInMillis === time) {
+      if (valueInMillis === time && isLocked !== false) {
         return false;
       }
 
       submitHandler(name, newValue);
       return true;
     },
-    [name, submitHandler, time],
+    [isLocked, name, submitHandler, time],
   );
 
   /**
@@ -104,6 +113,7 @@ export default function TimeInput<T extends string>({
   const onKeyDownHandler = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
       if (event.key === 'Enter') {
+        isConfirming.current = isLocked === false && time !== null;
         inputRef.current?.blur();
       }
       if (event.key === 'Escape') {
@@ -112,20 +122,28 @@ export default function TimeInput<T extends string>({
         resetValue();
       }
     },
-    [resetValue],
+    [isLocked, resetValue, time],
   );
 
   const onBlurHandler = useCallback(
     (event: FocusEvent<HTMLInputElement>) => {
+      const shouldSubmit = isTyping.current || isConfirming.current;
       isTyping.current = false;
+      isConfirming.current = false;
       if (ignoreChange.current) {
         ignoreChange.current = false;
         return;
       }
-      validateAndSubmit((event.target as HTMLInputElement).value);
+      // the text can say less than the time, eg: without its milliseconds, so passing through does not submit it
+      if (shouldSubmit) validateAndSubmit((event.target as HTMLInputElement).value);
     },
     [validateAndSubmit],
   );
+
+  // a row which scrolls out of view takes its field away without a blur
+  useOnUnmount(() => {
+    if (isTyping.current) handleSubmit(value);
+  });
 
   useEffect(() => {
     // a new time from the server does not replace what the user is typing
@@ -166,5 +184,5 @@ export default function TimeInput<T extends string>({
 function formatFieldTime(time: MaybeNumber | undefined, shouldFormat?: boolean): string {
   if (time === null) return '';
   if (typeof time !== 'number' || isNaN(time)) return '00:00:00';
-  return shouldFormat ? formatTime(time) : millisToString(time);
+  return shouldFormat ? formatTimeForInput(time) : millisToString(time);
 }
