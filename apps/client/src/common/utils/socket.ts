@@ -28,6 +28,7 @@ import {
   TRANSLATION,
   URL_PRESETS,
   VIEW_SETTINGS,
+  getRundownMutationKey,
   getRundownQueryKey,
   PROJECT_RUNDOWNS,
 } from '../api/constants';
@@ -486,7 +487,10 @@ export function maybeInvalidateRundownCache(revision: MaybeNumber, rundownId?: s
     return;
   }
 
-  ontimeQueryClient.invalidateQueries({ queryKey, exact: true });
+  // our own changes refetch once the last of them is saved, until then this would undo what is on screen
+  if (ontimeQueryClient.isMutating({ mutationKey: getRundownMutationKey(rundownId) }) === 0) {
+    ontimeQueryClient.invalidateQueries({ queryKey, exact: true });
+  }
 
   // keep current alias in sync with the ID-based cache
   const loadedRundownId = ontimeQueryClient.getQueryData<{ loaded: string }>(PROJECT_RUNDOWNS)?.loaded;

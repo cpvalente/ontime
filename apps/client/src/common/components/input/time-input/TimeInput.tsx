@@ -37,6 +37,7 @@ export default function TimeInput<T extends string>({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [value, setValue] = useState<string>('');
   const ignoreChange = useRef(false);
+  const isTyping = useRef(false);
   const formatAs12Hr = useMemo(() => shouldFormat && getFormatFromSettings() === '12', [shouldFormat]);
 
   /**
@@ -123,6 +124,7 @@ export default function TimeInput<T extends string>({
 
   const onBlurHandler = useCallback(
     (event: FocusEvent<HTMLInputElement>) => {
+      isTyping.current = false;
       if (ignoreChange.current) {
         ignoreChange.current = false;
         return;
@@ -133,6 +135,8 @@ export default function TimeInput<T extends string>({
   );
 
   useEffect(() => {
+    // a new time from the server does not replace what the user is typing
+    if (isTyping.current) return;
     resetValue();
   }, [resetValue]);
 
@@ -145,7 +149,10 @@ export default function TimeInput<T extends string>({
       className={cx([style.timeInput, delayed && style.delayed, className])}
       placeholder={placeholder}
       onFocus={handleFocus}
-      onChange={(event) => setValue(event.target.value)}
+      onChange={(event) => {
+        isTyping.current = true;
+        setValue(event.target.value);
+      }}
       onBlur={onBlurHandler}
       onKeyDown={onKeyDownHandler}
       value={value}

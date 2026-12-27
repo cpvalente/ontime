@@ -21,6 +21,7 @@ export interface EventSelectionStore {
   unselect: (id: EntryId) => void;
   setScrollHandler: (handler: ((id: EntryId) => void) | null) => void;
   scrollToEntry: (id: EntryId) => void;
+  select: (id: EntryId) => void;
   selectAndReveal: (id: EntryId) => void;
   getCopyIds: () => EntryId[];
 }
@@ -140,12 +141,16 @@ export function createEventSelectionStore(getRundown: () => Rundown | undefined)
         handler(id);
       }
     },
-    selectAndReveal: (id) => {
+    select: (id) => {
       const rundownData = getRundown();
       // the scope may have moved to another rundown while the entry was on its way
       if (!rundownData?.entries[id]) return;
       const index = getSelectionIndex(rundownData.entries, rundownData.flatOrder, id);
       get().setSelectedEvents({ id, index, selectMode: 'click' });
+    },
+    selectAndReveal: (id) => {
+      if (!getRundown()?.entries[id]) return;
+      get().select(id);
       get().scrollToEntry(id);
     },
     // What a copy takes: the selected entries in rundown order, or the entry with the cursor
