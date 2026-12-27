@@ -125,12 +125,6 @@ function EventEditorEmpty() {
 
         {!isExtracted && (
           <ShortcutGroup title='In Run'>
-            <Shortcut label='Go'>
-              <Combo keys={['Space']} />
-            </Shortcut>
-            <Shortcut label='Next'>
-              <Combo keys={['N']} />
-            </Shortcut>
             <Shortcut label='Delay from selected event'>
               <Combo keys={[deviceAlt, 'Shift', 'D']} />
             </Shortcut>
