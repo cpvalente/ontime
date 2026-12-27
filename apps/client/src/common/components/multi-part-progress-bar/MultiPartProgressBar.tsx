@@ -31,7 +31,8 @@ export default function MultiPartProgressBar({
 }: MultiPartProgressBar) {
   const percentRemaining = 100 - useAnimatedProgress(now, complete, eventId);
   const dangerWidth = danger ? 100 - getProgress(danger, complete) : 0;
-  const warningWidth = warning ? 100 - dangerWidth - getProgress(warning, complete) : 0;
+  // a warning which starts after the danger has no part of its own
+  const warningWidth = warning ? Math.max(0, 100 - dangerWidth - getProgress(warning, complete)) : 0;
   const isOvertime = now !== null && now < 0;
   const showOvertime = isOvertime && !hideOvertime;
 
