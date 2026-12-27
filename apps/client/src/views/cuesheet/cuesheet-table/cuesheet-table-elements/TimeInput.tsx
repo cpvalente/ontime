@@ -1,14 +1,16 @@
-import { parseUserTime } from 'ontime-utils';
+import { millisToString, parseUserTime } from 'ontime-utils';
 import { PropsWithChildren, memo, useCallback, useEffect, useRef, useState } from 'react';
 
 import { formatTimeForInput } from '../../../../common/utils/time';
 import SingleLineCell from './SingleLineCell';
 import TextLikeInput from './TextLikeInput';
 
-interface TimeInputDurationProps {
+interface TimeInputProps {
   initialValue: number;
   lockedValue: boolean;
   delayed?: boolean;
+  /** a time of day follows the 12 or 24 hour format */
+  isDuration?: boolean;
   onSubmit: (value: string) => void;
 }
 
@@ -16,15 +18,16 @@ interface ParentFocusableInput extends HTMLInputElement {
   focusParentElement: () => void;
 }
 
-export default memo(TimeInputDuration);
+export default memo(TimeInput);
 
-function TimeInputDuration({
+function TimeInput({
   initialValue,
   lockedValue,
   delayed,
+  isDuration,
   onSubmit,
   children,
-}: PropsWithChildren<TimeInputDurationProps>) {
+}: PropsWithChildren<TimeInputProps>) {
   const [isEditing, setIsEditing] = useState(false);
   const [value, setValue] = useState(initialValue);
   const inputRef = useRef<ParentFocusableInput>(null);
@@ -93,7 +96,7 @@ function TimeInputDuration({
     [initialValue, lockedValue, onSubmit],
   );
 
-  const timeString = formatTimeForInput(value);
+  const timeString = isDuration ? millisToString(value) : formatTimeForInput(value);
 
   return isEditing ? (
     <SingleLineCell
