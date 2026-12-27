@@ -100,6 +100,7 @@ export {
   getExpectedScheduleTimes,
   getScheduleShift,
 } from './src/date-utils/getExpected.js';
+export { absorbDelay } from './src/date-utils/absorbDelay.js';
 export { getLinksToLoaded, type LinkToLoaded } from './src/date-utils/getLinksToLoaded.js';
 
 // feature business logic - rundown

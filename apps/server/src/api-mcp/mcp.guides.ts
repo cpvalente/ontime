@@ -138,7 +138,7 @@ Positive is behind schedule (late, over). Negative is ahead (early, under). It i
 
 ## Delay or offset
 
-A delay entry is an announced change to the plan. It moves the entries after it until a gap or a count to end event absorbs it (gaps only absorb a positive delay). Applying a delay writes the new times into the plan: expected times and offset do not change, except that a negative delay is only applied up to the first gap. Running late is offset, not a delay entry: do not add one unless the user is announcing new times.
+A delay entry is an announced change to the plan. It moves the start of the events after it until a gap or a count to end event absorbs it. Delays add up, and the gap before an event absorbs up to its length, also of a delay placed right before that event: 8 minutes before an event with a 5 minute gap moves it 3. Gaps never absorb a negative delay. Applying a delay writes the new times into the plan: expected times and offset do not change, except for an event which cannot be planned at its announced start and stays on its plan. Running late is offset, not a delay entry: do not add one unless the user is announcing new times.
 
 ## Count to end
 
