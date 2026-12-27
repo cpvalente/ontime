@@ -100,7 +100,8 @@ export default function useReactiveTextInput(
       ref.current.value = initialText;
     }
     options?.onCancelUpdate?.();
-    setTimeout(() => ref.current?.blur()); // Immediate timeout to ensure text is set before blurring
+    // leave at once, a shortcut pressed right after would still go to the field
+    ref.current?.blur();
   }, [initialText, options, ref]);
 
   const keyHandler = useMemo(() => {
