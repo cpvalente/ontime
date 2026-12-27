@@ -144,8 +144,7 @@ function RundownEventInner({
       </div>
       {loaded && (
         <div className={style.progress}>
-          {/* views only show phases on count down timers, see getShowModifiers() */}
-          <TimerProgress hasZones={timerType === TimerType.CountDown || countToEnd} />
+          <TimerProgress hasZones />
         </div>
       )}
     </>

@@ -10,7 +10,7 @@ import {
 } from 'ontime-types';
 
 import { getIsLive } from '../../common/utils/eventStatus';
-import { getFormattedTimer, getMainText, getPropertyValue } from '../common/viewUtils';
+import { getFormattedTimer, getMainText, getPropertyValue, hasTimerPhases } from '../common/viewUtils';
 
 /**
  * Whether a message should be shown
@@ -80,8 +80,7 @@ export function getShowModifiers(
   freezeMessage: string,
   hidePhase: boolean,
 ) {
-  const showModifiers = timerType === TimerType.CountDown || countToEnd;
-  if (!showModifiers) {
+  if (!hasTimerPhases(timerType, countToEnd)) {
     return {
       showEndMessage: false,
       showFinished: false,
