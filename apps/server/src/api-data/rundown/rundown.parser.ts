@@ -241,7 +241,7 @@ export type ProcessedRundownMetadata = RundownMetadata & {
   previousEvent: PlayableEvent | null; // The playableEvent from the previous iteration
   previousTimedEvent: PlayableEvent | null; // The last playableEvent with a duration, days are counted from it
   latestEvent: PlayableEvent | null; // The playableEvent most forwards in time processed so far
-  previousEntry: OntimeEntry | null; // The entry processed in the previous iteration
+  pendingDelay: number; // The delays since the last event, which no gap before the next one absorbs
   assignedCustomFields: Record<CustomFieldKey, string[]>; // Custom fields assigned to events
 };
 
@@ -274,7 +274,7 @@ export function makeRundownMetadata(customFields: Readonly<CustomFields>, option
     previousEvent: null,
     previousTimedEvent: null,
     latestEvent: null,
-    previousEntry: null,
+    pendingDelay: 0,
   };
 
   function process<T extends OntimeEntry>(entry: T, childOfGroup: EntryId | null): T {
@@ -371,17 +371,11 @@ function processEntry<T extends OntimeEntry>(
         rundownMetadata.totalDuration += Math.max(entry.duration + entry.gap, 0);
       }
 
-      // remove eventual gaps from the accumulated delay
-      // we only affect positive delays (time forwards)
-      if (rundownMetadata.totalDelay > 0 && entry.gap > 0) {
-        let correctedDelay = 0;
-        // we need to separate the delay that is accumulated from one that may exist after the gap
-        if (isOntimeDelay(rundownMetadata.previousEntry)) {
-          correctedDelay = rundownMetadata.previousEntry.duration;
-          rundownMetadata.totalDelay -= correctedDelay;
-        }
-        rundownMetadata.totalDelay = Math.max(rundownMetadata.totalDelay - entry.gap, 0);
-        rundownMetadata.totalDelay += correctedDelay;
+      // a gap absorbs the delay accumulated before it, we only affect positive delays (time forwards)
+      // the delays between the gap and this event are announced after it, so they stay whole
+      const delayBeforeGap = rundownMetadata.totalDelay - rundownMetadata.pendingDelay;
+      if (delayBeforeGap > 0 && entry.gap > 0) {
+        rundownMetadata.totalDelay = Math.max(delayBeforeGap - entry.gap, 0) + rundownMetadata.pendingDelay;
       }
 
       // current event delay is the current accumulated delay
@@ -408,16 +402,17 @@ function processEntry<T extends OntimeEntry>(
         rundownMetadata.lastEnd = entry.timeEnd;
       }
     }
+    rundownMetadata.pendingDelay = 0;
   } else if (isOntimeDelay(entry)) {
     // !!! this must happen after handling the links
     rundownMetadata.totalDelay += entry.duration;
+    rundownMetadata.pendingDelay += entry.duration;
   }
 
   if (!childOfGroup) {
     rundownMetadata.order.push(entry.id);
   }
   rundownMetadata.entries[entry.id] = entry;
-  rundownMetadata.previousEntry = entry;
 
   return entry;
 }

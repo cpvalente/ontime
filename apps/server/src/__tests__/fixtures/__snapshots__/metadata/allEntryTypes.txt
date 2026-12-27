@@ -4,11 +4,11 @@ doors          milestone  -         -         -    -         -         -
 welcome        event      09:00:00  09:10:00  0    00:00:00  00:00:00  -
 late-start     delay      -         -         -    00:08:00  -         -
 opening        group      09:15:00  10:35:00  -    -         -         -
-keynote        event      09:15:00  09:45:00  0    00:03:00  00:05:00  opening
+keynote        event      09:15:00  09:45:00  0    00:08:00  00:05:00  opening
 keynote-done   milestone  -         -         -    -         -         opening
 stage-reset    delay      -         -         -    00:02:00  -         opening
-panel          event      09:45:00  10:25:00  0    00:05:00  00:00:00  opening
-panel-qa       event      10:25:00  10:35:00  0    00:05:00  00:00:00  opening
+panel          event      09:45:00  10:25:00  0    00:10:00  00:00:00  opening
+panel-qa       event      10:25:00  10:35:00  0    00:10:00  00:00:00  opening
 standby        group      -         -         -    -         -         -
 coffee         event      10:40:00  11:00:00  0    00:00:00  00:00:00  -
 workshops      group      11:00:00  13:00:00  -    -         -         -

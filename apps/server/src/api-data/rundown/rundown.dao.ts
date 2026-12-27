@@ -177,7 +177,7 @@ export function createTransaction(
         const processedData = processRundown(rundown, committedCustomFields, { mutate: true });
         // update the cache values
         // eslint-disable-next-line @typescript-eslint/no-unused-vars -- we are not interested in the iteration data
-        const { previousEvent, latestEvent, previousEntry, entries, order, ...metadata } = processedData;
+        const { previousEvent, latestEvent, pendingDelay, entries, order, ...metadata } = processedData;
 
         cachedRundown.entries = entries;
         cachedRundown.order = order;
@@ -398,7 +398,8 @@ function applyDelay(rundown: Rundown, delay: OntimeDelay) {
         shouldUnlink = true;
       }
 
-      if (currentEntry.gap > 0) {
+      // a gap only absorbs time forwards, as in the parser
+      if (currentEntry.gap > 0 && delayValue > 0) {
         delayValue = Math.max(delayValue - currentEntry.gap, 0);
       }
 
@@ -827,7 +828,7 @@ export function init(initialRundown: Readonly<Rundown>, initialCustomFields: Rea
   projectCustomFields = customFields;
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- we are not interested in the iteration data
-  const { previousEvent, latestEvent, previousEntry, entries, order, ...metadata } = processedData;
+  const { previousEvent, latestEvent, pendingDelay, entries, order, ...metadata } = processedData;
 
   // a fresh object, so that the record already stored for a previously loaded rundown keeps
   // pointing at that rundown's data - see the note on cachedRundown
