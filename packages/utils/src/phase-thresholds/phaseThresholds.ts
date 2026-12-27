@@ -1,6 +1,7 @@
 import type { MaybeNumber, OntimeEvent, PhaseThreshold, PhaseThresholds } from 'ontime-types';
 
 import { maxDuration } from '../date-utils/conversionUtils.js';
+import { parseTimeInput } from '../date-utils/parseTimeInput.js';
 import { parseUserTime } from '../date-utils/parseUserTime.js';
 import { millisToString } from '../date-utils/timeFormatting.js';
 
@@ -38,15 +39,14 @@ export function parsePhaseThresholdInput(text: string): PhaseThreshold | null {
   if (trimmed === '') return null;
   const percent = percentInput.exec(trimmed);
   if (percent) return parsePhaseThreshold({ unit: 'percent', value: Number(percent[1].replace(',', '.')) });
-  const time = parsePhaseTimeInput(trimmed);
-  return time === null ? null : { unit: 'time', value: time };
+  return parsePhaseThreshold({ unit: 'time', value: parseTimeInput(trimmed) });
 }
 
 /** digits with time separators and units, eg: 2m, 1h30 or 00:02:00 */
 const timeInput = /^\d[\d\s:.,hms]*$/i;
 
 /**
- * Parses a threshold time a user types, null when the text is not a time
+ * Parses a threshold time of a spreadsheet, null when the text is not a time
  * the time parser reads anything as a time, so we reject text which can not be one
  */
 export function parsePhaseTimeInput(text: string): number | null {
