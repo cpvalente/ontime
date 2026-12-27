@@ -44,7 +44,7 @@ export default function PhaseOverrideInput({ field, label, value, resolved, subm
   return (
     <div>
       <Editor.Label htmlFor={field}>{label}</Editor.Label>
-      <TimeInputGroup filled>
+      <TimeInputGroup>
         <TimeInput
           key={rejected}
           id={field}

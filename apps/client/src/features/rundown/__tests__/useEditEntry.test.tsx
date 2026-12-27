@@ -9,7 +9,7 @@ let hasSplit: boolean;
 const setEditorMode = vi.fn();
 const openSide = vi.fn();
 const setEditableEntry = vi.fn();
-const setSelectedEvents = vi.fn();
+const select = vi.fn();
 const selectAndReveal = vi.fn();
 
 vi.mock('../../../common/context/RundownScopeContext', () => ({
@@ -22,9 +22,8 @@ vi.mock('../../../views/editor/useSidePanel', () => ({ useSidePanel: () => ({ op
 vi.mock('../../../views/editor/useSplitRundown', () => ({ useSplitRundown: () => ({ hasSplit }) }));
 vi.mock('../useEditorFollowMode', () => ({ useEditorFollowMode: () => ({ editorMode, setEditorMode }) }));
 vi.mock('../useEventSelection', () => ({
-  useEventSelection: (select: (state: unknown) => unknown) => select({ setSelectedEvents }),
+  useEventSelection: (selector: (state: unknown) => unknown) => selector({ select, selectAndReveal }),
 }));
-vi.mock('../useSelectAndRevealEntry', () => ({ useSelectAndRevealEntry: () => selectAndReveal }));
 
 let root: Root;
 let useEditEntry: typeof import('../useEditEntry').useEditEntry;
@@ -55,14 +54,14 @@ async function edit() {
     return null;
   }
   await act(async () => root.render(<Harness />));
-  editEntry?.('event', 2);
+  editEntry?.('event');
 }
 
 describe('useEditEntry()', () => {
   it('opens the modal in Run, without leaving it or scrolling away from the live event', async () => {
     await edit();
     expect(setEditableEntry).toHaveBeenCalledExactlyOnceWith('event', 'rundown', 'scope');
-    expect(setSelectedEvents).toHaveBeenCalledExactlyOnceWith({ id: 'event', index: 2, selectMode: 'click' });
+    expect(select).toHaveBeenCalledExactlyOnceWith('event');
     expect(setEditorMode).not.toHaveBeenCalled();
     expect(selectAndReveal).not.toHaveBeenCalled();
   });

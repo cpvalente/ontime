@@ -3,7 +3,7 @@ import { memo, useEffect } from 'react';
 import Modal from '../../../common/components/modal/Modal';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import useRundown from '../../../common/hooks-query/useRundown';
-import CuesheetEntryEditor from '../../../features/rundown/entry-editor/CuesheetEventEditor';
+import EntryEditor from '../../../features/rundown/entry-editor/EntryEditor';
 import { useEditModal } from './useEditModal';
 
 export default memo(EntryEditModal);
@@ -31,7 +31,8 @@ function EntryEditModal() {
     [scopeId],
   );
 
-  if (!isOpen) {
+  const entry = isOpen ? rundown.entries[entryId] : undefined;
+  if (!entry) {
     return null;
   }
 
@@ -42,7 +43,7 @@ function EntryEditModal() {
       size='compact'
       title='Edit entry'
       showCloseButton
-      bodyElements={<CuesheetEntryEditor entryId={entryId} rundown={rundown} />}
+      bodyElements={<EntryEditor entry={entry} inModal />}
     />
   );
 }

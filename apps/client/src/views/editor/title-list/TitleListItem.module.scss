@@ -85,14 +85,6 @@ $row-height: 2rem;
   color: $gray-400;
   font-size: $text-caption-size;
   font-variant-numeric: tabular-nums;
-
-  [data-report='over'] {
-    color: $ontime-delay-text;
-  }
-
-  [data-report='under'] {
-    color: $playback-under;
-  }
 }
 
 // keeps its place on every title, so they stay aligned
@@ -100,8 +92,4 @@ $row-height: 2rem;
   flex: 0 0 $text-body-size;
   color: $active-indicator;
   font-size: $text-body-size;
-}
-
-.due {
-  color: $playback-over;
 }

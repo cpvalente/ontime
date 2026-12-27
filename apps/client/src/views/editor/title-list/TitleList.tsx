@@ -51,36 +51,17 @@ function TitleListContent({ titles, liveId }: TitleListContentProps) {
   const { selectionStore } = useRundownScope();
   const cursor = useEventSelection((state) => state.cursor);
   const selectedEvents = useEventSelection((state) => state.selectedEvents);
-  const selectEvent = useEventSelection((state) => state.setSelectedEvents);
-  const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
-  const scrollToEntry = useEventSelection((state) => state.scrollToEntry);
+  const selectAndReveal = useEventSelection((state) => state.selectAndReveal);
   const editEntry = useEditEntry();
   const openEntryMenu = useEntryMenu();
-
-  const handleSelect = useCallback(
-    (entry: TitleEntry) => {
-      if (isOntimeGroup(entry)) {
-        selectSingleEntry({ id: entry.id });
-      } else {
-        selectEvent({ id: entry.id, index: entry.eventIndex - 1, selectMode: 'click' });
-      }
-      scrollToEntry(entry.id);
-    },
-    [scrollToEntry, selectEvent, selectSingleEntry],
-  );
-
-  const handleEdit = useCallback(
-    (entry: TitleEntry) => editEntry(entry.id, isOntimeGroup(entry) ? entry.eventIndex : entry.eventIndex - 1),
-    [editEntry],
-  );
 
   const handleMenu = useCallback(
     (event: MouseEvent<HTMLElement>, entry: TitleEntry) => {
       // a right click inside the selection acts on all of it
-      if (isOntimeGroup(entry) || !selectionStore.getState().selectedEvents.has(entry.id)) handleSelect(entry);
+      if (isOntimeGroup(entry) || !selectionStore.getState().selectedEvents.has(entry.id)) selectAndReveal(entry.id);
       openEntryMenu(event, entry.id);
     },
-    [handleSelect, openEntryMenu, selectionStore],
+    [selectAndReveal, openEntryMenu, selectionStore],
   );
 
   const followedRef = useRef<EntryId | null>(null);
@@ -134,8 +115,8 @@ function TitleListContent({ titles, liveId }: TitleListContentProps) {
       isPinned={isPinned}
       positionRoot={entry.id === flagId && !isPinned ? scrollParent : null}
       onPositionChange={setFlagPosition}
-      onSelect={handleSelect}
-      onEdit={handleEdit}
+      onSelect={selectAndReveal}
+      onEdit={editEntry}
       onMenu={handleMenu}
     />
   );

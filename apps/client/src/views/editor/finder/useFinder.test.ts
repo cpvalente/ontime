@@ -133,11 +133,11 @@ describe('searchByText()', () => {
 
     const outcome = searchByText(data, customFields, 'title', 'needle');
 
-    expect(outcome.results.map(({ id, index, eventIndex }) => ({ id, index, eventIndex }))).toStrictEqual([
+    expect(outcome.results.map(({ id, eventIndex }) => ({ id, eventIndex }))).toStrictEqual([
       // non-events anchor at the next event
-      { id: 'group', index: 0, eventIndex: null },
-      { id: 'milestone', index: 2, eventIndex: null },
-      { id: 'e3', index: 2, eventIndex: 3 },
+      { id: 'group', eventIndex: null },
+      { id: 'milestone', eventIndex: null },
+      { id: 'e3', eventIndex: 3 },
     ]);
   });
 
@@ -152,7 +152,7 @@ describe('searchByText()', () => {
 });
 
 describe('searchByIndex()', () => {
-  it('counts only events, so the index matches the selection store', () => {
+  it('counts only events', () => {
     const data = [
       makeGroup('group'),
       makeDelay('delay'),
@@ -164,7 +164,7 @@ describe('searchByIndex()', () => {
     const outcome = searchByIndex(data, '2');
 
     expect(outcome.results).toHaveLength(1);
-    expect(outcome.results[0]).toMatchObject({ id: 'second', index: 1, eventIndex: 2 });
+    expect(outcome.results[0]).toMatchObject({ id: 'second', eventIndex: 2 });
     expect(outcome.total).toBe(1);
   });
 

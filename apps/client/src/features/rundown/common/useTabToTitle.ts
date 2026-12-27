@@ -18,6 +18,7 @@ export function useTabToTitle(rowRef: RefObject<HTMLElement | null>, isEditing: 
     isDone.current = isFieldOf(rowRef.current, document.activeElement);
   }, [isEditing, rowRef]);
 
+  // sends that first Tab to the title, listening on the page as the focus may be anywhere
   useEffect(() => {
     if (!isEditing) return;
 
