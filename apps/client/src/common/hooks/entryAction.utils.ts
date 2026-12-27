@@ -1,4 +1,16 @@
-import { EntryId, OntimeEntry, Rundown, isOntimeEvent, isOntimeGroup, isOntimeMilestone } from 'ontime-types';
+import {
+  EntryId,
+  OntimeEntry,
+  PlayableEvent,
+  Rundown,
+  isOntimeEvent,
+  isOntimeGroup,
+  isOntimeMilestone,
+  isPlayableEvent,
+} from 'ontime-types';
+import { getDelayedStart } from 'ontime-utils';
+
+import { normaliseWallClock } from '../utils/time';
 
 /**
  * Applies a patch the way the server does, revision included,
@@ -63,4 +75,20 @@ export function optimisticDeleteEntries(entryIds: EntryId[], rundown: Rundown) {
   const flatOrder = rundown.flatOrder.filter((id) => !removed.has(id));
 
   return { entries, order, flatOrder };
+}
+
+export type AnnouncedChange = { before: PlayableEvent; after: PlayableEvent };
+
+/** The events which start at another time than the one they were announced at */
+export function getAnnouncedChanges(before: Rundown, after: Rundown): AnnouncedChange[] {
+  const changes: AnnouncedChange[] = [];
+  for (const id of after.flatOrder) {
+    const from = before.entries[id];
+    const to = after.entries[id];
+    if (!from || !isOntimeEvent(from) || !isPlayableEvent(from) || !isOntimeEvent(to) || !isPlayableEvent(to)) continue;
+    if (normaliseWallClock(getDelayedStart(from)) !== normaliseWallClock(getDelayedStart(to))) {
+      changes.push({ before: from, after: to });
+    }
+  }
+  return changes;
 }

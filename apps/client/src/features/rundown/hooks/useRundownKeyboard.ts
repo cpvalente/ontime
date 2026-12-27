@@ -1,5 +1,5 @@
 import { useHotkeys } from '@mantine/hooks';
-import { EntryId, type OntimeEntry, SupportedEntry } from 'ontime-types';
+import { EntryId, SupportedEntry } from 'ontime-types';
 
 import { useEntryCopy } from '../../../common/stores/entryCopyStore';
 import { AppMode } from '../../../ontimeConfig';
@@ -18,9 +18,12 @@ interface UseRundownKeyboardOptions {
     cloneEntry: (cursor: EntryId | null) => void;
     moveEntry: (cursor: EntryId | null, direction: 'up' | 'down') => Promise<void>;
     deleteAtCursor: (cursor: EntryId | null) => EntryId | null;
-    insertAtId: (patch: Partial<OntimeEntry> & { type: SupportedEntry }, id: EntryId | null, above?: boolean) => void;
     insertCopyAtId: (atId: EntryId | null, above?: boolean) => void;
   };
+  /** adds an entry beside the cursor and selects it */
+  insertEntry: (type: SupportedEntry, cursor: EntryId | null, above?: boolean) => void;
+  /** announces a delay before the cursor, as Run cannot add rows */
+  delayFromEntry: (cursor: EntryId | null) => void;
   clearSelectedEvents: () => void;
   setEntryCopyIds: (ids: EntryId[], mode?: 'copy' | 'cut') => void;
   jumpToCurrent: () => void;
@@ -53,6 +56,8 @@ export function useRundownKeyboard({
   enabled,
   cursor,
   commands,
+  insertEntry,
+  delayFromEntry,
   clearSelectedEvents,
   setEntryCopyIds,
   jumpToCurrent,
@@ -209,47 +214,31 @@ export function useRundownKeyboard({
       { preventDefault: true, usePhysicalKeys: true },
     ],
 
-    [
-      'alt + E',
-      () => commands.insertAtId({ type: SupportedEntry.Event }, cursor),
-      { preventDefault: true, usePhysicalKeys: true },
-    ],
+    ['alt + E', () => insertEntry(SupportedEntry.Event, cursor), { preventDefault: true, usePhysicalKeys: true }],
     [
       'alt + shift + E',
-      () => commands.insertAtId({ type: SupportedEntry.Event }, cursor, true),
+      () => insertEntry(SupportedEntry.Event, cursor, true),
       { preventDefault: true, usePhysicalKeys: true },
     ],
 
-    [
-      'alt + G',
-      () => commands.insertAtId({ type: SupportedEntry.Group }, cursor),
-      { preventDefault: true, usePhysicalKeys: true },
-    ],
+    ['alt + G', () => insertEntry(SupportedEntry.Group, cursor), { preventDefault: true, usePhysicalKeys: true }],
     [
       'alt + shift + G',
-      () => commands.insertAtId({ type: SupportedEntry.Group }, cursor, true),
+      () => insertEntry(SupportedEntry.Group, cursor, true),
       { preventDefault: true, usePhysicalKeys: true },
     ],
 
-    [
-      'alt + D',
-      () => commands.insertAtId({ type: SupportedEntry.Delay }, cursor),
-      { preventDefault: true, usePhysicalKeys: true },
-    ],
+    ['alt + D', () => insertEntry(SupportedEntry.Delay, cursor), { preventDefault: true, usePhysicalKeys: true }],
     [
       'alt + shift + D',
-      () => commands.insertAtId({ type: SupportedEntry.Delay }, cursor, true),
+      () => insertEntry(SupportedEntry.Delay, cursor, true),
       { preventDefault: true, usePhysicalKeys: true },
     ],
 
-    [
-      'alt + M',
-      () => commands.insertAtId({ type: SupportedEntry.Milestone }, cursor),
-      { preventDefault: true, usePhysicalKeys: true },
-    ],
+    ['alt + M', () => insertEntry(SupportedEntry.Milestone, cursor), { preventDefault: true, usePhysicalKeys: true }],
     [
       'alt + shift + M',
-      () => commands.insertAtId({ type: SupportedEntry.Milestone }, cursor, true),
+      () => insertEntry(SupportedEntry.Milestone, cursor, true),
       { preventDefault: true, usePhysicalKeys: true },
     ],
 
@@ -300,7 +289,25 @@ export function useRundownKeyboard({
     ],
   ];
 
-  const hotkeys = [...followingKeys, ...(editorMode === AppMode.Edit ? arrangingKeys : [])];
+  /** the same keys add a delay above the cursor in Edit */
+  const runningKeys: Parameters<typeof useHotkeys>[0] = [
+    ['alt + shift + D', () => delayFromEntry(cursor), { preventDefault: true, usePhysicalKeys: true }],
+  ];
 
-  useHotkeys(enabled ? hotkeys : []);
+  const hotkeys = [...followingKeys, ...(editorMode === AppMode.Edit ? arrangingKeys : runningKeys)];
+
+  useHotkeys(
+    enabled
+      ? hotkeys.map(([keys, handler, options]) => [
+          keys,
+          (event) => {
+            // behind a dialog, a shortcut would change the rundown out of sight
+            if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="alertdialog"]'))
+              return;
+            handler(event);
+          },
+          options,
+        ])
+      : [],
+  );
 }

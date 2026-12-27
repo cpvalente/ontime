@@ -29,6 +29,8 @@ interface RundownEntryProps {
   totalGap: number;
   overlapPush: number;
   isLinkedToLoaded: boolean;
+  /** which events a delay moves */
+  delayReach?: string;
   /** adds entries above and below, on the row with the cursor */
   quickAdd?: ReactNode;
   onEdit: (id: EntryId) => void;
@@ -50,6 +52,7 @@ export default function RundownEntry({
   totalGap,
   overlapPush,
   isLinkedToLoaded,
+  delayReach = '',
   quickAdd,
   onEdit,
   onMenu,
@@ -97,7 +100,14 @@ export default function RundownEntry({
     );
   } else if (isOntimeDelay(data)) {
     return (
-      <RundownDelay data={data} hasCursor={hasCursor} isEditMode={isEditMode} quickAdd={quickAdd} onMenu={onMenu} />
+      <RundownDelay
+        data={data}
+        reach={delayReach}
+        hasCursor={hasCursor}
+        isEditMode={isEditMode}
+        quickAdd={quickAdd}
+        onMenu={onMenu}
+      />
     );
   } else if (isOntimeMilestone(data)) {
     return (

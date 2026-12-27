@@ -31,9 +31,16 @@ const labels = (...args: Parameters<typeof getMenu>) => getMenu(...args).map((op
 
 describe('getEntryMenu', () => {
   it('only offers the show actions in Run', () => {
-    expect(labels('event', false)).toStrictEqual(['Edit in modal', 'Start', 'Load', 'Skip', 'Add flag']);
+    expect(labels('event', false)).toStrictEqual([
+      'Edit in modal',
+      'Start',
+      'Load',
+      'Skip',
+      'Add flag',
+      'Delay from here…',
+    ]);
     expect(labels('group', false)).toStrictEqual(['Edit in modal']);
-    expect(labels('delay', false)).toStrictEqual([]);
+    expect(labels('delay', false)).toStrictEqual(['Remove delay']);
   });
 
   it('adds the arranging actions in Edit', () => {
@@ -43,7 +50,12 @@ describe('getEntryMenu', () => {
   });
 
   it('has no playback for a rundown which takes none', () => {
-    expect(labels('event', false, { playback: null })).toStrictEqual(['Edit in modal', 'Skip', 'Add flag']);
+    expect(labels('event', false, { playback: null })).toStrictEqual([
+      'Edit in modal',
+      'Skip',
+      'Add flag',
+      'Delay from here…',
+    ]);
   });
 
   it('does not group a selection with an event of another group, whichever was clicked', () => {
