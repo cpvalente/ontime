@@ -1,5 +1,5 @@
 import { ProjectStartup, ProjectSummary } from 'ontime-types';
-import { KeyboardEvent, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { IoClose } from 'react-icons/io5';
 
 import { loadDemo, loadProject } from '../../../common/api/projects';
@@ -15,6 +15,7 @@ import ExternalLink from '../../../common/components/link/external-link/External
 import Modal from '../../../common/components/modal/Modal';
 import { useOrderedProjectList } from '../../../common/hooks-query/useProjectList';
 import useShowWelcomeDialog from '../../../common/hooks-query/useShowWelcomeDialog';
+import { useListHighlight } from '../../../common/hooks/useListHighlight';
 import { useProjectImport } from '../../../common/hooks/useProjectImport';
 import { appVersion, discordUrl, documentationUrl, isOntimeCloud, websiteUrl } from '../../../externals';
 import * as Panel from '../../../features/app-settings/panel-utils/PanelUtils';
@@ -110,11 +111,10 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
     });
   };
 
-  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // while composing, eg: Japanese, Enter accepts the word
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Enter' && projects.length > 0) chooseProject(projects[0]);
-  };
+  const { highlightedId, highlightedRef, highlight, handleKeyDown } = useListHighlight<
+    ProjectSummary,
+    HTMLTableRowElement
+  >(projects, chooseProject);
 
   // opens with the loaded project in the list, rather than empty for a moment
   if (status === 'pending') {
@@ -156,7 +156,7 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
               aria-label='Search projects'
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={handleSearchKeyDown}
+              onKeyDown={handleKeyDown}
             />
             <div className={style.projects}>
               <Panel.Table>
@@ -171,6 +171,9 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
                   loadedProjectId={data.loadedProjectId}
                   query={query}
                   hasError={status === 'error'}
+                  highlightedId={highlightedId}
+                  highlightedRef={highlightedRef}
+                  onHighlight={highlight}
                   onChoose={chooseProject}
                 />
               </Panel.Table>
