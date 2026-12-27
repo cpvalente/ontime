@@ -22,7 +22,6 @@ import {
 } from '../../../../../common/api/sheets';
 import { maybeAxiosError } from '../../../../../common/api/utils';
 import Button from '../../../../../common/components/buttons/Button';
-import Info from '../../../../../common/components/info/Info';
 import ExternalLink from '../../../../../common/components/link/external-link/ExternalLink';
 import Modal from '../../../../../common/components/modal/Modal';
 import { useLoadedRundown } from '../../../../../common/hooks-query/useLoadedRundown';
@@ -241,19 +240,9 @@ export default function SourcesPanel() {
     <Panel.Section>
       <Panel.Card>
         <Panel.SubHeader>Import spreadsheet</Panel.SubHeader>
-        {error && <Panel.Error>{error}</Panel.Error>}
         {showInput && (
-          <div className={style.introStack}>
-            <Info>
-              <Info.Title>Choose between a quick file import or a live Google Sheet connection.</Info.Title>
-              <Info.Body>
-                Google Sheets sync needs a client secret and a one-time device authentication before you can load a
-                sheet by ID.
-              </Info.Body>
-              <Info.Footer>
-                <ExternalLink href={googleSheetDocsUrl}>Read setup guide</ExternalLink>
-              </Info.Footer>
-            </Info>
+          <Panel.Section>
+            <Panel.Error>{error}</Panel.Error>
             <input
               ref={fileInputRef}
               style={{ display: 'none' }}
@@ -270,7 +259,7 @@ export default function SourcesPanel() {
                 <p className={style.sourceDescription}>
                   Bring in a one-off spreadsheet, review the mapping, and apply the data to the current rundown.
                 </p>
-                <div className={style.sourceMeta}>Accepts `.xlsx` files</div>
+                <div className={style.sourceMeta}>Accepts .xlsx files</div>
                 <Button variant='primary' size='large' fluid onClick={handleUpload} loading={hasFile === 'loading'}>
                   <IoDownloadOutline />
                   Import from spreadsheet
@@ -283,14 +272,17 @@ export default function SourcesPanel() {
                 <p className={style.sourceDescription}>
                   Connect a Google account once, then load any sheet by ID and keep the import flow inside Ontime.
                 </p>
-                <div className={style.sourceMeta}>Requires Google OAuth client credentials</div>
+                <div className={style.sourceMeta}>
+                  Needs a client secret from Google and a one-time device authentication.
+                  <ExternalLink href={googleSheetDocsUrl}>Read the setup guide</ExternalLink>
+                </div>
                 <Button variant='primary' size='large' fluid onClick={openGSheetFlow} disabled={hasFile !== 'none'}>
                   <IoCloudOutline />
                   Synchronize with Google
                 </Button>
               </section>
             </div>
-          </div>
+          </Panel.Section>
         )}
         {showCompleted && (
           <div className={style.finishSection}>

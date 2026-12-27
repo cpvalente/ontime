@@ -5,12 +5,9 @@ import { IoCloudUploadOutline } from 'react-icons/io5';
 import { deleteCustomView } from '../../../../common/api/customViews';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
-import Dialog from '../../../../common/components/dialog/Dialog';
-import { useOnLoadedProjectChange } from '../../../../common/hooks-query/useProjectList';
+import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
 import * as Panel from '../../panel-utils/PanelUtils';
 import CustomViewsListItem from './CustomViewsListItem';
-
-import style from './CustomViews.module.scss';
 
 interface CustomViewsListProps {
   views: CustomViewSummary[];
@@ -22,9 +19,6 @@ interface CustomViewsListProps {
 export default function CustomViewsList({ views, onOpenUpload, onMutate, onError }: CustomViewsListProps) {
   const [targetSlug, setTargetSlug] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  // the next project may have a view of the same name
-  useOnLoadedProjectChange(() => setTargetSlug(null));
 
   const openDelete = (slug: string) => {
     setTargetSlug(slug);
@@ -54,7 +48,7 @@ export default function CustomViewsList({ views, onOpenUpload, onMutate, onError
           <tr>
             <th>Name</th>
             <th>URL</th>
-            <th className={style.actionsHeader} />
+            <th />
           </tr>
         </thead>
         <tbody>
@@ -80,28 +74,16 @@ export default function CustomViewsList({ views, onOpenUpload, onMutate, onError
           ))}
         </tbody>
       </Panel.Table>
-      <Dialog
+      <ConfirmDialog
         isOpen={targetSlug !== null}
         onClose={() => setTargetSlug(null)}
         title='Delete custom view'
-        showBackdrop
-        showCloseButton
-        bodyElements={
-          <span>
-            Delete <strong>{targetSlug}</strong>? This cannot be undone.
-          </span>
-        }
-        footerElements={
-          <>
-            <Button size='large' onClick={() => setTargetSlug(null)}>
-              Cancel
-            </Button>
-            <Button variant='destructive' size='large' onClick={submitDelete} loading={isDeleting}>
-              Delete custom view
-            </Button>
-          </>
-        }
-      />
+        confirmLabel='Delete custom view'
+        loading={isDeleting}
+        onConfirm={submitDelete}
+      >
+        Delete <strong>{targetSlug}</strong>? This cannot be undone.
+      </ConfirmDialog>
     </>
   );
 }

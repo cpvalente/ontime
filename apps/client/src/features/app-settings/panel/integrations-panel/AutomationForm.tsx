@@ -8,9 +8,7 @@ import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
 import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
-import Info from '../../../../common/components/info/Info';
 import Input from '../../../../common/components/input/input/Input';
-import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
 import Modal from '../../../../common/components/modal/Modal';
 import RadioGroup from '../../../../common/components/radio-group/RadioGroup';
 import Select from '../../../../common/components/select/Select';
@@ -162,7 +160,7 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
   const canSubmit = !isSubmitting && isDirty && isValid;
   const addOutputMenu = (
     <DropdownMenu
-      render={<Button />}
+      render={<Button variant='subtle-white' />}
       items={[
         ...(!capabilities.canUseOsc
           ? []
@@ -287,7 +285,7 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
                       <span>&nbsp;</span>
                       <div>
                         <IconButton
-                          aria-label='Delete'
+                          aria-label='Delete filter'
                           variant='ghosted-destructive'
                           onClick={() => removeFilter(index)}
                         >
@@ -299,7 +297,7 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
                 );
               })}
               <div>
-                <Button onClick={handleAddNewFilter}>
+                <Button variant='subtle-white' onClick={handleAddNewFilter}>
                   Add filter <IoAdd />
                 </Button>
               </div>
@@ -308,13 +306,9 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
 
           <div className={style.innerColumn}>
             <h3>Outputs</h3>
-            <Info>
-              <span>
-                {' '}
-                Type <Panel.Highlight>{'{{'}</Panel.Highlight> to insert runtime data.{' '}
-                <ExternalLink href={integrationsDocsUrl}>See the docs</ExternalLink>
-              </span>
-            </Info>
+            <Panel.Help docsUrl={integrationsDocsUrl}>
+              Type <Panel.Highlight>{'{{'}</Panel.Highlight> to insert runtime data.
+            </Panel.Help>
 
             {fieldOutputs.length === 0 && (
               <Panel.EmptyState
@@ -380,7 +374,9 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
       footerElements={
         <>
           {submitError && <Panel.Error>{submitError}</Panel.Error>}
-          <Button onClick={onClose}>Cancel</Button>
+          <Button variant='subtle-white' onClick={onClose}>
+            Cancel
+          </Button>
           <Button variant='primary' type='submit' form={formId} disabled={!canSubmit} loading={isSubmitting}>
             Save
           </Button>

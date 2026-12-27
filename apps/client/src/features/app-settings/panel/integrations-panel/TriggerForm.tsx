@@ -129,7 +129,7 @@ export default function TriggerForm({ automations, trigger, onCancel, postSubmit
       footerElements={
         <>
           {errors.root && <Panel.Error>{errors.root.message}</Panel.Error>}
-          <Button disabled={isSubmitting} onClick={onCancel}>
+          <Button variant='subtle-white' disabled={isSubmitting} onClick={onCancel}>
             Cancel
           </Button>
           <Button type='submit' form={formId} variant='primary' disabled={!canSubmit} loading={isSubmitting}>

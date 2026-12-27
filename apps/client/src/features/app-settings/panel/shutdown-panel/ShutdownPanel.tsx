@@ -1,24 +1,26 @@
+import { useState } from 'react';
+
 import Button from '../../../../common/components/buttons/Button';
+import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
 import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
 import { useElectronEvent } from '../../../../common/hooks/useElectronEvent';
-import { capabilities, dashboardUrl, isLocalhost } from '../../../../externals';
+import { capabilities, dashboardUrl } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
 
 export default function ShutdownPanel() {
   const { isElectron, sendToElectron } = useElectronEvent();
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
   const sendShutdown = () => {
+    setIsConfirmOpen(false);
     sendToElectron('shutdown', 'now');
   };
-
-  const isServerMachine = isElectron || isLocalhost;
 
   return (
     <>
       <Panel.Section>
         <Panel.Card>
           <Panel.SubHeader>Shutdown</Panel.SubHeader>
-          <Panel.Divider />
           {capabilities.canShutdown ? (
             <>
               <Panel.Field
@@ -26,13 +28,24 @@ export default function ShutdownPanel() {
                 description='Your project is kept, the runtime state is lost.'
               />
               <Panel.Section>
-                <Button variant='destructive' onClick={sendShutdown} disabled={!isServerMachine}>
-                  Shutdown Ontime
+                <Button variant='destructive' onClick={() => setIsConfirmOpen(true)} disabled={!isElectron}>
+                  Shut down Ontime
                 </Button>
-                {!isServerMachine && (
-                  <Panel.Description>Only available from the machine running Ontime.</Panel.Description>
+                {!isElectron && (
+                  <Panel.Description>
+                    Shut down Ontime from the desktop app or from where you started it.
+                  </Panel.Description>
                 )}
               </Panel.Section>
+              <ConfirmDialog
+                isOpen={isConfirmOpen}
+                onClose={() => setIsConfirmOpen(false)}
+                title='Shut down Ontime'
+                confirmLabel='Shut down Ontime'
+                onConfirm={sendShutdown}
+              >
+                Shut down Ontime? Every connected screen loses its timer.
+              </ConfirmDialog>
             </>
           ) : (
             <>

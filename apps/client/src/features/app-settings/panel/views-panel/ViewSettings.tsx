@@ -87,23 +87,16 @@ export default function ViewSettings() {
         <Panel.Card>
           <Panel.SubHeader>
             View settings
-            <Panel.InlineElements>
-              <Button disabled={!isDirty || isSubmitting} variant='ghosted' onClick={onReset}>
-                Revert to saved
-              </Button>
-              <Button
-                type='submit'
-                form='view-settings'
-                loading={isSubmitting}
-                disabled={isSubmitting || !isDirty || !isValid}
-                variant='primary'
-              >
-                Save
-              </Button>
-            </Panel.InlineElements>
+            <Panel.SaveActions
+              isDirty={isDirty}
+              isSubmitting={isSubmitting}
+              isValid={isValid}
+              hasSaveError={errors.root !== undefined}
+              form='view-settings'
+              onRevert={onReset}
+            />
           </Panel.SubHeader>
-          {errors.root && <Panel.Error>{errors.root.message}</Panel.Error>}
-          <Panel.Divider />
+          <Panel.Error>{errors.root?.message}</Panel.Error>
           <Panel.Section>
             <Panel.Loader isLoading={isLoading} />
             <Panel.ListGroup>
@@ -143,7 +136,7 @@ export default function ViewSettings() {
               </Panel.ListItem>
               <Panel.ListItem>
                 <Panel.Field title='Custom language' description='Write your own texts for the views' />
-                <Button onClick={translationHandler.open} disabled={isLoading || isSubmitting}>
+                <Button variant='subtle-white' onClick={translationHandler.open} disabled={isLoading || isSubmitting}>
                   Edit texts
                 </Button>
               </Panel.ListItem>
@@ -165,7 +158,7 @@ export default function ViewSettings() {
                   descriptionTone={overrideStylesEnabled ? 'warning' : 'default'}
                 />
                 <Panel.InlineElements>
-                  <Button onClick={codeEditorHandler.open} disabled={isLoading || isSubmitting}>
+                  <Button variant='subtle-white' onClick={codeEditorHandler.open} disabled={isLoading || isSubmitting}>
                     Edit CSS
                   </Button>
                   <Switch

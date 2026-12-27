@@ -1,8 +1,3 @@
-.current {
-  // marker consumed by the shared Panel.Table active-row treatment
-  background-color: inherit;
-}
-
 .isEditing {
   color: $blue-500;
 }
@@ -50,35 +45,12 @@
   position: relative;
 }
 
-.mergeBody {
-  gap: 1rem;
-}
-
-.mergeIntro {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
 .sourceFile {
   padding: 0.125rem 0.5rem;
   border-radius: $component-border-radius-full;
   background-color: $white-3;
   color: $orange-400;
   white-space: nowrap;
-}
-
-.mergeWarningInfo {
-  margin-bottom: 0.25rem;
-}
-
-.optionList {
-  padding: 0;
-  gap: 0;
-}
-
-.optionList > li:not(:last-child) {
-  border-bottom: 1px solid $white-10;
 }
 
 .optionRow {
@@ -89,47 +61,4 @@
   width: 100%;
   min-width: 0;
   cursor: pointer;
-}
-
-.optionCopy {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.optionTitle {
-  color: $ui-white;
-  font-size: $text-body-size;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-.optionBody {
-  color: $gray-400;
-  font-size: $text-caption-size;
-  line-height: 1.45;
-}
-
-.footerContent {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.footerActions {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-// notes about the list come before it, lined up with the table
-.notes {
-  margin-top: 0;
-  margin-bottom: 1rem;
-  padding: 0 var(--panel-card-padding, 2rem);
 }

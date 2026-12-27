@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { getCSSContents, getCSSExample, postCSSContents } from '../../../../../common/api/assets';
 import { maybeAxiosError } from '../../../../../common/api/utils';
 import Button from '../../../../../common/components/buttons/Button';
-import Dialog from '../../../../../common/components/dialog/Dialog';
+import ConfirmDialog from '../../../../../common/components/confirm-dialog/ConfirmDialog';
 import Info from '../../../../../common/components/info/Info';
 import Modal from '../../../../../common/components/modal/Modal';
 import { useOnLoadedProjectChange } from '../../../../../common/hooks-query/useProjectList';
@@ -183,7 +183,7 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
             {error && <Panel.Error className={style.right}>{`Error: ${error}`}</Panel.Error>}
             <Panel.InlineElements align='apart' className={style.editorActions}>
               <Button
-                variant='ghosted'
+                variant='ghosted-white'
                 onClick={handleLoadExample}
                 disabled={isOtherProject || saveLoading || exampleLoading || cssLoadStatus === 'loading'}
                 loading={exampleLoading}
@@ -191,7 +191,7 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
                 Load example CSS
               </Button>
               <Panel.InlineElements>
-                <Button onClick={handleClose} disabled={saveLoading}>
+                <Button variant='subtle-white' onClick={handleClose} disabled={saveLoading}>
                   Cancel
                 </Button>
                 <Button
@@ -214,24 +214,15 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
           </div>
         }
       />
-      <Dialog
+      <ConfirmDialog
         isOpen={confirmDiscard}
         onClose={() => setConfirmDiscard(false)}
         title='Discard changes'
-        showBackdrop
-        showCloseButton
-        bodyElements='You have unsaved changes to the CSS override. Close the editor and discard them?'
-        footerElements={
-          <>
-            <Button size='large' onClick={() => setConfirmDiscard(false)}>
-              Cancel
-            </Button>
-            <Button variant='destructive' size='large' onClick={handleDiscard}>
-              Discard changes
-            </Button>
-          </>
-        }
-      />
+        confirmLabel='Discard changes'
+        onConfirm={handleDiscard}
+      >
+        You have unsaved changes to the CSS override. Close the editor and discard them?
+      </ConfirmDialog>
     </>
   );
 }

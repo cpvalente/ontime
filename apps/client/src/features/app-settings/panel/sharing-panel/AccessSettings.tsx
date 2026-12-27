@@ -3,7 +3,6 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { maybeAxiosError } from '../../../../common/api/utils';
-import Button from '../../../../common/components/buttons/Button';
 import useSettings, { useUpdateSettings } from '../../../../common/hooks-query/useSettings';
 import { preventEscape } from '../../../../common/utils/keyEvent';
 import * as Panel from '../../panel-utils/PanelUtils';
@@ -46,7 +45,6 @@ export default function AccessSettings() {
   };
 
   const disableInputs = status === 'pending';
-  const disableSubmit = isSubmitting || !isDirty || !isValid;
 
   const onReset = () => {
     reset(toAccessFields(data), { keepDirtyValues: false });
@@ -64,24 +62,16 @@ export default function AccessSettings() {
       <Panel.Card>
         <Panel.SubHeader>
           Access
-          <Panel.InlineElements>
-            <Button disabled={!isDirty || isSubmitting} variant='ghosted' onClick={onReset}>
-              Revert to saved
-            </Button>
-            <Button
-              type='submit'
-              form='access-settings'
-              name='access-settings-submit'
-              loading={isSubmitting}
-              disabled={disableSubmit}
-              variant='primary'
-            >
-              Save
-            </Button>
-          </Panel.InlineElements>
+          <Panel.SaveActions
+            isDirty={isDirty}
+            isSubmitting={isSubmitting}
+            isValid={isValid}
+            hasSaveError={errors.root !== undefined}
+            form='access-settings'
+            onRevert={onReset}
+          />
         </Panel.SubHeader>
-        {errors.root && <Panel.Error>{errors.root.message}</Panel.Error>}
-        <Panel.Divider />
+        <Panel.Error>{errors.root?.message}</Panel.Error>
         <Panel.Section>
           <Panel.Loader isLoading={isLoading} />
           <Panel.ListGroup>

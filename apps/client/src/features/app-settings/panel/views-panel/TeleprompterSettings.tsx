@@ -4,8 +4,6 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { maybeAxiosError } from '../../../../common/api/utils';
-import Button from '../../../../common/components/buttons/Button';
-import Info from '../../../../common/components/info/Info';
 import Input from '../../../../common/components/input/input/Input';
 import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
 import Select from '../../../../common/components/select/Select';
@@ -66,31 +64,23 @@ export default function TeleprompterSettings() {
       onKeyDown={(event) => preventEscape(event, onReset)}
       id='teleprompter-settings'
     >
-      <Panel.Card className={style.card}>
+      <Panel.Card>
         <Panel.SubHeader>
           Teleprompter
-          <Panel.InlineElements>
-            <Button disabled={!isDirty || isSubmitting} variant='ghosted' onClick={onReset}>
-              Revert to saved
-            </Button>
-            <Button type='submit' loading={isSubmitting} disabled={!isDirty} variant='primary'>
-              Save
-            </Button>
-          </Panel.InlineElements>
+          <Panel.SaveActions
+            isDirty={isDirty}
+            isSubmitting={isSubmitting}
+            form='teleprompter-settings'
+            onRevert={onReset}
+          />
         </Panel.SubHeader>
-        <Panel.Divider />
-        <Info className={style.info}>
-          <Info.Body>
-            These project settings define the shared script so screens stay in sync. Adjust layout and playback
-            separately in each teleprompter view.
-          </Info.Body>
-          <Info.Footer>
-            <ExternalLink href={getAppUrl('teleprompter')}>Open teleprompter</ExternalLink>
-          </Info.Footer>
-        </Info>
-        <Panel.Section className={style.body}>
+        <Panel.Error>{errors.root?.message}</Panel.Error>
+        <Panel.Help>
+          These project settings define the shared script so screens stay in sync. Adjust layout and playback separately
+          in each teleprompter view. <ExternalLink href={getAppUrl('teleprompter')}>Open teleprompter</ExternalLink>
+        </Panel.Help>
+        <Panel.Section>
           <Panel.Loader isLoading={status === 'pending'} />
-          <Panel.Error>{errors.root?.message}</Panel.Error>
           <Panel.ListGroup className={style.fields}>
             <Panel.ListItem>
               <Panel.Field title='Script field' description='Source text for the shared script' />

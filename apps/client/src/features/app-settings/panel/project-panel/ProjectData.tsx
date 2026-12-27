@@ -169,23 +169,17 @@ export default function ProjectData() {
       <Panel.Card>
         <Panel.SubHeader>
           Project data
-          <Panel.InlineElements>
-            <Button onClick={onReset} disabled={isSubmitting || (!isDirty && !pendingLogo)}>
-              Revert to saved
-            </Button>
-            <Button
-              variant='primary'
-              type='submit'
-              disabled={(!isDirty && !pendingLogo) || !isValid}
-              loading={isSubmitting}
-            >
-              Save
-            </Button>
-          </Panel.InlineElements>
+          <Panel.SaveActions
+            isDirty={isDirty || pendingLogo !== null}
+            isSubmitting={isSubmitting}
+            isValid={isValid}
+            hasSaveError={errors.root !== undefined}
+            onRevert={onReset}
+          />
         </Panel.SubHeader>
-        <Panel.Divider />
         <Panel.Section>
           <Panel.Loader isLoading={isLoading} />
+          <Panel.Error>{errors.root?.message}</Panel.Error>
           <label>
             Project title
             <Input
@@ -217,7 +211,7 @@ export default function ProjectData() {
                   <>
                     <img src={pendingLogo ? pendingLogo.previewUrl : `${projectLogoPath}/${logo}`} />
                     <div className={style.logoActions}>
-                      <Button disabled={isSubmitting} onClick={handleClickUpload} type='button'>
+                      <Button variant='subtle-white' disabled={isSubmitting} onClick={handleClickUpload} type='button'>
                         <IoDownloadOutline />
                         Replace logo
                       </Button>
@@ -233,7 +227,7 @@ export default function ProjectData() {
                     </div>
                   </>
                 ) : (
-                  <Button disabled={isSubmitting} onClick={handleClickUpload} type='button'>
+                  <Button variant='subtle-white' disabled={isSubmitting} onClick={handleClickUpload} type='button'>
                     <IoDownloadOutline />
                     Upload logo
                   </Button>
@@ -276,7 +270,7 @@ export default function ProjectData() {
           <Panel.Section style={{ marginTop: 0 }}>
             <Panel.ListItem>
               <Panel.Field title='Custom data' description='' />
-              <Button onClick={handleAddCustom}>
+              <Button variant='subtle-white' onClick={handleAddCustom}>
                 Add <IoAdd />
               </Button>
             </Panel.ListItem>

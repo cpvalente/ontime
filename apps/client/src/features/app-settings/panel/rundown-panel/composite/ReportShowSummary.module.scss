@@ -1,9 +1,3 @@
-// Panel.Table nests its own padding inside the section it sits in, so the
-// summary takes the same inset to keep one left edge down the whole panel
-.inset {
-  padding: 0 var(--panel-card-padding, 2rem);
-}
-
 .summary {
   padding: 1.25rem;
   background-color: $gray-1200;

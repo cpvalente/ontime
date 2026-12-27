@@ -230,7 +230,7 @@ try {
     await page.evaluate(() => document.fonts.ready);
     if (path.startsWith('/editor')) {
       await expect(page.getByTestId('rundown-event').first()).toBeVisible();
-      const welcome = page.getByRole('button', { name: 'close welcome modal' });
+      const welcome = page.getByRole('button', { name: 'Close welcome screen' });
       if (await welcome.isVisible()) await welcome.click();
       if (table) {
         await page.getByRole('button', { name: 'Table', exact: true }).click();

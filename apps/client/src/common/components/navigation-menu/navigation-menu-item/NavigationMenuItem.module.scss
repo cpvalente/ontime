@@ -51,13 +51,12 @@
   }
 
   &.current {
-    background-color: $bg-active;
-    border-left-color: $blue-400;
+    background-color: $bg-current;
     color: $ui-white;
     font-weight: 600;
 
     > svg {
-      color: $blue-300;
+      color: $ui-white;
     }
   }
 }

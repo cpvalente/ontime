@@ -32,10 +32,10 @@ export default function ReportTable({ rows, groups }: ReportTableProps) {
           <th>#</th>
           <th>Cue</th>
           <th>Title</th>
-          <th>Scheduled Start</th>
-          <th>Actual Start</th>
-          <th>Scheduled End</th>
-          <th>Actual End</th>
+          <th>Scheduled start</th>
+          <th>Actual start</th>
+          <th>Scheduled end</th>
+          <th>Actual end</th>
         </tr>
       </thead>
       {sections.map((section, index) => (

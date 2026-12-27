@@ -44,6 +44,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem;
+}
+
+.titleText {
+  min-width: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  overflow-wrap: anywhere;
 }
 
 .body {
