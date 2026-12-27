@@ -8,7 +8,6 @@ import { RenameClientModal } from '../../../../../common/components/client-modal
 import Tag from '../../../../../common/components/tag/Tag';
 import { setClientRemote } from '../../../../../common/hooks/useSocket';
 import { useClientStore } from '../../../../../common/stores/clientStore';
-import { cx } from '../../../../../common/utils/styleUtils';
 import * as Panel from '../../../panel-utils/PanelUtils';
 
 import style from './ClientControlPanel.module.scss';
@@ -62,9 +61,9 @@ export default function ClientList() {
         <Panel.Table>
           <thead>
             <tr>
-              <td style={{ width: '20%' }}>Name</td>
-              <td>Path</td>
-              <td className={style.actionsHeader} />
+              <th style={{ width: '30%' }}>Name</th>
+              <th>Path</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -78,58 +77,58 @@ export default function ClientList() {
               const { identify, name, path } = client;
               const isCurrent = id === key;
               return (
-                <tr key={key} className={cx([isCurrent && style.current])}>
-                  <Panel.InlineElements relation='inner' as='td'>
-                    {isCurrent && <Tag variant='active'>SELF</Tag>}
-                    {name}
-                  </Panel.InlineElements>
-                  <td className={style.copiable}>{path}</td>
-                  <td className={style.actionsCell}>
-                    <Panel.InlineElements relation='inner' align='end' className={style.actionsGroup}>
-                      <Button
-                        size='small'
-                        className={`${identify ? style.blink : ''}`}
-                        disabled={isCurrent}
-                        variant={identify ? 'primary' : 'subtle'}
-                        data-testid={isCurrent ? '' : 'not-self-identify'}
-                        onClick={() => {
-                          setIdentify({ target: key, identify: !identify });
-                        }}
-                      >
-                        Identify
-                      </Button>
-                      <Button
-                        size='small'
-                        data-testid={isCurrent ? '' : 'not-self-rename'}
-                        onClick={() => openRename(key)}
-                      >
-                        Rename
-                      </Button>
-
-                      <Button
-                        size='small'
-                        disabled={isCurrent}
-                        data-testid={isCurrent ? '' : 'not-self-redirect'}
-                        onClick={() => openRedirect(key)}
-                      >
-                        Redirect
-                      </Button>
+                <tr key={key} data-current={isCurrent}>
+                  <td>
+                    <Panel.InlineElements relation='inner'>
+                      {name}
+                      {isCurrent && <Tag>This device</Tag>}
                     </Panel.InlineElements>
                   </td>
+                  <td className={style.copiable}>{path}</td>
+                  <Panel.RowActions>
+                    <Button
+                      size='small'
+                      disabled={isCurrent}
+                      variant={identify ? 'primary' : 'subtle-white'}
+                      data-testid={isCurrent ? '' : 'not-self-identify'}
+                      onClick={() => {
+                        setIdentify({ target: key, identify: !identify });
+                      }}
+                    >
+                      Identify
+                    </Button>
+                    <Button
+                      variant='subtle-white'
+                      size='small'
+                      data-testid={isCurrent ? '' : 'not-self-rename'}
+                      onClick={() => openRename(key)}
+                    >
+                      Rename
+                    </Button>
+
+                    <Button
+                      variant='subtle-white'
+                      size='small'
+                      disabled={isCurrent}
+                      data-testid={isCurrent ? '' : 'not-self-redirect'}
+                      onClick={() => openRedirect(key)}
+                    >
+                      Redirect
+                    </Button>
+                  </Panel.RowActions>
                 </tr>
               );
             })}
           </tbody>
         </Panel.Table>
       </Panel.Section>
-      <Panel.Divider />
       <Panel.Section>
-        <Panel.Title>Other Clients ({otherClients.length})</Panel.Title>
+        <Panel.Title>Other clients ({otherClients.length})</Panel.Title>
         <Panel.Table>
           <thead>
             <tr>
-              <td className={style.halfWidthNoWrap}>Name</td>
-              <td className={style.halfWidthNoWrap}>Client type</td>
+              <th style={{ width: '50%' }}>Name</th>
+              <th>Client type</th>
             </tr>
           </thead>
           <tbody>

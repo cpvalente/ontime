@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { IoDownloadOutline, IoTrashBin } from 'react-icons/io5';
 
 import { deleteAllReport } from '../../../../common/api/report';
 import { createBlob, downloadBlob } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
+import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
 import useReport from '../../../../common/hooks-query/useReport';
 import * as Panel from '../../panel-utils/PanelUtils';
 import ReportShowSummary from './composite/ReportShowSummary';
@@ -13,6 +14,7 @@ import { getCombinedReport, getGroupReports, getRunSummary, makeReportCSV } from
 export default function ReportSettings() {
   const { report } = useReport();
   const { eventReports, rundown, show } = report;
+  const [isClearOpen, setClearOpen] = useState(false);
 
   const { combinedReport, groups, summary } = useMemo(() => {
     const entries = rundown?.entries ?? {};
@@ -38,18 +40,16 @@ export default function ReportSettings() {
         <Panel.SubHeader>
           Runtime report
           <Panel.InlineElements>
-            <Button onClick={downloadCSV} disabled={!hasReport}>
+            <Button variant='subtle-white' onClick={downloadCSV} disabled={!hasReport}>
               <IoDownloadOutline />
               Export CSV
             </Button>
-            <Button variant='subtle-destructive' onClick={deleteAllReport} disabled={!hasReport}>
+            <Button variant='subtle-destructive' onClick={() => setClearOpen(true)} disabled={!hasReport}>
               <IoTrashBin />
-              Clear Report
+              Clear report
             </Button>
           </Panel.InlineElements>
         </Panel.SubHeader>
-        <Panel.Divider />
-
         {!hasReport ? (
           <Panel.Section>
             <Panel.EmptyState
@@ -68,6 +68,18 @@ export default function ReportSettings() {
           </>
         )}
       </Panel.Card>
+      <ConfirmDialog
+        isOpen={isClearOpen}
+        title='Clear report'
+        confirmLabel='Clear report'
+        onClose={() => setClearOpen(false)}
+        onConfirm={() => {
+          setClearOpen(false);
+          deleteAllReport();
+        }}
+      >
+        Clear the report? The recorded times are lost for good.
+      </ConfirmDialog>
     </Panel.Section>
   );
 }

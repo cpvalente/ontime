@@ -1,8 +1,6 @@
 $rail: var(--user-bg, #{$gray-500});
 $event-wash: var(--event-bg, transparent);
 
-// event rows carry their values in td, not th: the panel's th styling is meant
-// for column headings and renders whatever it holds small, bold and upper case
 .eventRow td {
   background-color: color-mix(in srgb, #{$gray-1300} 96%, #{$event-wash} 4%);
 }
@@ -32,14 +30,6 @@ $event-wash: var(--event-bg, transparent);
 th.groupSummary {
   padding: 0.5rem 1rem;
   box-shadow: inset 4px 0 $rail;
-
-  text-align: left;
-  text-transform: none;
-  letter-spacing: normal;
-
-  > * {
-    text-transform: none;
-  }
 }
 
 .groupTitle,
@@ -52,7 +42,6 @@ th.groupSummary {
   color: $ui-white;
   font-size: $text-body-size;
   font-weight: 600;
-  text-transform: none;
 }
 
 .groupBody {

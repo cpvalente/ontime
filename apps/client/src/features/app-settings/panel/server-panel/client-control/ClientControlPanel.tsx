@@ -6,7 +6,6 @@ export default function ClientControlPanel() {
     <Panel.Section>
       <Panel.Card>
         <Panel.SubHeader>Clients</Panel.SubHeader>
-        <Panel.Divider />
         <ClientList />
       </Panel.Card>
     </Panel.Section>

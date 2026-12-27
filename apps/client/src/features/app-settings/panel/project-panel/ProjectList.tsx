@@ -50,12 +50,8 @@ export default function ProjectList() {
   const skippedMessage = getSkippedMessage(data.skipped);
 
   return (
-    <>
-      {skippedMessage && (
-        <Panel.Section className={style.notes}>
-          <Info type='warning'>{skippedMessage}</Info>
-        </Panel.Section>
-      )}
+    <Panel.Section>
+      {skippedMessage && <Info type='warning'>{skippedMessage}</Info>}
       <Panel.Table>
         <thead>
           <tr>
@@ -92,7 +88,7 @@ export default function ProjectList() {
           ))}
         </tbody>
       </Panel.Table>
-    </>
+    </Panel.Section>
   );
 }
 

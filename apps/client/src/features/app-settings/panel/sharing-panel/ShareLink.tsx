@@ -10,15 +10,14 @@ export default function ShareLink() {
       <Panel.Card>
         <Panel.SubHeader>Share</Panel.SubHeader>
         {capabilities.canListNetworkInterfaces && (
-          <>
-            <Panel.Paragraph>Ontime is streaming on the following network interfaces</Panel.Paragraph>
+          <Panel.Section>
+            <Panel.Description>Open Ontime from another device at</Panel.Description>
             <InfoNif />
-          </>
+          </Panel.Section>
         )}
-        <Panel.Divider />
-        <div onKeyDown={(event) => preventEscape(event)}>
+        <Panel.Section onKeyDown={(event) => preventEscape(event)}>
           <GenerateLinkFormExport />
-        </div>
+        </Panel.Section>
       </Panel.Card>
     </Panel.Section>
   );

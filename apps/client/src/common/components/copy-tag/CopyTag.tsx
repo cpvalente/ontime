@@ -1,9 +1,8 @@
 import { PropsWithChildren } from 'react';
-import { IoCheckmark, IoCopy } from 'react-icons/io5';
+import { IoCheckmark, IoCopyOutline } from 'react-icons/io5';
 
 import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import { copyToClipboard } from '../../utils/copyToClipboard';
-import { cx } from '../../utils/styleUtils';
 import Button from '../buttons/Button';
 import IconButton from '../buttons/IconButton';
 
@@ -11,6 +10,7 @@ import style from './CopyTag.module.scss';
 
 interface CopyTagProps {
   copyValue: string;
+  label: string;
   disabled?: boolean;
   onClick?: () => void;
   size?: 'small' | 'medium' | 'large';
@@ -18,6 +18,7 @@ interface CopyTagProps {
 
 export default function CopyTag({
   copyValue,
+  label,
   disabled,
   size = 'medium',
   children,
@@ -37,14 +38,21 @@ export default function CopyTag({
   return (
     <div className={style.copytag}>
       {onClick !== undefined ? (
-        <Button className={style.action} size={size} onClick={onClick} disabled={disabled}>
+        <Button className={style.action} variant='ghosted' size={size} onClick={onClick} disabled={disabled}>
           {children}
         </Button>
       ) : (
-        <div className={cx([style.label, style[size]])}>{children}</div>
+        <span className={style.label}>{children}</span>
       )}
-      <IconButton className={style.copy} variant='primary' size={size} onClick={handleClick} disabled={disabled}>
-        {copied ? <IoCheckmark /> : <IoCopy />}
+      <IconButton
+        className={style.copy}
+        variant='ghosted-white'
+        size={size}
+        aria-label={copied ? 'Copied' : `Copy ${label}`}
+        onClick={handleClick}
+        disabled={disabled}
+      >
+        {copied ? <IoCheckmark /> : <IoCopyOutline />}
       </IconButton>
     </div>
   );

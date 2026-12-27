@@ -10,6 +10,7 @@ $qr-size: 162px;
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 16rem;
+  column-gap: 2rem;
   align-items: start;
 }
 
@@ -96,10 +97,6 @@ $qr-size: 162px;
 }
 
 @container (width < 40rem) {
-  .options {
-    --panel-card-padding: 0.5rem;
-  }
-
   .layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;

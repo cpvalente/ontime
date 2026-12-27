@@ -1,7 +1,6 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 
 import Tooltip from '../../../common/components/tooltip/Tooltip';
-import { isKeyEnter } from '../../../common/utils/keyEvent';
 import { cx } from '../../../common/utils/styleUtils';
 import * as Panel from '../panel-utils/PanelUtils';
 import {
@@ -92,46 +91,36 @@ function PanelListItem({ panel, isSelected, location }: PanelListItemProps) {
   const classes = cx([
     style.primary,
     isSelected && !hasSelectedChild && style.active,
-    hasSelectedChild && style.groupActive,
     panel.highlight && style.highlight,
   ]);
 
   return (
-    <Fragment key={panel.id}>
-      <li
-        key={panel.id}
-        onClick={() => setLocation(panel.id as SettingsOptionId)}
-        onKeyDown={(event) => {
-          if (isKeyEnter(event)) {
-            setLocation(panel.id as SettingsOptionId);
-          }
-        }}
-        className={classes}
-        tabIndex={0}
-        role='button'
-      >
-        {panel.label}
+    <>
+      <li>
+        <button
+          type='button'
+          className={classes}
+          aria-current={isSelected && !hasSelectedChild ? 'page' : undefined}
+          onClick={() => setLocation(panel.id as SettingsOptionId)}
+        >
+          {panel.label}
+        </button>
       </li>
-      {panel.secondary?.map((secondary, index) => {
-        const id = secondary.id.split('__')[1];
-        const secondaryClasses = cx([style.secondary, isSelected && location === id ? style.active : null]);
+      {panel.secondary?.map((secondary) => {
+        const isCurrent = isSelected && location === secondary.id.split('__')[1];
         return (
-          <li
-            key={secondary.id + index}
-            onClick={() => setLocation(secondary.id as SettingsOptionId)}
-            onKeyDown={(event) => {
-              if (isKeyEnter(event)) {
-                setLocation(secondary.id as SettingsOptionId);
-              }
-            }}
-            className={secondaryClasses}
-            tabIndex={0}
-            role='button'
-          >
-            {secondary.label}
+          <li key={secondary.id}>
+            <button
+              type='button'
+              className={cx([style.secondary, isCurrent && style.active])}
+              aria-current={isCurrent ? 'page' : undefined}
+              onClick={() => setLocation(secondary.id as SettingsOptionId)}
+            >
+              {secondary.label}
+            </button>
           </li>
         );
       })}
-    </Fragment>
+    </>
   );
 }

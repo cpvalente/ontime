@@ -6,6 +6,8 @@ import Tag from '../../../../common/components/tag/Tag';
 import * as Panel from '../../panel-utils/PanelUtils';
 import { cycles } from './automationUtils';
 
+import style from './TriggersList.module.scss';
+
 interface TriggersListItemProps {
   automations: NormalisedAutomation;
   trigger: Trigger;
@@ -20,26 +22,24 @@ export default function TriggersListItem(props: TriggersListItemProps) {
 
   return (
     <tr data-warn={duplicate}>
-      <Panel.InlineElements as='td' relation='inner'>
-        {duplicate && (
-          <IoWarningOutline
-            color='#FFBC56' // $orange-500
-          />
-        )}
-        {trigger.title}
-      </Panel.InlineElements>
+      <td>
+        <Panel.InlineElements relation='inner'>
+          {duplicate && <IoWarningOutline className={style.duplicate} />}
+          {trigger.title}
+        </Panel.InlineElements>
+      </td>
       <td>
         <Tag>{cycles.find((cycle) => cycle.value === trigger.trigger)?.label}</Tag>
       </td>
       <td>{automation ? <Tag>{automation.title}</Tag> : <Tag variant='warning'>Missing automation</Tag>}</td>
-      <Panel.InlineElements align='end' relation='inner' as='td'>
-        <IconButton variant='ghosted-white' aria-label='Edit entry' onClick={handleEdit}>
+      <Panel.RowActions>
+        <IconButton variant='ghosted-white' aria-label={`Edit ${trigger.title}`} onClick={handleEdit}>
           <IoPencil />
         </IconButton>
-        <IconButton variant='ghosted-destructive' aria-label='Delete entry' onClick={handleDelete}>
+        <IconButton variant='ghosted-destructive' aria-label={`Delete ${trigger.title}`} onClick={handleDelete}>
           <IoTrash />
         </IconButton>
-      </Panel.InlineElements>
+      </Panel.RowActions>
     </tr>
   );
 }

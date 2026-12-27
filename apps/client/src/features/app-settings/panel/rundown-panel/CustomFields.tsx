@@ -8,15 +8,14 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { SortableContext, type SortingStrategy, arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { CustomField, CustomFieldKey, NewCustomField } from 'ontime-types';
+import { CustomField, NewCustomField } from 'ontime-types';
 import { useState } from 'react';
 import { IoAdd } from 'react-icons/io5';
 
 import { deleteCustomField, editCustomField, postCustomField } from '../../../../common/api/customFields';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
-import Info from '../../../../common/components/info/Info';
-import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
+import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
 import useCustomFields, { useReorderCustomFields } from '../../../../common/hooks-query/useCustomFields';
 import { customFieldsDocsUrl } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
@@ -32,6 +31,7 @@ export default function CustomFieldSettings() {
   const { data: customFields, refetch } = useCustomFields();
   const reorder = useReorderCustomFields();
   const [formState, setFormState] = useState<FormState>({ isOpen: false, field: undefined });
+  const [deleteTarget, setDeleteTarget] = useState<CustomField | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -64,10 +64,11 @@ export default function CustomFieldSettings() {
     closeForm();
   };
 
-  const handleDelete = async (key: CustomFieldKey) => {
+  const handleDelete = async (field: CustomField) => {
+    setDeleteTarget(null);
     try {
       setError(null);
-      await deleteCustomField(key);
+      await deleteCustomField(field.key);
       refetch();
     } catch (deleteError) {
       setError(`Could not delete the custom field: ${maybeAxiosError(deleteError)}`);
@@ -103,19 +104,15 @@ export default function CustomFieldSettings() {
         )}
         <Panel.SubHeader>
           Custom fields
-          <Button onClick={openNewForm}>
+          <Button variant='subtle-white' onClick={openNewForm}>
             New <IoAdd />
           </Button>
         </Panel.SubHeader>
-        <Panel.Divider />
         <Panel.Section>
-          <Info>
-            <span>Custom fields add your own columns to the rundown. Drag to reorder.</span>
-            <ExternalLink href={customFieldsDocsUrl}>See the docs</ExternalLink>
-          </Info>
-        </Panel.Section>
-        <Panel.Section>
-          {error && <Panel.Error>{error}</Panel.Error>}
+          <Panel.Error>{error}</Panel.Error>
+          <Panel.Help docsUrl={customFieldsDocsUrl}>
+            Custom fields add your own columns to the rundown. Drag to reorder.
+          </Panel.Help>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <Panel.Table>
               <thead>
@@ -124,7 +121,7 @@ export default function CustomFieldSettings() {
                   <th>Colour</th>
                   <th>Type</th>
                   <th>Name</th>
-                  <th>Key (used in Automations)</th>
+                  <th>Key (used in automations)</th>
                   <th />
                 </tr>
               </thead>
@@ -150,7 +147,7 @@ export default function CustomFieldSettings() {
                         label={field.label}
                         type={field.type}
                         onEdit={() => openEditForm(field)}
-                        onDelete={handleDelete}
+                        onDelete={() => setDeleteTarget(field)}
                       />
                     );
                   })}
@@ -160,6 +157,18 @@ export default function CustomFieldSettings() {
           </DndContext>
         </Panel.Section>
       </Panel.Card>
+      {deleteTarget && (
+        <ConfirmDialog
+          isOpen
+          title='Delete custom field'
+          confirmLabel='Delete custom field'
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={() => handleDelete(deleteTarget)}
+        >
+          Delete <strong>{deleteTarget.label}</strong>? Its content is removed from every rundown and cannot be
+          recovered.
+        </ConfirmDialog>
+      )}
     </Panel.Section>
   );
 }

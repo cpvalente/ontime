@@ -1,12 +1,10 @@
 import { HTMLAttributes, PropsWithChildren, ReactNode } from 'react';
 
+import Button from '../../../common/components/buttons/Button';
+import ExternalLink from '../../../common/components/link/external-link/ExternalLink';
 import { cx } from '../../../common/utils/styleUtils';
 
 import style from './PanelUtils.module.scss';
-
-export function Header({ children }: { children: ReactNode }) {
-  return <h2 className={style.header}>{children}</h2>;
-}
 
 export function SubHeader({ children }: { children: ReactNode }) {
   return <h3 className={style.subheader}>{children}</h3>;
@@ -40,10 +38,6 @@ export function Indent<C extends AllowedTags = 'div'>({ as, className, children,
   );
 }
 
-export function Paragraph({ children }: { children: ReactNode }) {
-  return <p className={style.paragraph}>{children}</p>;
-}
-
 export function Card({ children, className, ...props }: { children: ReactNode } & React.JSX.IntrinsicElements['div']) {
   return (
     <div className={cx([style.card, className])} {...props}>
@@ -53,11 +47,7 @@ export function Card({ children, className, ...props }: { children: ReactNode } 
 }
 
 export function Table({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <div className={style.pad}>
-      <table className={cx([style.table, className])}>{children}</table>
-    </div>
-  );
+  return <table className={cx([style.table, className])}>{children}</table>;
 }
 
 export interface EmptyStateProps {
@@ -132,16 +122,64 @@ export function Description({ children, tone = 'default' }: { children: ReactNod
   return <div className={cx([style.fieldDescription, tone === 'warning' && style.warningText])}>{children}</div>;
 }
 
+/** A line of help under the title of a card, long explanations belong in the docs */
+export function Help({ children, docsUrl }: { children: ReactNode; docsUrl?: string }) {
+  return (
+    <div className={style.help}>
+      <span>{children}</span>
+      {docsUrl && <ExternalLink href={docsUrl}>See the docs</ExternalLink>}
+    </div>
+  );
+}
+
 export function Highlight({ children }: { children: ReactNode }) {
   return <code className={style.highlight}>{children}</code>;
 }
 
-export function BlockQuote({ children }: { children: ReactNode }) {
-  return <blockquote className={style.blockquote}>{children}</blockquote>;
+export function Error({ children, className }: PropsWithChildren & React.JSX.IntrinsicElements['div']) {
+  if (!children) return null;
+  return <div className={cx([style.fieldError, className])}>{children}</div>;
 }
 
-export function Error({ children, className }: PropsWithChildren & React.JSX.IntrinsicElements['div']) {
-  return <div className={cx([style.fieldError, className])}>{children}</div>;
+interface SaveActionsProps {
+  isDirty: boolean;
+  isSubmitting: boolean;
+  isValid?: boolean;
+  /** a failed save also makes a form invalid, but it can be tried again */
+  hasSaveError?: boolean;
+  form?: string;
+  onRevert: () => void;
+}
+
+export function SaveActions({
+  isDirty,
+  isSubmitting,
+  isValid = true,
+  hasSaveError = false,
+  form,
+  onRevert,
+}: SaveActionsProps) {
+  const canSave = isDirty && (isValid || hasSaveError);
+  return (
+    <InlineElements>
+      <Button variant='ghosted-white' onClick={onRevert} disabled={!isDirty || isSubmitting}>
+        Revert to saved
+      </Button>
+      <Button variant='primary' type='submit' form={form} disabled={!canSave} loading={isSubmitting}>
+        Save
+      </Button>
+    </InlineElements>
+  );
+}
+
+export function RowActions({ children }: { children: ReactNode }) {
+  return (
+    <td className={style.rowActions}>
+      <InlineElements relation='inner' align='end'>
+        {children}
+      </InlineElements>
+    </td>
+  );
 }
 
 export function Divider() {

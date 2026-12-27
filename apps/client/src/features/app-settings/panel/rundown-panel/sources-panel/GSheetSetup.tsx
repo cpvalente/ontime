@@ -249,15 +249,17 @@ export default function GSheetSetup(props: GSheetSetupProps) {
       : 'Upload your client secret and enter the sheet ID you want to access.';
 
   return (
-    <Panel.Section className={style.setupShell}>
+    <Panel.Section>
       <Panel.Title>
         Sync with Google Sheet (experimental)
         {isAuthenticated ? (
-          <Button onClick={handleRevoke} loading={loading === 'cancel'}>
-            Revoke Authentication
+          <Button variant='subtle-white' onClick={handleRevoke} loading={loading === 'cancel'}>
+            Revoke authentication
           </Button>
         ) : (
-          <Button onClick={handleCancelFlow}>Go Back</Button>
+          <Button variant='subtle-white' onClick={handleCancelFlow}>
+            Go back
+          </Button>
         )}
       </Panel.Title>
       <div className={style.setupIntro}>
@@ -271,7 +273,7 @@ export default function GSheetSetup(props: GSheetSetupProps) {
       </div>
       {!isAuthenticated && (
         <Panel.ListGroup className={style.setupBlock}>
-          <Panel.Description>Upload Client Secret provided by Google</Panel.Description>
+          <Panel.Description>Upload client secret provided by Google</Panel.Description>
           <Panel.Error>{authError}</Panel.Error>
           <Input
             fluid
@@ -307,7 +309,12 @@ export default function GSheetSetup(props: GSheetSetupProps) {
         <Panel.ListGroup className={style.setupBlock}>
           <Panel.Description>Load the current spreadsheet configuration</Panel.Description>
           <Panel.InlineElements wrap='wrap' className={style.setupActions}>
-            <Button onClick={handleLoadSheet} disabled={!canLoadSheet || isLoading} loading={loading === 'load-sheet'}>
+            <Button
+              variant='subtle-white'
+              onClick={handleLoadSheet}
+              disabled={!canLoadSheet || isLoading}
+              loading={loading === 'load-sheet'}
+            >
               <IoCloudDownloadOutline />
               Load sheet
             </Button>
@@ -317,7 +324,12 @@ export default function GSheetSetup(props: GSheetSetupProps) {
         <Panel.ListGroup className={style.setupBlock}>
           <Panel.Description>Generate a Google device code</Panel.Description>
           <Panel.InlineElements wrap='wrap' className={style.setupActions}>
-            <Button onClick={handleConnect} disabled={!canConnect || isLoading} loading={loading === 'connect'}>
+            <Button
+              variant='subtle-white'
+              onClick={handleConnect}
+              disabled={!canConnect || isLoading}
+              loading={loading === 'connect'}
+            >
               <IoCheckmark />
               Connect
             </Button>
@@ -328,8 +340,15 @@ export default function GSheetSetup(props: GSheetSetupProps) {
           <Panel.Description>Copy the device code, then authenticate with Google</Panel.Description>
           <Panel.InlineElements wrap='wrap' className={style.setupActions}>
             {isAuthenticating && <span>Authenticating...</span>}
-            <CopyTag copyValue={authKey ?? ''}>{authKey}</CopyTag>
-            <Button onClick={handleAuthenticate} disabled={isLoading} loading={loading === 'authenticate'}>
+            <CopyTag copyValue={authKey ?? ''} label='device code'>
+              {authKey}
+            </CopyTag>
+            <Button
+              variant='subtle-white'
+              onClick={handleAuthenticate}
+              disabled={isLoading}
+              loading={loading === 'authenticate'}
+            >
               <IoShieldCheckmarkOutline />
               Authenticate
             </Button>

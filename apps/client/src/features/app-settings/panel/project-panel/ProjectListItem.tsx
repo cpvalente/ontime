@@ -17,13 +17,12 @@ import {
   renameProject,
 } from '../../../../common/api/projects';
 import { invalidateAllCaches, maybeAxiosError } from '../../../../common/api/utils';
-import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
-import Dialog from '../../../../common/components/dialog/Dialog';
+import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
+import { useStopTimerConfirm } from '../../../../common/components/confirm-dialog/useStopTimerConfirm';
 import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import { ProjectModified, ProjectName, dateCell } from '../../../../common/components/project-list/ProjectListCells';
 import { useElectronEvent } from '../../../../common/hooks/useElectronEvent';
-import { cx } from '../../../../common/utils/styleUtils';
 import * as Panel from '../../panel-utils/PanelUtils';
 import ProjectForm, { ProjectFormValues } from './ProjectForm';
 import ProjectMergeForm from './ProjectMergeForm';
@@ -58,6 +57,7 @@ export default function ProjectListItem({
   onToggleEditMode,
 }: ProjectListItemProps) {
   const { sendToElectron } = useElectronEvent();
+  const { confirmStop, stopTimerDialog } = useStopTimerConfirm();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [isDeleteOpen, setDeleteOpen] = useState(false);
@@ -95,6 +95,19 @@ export default function ProjectListItem({
     } finally {
       setLoading(false);
     }
+  };
+
+  const requestLoad = () => {
+    confirmStop({
+      title: 'Load project',
+      confirmLabel: 'Load project',
+      body: (
+        <>
+          Load <strong>{name}</strong>?
+        </>
+      ),
+      action: handleLoad,
+    });
   };
 
   const handleDelete = async () => {
@@ -136,7 +149,6 @@ export default function ProjectListItem({
   const isCurrentlyBeingEdited = id === editingId;
   const showProjectForm = (editingMode === 'rename' || editingMode === 'duplicate') && isCurrentlyBeingEdited;
   const showMergeForm = editingMode === 'merge' && isCurrentlyBeingEdited;
-  const classes = cx([current && !isCurrentlyBeingEdited && style.current, isCurrentlyBeingEdited && style.isEditing]);
 
   return (
     <>
@@ -147,7 +159,11 @@ export default function ProjectListItem({
           </td>
         </tr>
       )}
-      <tr key={id} className={classes}>
+      <tr
+        key={id}
+        data-current={Boolean(current) && !isCurrentlyBeingEdited}
+        className={isCurrentlyBeingEdited ? style.isEditing : undefined}
+      >
         {showProjectForm ? (
           <td colSpan={99}>
             <ProjectForm
@@ -165,45 +181,35 @@ export default function ProjectListItem({
             <td className={dateCell}>
               <ProjectModified updatedAt={updatedAt} isLoaded={Boolean(current)} />
             </td>
-            <td>
+            <Panel.RowActions>
               <ActionMenu
                 current={current}
                 id={id}
+                name={name}
                 onChangeEditMode={handleToggleEditMode}
                 onDelete={() => setDeleteOpen(true)}
                 onExport={handleExport}
                 onShowFolder={() => sendToElectron('reveal-project-folder', id)}
-                onLoad={handleLoad}
+                onLoad={requestLoad}
                 isDisabled={loading || showMergeForm}
                 onMerge={() => handleToggleEditMode('merge', id)}
               />
-            </td>
+            </Panel.RowActions>
           </>
         )}
       </tr>
       {showMergeForm && <ProjectMergeForm onClose={handleCancel} projectId={id} name={name} />}
-      <Dialog
+      <ConfirmDialog
         isOpen={isDeleteOpen}
-        onClose={() => setDeleteOpen(false)}
         title='Delete project'
-        showBackdrop
-        showCloseButton
-        bodyElements={
-          <p>
-            Delete <strong>{name}</strong>? This cannot be undone.
-          </p>
-        }
-        footerElements={
-          <>
-            <Button size='large' onClick={() => setDeleteOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant='destructive' size='large' onClick={submitDelete} loading={loading}>
-              Delete project
-            </Button>
-          </>
-        }
-      />
+        confirmLabel='Delete project'
+        loading={loading}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={submitDelete}
+      >
+        Delete <strong>{name}</strong>? This cannot be undone.
+      </ConfirmDialog>
+      {stopTimerDialog}
     </>
   );
 }
@@ -211,16 +217,17 @@ export default function ProjectListItem({
 interface ActionMenuProps {
   current?: boolean;
   id: string;
+  name: string;
   isDisabled: boolean;
   onChangeEditMode: (editMode: EditMode, id: string) => void;
   onDelete: () => void;
   onExport: () => Promise<void>;
-  onLoad: () => Promise<void>;
+  onLoad: () => void;
   onMerge: () => void;
   onShowFolder: () => void;
 }
 function ActionMenu(props: ActionMenuProps) {
-  const { current, id, isDisabled, onChangeEditMode, onDelete, onExport, onLoad, onMerge, onShowFolder } = props;
+  const { current, id, name, isDisabled, onChangeEditMode, onDelete, onExport, onLoad, onMerge, onShowFolder } = props;
   const { isElectron } = useElectronEvent();
 
   const handleRename = () => {
@@ -233,7 +240,7 @@ function ActionMenu(props: ActionMenuProps) {
 
   return (
     <DropdownMenu
-      render={<IconButton variant='ghosted-white' />}
+      render={<IconButton variant='ghosted-white' aria-label={`Actions for ${name}`} />}
       disabled={isDisabled}
       items={[
         {
@@ -246,7 +253,7 @@ function ActionMenu(props: ActionMenuProps) {
         {
           type: 'item',
           icon: IoDownloadOutline,
-          label: 'Partial Load',
+          label: 'Merge into loaded project',
           onClick: onMerge,
           disabled: current,
         },
@@ -258,7 +265,7 @@ function ActionMenu(props: ActionMenuProps) {
           ? [{ type: 'item' as const, icon: IoFolderOpenOutline, label: 'Show project folder', onClick: onShowFolder }]
           : []),
         { type: 'divider' },
-        { type: 'item', icon: IoTrash, label: 'Delete', onClick: onDelete, disabled: current },
+        { type: 'destructive', icon: IoTrash, label: 'Delete', onClick: onDelete, disabled: current },
       ]}
     >
       <IoEllipsisHorizontal />

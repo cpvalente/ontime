@@ -39,6 +39,8 @@ export const staticOptions = [
           'merge',
           'new project',
           'quick start',
+          'welcome screen',
+          'startup',
         ],
       },
     ],
@@ -205,11 +207,15 @@ export const staticOptions = [
 ] as const;
 
 // a child of navigation or a child of secondary navigation
-// project__create is not listed: it opens the quick start from the New button and the welcome modal
+// project__create is not listed: it opens the quick start from the New button and the desktop menu
 export type SettingsOptionId =
   | 'project__create'
   | (typeof staticOptions)[number]['id']
   | Extract<(typeof staticOptions)[number], { secondary: object }>['secondary'][number]['id'];
+
+export function getPanelTitle(panelId: string): string {
+  return staticOptions.find((option) => option.id === panelId)?.label ?? '';
+}
 
 function sanitiseSearchInput(query: string): string {
   return query.trim().toLowerCase();

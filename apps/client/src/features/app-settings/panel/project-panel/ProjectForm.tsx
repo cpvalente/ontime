@@ -51,7 +51,7 @@ export default function ProjectForm({ action, name, onSubmit, onCancel }: Projec
         {...register('name', { required: true, maxLength: 100 })}
       />
       <Panel.InlineElements relation='inner'>
-        <Button onClick={onCancel} variant='ghosted' disabled={isSubmitting}>
+        <Button onClick={onCancel} variant='subtle-white' disabled={isSubmitting}>
           Cancel
         </Button>
         <Button

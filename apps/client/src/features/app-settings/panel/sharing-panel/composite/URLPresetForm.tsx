@@ -155,7 +155,9 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
                   }}
                 />
               </label>
-              <Button onClick={generateOptions}>Generate</Button>
+              <Button variant='subtle-white' onClick={generateOptions}>
+                Generate
+              </Button>
             </div>
           )}
           <div className={style.fields}>
@@ -221,7 +223,9 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
       footerElements={
         <>
           <Panel.Error>{errors.root?.message}</Panel.Error>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button variant='subtle-white' onClick={onClose}>
+            Cancel
+          </Button>
           <Button
             variant='primary'
             type='submit'

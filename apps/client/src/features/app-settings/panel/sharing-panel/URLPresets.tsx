@@ -5,8 +5,7 @@ import { IoAdd, IoOpenOutline, IoPencil, IoTrash } from 'react-icons/io5';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
-import Info from '../../../../common/components/info/Info';
-import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
+import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
 import Switch from '../../../../common/components/switch/Switch';
 import Tag from '../../../../common/components/tag/Tag';
 import useUrlPresets, { useUpdateUrlPreset } from '../../../../common/hooks-query/useUrlPresets';
@@ -24,6 +23,7 @@ const urlPresetsDocs = 'https://docs.getontime.no/features/url-presets/';
 export default function URLPresets() {
   const [formState, setFormState] = useState<FormState>({ isOpen: false, preset: undefined });
   const [actionError, setActionError] = useState<string | null>(null);
+  const [deleteAlias, setDeleteAlias] = useState<string | null>(null);
   const { data, status } = useUrlPresets();
   const { updatePreset, deletePreset, isMutating } = useUpdateUrlPreset();
 
@@ -40,26 +40,33 @@ export default function URLPresets() {
     }
   };
 
+  const handleDelete = async (alias: string) => {
+    setActionError(null);
+    try {
+      await deletePreset(alias);
+    } catch (error) {
+      setActionError(maybeAxiosError(error));
+    } finally {
+      setDeleteAlias(null);
+    }
+  };
+
   return (
     <Panel.Section>
       <Panel.Card>
         {formState.isOpen && <URLPresetForm urlPreset={formState.preset} onClose={closeForm} />}
         <Panel.SubHeader>
           URL presets
-          <Button onClick={openNewForm}>
+          <Button variant='subtle-white' onClick={openNewForm}>
             New <IoAdd />
           </Button>
         </Panel.SubHeader>
-        <Panel.Divider />
-        <Panel.Section>
-          <Info>
-            A short alias for an Ontime URL, with its parameters. Paste a URL from your browser to start.
-            <ExternalLink href={urlPresetsDocs}>See the docs</ExternalLink>
-          </Info>
-        </Panel.Section>
+        <Panel.Help docsUrl={urlPresetsDocs}>
+          A short alias for an Ontime URL, with its parameters. Paste a URL from your browser to start.
+        </Panel.Help>
         <Panel.Section>
           <Panel.Loader isLoading={status === 'pending'} />
-          {actionError && <Panel.Error>{actionError}</Panel.Error>}
+          <Panel.Error>{actionError}</Panel.Error>
           <Panel.Table>
             <thead>
               <tr>
@@ -105,9 +112,10 @@ export default function URLPresets() {
                       <Tag>{preset.target}</Tag>
                     </td>
                     <td style={{ width: '100%' }}>{preset.alias}</td>
-                    <Panel.InlineElements relation='inner' as='td'>
+                    <Panel.RowActions>
                       <IconButton
                         variant='ghosted-white'
+                        aria-label={`Open ${preset.alias}`}
                         onClick={(event) => handleLinks(preset.alias, event)}
                         disabled={isMutating}
                       >
@@ -116,22 +124,22 @@ export default function URLPresets() {
                       <IconButton
                         onClick={() => openEditForm(preset)}
                         variant='ghosted-white'
-                        aria-label='Edit entry'
+                        aria-label={`Edit ${preset.alias}`}
                         data-testid={`field__edit_${index}`}
                         disabled={isMutating}
                       >
                         <IoPencil />
                       </IconButton>
                       <IconButton
-                        onClick={() => deletePreset(preset.alias)}
+                        onClick={() => setDeleteAlias(preset.alias)}
                         variant='ghosted-destructive'
-                        aria-label='Delete entry'
+                        aria-label={`Delete ${preset.alias}`}
                         data-testid={`field__delete_${index}`}
                         disabled={isMutating}
                       >
                         <IoTrash />
                       </IconButton>
-                    </Panel.InlineElements>
+                    </Panel.RowActions>
                   </tr>
                 );
               })}
@@ -139,6 +147,16 @@ export default function URLPresets() {
           </Panel.Table>
         </Panel.Section>
       </Panel.Card>
+      <ConfirmDialog
+        isOpen={deleteAlias !== null}
+        onClose={() => setDeleteAlias(null)}
+        title='Delete URL preset'
+        confirmLabel='Delete URL preset'
+        loading={isMutating}
+        onConfirm={() => deleteAlias && handleDelete(deleteAlias)}
+      >
+        Delete <strong>{deleteAlias}</strong>? Links that use it will stop working.
+      </ConfirmDialog>
     </Panel.Section>
   );
 }

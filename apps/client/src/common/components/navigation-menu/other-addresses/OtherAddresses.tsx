@@ -31,7 +31,7 @@ export default function OtherAddresses({ currentLocation }: OtherAddressesProps)
 
           return (
             <div key={nif.name} className={style.interface}>
-              <CopyTag copyValue={address} onClick={() => openLink(address)} size='small'>
+              <CopyTag copyValue={address} label={address} onClick={() => openLink(address)} size='small'>
                 <span className={style.interfaceCopy}>
                   <span className={style.address}>{nif.address}</span>
                   <IoArrowUp className={style.goIcon} />
