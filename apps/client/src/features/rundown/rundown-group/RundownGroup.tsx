@@ -1,8 +1,6 @@
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { EntryId, MaybeNumber, OntimeGroup } from 'ontime-types';
+import { EntryId, MaybeNumber, OntimeGroup, SupportedEntry } from 'ontime-types';
 import { MILLIS_PER_MINUTE } from 'ontime-utils';
-import { MouseEvent, ReactNode, useEffect, useRef } from 'react';
+import { MouseEvent, ReactNode } from 'react';
 import { IoChevronDown, IoChevronForward, IoLockClosed, IoReorderTwo } from 'react-icons/io5';
 
 import IconButton from '../../../common/components/buttons/IconButton';
@@ -10,10 +8,9 @@ import Tooltip from '../../../common/components/tooltip/Tooltip';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx, timerPlaceholder } from '../../../common/utils/styleUtils';
 import { formatDuration } from '../../../common/utils/time';
-import { applyFieldFocus, getFieldOf, requestFieldFocus } from '../common/fieldFocus';
 import RowText from '../common/RowText';
+import { useSingleSelectRow } from '../common/useRundownRow';
 import { formatRowTime } from '../rundown-event/rundownEvent.utils';
-import { useEventSelection } from '../useEventSelection';
 
 import style from './RundownGroup.module.scss';
 
@@ -43,53 +40,16 @@ export default function RundownGroup({
 }: RundownGroupProps) {
   'use memo';
 
-  const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
   const isCopyTarget = useIsEntryCopyTarget(data.id);
-  const isEditing = isEditMode && hasCursor;
-  const rowRef = useRef<HTMLDivElement | null>(null);
-
-  const {
-    attributes: dragAttributes,
-    listeners: dragListeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: data.id,
-    data: {
-      type: 'group',
-    },
-    animateLayoutChanges: () => false,
-    disabled: { draggable: !isEditMode },
-  });
-
-  // the click which selected the group, or whoever added it, may ask to type in its title
-  useEffect(() => {
-    if (isEditing) applyFieldFocus(data.id, rowRef.current);
-  }, [isEditing, data.id]);
-
-  const handleClick = (event: MouseEvent) => {
-    event.stopPropagation();
-    const field = getFieldOf(event.target);
-    if (isEditMode && !isEditing && field) requestFieldFocus(data.id, field);
-    selectSingleEntry({ id: data.id });
-  };
-
-  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
-    // the menu acts on this entry alone, so the selection should show that
-    selectSingleEntry({ id: data.id });
-    onMenu(event, data.id);
-  };
-
-  const rowStyle = {
-    zIndex: isDragging ? 2 : undefined,
-    opacity: isDragging ? 0.5 : undefined,
-    transform: CSS.Translate.toString(transform),
-    transition,
-    '--group-colour': colour,
-  };
+  const { isEditing, setNodeRef, setHandleRef, handleProps, dragStyle, handleClick, handleContextMenu } =
+    useSingleSelectRow({
+      id: data.id,
+      type: SupportedEntry.Group,
+      isEditMode,
+      canType: isEditMode,
+      isOnlySelected: hasCursor,
+      onMenu,
+    });
 
   return (
     <div
@@ -99,14 +59,11 @@ export default function RundownGroup({
         !collapsed && style.expanded,
         isCopyTarget && style.copyTarget,
       ])}
-      ref={(element) => {
-        setNodeRef(element);
-        rowRef.current = element;
-      }}
+      ref={setNodeRef}
       onClick={handleClick}
       onDoubleClick={() => onEdit(data.id)}
       onContextMenu={handleContextMenu}
-      style={rowStyle}
+      style={{ ...dragStyle, '--group-colour': colour }}
       data-testid='rundown-group'
     >
       <IconButton
@@ -134,7 +91,7 @@ export default function RundownGroup({
       <GroupDuration duration={data.duration} targetDuration={data.targetDuration} />
       <div className={style.last}>
         {isEditMode && (
-          <div className={style.handle} ref={setActivatorNodeRef} {...dragAttributes} {...dragListeners}>
+          <div className={style.handle} ref={setHandleRef} {...handleProps}>
             <IoReorderTwo className={style.grip} />
           </div>
         )}

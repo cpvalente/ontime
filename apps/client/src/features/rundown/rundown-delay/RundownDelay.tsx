@@ -1,6 +1,4 @@
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { EntryId, OntimeDelay } from 'ontime-types';
+import { EntryId, OntimeDelay, SupportedEntry } from 'ontime-types';
 import { MouseEvent, ReactNode, useEffect, useRef } from 'react';
 import { IoReorderTwo } from 'react-icons/io5';
 
@@ -9,8 +7,7 @@ import { useEntryActionsContext } from '../../../common/context/EntryActionsCont
 import { useReadIsActiveRundownScope } from '../../../common/context/RundownScopeContext';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx } from '../../../common/utils/styleUtils';
-import { applyFieldFocus, getFieldOf, requestFieldFocus } from '../common/fieldFocus';
-import { useEventSelection } from '../useEventSelection';
+import { useSingleSelectRow } from '../common/useRundownRow';
 import { formatDelay } from './delay.utils';
 import DelayInput from './DelayInput';
 
@@ -19,7 +16,6 @@ import style from './RundownDelay.module.scss';
 
 interface RundownDelayProps {
   data: OntimeDelay;
-  /** which events it moves */
   reach: string;
   hasCursor: boolean;
   isEditMode: boolean;
@@ -31,56 +27,26 @@ export default function RundownDelay({ data, reach, hasCursor, isEditMode, quick
   'use memo';
 
   const { applyDelay, deleteEntry } = useEntryActionsContext();
-  const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
   const handleRef = useRef<HTMLDivElement | null>(null);
   const isCopyTarget = useIsEntryCopyTarget(data.id);
   const readIsActiveScope = useReadIsActiveRundownScope();
-
-  const {
-    attributes: dragAttributes,
-    listeners: dragListeners,
-    setNodeRef,
-    isDragging,
-    transform,
-    transition,
-  } = useSortable({
+  const { setNodeRef, handleProps, dragStyle, handleClick, handleContextMenu } = useSingleSelectRow({
     id: data.id,
-    data: {
-      type: 'delay',
-    },
-    animateLayoutChanges: () => false,
-    disabled: { draggable: !isEditMode },
+    type: SupportedEntry.Delay,
+    isEditMode,
+    // a delay is typed in its row in both modes
+    canType: true,
+    isOnlySelected: hasCursor,
+    onMenu,
   });
-
-  const dragStyle = {
-    zIndex: isDragging ? 2 : undefined,
-    opacity: isDragging ? 0.5 : undefined,
-    transform: CSS.Translate.toString(transform),
-    transition,
-  };
 
   // the row also mounts when scrolled into view: only the rundown the user works in may take the focus
   useEffect(() => {
     const handle = handleRef.current;
-    // the keyboard may ask to type in it
-    if (hasCursor && applyFieldFocus(data.id, handle?.parentElement ?? null)) return;
-    // a click in the input selects the row, and keeps the focus where it is
+    // a field of the row which has the focus keeps it
     if (!hasCursor || !handle || handle.parentElement?.contains(document.activeElement)) return;
     if (readIsActiveScope()) handle.focus();
   }, [data.id, hasCursor, readIsActiveScope]);
-
-  const handleClick = (event: MouseEvent) => {
-    event.stopPropagation();
-    const field = getFieldOf(event.target);
-    if (!hasCursor && field) requestFieldFocus(data.id, field);
-    selectSingleEntry({ id: data.id });
-  };
-
-  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
-    // the menu acts on this entry alone, so the selection should show that
-    selectSingleEntry({ id: data.id });
-    onMenu(event, data.id);
-  };
 
   return (
     <div
@@ -96,7 +62,7 @@ export default function RundownDelay({ data, reach, hasCursor, isEditMode, quick
       onContextMenu={handleContextMenu}
       data-testid='rundown-delay'
     >
-      <div className={style.handle} ref={handleRef} {...(isEditMode ? { ...dragAttributes, ...dragListeners } : {})}>
+      <div className={style.handle} ref={handleRef} {...handleProps}>
         <IoReorderTwo className={style.grip} />
       </div>
       <span className={style.label}>Delay</span>
