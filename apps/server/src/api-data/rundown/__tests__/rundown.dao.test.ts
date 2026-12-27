@@ -344,7 +344,7 @@ describe('processRundown()', () => {
     expect(initResult.totalDuration).toBe(dayInMs + MILLIS_PER_HOUR); // day + last end - first start
   });
 
-  it('maintains delays over gaps', () => {
+  it('a gap absorbs a delay between it and its event', () => {
     const rundown = makeRundown({
       order: ['1', 'delay', '2'],
       entries: {
@@ -357,9 +357,9 @@ describe('processRundown()', () => {
     const initResult = processRundown(rundown, []);
     expect(initResult.entries['2']).toMatchObject({
       gap: 400,
-      delay: 500,
+      delay: 100,
     });
-    expect(initResult.totalDelay).toBe(500);
+    expect(initResult.totalDelay).toBe(100);
     expect(initResult.totalDuration).toBe(600);
   });
 
@@ -392,7 +392,7 @@ describe('processRundown()', () => {
     expect(initResult.entries['2']).toMatchObject({ delay: 30 });
   });
 
-  it('maintains delays over gaps when there are cumulative delays', () => {
+  it('a gap absorbs the sum of the delays before it', () => {
     const rundown = makeRundown({
       order: ['delay1', '1', 'delay2', '2'],
       entries: {
@@ -410,9 +410,9 @@ describe('processRundown()', () => {
     });
     expect(initResult.entries['2']).toMatchObject({
       gap: 200,
-      delay: 300, // first delay was fully absorbed
+      delay: 200, // 100 + 300, less the gap
     });
-    expect(initResult.totalDelay).toBe(300);
+    expect(initResult.totalDelay).toBe(200);
     expect(initResult.totalDuration).toBe(400);
   });
 
@@ -1536,6 +1536,46 @@ describe('rundownMutation.reorder()', () => {
 });
 
 describe('rundownMutation.applyDelay()', () => {
+  // the crew was told the delayed times, making them permanent must not change them
+  it.each([
+    { name: 'a negative delay over a gap', order: ['1', 'delay', '2', '3'], duration: -5, starts: [0, 5, 25] },
+    { name: 'a positive delay over a gap', order: ['1', 'delay', '2', '3'], duration: 15, starts: [0, 25, 35] },
+    {
+      name: 'a delay between a gap and its event, with an entry in between',
+      order: ['1', '2', 'delay', 'milestone', '3'],
+      duration: 15,
+      starts: [0, 10, 35],
+    },
+    {
+      name: 'a delay before a group which starts after a gap',
+      order: ['1', '2', 'delay', 'group'],
+      duration: 15,
+      starts: [0, 10, 35],
+    },
+  ])('keeps the announced times of $name', ({ order, duration, starts }) => {
+    const testRundown = makeRundown({
+      order,
+      entries: {
+        '1': makeOntimeEvent({ id: '1', timeStart: 0, timeEnd: 10, duration: 10 }),
+        '2': makeOntimeEvent({ id: '2', timeStart: 10, timeEnd: 20, duration: 10 }),
+        '3': makeOntimeEvent({ id: '3', timeStart: 30, timeEnd: 40, duration: 10 }),
+        delay: makeOntimeDelay({ id: 'delay', duration }),
+        milestone: makeOntimeMilestone({ id: 'milestone' }),
+        group: makeOntimeGroup({ id: 'group', entries: order.includes('group') ? ['3'] : [] }),
+      },
+    });
+    const getEvents = (entries: Rundown['entries']) => ['1', '2', '3'].map((id) => entries[id] as OntimeEvent);
+
+    rundownCache.init(testRundown, []);
+    // applying reads the gaps, which processing works out
+    testRundown.entries = processRundown(testRundown, []).entries;
+    const announced = getEvents(testRundown.entries);
+    expect(announced.map((event) => event.timeStart + event.delay)).toEqual(starts);
+
+    rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
+    expect(getEvents(testRundown.entries).map((event) => event.timeStart)).toEqual(starts);
+  });
+
   it('applies a positive delay to the rundown', () => {
     const testRundown = makeRundown({
       revision: 0,
@@ -1600,18 +1640,20 @@ describe('rundownMutation.applyDelay()', () => {
           countToEnd: true,
           skip: true,
         }),
-        '3': makeOntimeEvent({ id: '3', timeStart: 50, timeEnd: 60, duration: 10, linkStart: true }),
+        '3': makeOntimeEvent({ id: '3', timeStart: 10, timeEnd: 20, duration: 10, linkStart: true }),
       },
     });
 
     rundownCache.init(testRundown, []);
-    expect(processRundown(testRundown, []).entries['3']).toMatchObject({ delay: 10 });
+    // the event after it is linked to the one which plays
+    testRundown.entries = processRundown(testRundown, []).entries;
+    expect(testRundown.entries['3']).toMatchObject({ timeStart: 10, delay: 10 });
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
       '1': { timeStart: 10, timeEnd: 20 },
       '2': { timeStart: 20, timeEnd: 60 },
-      '3': { timeStart: 60, timeEnd: 70 },
+      '3': { timeStart: 20, timeEnd: 30, linkStart: true },
     });
   });
 
@@ -1664,15 +1706,15 @@ describe('rundownMutation.applyDelay()', () => {
     rundownMutation.applyDelay(testRundown, testRundown.entries['delay'] as OntimeDelay);
 
     expect(testRundown.entries).toMatchObject({
-      '1': { id: '1', timeStart: 0, timeEnd: 10, duration: 10, revision: 2 },
-      '2': { id: '2', timeStart: 0, timeEnd: 10, duration: 10, revision: 2, linkStart: false },
+      '1': { id: '1', timeStart: dayInMs - 10, timeEnd: 0, duration: 10, revision: 2 },
+      '2': { id: '2', timeStart: 0, timeEnd: 10, duration: 10, revision: 2, linkStart: true },
       '3': { id: '3' },
       '4': { id: '4', timeStart: 10, timeEnd: 20, duration: 10, revision: 2, linkStart: false },
       '5': { id: '5', timeStart: 20, timeEnd: 30, duration: 10, revision: 2, linkStart: true },
     });
   });
 
-  it('should account for minimum duration and start when applying negative delays', () => {
+  it('a negative delay moves an event to before midnight, as it was announced', () => {
     const testRundown = makeRundown({
       order: ['delay', '1', '2'],
       entries: {
@@ -1689,8 +1731,8 @@ describe('rundownMutation.applyDelay()', () => {
       '1': {
         id: '1',
         type: SupportedEntry.Event,
-        timeStart: 0,
-        timeEnd: 100,
+        timeStart: dayInMs - 50,
+        timeEnd: 50,
         duration: 100,
         revision: 2,
       } as OntimeEvent,
@@ -1700,7 +1742,7 @@ describe('rundownMutation.applyDelay()', () => {
         timeStart: 50,
         timeEnd: 100,
         duration: 50,
-        linkStart: false,
+        linkStart: true,
         revision: 2,
       },
     });
