@@ -3,6 +3,7 @@ import { PropsWithChildren, memo } from 'react';
 import { IoLink, IoLockClosed, IoLockOpenOutline, IoUnlink } from 'react-icons/io5';
 
 import TimeInput from '../../../../common/components/input/time-input/TimeInput';
+import { getStrategyNote } from '../../../../common/components/input/time-input/timeInput.utils';
 import Tooltip from '../../../../common/components/tooltip/Tooltip';
 import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
 import { cx } from '../../../../common/utils/styleUtils';
@@ -43,6 +44,8 @@ function RundownEventTimes({
   const isLockedDuration = timeStrategy === TimeStrategy.LockDuration;
 
   const submit = (field: TimeField, value: MaybeNumber) => updateTimer(eventId, field, value);
+  const getNote = (field: TimeField, value: MaybeNumber) =>
+    getStrategyNote({ timeStart, duration, timeStrategy }, field, value);
 
   return (
     <>
@@ -54,6 +57,7 @@ function RundownEventTimes({
         isSet={!linkStart}
         isEditing={isEditing}
         submit={submit}
+        getNote={getNote}
       >
         {delay !== 0 && (
           <span className={delay < 0 ? style.ahead : style.delayed}>
@@ -81,6 +85,7 @@ function RundownEventTimes({
         isSet={isLockedEnd}
         isEditing={isEditing}
         submit={submit}
+        getNote={getNote}
       >
         {isEditing && (
           <Tooltip
@@ -103,6 +108,7 @@ function RundownEventTimes({
         isSet={isLockedDuration}
         isEditing={isEditing}
         submit={submit}
+        getNote={getNote}
       >
         {isEditing && (
           <Tooltip
@@ -129,6 +135,7 @@ interface TimeCellProps {
   isSet: boolean;
   isEditing: boolean;
   submit: (field: TimeField, value: MaybeNumber) => void;
+  getNote: (field: TimeField, value: MaybeNumber) => string | null;
 }
 
 /** A time, with what belongs to it underneath */
@@ -140,6 +147,7 @@ function TimeCell({
   isSet,
   isEditing,
   submit,
+  getNote,
   children,
 }: PropsWithChildren<TimeCellProps>) {
   return (
@@ -155,6 +163,7 @@ function TimeCell({
             name={field}
             submitHandler={submit}
             onClear={() => submit(field, null)}
+            getNote={(value) => getNote(field, value)}
             time={time}
             placeholder={label}
             align='left'
