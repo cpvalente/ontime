@@ -62,10 +62,4 @@
     outline-offset: 0;
     outline-width: 1px;
   }
-
-  // a click on a time which Ontime works out selects the row
-  &:disabled {
-    pointer-events: none;
-    opacity: 0;
-  }
 }
