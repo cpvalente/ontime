@@ -43,6 +43,11 @@
   padding: 1rem;
 }
 
+// the cards have texts of different lengths, their buttons stand on one line
+.sourceCard > button {
+  margin-top: auto;
+}
+
 .sourceHeader,
 .setupIntroText {
   display: flex;

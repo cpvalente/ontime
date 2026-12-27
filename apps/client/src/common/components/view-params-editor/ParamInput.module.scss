@@ -24,7 +24,7 @@
     color $transition-time-action;
 
   &:hover {
-    background: $gray-1000;
+    background: $white-3;
     color: $ui-white;
   }
 
@@ -38,8 +38,6 @@
   }
 
   &.selected {
-    background: $bg-active;
-    box-shadow: inset 3px 0 $blue-400;
     color: $ui-white;
   }
 

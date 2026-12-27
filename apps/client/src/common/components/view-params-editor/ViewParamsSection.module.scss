@@ -22,7 +22,7 @@
   font: inherit;
   text-align: left;
 
-  color: $gray-300;
+  color: $ui-white;
 
   &.collapsible {
     cursor: pointer;
@@ -31,7 +31,6 @@
 
     &:hover {
       background-color: $white-3;
-      color: $ui-white;
     }
 
     &:focus-visible {
@@ -45,6 +44,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  font-size: $text-body-size;
 }
 
 /** marks a section which holds values coming from the URL */
@@ -52,7 +52,7 @@
   width: 0.4rem;
   height: 0.4rem;
   border-radius: 50%;
-  background-color: $active-indicator;
+  background-color: $info-blue;
   flex-shrink: 0;
 }
 

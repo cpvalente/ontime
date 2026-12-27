@@ -24,7 +24,7 @@
   display: flex;
   flex-direction: column;
 
-  background-color: $gray-1250;
+  background-color: $gray-1325;
   color: $ui-white;
   border-right: 1px solid $gray-1100;
   box-shadow: $box-shadow-right;
@@ -74,7 +74,7 @@
 
 .clientName {
   font-size: $text-caption-size;
-  color: $gray-600;
+  color: $gray-400;
   @include ellipsis-text;
 }
 
@@ -96,7 +96,7 @@
 
 .groupLabel {
   padding: 0.5rem 1.25rem 0.25rem;
-  color: $gray-700;
+  color: $gray-400;
 }
 
 // link back to Ontime Cloud, kept out of the scroll area and away from the current-view styling

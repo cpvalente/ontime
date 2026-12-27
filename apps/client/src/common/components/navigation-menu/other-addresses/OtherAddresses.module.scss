@@ -6,7 +6,7 @@
 
 .header {
   padding: 0 1.25rem 0.25rem;
-  color: $gray-700;
+  color: $gray-400;
 }
 
 .interfaces {
@@ -27,7 +27,6 @@
       min-width: 0;
       max-width: calc(100% - 1.5rem);
       justify-content: flex-start;
-      padding-inline: 0.5rem;
     }
   }
 }

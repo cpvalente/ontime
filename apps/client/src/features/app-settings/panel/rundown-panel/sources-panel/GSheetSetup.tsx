@@ -254,11 +254,11 @@ export default function GSheetSetup(props: GSheetSetupProps) {
         Sync with Google Sheet (experimental)
         {isAuthenticated ? (
           <Button variant='subtle-white' onClick={handleRevoke} loading={loading === 'cancel'}>
-            Revoke authentication
+            Revoke Authentication
           </Button>
         ) : (
           <Button variant='subtle-white' onClick={handleCancelFlow}>
-            Go back
+            Go Back
           </Button>
         )}
       </Panel.Title>
@@ -273,7 +273,7 @@ export default function GSheetSetup(props: GSheetSetupProps) {
       </div>
       {!isAuthenticated && (
         <Panel.ListGroup className={style.setupBlock}>
-          <Panel.Description>Upload client secret provided by Google</Panel.Description>
+          <Panel.Description>Upload Client Secret provided by Google</Panel.Description>
           <Panel.Error>{authError}</Panel.Error>
           <Input
             fluid
