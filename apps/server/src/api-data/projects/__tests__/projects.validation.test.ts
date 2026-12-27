@@ -87,6 +87,9 @@ describe('validateQuickProject', () => {
     expect(validate(validateQuickProject, { project: { title: 'a' }, settings: { timeFormat: '13' } })).toMatch(
       /^settings.timeFormat: /,
     );
+    expect(validate(validateQuickProject, { project: { title: 'a' }, rundown: { title: 'x'.repeat(65) } })).toMatch(
+      /Rundown title must be 64 characters or fewer/,
+    );
   });
 });
 
