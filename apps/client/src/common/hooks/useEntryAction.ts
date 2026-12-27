@@ -343,10 +343,13 @@ export function useEntryActions(scopedRundownId: string) {
   const updateEntry = useCallback(
     async (entry: Partial<OntimeEntry>) => {
       try {
-        const rundownId = getCurrentRundownData()?.id;
-        if (!rundownId) {
+        const rundown = getCurrentRundownData();
+        if (!rundown?.id) {
           throw new Error('Rundown not initialised');
         }
+        const rundownId = rundown.id;
+        // a field saves as it goes away, also when another client deleted its entry
+        if (entry.id && !rundown.entries[entry.id]) return;
 
         await updateEntryMutation([rundownId, entry]);
       } catch (error) {
@@ -361,41 +364,35 @@ export function useEntryActions(scopedRundownId: string) {
    * @param eventId {EntryId} - id of the event
    * @param field {TimeField} - field to update
    * @param value {string} - new value string to be parsed
-   * @param lockOnUpdate {boolean} - whether we will apply the lock / release on update
    */
   const updateTimer = useCallback(
-    async (eventId: EntryId, field: TimeField, value: string, lockOnUpdate?: boolean) => {
-      const rundownId = getCurrentRundownData()?.id;
-      if (!rundownId) {
+    async (eventId: EntryId, field: TimeField, value: string) => {
+      const rundown = getCurrentRundownData();
+      if (!rundown?.id) {
         throw new Error('Rundown not initialised');
       }
-
-      // an empty value with no lock has no domain validity
-      if (!lockOnUpdate && value === '') {
-        return;
-      }
+      const rundownId = rundown.id;
+      const event = rundown.entries[eventId];
+      // a field saves as it goes away, also when another client deleted its event
+      if (!event || !isOntimeEvent(event)) return;
+      const currentTime = event[field];
 
       const newEvent: Partial<OntimeEvent> = {
         id: eventId,
       };
 
-      // check if we should lock the field
-      if (lockOnUpdate) {
-        if (field === 'timeEnd') {
-          // an empty value indicates that we should unlock the field
-          newEvent.timeStrategy = value === '' ? TimeStrategy.LockDuration : TimeStrategy.LockEnd;
-          newEvent.timeEnd = value === '' ? undefined : calculateNewValue();
-        } else if (field === 'duration') {
-          // an empty value indicates that we should unlock the field
-          newEvent.timeStrategy = value === '' ? TimeStrategy.LockEnd : TimeStrategy.LockDuration;
-          newEvent.duration = value === '' ? undefined : calculateNewValue();
-        } else if (field === 'timeStart') {
-          // an empty values means we should link to the previous
-          newEvent.linkStart = value === '';
-          newEvent.timeStart = value === '' ? undefined : calculateNewValue();
-        }
+      // setting a time locks it, an empty value leaves it for Ontime to work out
+      const isEmpty = value === '';
+      const newValue = isEmpty ? undefined : calculateNewValue();
+      if (field === 'timeStart') {
+        newEvent.linkStart = isEmpty;
+        newEvent.timeStart = newValue;
+      } else if (field === 'timeEnd') {
+        newEvent.timeStrategy = isEmpty ? TimeStrategy.LockDuration : TimeStrategy.LockEnd;
+        newEvent.timeEnd = newValue;
       } else {
-        newEvent[field] = calculateNewValue();
+        newEvent.timeStrategy = isEmpty ? TimeStrategy.LockEnd : TimeStrategy.LockDuration;
+        newEvent.duration = newValue;
       }
 
       try {
@@ -421,6 +418,8 @@ export function useEntryActions(scopedRundownId: string) {
           newValMillis = getPreviousEnd() + parseUserTime(remainingString);
         } else {
           newValMillis = parseUserTime(value);
+          // a field shows whole seconds, so locking a time as it is keeps what the text leaves out
+          if (newValMillis === currentTime - (currentTime % MILLIS_PER_SECOND)) return currentTime;
         }
         // dont allow timer values over 23:59:59
         return Math.min(newValMillis, dayInMs - MILLIS_PER_SECOND);

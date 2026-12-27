@@ -9,8 +9,7 @@ import { TbFlagFilled } from 'react-icons/tb';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
-import { applyFieldFocus, getClickedField, requestFieldFocus } from '../common/fieldFocus';
-import { useTabToTitle } from '../common/useTabToTitle';
+import { applyFieldFocus, getFieldOf, requestFieldFocus } from '../common/fieldFocus';
 import { getSelectionMode, useEventSelection } from '../useEventSelection';
 import RundownEventInner from './RundownEventInner';
 import RundownIndicators from './RundownIndicators';
@@ -124,8 +123,6 @@ export default function RundownEvent({
   useEffect(() => {
     if (isEditing) applyFieldFocus(eventId, rowRef.current);
   }, [isEditing, eventId]);
-  // after the effect above, which may have focused a field
-  useTabToTitle(rowRef, isEditing);
 
   const cueColours = colour ? getAccessibleColour(colour) : undefined;
   const rowStyle = {
@@ -140,7 +137,7 @@ export default function RundownEvent({
     event.stopPropagation();
 
     const selectMode = getSelectionMode(event);
-    const field = getClickedField(event.target);
+    const field = getFieldOf(event.target);
     if (isEditMode && !isEditing && selectMode === 'click' && field) {
       requestFieldFocus(eventId, field);
     }

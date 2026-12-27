@@ -14,9 +14,14 @@
   position: relative;
 
   // grey is a time Ontime works out, from the link or the locked strategy
+  input.worked,
   input:disabled {
     opacity: 1;
     color: $muted-gray;
+  }
+
+  input.worked:focus {
+    color: inherit;
   }
 
   // disabled counts as read only, which hides the placeholder of several events

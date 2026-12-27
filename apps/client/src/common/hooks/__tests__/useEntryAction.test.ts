@@ -118,6 +118,31 @@ describe('useEntryActions()', () => {
     });
   });
 
+  it('locks a time as it is with its milliseconds, and sends nothing for an entry which was deleted', async () => {
+    const event = { ...makeEvent(1, 'original'), timeStart: 60_500, linkStart: true } as OntimeEvent;
+    const put = vi.spyOn(axios, 'put').mockResolvedValue({ data: event });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(getRundownQueryKey('rundown'), makeRundown(event));
+    root = createRoot(document.createElement('div'));
+    let actions: EntryActions | undefined;
+    await act(async () => {
+      root?.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(EntryActionsReader, { onActions: (value) => (actions = value) }),
+        ),
+      );
+    });
+
+    await act(async () => actions?.updateEntry({ id: 'deleted', title: 'typed' }));
+    await act(async () => actions?.updateTimer('deleted', 'timeStart', '2m'));
+    expect(put).not.toHaveBeenCalled();
+
+    await act(async () => actions?.updateTimer('event', 'timeStart', '00:01:00'));
+    expect(put.mock.calls.map(([, body]) => body)).toMatchObject([{ timeStart: 60_500, linkStart: false }]);
+  });
+
   it('sends an edit after the entry it changes is saved, and refetches once both are', async () => {
     const addResponse = deferred<{ data: OntimeEntry }>();
     const post = vi.spyOn(axios, 'post').mockReturnValue(addResponse.promise as ReturnType<typeof axios.post>);

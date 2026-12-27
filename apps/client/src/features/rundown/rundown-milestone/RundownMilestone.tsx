@@ -6,9 +6,8 @@ import { IoReorderTwo } from 'react-icons/io5';
 
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx } from '../../../common/utils/styleUtils';
-import { applyFieldFocus, getClickedField, requestFieldFocus } from '../common/fieldFocus';
+import { applyFieldFocus, getFieldOf, requestFieldFocus } from '../common/fieldFocus';
 import RowText from '../common/RowText';
-import { useTabToTitle } from '../common/useTabToTitle';
 import { useEventSelection } from '../useEventSelection';
 
 import style from './RundownMilestone.module.scss';
@@ -64,12 +63,10 @@ export default function RundownMilestone({
   useEffect(() => {
     if (isEditing) applyFieldFocus(entryId, rowRef.current);
   }, [isEditing, entryId]);
-  // after the effect above, which may have focused a field
-  useTabToTitle(rowRef, isEditing);
 
   const handleClick = (event: MouseEvent) => {
     event.stopPropagation();
-    const field = getClickedField(event.target);
+    const field = getFieldOf(event.target);
     if (isEditMode && !isEditing && field) requestFieldFocus(entryId, field);
     selectSingleEntry({ id: entryId });
   };

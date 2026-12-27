@@ -25,8 +25,10 @@ interface UseRundownKeyboardOptions {
   setEntryCopyIds: (ids: EntryId[], mode?: 'copy' | 'cut') => void;
   jumpToCurrent: () => void;
   followMove: (cursor: EntryId | null, move: Promise<void>) => void;
-  /** opens an entry for editing, in Run */
+  /** types in the row in Edit, opens the entry in Run */
   editEntry: (id: EntryId) => void;
+  /** @returns whether the title of the entry has the focus */
+  typeInTitle: (id: EntryId) => boolean;
 }
 
 /**
@@ -43,6 +45,10 @@ function isEditableElement(target: EventTarget | null): boolean {
   return tagName === 'input' || tagName === 'textarea';
 }
 
+/** controls and popups which use Enter and Tab themselves */
+const ownsKeys =
+  'button, a, [role="menu"], [role="dialog"], [role="listbox"], [role="switch"], [role="checkbox"], [role="radio"]';
+
 export function useRundownKeyboard({
   enabled,
   cursor,
@@ -52,6 +58,7 @@ export function useRundownKeyboard({
   jumpToCurrent,
   followMove,
   editEntry,
+  typeInTitle,
 }: UseRundownKeyboardOptions) {
   const scrollToEntry = useEventSelection((state) => state.scrollToEntry);
   const getCopyIds = useEventSelection((state) => state.getCopyIds);
@@ -161,6 +168,18 @@ export function useRundownKeyboard({
     ],
 
     [
+      'Enter',
+      (event) => {
+        // a focused control or an open popup keeps its Enter
+        if (event.target instanceof Element && event.target.closest(ownsKeys)) return;
+        if (cursor === null || event.defaultPrevented) return;
+        event.preventDefault();
+        editEntry(cursor);
+      },
+      { usePhysicalKeys: true },
+    ],
+
+    [
       'mod + C',
       (event) => {
         const copyIds = getCopyIds();
@@ -235,6 +254,17 @@ export function useRundownKeyboard({
     ],
 
     [
+      'Tab',
+      (event) => {
+        // from a control, Tab follows the page. A click on a row leaves the focus on the list
+        if (event.target instanceof Element && event.target.closest(ownsKeys)) return;
+        if (cursor === null || event.defaultPrevented) return;
+        if (typeInTitle(cursor)) event.preventDefault();
+      },
+      { usePhysicalKeys: true },
+    ],
+
+    [
       'mod + X',
       (event) => {
         if (cursor === null || isEditableElement(event.target)) {
@@ -270,23 +300,7 @@ export function useRundownKeyboard({
     ],
   ];
 
-  const runKeys: Parameters<typeof useHotkeys>[0] = [
-    [
-      'Enter',
-      (event) => {
-        // a focused button or an open menu keeps its Enter
-        if (event.target instanceof Element && event.target.closest('button, a, [role="menu"], [role="dialog"]')) {
-          return;
-        }
-        if (cursor === null) return;
-        event.preventDefault();
-        editEntry(cursor);
-      },
-      { usePhysicalKeys: true },
-    ],
-  ];
-
-  const hotkeys = [...followingKeys, ...(editorMode === AppMode.Edit ? arrangingKeys : runKeys)];
+  const hotkeys = [...followingKeys, ...(editorMode === AppMode.Edit ? arrangingKeys : [])];
 
   useHotkeys(enabled ? hotkeys : []);
 }
