@@ -16,7 +16,6 @@ import {
   makeRundown,
 } from '../__mocks__/rundown.mocks.js';
 import { processRundown, rundownMutation } from '../rundown.dao.js';
-import { InvalidEntryOperationError } from '../rundown.errors.js';
 
 const minutes = (value: number) => value * MILLIS_PER_MINUTE;
 
@@ -35,13 +34,19 @@ function makePermanent(rundown: Rundown, delayId: string): Rundown {
 }
 
 function getPlayableEvents(rundown: Rundown) {
-  return rundown.flatOrder.map((id) => rundown.entries[id]).filter((entry) => isOntimeEvent(entry) && !entry.skip);
+  return rundown.flatOrder
+    .map((id) => rundown.entries[id])
+    .filter(isOntimeEvent)
+    .filter(({ skip }) => !skip);
+}
+
+function getPlanned(rundown: Rundown, id: string) {
+  return (rundown.entries[id] as OntimeEvent).timeStart;
 }
 
 /** What the crew was told: when each event starts, and how long it runs, and its deadline */
-function getAnnounced(rundown: Rundown) {
+function getAnnounced(rundown: Rundown): { id: string; start: number; runs: number; deadline?: number }[] {
   return getPlayableEvents(rundown).map((event) => {
-    if (!isOntimeEvent(event)) return null;
     const start = (getDelayedStart(event) + dayInMs) % dayInMs;
     if (!event.countToEnd) return { id: event.id, start, runs: event.duration };
     return { id: event.id, start, runs: event.duration - event.delay, deadline: event.timeEnd };
@@ -165,24 +170,25 @@ describe('delays in any rundown', () => {
   });
 
   it.each([
-    { name: 'or is refused and changes nothing', isPlain: false },
-    { name: 'and is never refused with only late delays in a plain rundown', isPlain: true },
+    { name: 'or leaves the event on its plan', isPlain: false },
+    { name: 'always with only late delays in a plain rundown', isPlain: true },
   ])('making the delays permanent, in any order, keeps every announced start, $name', ({ isPlain }) => {
     for (const seed of seeds) {
       const random = makeRandom(seed);
       let rundown = makeRandomRundown(seed, isPlain);
-      const announced = getAnnounced(rundown);
       const delayIds = rundown.flatOrder.filter((id) => isOntimeDelay(rundown.entries[id]));
 
       while (delayIds.length > 0) {
         const [delayId] = delayIds.splice(Math.floor(random() * delayIds.length), 1);
-        try {
-          rundown = makePermanent(rundown, delayId);
-        } catch (error) {
-          expect(error, `seed ${seed}, delay ${delayId}`).toBeInstanceOf(InvalidEntryOperationError);
-          expect(isPlain, `seed ${seed}, delay ${delayId}`).toBe(false);
+        const before = rundown;
+        rundown = makePermanent(rundown, delayId);
+
+        const announced = getAnnounced(before);
+        for (const [index, event] of getAnnounced(rundown).entries()) {
+          const isOnPlan = getPlanned(rundown, event.id) === getPlanned(before, event.id);
+          if (!isPlain && isOnPlan) expect(event.deadline).toBe(announced[index].deadline);
+          else expect(event, `seed ${seed}, delay ${delayId}`).toEqual(announced[index]);
         }
-        expect(getAnnounced(rundown), `seed ${seed}, delay ${delayId}`).toEqual(announced);
       }
     }
   });
@@ -203,7 +209,7 @@ describe('making a delay permanent', () => {
   }
 
   const getStarts = (rundown: Rundown) =>
-    getPlayableEvents(rundown).map((event) => (isOntimeEvent(event) ? event.timeStart / MILLIS_PER_MINUTE : null));
+    getPlayableEvents(rundown).map((event) => event.timeStart / MILLIS_PER_MINUTE);
 
   it('moves the event linked over a skipped one', () => {
     const rundown = makePermanent(makeShow({ early: 8 }, { second: { skip: true } }), 'early');
@@ -218,20 +224,20 @@ describe('making a delay permanent', () => {
     expect(getStarts(makePermanent(rundown, 'early'))).toEqual([600, 613, 623, 641]);
   });
 
-  it('refuses a delay which would plan an event before the one above it', () => {
+  it('leaves an event on its plan when it was announced before the one above it', () => {
     // the second event is announced at 10:25, the third is back on plan at 10:20
     const rundown = makeShow({ early: 15, middle: -15 });
-    const before = structuredClone(rundown);
-    expect(() => makePermanent(rundown, 'middle')).toThrow(InvalidEntryOperationError);
-    expect(rundown).toEqual(before);
+    const middleFirst = makePermanent(rundown, 'middle');
+    expect(getStarts(middleFirst)).toEqual([600, 610, 620, 635]);
+    expect(middleFirst.entries.third).toMatchObject({ delay: minutes(15), dayOffset: 0 });
+    expect(getStarts(makePermanent(middleFirst, 'early'))).toEqual([600, 625, 635, 645]);
   });
 
-  it('refuses a delay which would plan a count to end event past its deadline', () => {
-    // announced 2 minutes earlier with 5 to its deadline, the earlier delay still takes 10 from an 8 minutes later plan
+  it('leaves a count to end event on its plan when it would start past its deadline', () => {
+    // announced 2 minutes earlier. Planned 8 minutes later, it would have to pass its deadline
     const patch = { countToEnd: true, timeStart: minutes(620), timeEnd: minutes(625), duration: minutes(5) };
-    const rundown = makeShow({ early: -10, middle: 8 }, { third: patch });
-    expect(rundown.entries.third).toMatchObject({ delay: minutes(-2) });
-    expect(() => makePermanent(rundown, 'middle')).toThrow(InvalidEntryOperationError);
+    const rundown = makePermanent(makeShow({ early: -10, middle: 8 }, { third: patch }), 'middle');
+    expect(rundown.entries.third).toMatchObject(patch);
   });
 
   it('counts the days from an event with a duration', () => {

@@ -362,8 +362,8 @@ function reorder(rundown: Rundown, eventFrom: OntimeEntry, eventTo: OntimeEntry,
  * Makes a delay part of the planned times, as if the rundown was flat
  * The crew was told the delayed times, so every event which plays keeps the start it was announced at
  * Mutates the given rundown
- * @throws if no planned start can keep an announced one, eg: at or before the start of the event above it,
- * which Ontime reads as the next day
+ * An event stays on its plan if no planned start can keep its announced one,
+ * eg: at or before the start of the event above it, which Ontime reads as the next day
  */
 function applyDelay(rundown: Rundown, delay: OntimeDelay) {
   let withDelay = startPosition;
@@ -398,7 +398,7 @@ function applyDelay(rundown: Rundown, delay: OntimeDelay) {
     const getDifference = (event: PlayableEvent) => getStartInRundown(event) - getStartInRundown(announced);
 
     // the other delays still move the event, unless there is a gap before it which absorbs them
-    const planned = [
+    const fitting = [
       entry,
       moveStart(entry, announcedStart - withoutDelay.totalDelay),
       moveStart(entry, announcedStart),
@@ -412,12 +412,8 @@ function applyDelay(rundown: Rundown, delay: OntimeDelay) {
         if (dayShift === null || entry.duration === 0) return getDifference(event) % dayInMs === 0;
         return getDifference(event) === dayShift;
       });
-    if (!planned) {
-      throw new InvalidEntryOperationError(
-        `"${entry.title || entry.cue}" is announced at a time which does not fit after the events before it. Change the delay and try again.`,
-      );
-    }
-    if (entry.duration !== 0) dayShift ??= getDifference(planned);
+    if (fitting && entry.duration !== 0) dayShift ??= getDifference(fitting);
+    const planned = fitting ?? entry;
 
     // a link would bring the event back to the end of the one before it
     const { previousEvent } = withoutDelay;
