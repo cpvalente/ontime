@@ -5,7 +5,7 @@ import { CSSProperties, RefObject, SyntheticEvent, memo } from 'react';
 import DelayIndicator from '../../../common/components/delay-indicator/DelayIndicator';
 import { useLongPress } from '../../../common/hooks/useLongPress';
 import { useIsLive } from '../../../common/hooks/useSocket';
-import { getEventStatus } from '../../../common/utils/eventStatus';
+import { EventStatus, getEventStatus } from '../../../common/utils/eventStatus';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { formatDuration } from '../../../common/utils/time';
 import { useTranslation } from '../../../translation/TranslationProvider';
@@ -69,7 +69,8 @@ function OperatorEvent({
     onLongPress?.({ id, cue, title: main, subscriptions: subscribed });
   };
 
-  const isLive = useIsLive() && isSelected;
+  const isLive = useIsLive();
+  const status = getEventStatus({ isPast, isLoaded: isSelected, isLive });
   const mouseHandlers = useLongPress(handleLongPress);
   const cueColours = colour && getAccessibleColour(colour);
 
@@ -82,7 +83,12 @@ function OperatorEvent({
 
   return (
     <div
-      className={cx([style.event, onLongPress && style.editable, isLive && style.running, isPast && style.past])}
+      className={cx([
+        style.event,
+        onLongPress && style.editable,
+        status === 'live' && style.running,
+        status === 'done' && style.past,
+      ])}
       data-testid={cue}
       ref={selectedRef}
       onContextMenu={handleLongPress}
@@ -106,10 +112,8 @@ function OperatorEvent({
       </div>
       {secondary && <span className={style.secondaryField}>{secondary}</span>}
       <OperatorEventSchedule
+        status={status}
         timeStart={timeStart}
-        isPast={isPast}
-        isSelected={isSelected}
-        isLive={isLive}
         delay={delay}
         dayOffset={dayOffset}
         totalGap={totalGap}
@@ -128,11 +132,8 @@ function OperatorEvent({
               return <div key={field.id} className={style.emptyField} />;
             }
             return (
-              <div key={field.id}>
-                <div className={style.field}>
-                  {field.colour && <span className={style.marker} style={{ backgroundColor: field.colour }} />}
-                  {field.label}
-                </div>
+              <div key={field.id} className={style.fieldPanel} style={{ borderLeftColor: field.colour || undefined }}>
+                <div className={style.field}>{field.label}</div>
                 <FieldValue field={field.field} value={field.value} />
               </div>
             );
@@ -146,10 +147,8 @@ function OperatorEvent({
 const timeClassNames = { replaced: style.replaced, delay: style.delay, over: '', under: '' };
 
 interface OperatorEventScheduleProps {
+  status: EventStatus;
   timeStart: number;
-  isPast: boolean;
-  isSelected: boolean;
-  isLive: boolean;
   delay: number;
   dayOffset: Day;
   totalGap: number;
@@ -157,10 +156,8 @@ interface OperatorEventScheduleProps {
   isLinkedToLoaded: boolean;
 }
 function OperatorEventSchedule({
+  status,
   timeStart,
-  isPast,
-  isSelected,
-  isLive,
   delay,
   dayOffset,
   totalGap,
@@ -168,8 +165,6 @@ function OperatorEventSchedule({
   isLinkedToLoaded,
 }: OperatorEventScheduleProps) {
   const { getLocalizedString } = useTranslation();
-
-  const status = getEventStatus({ isPast, isLoaded: isSelected, isLive });
 
   if (status === 'done') {
     return <span className={style.timeUntil}>{getLocalizedString('timeline.done')}</span>;
@@ -193,7 +188,6 @@ function OperatorEventSchedule({
   );
 }
 
-/** An option adds a marker in its own colour */
 function FieldValue({ field, value }: { field: CustomField; value: string }) {
   const optionColour = findCustomFieldOption(field, value)?.colour;
   return (
