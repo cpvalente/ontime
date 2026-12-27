@@ -117,12 +117,8 @@ function RundownRoot({ isSmallDevice, isExtracted, viewMode, setViewMode }: Rund
       ) : (
         <RundownHeader isExtracted={isExtracted} viewMode={viewMode} setViewMode={setViewMode} />
       )}
-      {!isSummaryInList && <RundownSummary showOffset={isExtracted} />}
-      {viewMode === RundownViewMode.List ? (
-        <RundownList showSummary={isSummaryInList} showOffset={isExtracted} />
-      ) : (
-        <RundownTable />
-      )}
+      {!isSummaryInList && <RundownSummary />}
+      {viewMode === RundownViewMode.List ? <RundownList showSummary={isSummaryInList} /> : <RundownTable />}
     </div>
   );
 }
