@@ -91,12 +91,14 @@
 
   &:not(:first-child) {
     margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid $white-10;
   }
 }
 
 .groupLabel {
   padding: 0.5rem 1.25rem 0.25rem;
-  color: $gray-400;
+  color: $gray-500;
 }
 
 // link back to Ontime Cloud, kept out of the scroll area and away from the current-view styling

@@ -8,6 +8,7 @@ import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
 import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
+import Help from '../../../../common/components/help/Help';
 import Input from '../../../../common/components/input/input/Input';
 import Modal from '../../../../common/components/modal/Modal';
 import RadioGroup from '../../../../common/components/radio-group/RadioGroup';
@@ -306,9 +307,9 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
 
           <div className={style.innerColumn}>
             <h3>Outputs</h3>
-            <Panel.Help docsUrl={integrationsDocsUrl}>
+            <Help docsUrl={integrationsDocsUrl}>
               Type <Panel.Highlight>{'{{'}</Panel.Highlight> to insert runtime data.
-            </Panel.Help>
+            </Help>
 
             {fieldOutputs.length === 0 && (
               <Panel.EmptyState

@@ -7,6 +7,7 @@ import { IoCheckmark, IoCopy, IoQrCodeOutline } from 'react-icons/io5';
 import { generateUrl } from '../../common/api/session';
 import { maybeAxiosError } from '../../common/api/utils';
 import Button from '../../common/components/buttons/Button';
+import Help from '../../common/components/help/Help';
 import Info from '../../common/components/info/Info';
 import Input from '../../common/components/input/input/Input';
 import QRCode from '../../common/components/qr-code/QrCode';
@@ -224,9 +225,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
   return (
     <form onSubmit={handleFormSubmit} className={style.form}>
       {!isLockedToView && (
-        <Panel.Help>
-          You can generate a link to share with your team or to use in automation (such as companion).
-        </Panel.Help>
+        <Help>You can generate a link to share with your team or to use in automation (such as companion).</Help>
       )}
       <div className={style.layout}>
         <div className={style.options}>

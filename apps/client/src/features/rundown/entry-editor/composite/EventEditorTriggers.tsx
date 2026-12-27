@@ -4,7 +4,7 @@ import { IoAdd, IoTrash } from 'react-icons/io5';
 
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
-import Info from '../../../../common/components/info/Info';
+import Help from '../../../../common/components/help/Help';
 import Select from '../../../../common/components/select/Select';
 import Tag from '../../../../common/components/tag/Tag';
 import { getLifecycleLabel } from '../../../../common/constants/timerLifecycle';
@@ -66,13 +66,10 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
   return (
     <div className={style.triggers}>
       {automationsEnabled === false && (
-        <Info>Automations are disabled. Event triggers stay configured, but they will not run until enabled.</Info>
+        <Help>Automations are disabled. Event triggers stay configured, but they will not run until enabled.</Help>
       )}
       {automationsEnabled && !hasAutomationOptions && (
-        <Info>
-          <Info.Title>No automations available</Info.Title>
-          <Info.Body>Create an automation before attaching it to this event.</Info.Body>
-        </Info>
+        <Help>No automations available. Create an automation before attaching it to this event.</Help>
       )}
       {triggers.length > 0 && (
         <div className={style.triggerList}>

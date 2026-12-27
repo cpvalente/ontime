@@ -16,6 +16,7 @@ import { deleteCustomField, editCustomField, postCustomField } from '../../../..
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
+import Help from '../../../../common/components/help/Help';
 import useCustomFields, { useReorderCustomFields } from '../../../../common/hooks-query/useCustomFields';
 import { customFieldsDocsUrl } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
@@ -110,9 +111,7 @@ export default function CustomFieldSettings() {
         </Panel.SubHeader>
         <Panel.Section>
           <Panel.Error>{error}</Panel.Error>
-          <Panel.Help docsUrl={customFieldsDocsUrl}>
-            Custom fields add your own columns to the rundown. Drag to reorder.
-          </Panel.Help>
+          <Help docsUrl={customFieldsDocsUrl}>Custom fields add your own columns to the rundown. Drag to reorder.</Help>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <Panel.Table>
               <thead>

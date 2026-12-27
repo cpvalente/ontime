@@ -5,7 +5,7 @@ import { postUserTranslation } from '../../../../../common/api/assets';
 import { maybeAxiosError } from '../../../../../common/api/utils';
 import Button from '../../../../../common/components/buttons/Button';
 import ConfirmDialog from '../../../../../common/components/confirm-dialog/ConfirmDialog';
-import Info from '../../../../../common/components/info/Info';
+import Help from '../../../../../common/components/help/Help';
 import ExternalLink from '../../../../../common/components/link/external-link/ExternalLink';
 import Modal from '../../../../../common/components/modal/Modal';
 import { useCustomTranslation } from '../../../../../common/hooks-query/useCustomTranslation';
@@ -120,11 +120,11 @@ export default function CustomTranslationModal({ isOpen, onClose }: TranslationM
             {isOtherProject ? (
               <OtherProjectWarning />
             ) : (
-              <Info>
+              <Help>
                 Change the texts on the right of each line, then choose Custom as the language of the views. Remove a
                 line to go back to English.
                 <ExternalLink href={languagesUrl}>Help translate Ontime</ExternalLink>
-              </Info>
+              </Help>
             )}
             {error && <Panel.Error>{error}</Panel.Error>}
             <Panel.InlineElements align='end'>
