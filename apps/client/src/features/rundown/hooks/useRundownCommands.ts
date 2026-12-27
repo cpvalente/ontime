@@ -1,10 +1,9 @@
-import { type EntryId, type OntimeEntry, type Rundown, SupportedEntry } from 'ontime-types';
+import type { EntryId, Rundown } from 'ontime-types';
 import { getNextGroupNormal, getNextNormal, getPreviousGroupNormal, getPreviousNormal } from 'ontime-utils';
 import { useCallback } from 'react';
 
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import type { EntryActions } from '../../../common/hooks/useEntryAction';
-import { getInsertAnchor } from '../rundown.utils';
 import { pasteClipboard } from '../rundownClipboard';
 
 const PAGE_SIZE = 5;
@@ -26,7 +25,7 @@ export function useRundownCommands({
   handleCollapseGroup,
 }: UseRundownCommandsOptions) {
   const { rundownId, selectionStore } = useRundownScope();
-  const { addEntry, clone, deleteEntry, move } = entryActions;
+  const { clone, deleteEntry, move } = entryActions;
 
   const selectById = useCallback((id: EntryId) => selectionStore.getState().select(id), [selectionStore]);
 
@@ -52,17 +51,6 @@ export function useRundownCommands({
       return pasteClipboard(besideId, { rundownId, selectionStore }, entryActions, { above, firstId: flatOrder[0] });
     },
     [entryActions, flatOrder, rundownId, selectionStore],
-  );
-
-  /**
-   * Add a new item referring to an existing one
-   */
-  const insertAtId = useCallback(
-    (patch: Partial<OntimeEntry> & { type: SupportedEntry }, id: EntryId | null, above = false) => {
-      const anchorId = getInsertAnchor(patch.type, id, entries);
-      addEntry(patch, { [above ? 'before' : 'after']: anchorId });
-    },
-    [addEntry, entries],
   );
 
   const selectGroup = useCallback(
@@ -181,7 +169,6 @@ export function useRundownCommands({
     cloneEntry,
     deleteAtCursor,
     insertCopyAtId,
-    insertAtId,
     selectGroup,
     selectEntry,
     moveEntry,

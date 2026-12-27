@@ -21,9 +21,10 @@ function Panel({ enabled }: { enabled: boolean }) {
       cloneEntry,
       moveEntry: vi.fn(),
       deleteAtCursor: vi.fn(),
-      insertAtId: vi.fn(),
       insertCopyAtId: vi.fn(),
     },
+    insertEntry: vi.fn(),
+    delayFromEntry: vi.fn(),
     clearSelectedEvents: vi.fn(),
     setEntryCopyIds: vi.fn(),
     jumpToCurrent: vi.fn(),
@@ -58,10 +59,8 @@ function renderPanel(enabled: boolean, mode = 'edit') {
   );
 }
 
-function pressClone() {
-  document.documentElement.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'd', code: 'KeyD', ctrlKey: true, bubbles: true }),
-  );
+function pressClone(target: Element = document.documentElement) {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', code: 'KeyD', ctrlKey: true, bubbles: true }));
 }
 
 describe('useRundownKeyboard', () => {
@@ -77,6 +76,17 @@ describe('useRundownKeyboard', () => {
     await act(async () => renderPanel(true));
     pressClone();
     expect(cloneEntry).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the rundown alone from inside a dialog', async () => {
+    const dialog = document.body.appendChild(document.createElement('div'));
+    dialog.setAttribute('role', 'dialog');
+    const button = dialog.appendChild(document.createElement('button'));
+
+    await act(async () => renderPanel(true));
+    pressClone(button);
+    expect(cloneEntry).not.toHaveBeenCalled();
+    dialog.remove();
   });
 
   it('does not arrange the rundown in Run', async () => {

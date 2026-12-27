@@ -1,8 +1,10 @@
 import { EntryId, OntimeEntry } from 'ontime-types';
 import { PropsWithChildren, createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
+import { formatDelayedStart } from '../../features/rundown/rundown-event/rundownEvent.utils';
 import Button from '../components/buttons/Button';
 import Dialog from '../components/dialog/Dialog';
+import type { AnnouncedChange } from '../hooks/entryAction.utils';
 import type { EntryActions } from '../hooks/useEntryAction';
 import { runtimeStore } from '../stores/runtime';
 
@@ -35,7 +37,8 @@ interface EntryActionsProviderProps extends PropsWithChildren {
 export function EntryActionsProvider({ children, actions, isLoaded }: EntryActionsProviderProps) {
   // keeps the action of the rundown it was asked in, so a confirm cannot reach another rundown
   const [pending, setPending] = useState<PendingAction | null>(null);
-  const { deleteEntry, updateEntry } = actions;
+  const [announcedChanges, setAnnouncedChanges] = useState<AnnouncedChange[]>([]);
+  const { applyDelay, deleteEntry, updateEntry } = actions;
 
   // deleting or skipping the running entry affects playback, so we ask first
   // the running entry is read on call, so playback changes do not re-render consumers
@@ -64,9 +67,24 @@ export function EntryActionsProvider({ children, actions, isLoaded }: EntryActio
     [updateEntry, isLoaded],
   );
 
+  // the crew was told these starts, so whoever changes them has to know
+  const applyDelayAndNotify = useCallback(
+    async (delayId: EntryId) => {
+      const changes = await applyDelay(delayId);
+      if (changes.length > 0) setAnnouncedChanges(changes);
+      return changes;
+    },
+    [applyDelay],
+  );
+
   const value = useMemo(
-    () => ({ ...actions, deleteEntry: deleteOrConfirm, updateEntry: updateOrConfirm }),
-    [actions, deleteOrConfirm, updateOrConfirm],
+    () => ({
+      ...actions,
+      applyDelay: applyDelayAndNotify,
+      deleteEntry: deleteOrConfirm,
+      updateEntry: updateOrConfirm,
+    }),
+    [actions, applyDelayAndNotify, deleteOrConfirm, updateOrConfirm],
   );
 
   const close = () => setPending(null);
@@ -103,6 +121,29 @@ export function EntryActionsProvider({ children, actions, isLoaded }: EntryActio
               {copy.confirm}
             </Button>
           </>
+        }
+      />
+      <Dialog
+        isOpen={announcedChanges.length > 0}
+        onClose={() => setAnnouncedChanges([])}
+        title='Announced start changed'
+        showBackdrop
+        showCloseButton
+        bodyElements={
+          <>
+            <div>The delay is now permanent, but these events could not keep the start you announced:</div>
+            {announcedChanges.map(({ before, after }) => (
+              <div key={after.id}>
+                {after.title || after.cue || 'Untitled'}: {formatDelayedStart(before.timeStart, before.delay)} →{' '}
+                {formatDelayedStart(after.timeStart, after.delay)}
+              </div>
+            ))}
+          </>
+        }
+        footerElements={
+          <Button size='large' onClick={() => setAnnouncedChanges([])}>
+            Close
+          </Button>
         }
       />
     </EntryActionsContext.Provider>

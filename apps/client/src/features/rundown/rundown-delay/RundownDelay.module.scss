@@ -4,12 +4,22 @@
   @include row;
   @include row-outlines;
 
-  height: 2.5rem;
+  --delay: #{$ontime-delay};
+
+  height: 1.75rem;
   background-color: rgba($ontime-delay, 0.11);
+
+  &.ahead {
+    --delay: #{$playback-under};
+  }
 
   &:hover,
   &.selected {
     @include row-handle-shown;
+
+    .actions {
+      visibility: visible;
+    }
   }
 }
 
@@ -17,27 +27,33 @@
   @include row-handle;
 }
 
-.content {
-  grid-column: 3 / -1;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-
-  // makes room for the buttons
-  @container (max-width: 42rem) {
-    grid-column: 2 / -1;
-  }
-}
-
 .label {
-  color: $ontime-delay;
+  color: var(--delay);
+  text-align: center;
   font-size: $text-caption-size;
   font-weight: 600;
 }
 
+.reach {
+  @include ellipsis-overflow;
+  font-size: $text-caption-size;
+  color: $gray-400;
+}
+
+.value {
+  color: var(--delay);
+  font-weight: 600;
+}
+
+// takes the columns which a delay has no value for
 .actions {
-  flex: none;
+  grid-column: 5 / -1;
   display: flex;
-  margin-left: auto;
+  justify-content: flex-end;
+  visibility: hidden;
+}
+
+// without a pointer to hover, the actions show once the row is selected
+.delay:has(.actions :focus-visible) .actions {
+  visibility: visible;
 }

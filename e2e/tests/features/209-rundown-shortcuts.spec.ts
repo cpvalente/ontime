@@ -169,11 +169,17 @@ test('Add delay', async ({ page }) => {
   await expect(page.getByTestId('rundown-delay')).toHaveCount(1);
   await expect(page.getByTestId('delay-input')).toBeVisible();
 
+  // the new delay is selected, so Enter types in it
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('delay-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+
   // add delay above
+  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).click();
   await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).press('Alt+Shift+D');
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await expect(page.getByTestId('rundown-delay')).toHaveCount(2);
-  await expect(page.getByTestId('entry-0').getByTestId('delay-input')).toBeVisible();
+  await expect(page.getByTestId('entry-0').getByTestId('rundown-delay')).toBeVisible();
 });
 
 test('Add event', async ({ page }) => {

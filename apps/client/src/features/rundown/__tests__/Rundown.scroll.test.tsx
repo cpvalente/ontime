@@ -11,6 +11,7 @@ import type { EntryActions } from '../../../common/hooks/useEntryAction';
 import { createEventSelectionStore } from '../../../common/stores/eventSelectionStore';
 import { AppMode } from '../../../ontimeConfig';
 import Rundown from '../Rundown';
+import * as addEntryHook from '../rundown-context-menu/useAddEntry';
 import * as entryMenuHook from '../rundown-context-menu/useEntryMenu';
 import * as editEntryHook from '../useEditEntry';
 import * as followMode from '../useEditorFollowMode';
@@ -92,6 +93,7 @@ beforeEach(() => {
     () => ({ editorMode: mode }) as ReturnType<typeof followMode.useEditorFollowMode>,
   );
   vi.spyOn(entryMenuHook, 'useEntryMenu').mockReturnValue(vi.fn());
+  vi.spyOn(addEntryHook, 'useAddEntry').mockReturnValue(vi.fn());
   vi.spyOn(editEntryHook, 'useEditEntry').mockReturnValue(vi.fn());
   scope = {
     scopeId: 'scope',
