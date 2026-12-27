@@ -233,6 +233,20 @@ describe('making a delay permanent', () => {
     expect(getStarts(makePermanent(middleFirst, 'early'))).toEqual([600, 625, 635, 645]);
   });
 
+  it('never plans an event on the next day', () => {
+    // announced at 10:05, which is free on the next day only
+    const rundown = makePermanent(makeShow({ early: 15, middle: -30 }), 'middle');
+    expect(getStarts(rundown)).toEqual([600, 610, 620, 635]);
+    expect(rundown.entries.third).toMatchObject({ dayOffset: 0 });
+  });
+
+  it('keeps the plan of an event which another delay does not move', () => {
+    // the gap before the second event absorbs the early delay
+    const times = { timeStart: minutes(613), timeEnd: minutes(620), duration: minutes(7), linkStart: false };
+    const rundown = makePermanent(makeShow({ early: 3, middle: 8 }, { second: times }), 'middle');
+    expect(getStarts(rundown)).toEqual([600, 613, 628, 638]);
+  });
+
   it('leaves a count to end event on its plan when it would start past its deadline', () => {
     // announced 2 minutes earlier. Planned 8 minutes later, it would have to pass its deadline
     const patch = { countToEnd: true, timeStart: minutes(620), timeEnd: minutes(625), duration: minutes(5) };
