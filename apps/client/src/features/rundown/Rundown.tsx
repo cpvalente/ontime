@@ -75,7 +75,6 @@ interface RundownProps {
   featureData: {
     playback: Playback;
     selectedEventId: EntryId | null;
-    nextEventId: EntryId | null;
   };
   /** values about all of the rundown, shown over the columns of the list */
   summary?: ReactNode;

@@ -18,9 +18,8 @@ export function useSplitRundown() {
   const requested = searchParams.get(splitParam);
   // a deleted rundown closes the split, until the list arrives a reload keeps it
   const isKnown = status !== 'success' || projectRundowns.rundowns.some((rundown) => rundown.id === requested);
-  /** whether Edit shows a split. The param survives Run, so returning to Edit restores it */
-  const hasSplit = requested !== null && isKnown;
-  const splitRundownId = hasSplit && editorMode === AppMode.Edit ? requested : null;
+  // the param survives Run, so returning to Edit restores the split
+  const splitRundownId = isKnown && editorMode === AppMode.Edit ? requested : null;
 
   const setSplitRundownId = (rundownId: string | null) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -42,5 +41,5 @@ export function useSplitRundown() {
     setSplitRundownId(last?.id ?? other?.id ?? loaded);
   };
 
-  return { splitRundownId, hasSplit, setSplitRundownId, openSplit };
+  return { splitRundownId, setSplitRundownId, openSplit };
 }

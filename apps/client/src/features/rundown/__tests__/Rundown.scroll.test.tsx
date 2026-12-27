@@ -107,7 +107,7 @@ beforeEach(() => {
     order: ['first', 'second'],
     flatOrder: ['first', 'second'],
     rundownMetadata: {},
-    featureData: { playback: Playback.Stop, selectedEventId: 'first', nextEventId: null },
+    featureData: { playback: Playback.Stop, selectedEventId: 'first' },
   };
   container = document.createElement('div');
   document.body.append(container);
