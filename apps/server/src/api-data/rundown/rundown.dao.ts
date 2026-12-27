@@ -406,16 +406,18 @@ function applyDelay(rundown: Rundown, delay: OntimeDelay) {
       .map((event) => ({ ...event }))
       .find((event) => {
         placeEvent(withoutDelay, event);
+        // planned past its deadline, a count to end event would run until the next day
+        if (getRunTime(event) !== getRunTime(announced)) return false;
         // the day of an event without a duration is only a guess, see isCueAfterMidnight()
-        if (dayShift === null || event.duration === 0) return getDifference(event) % dayInMs === 0;
+        if (dayShift === null || entry.duration === 0) return getDifference(event) % dayInMs === 0;
         return getDifference(event) === dayShift;
       });
     if (!planned) {
       throw new InvalidEntryOperationError(
-        `There is no planned time which keeps "${entry.title || entry.cue}" at its announced start. Change the delay, or make the other delays permanent first.`,
+        `"${entry.title || entry.cue}" is announced at a time which does not fit after the events before it. Change the delay and try again.`,
       );
     }
-    dayShift ??= getDifference(planned);
+    if (entry.duration !== 0) dayShift ??= getDifference(planned);
 
     // a link would bring the event back to the end of the one before it
     const { previousEvent } = withoutDelay;
@@ -430,6 +432,11 @@ function applyDelay(rundown: Rundown, delay: OntimeDelay) {
 /** The delayed start of an event, counted from midnight of the first day */
 function getStartInRundown(event: PlayableEvent): number {
   return event.dayOffset * dayInMs + getDelayedStart(event);
+}
+
+/** How long an event plays from its delayed start, a delay takes from the time to a deadline */
+function getRunTime({ countToEnd, duration, delay }: PlayableEvent): number {
+  return countToEnd ? duration - delay : duration;
 }
 
 /** An event with another start, which only a count to end event takes out of its duration */

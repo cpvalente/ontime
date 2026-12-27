@@ -38,12 +38,13 @@ function getPlayableEvents(rundown: Rundown) {
   return rundown.flatOrder.map((id) => rundown.entries[id]).filter((entry) => isOntimeEvent(entry) && !entry.skip);
 }
 
-/** What the crew was told: when each event starts, and how long it runs or its deadline */
+/** What the crew was told: when each event starts, and how long it runs, and its deadline */
 function getAnnounced(rundown: Rundown) {
   return getPlayableEvents(rundown).map((event) => {
     if (!isOntimeEvent(event)) return null;
     const start = (getDelayedStart(event) + dayInMs) % dayInMs;
-    return { id: event.id, start, ...(event.countToEnd ? { deadline: event.timeEnd } : { duration: event.duration }) };
+    if (!event.countToEnd) return { id: event.id, start, runs: event.duration };
+    return { id: event.id, start, runs: event.duration - event.delay, deadline: event.timeEnd };
   });
 }
 
@@ -223,5 +224,24 @@ describe('making a delay permanent', () => {
     const before = structuredClone(rundown);
     expect(() => makePermanent(rundown, 'middle')).toThrow(InvalidEntryOperationError);
     expect(rundown).toEqual(before);
+  });
+
+  it('refuses a delay which would plan a count to end event past its deadline', () => {
+    // announced 2 minutes earlier with 5 to its deadline, the earlier delay still takes 10 from an 8 minutes later plan
+    const patch = { countToEnd: true, timeStart: minutes(620), timeEnd: minutes(625), duration: minutes(5) };
+    const rundown = makeShow({ early: -10, middle: 8 }, { third: patch });
+    expect(rundown.entries.third).toMatchObject({ delay: minutes(-2) });
+    expect(() => makePermanent(rundown, 'middle')).toThrow(InvalidEntryOperationError);
+  });
+
+  it('counts the days from an event with a duration', () => {
+    const cue = { timeStart: 0, timeEnd: 0, duration: 0 };
+    const entries = {
+      delay: makeOntimeDelay({ id: 'delay', duration: minutes(-5) }),
+      cue: makeOntimeEvent({ id: 'cue', ...cue }),
+      show: makeOntimeEvent({ id: 'show', timeStart: minutes(600), timeEnd: minutes(610), duration: minutes(10) }),
+    };
+    const rundown = makePermanent(process(makeRundown({ entries, order: ['delay', 'cue', 'show'] })), 'delay');
+    expect(getStarts(rundown)).toEqual([1435, 595]);
   });
 });
