@@ -15,7 +15,6 @@ import { formatDuration, formatTime } from '../../../../common/utils/time';
 import { AppMode } from '../../../../ontimeConfig';
 import { getCuesheetColumnAccessPolicy } from '../../cuesheet.policies';
 import type { CuesheetCellContext, CuesheetColumnDef } from '../cuesheetTable.features';
-import DurationInput from './DurationInput';
 import EditableImage from './EditableImage';
 import FlagCell from './FlagCell';
 import GhostedText from './GhostedText';
@@ -129,9 +128,9 @@ function MakeDuration({ getValue, row, table, column }: CuesheetCellContext) {
   }
 
   return (
-    <DurationInput initialValue={duration} onSubmit={update} lockedValue={isDurationLocked}>
+    <TimeInput isDuration initialValue={duration} onSubmit={update} lockedValue={isDurationLocked}>
       {formattedDuration}
-    </DurationInput>
+    </TimeInput>
   );
 }
 
