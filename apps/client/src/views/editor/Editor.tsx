@@ -6,6 +6,7 @@ import useAppSettingsNavigation from '../../features/app-settings/useAppSettings
 import RundownEntryEditor from '../../features/rundown/entry-editor/RundownEntryEditor';
 import { useEditorFollowMode } from '../../features/rundown/useEditorFollowMode';
 import { AppMode } from '../../ontimeConfig';
+import PipWindow from './pip-timer/PipWindow';
 import TitleList from './title-list/TitleList';
 import { useSidePanel } from './useSidePanel';
 import { useSplitRundown } from './useSplitRundown';
@@ -33,6 +34,7 @@ export default function Editor() {
         <TitleList />
       </div>
       {isSettingsOpen ? <AppSettings /> : <RundownPanels />}
+      <PipWindow />
     </div>
   );
 }
