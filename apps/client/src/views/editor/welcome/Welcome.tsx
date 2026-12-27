@@ -87,7 +87,7 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
   const handleLoadDemo = () => {
     confirmStop({
       title: 'New demo project',
-      confirmLabel: 'Load demo project',
+      confirmLabel: 'New demo project',
       body: 'A new demo project is made and loaded.',
       action: () => openProject(loadDemo),
     });
@@ -111,6 +111,8 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
   };
 
   const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // while composing, eg: Japanese, Enter accepts the word
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'Enter' && projects.length > 0) chooseProject(projects[0]);
   };
 
@@ -168,6 +170,7 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
                   projects={projects}
                   loadedProjectId={data.loadedProjectId}
                   query={query}
+                  hasError={status === 'error'}
                   onChoose={chooseProject}
                 />
               </Panel.Table>
@@ -192,7 +195,7 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
             >
               Import project
             </Button>
-            <Button variant='primary' onClick={() => setIsCreating(true)}>
+            <Button variant='primary' onClick={() => setIsCreating(true)} disabled={isOpening || isImporting}>
               Create project
             </Button>
           </div>

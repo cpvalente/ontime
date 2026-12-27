@@ -138,15 +138,17 @@ export default function TriggersList({ triggers, automations, isLoading }: Trigg
           </Panel.Table>
         </Panel.Section>
       </Panel.Card>
-      <ConfirmDialog
-        isOpen={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        title='Delete trigger'
-        confirmLabel='Delete trigger'
-        onConfirm={() => deleteTarget && handleDelete(deleteTarget.id)}
-      >
-        Delete <strong>{deleteTarget?.title}</strong>? This cannot be undone.
-      </ConfirmDialog>
+      {deleteTarget && (
+        <ConfirmDialog
+          isOpen
+          onClose={() => setDeleteTarget(null)}
+          title='Delete trigger'
+          confirmLabel='Delete trigger'
+          onConfirm={() => handleDelete(deleteTarget.id)}
+        >
+          Delete <strong>{deleteTarget.title}</strong>? This cannot be undone.
+        </ConfirmDialog>
+      )}
     </Panel.Section>
   );
 }

@@ -151,33 +151,37 @@ export default function AutomationsList({
           </Panel.Table>
         </Panel.Section>
       </Panel.Card>
-      <Dialog
-        isOpen={deleteId !== null && usedByCount > 0}
-        onClose={() => setDeleteId(null)}
-        title='Cannot delete automation'
-        showBackdrop
-        showCloseButton
-        bodyElements={
-          <p>
-            <strong>{deleteTitle}</strong> is used by {usedByCount} {usedByCount === 1 ? 'trigger' : 'triggers'}. Remove
-            or reassign them before deleting it.
-          </p>
-        }
-        footerElements={
-          <Button variant='subtle-white' size='large' onClick={() => setDeleteId(null)}>
-            Close
-          </Button>
-        }
-      />
-      <ConfirmDialog
-        isOpen={deleteId !== null && usedByCount === 0}
-        onClose={() => setDeleteId(null)}
-        title='Delete automation'
-        confirmLabel='Delete automation'
-        onConfirm={() => deleteId && handleDelete(deleteId)}
-      >
-        Delete <strong>{deleteTitle}</strong>? This cannot be undone.
-      </ConfirmDialog>
+      {deleteId !== null && usedByCount > 0 && (
+        <Dialog
+          isOpen
+          onClose={() => setDeleteId(null)}
+          title='Cannot delete automation'
+          showBackdrop
+          showCloseButton
+          bodyElements={
+            <p>
+              <strong>{deleteTitle}</strong> is used by {usedByCount} {usedByCount === 1 ? 'trigger' : 'triggers'}.
+              Remove or reassign them before deleting it.
+            </p>
+          }
+          footerElements={
+            <Button variant='subtle-white' size='large' onClick={() => setDeleteId(null)}>
+              Close
+            </Button>
+          }
+        />
+      )}
+      {deleteId !== null && usedByCount === 0 && (
+        <ConfirmDialog
+          isOpen
+          onClose={() => setDeleteId(null)}
+          title='Delete automation'
+          confirmLabel='Delete automation'
+          onConfirm={() => handleDelete(deleteId)}
+        >
+          Delete <strong>{deleteTitle}</strong>? This cannot be undone.
+        </ConfirmDialog>
+      )}
     </Panel.Section>
   );
 }

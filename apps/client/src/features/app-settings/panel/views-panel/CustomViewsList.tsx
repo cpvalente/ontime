@@ -74,16 +74,18 @@ export default function CustomViewsList({ views, onOpenUpload, onMutate, onError
           ))}
         </tbody>
       </Panel.Table>
-      <ConfirmDialog
-        isOpen={targetSlug !== null}
-        onClose={() => setTargetSlug(null)}
-        title='Delete custom view'
-        confirmLabel='Delete custom view'
-        loading={isDeleting}
-        onConfirm={submitDelete}
-      >
-        Delete <strong>{targetSlug}</strong>? This cannot be undone.
-      </ConfirmDialog>
+      {targetSlug !== null && (
+        <ConfirmDialog
+          isOpen
+          onClose={() => setTargetSlug(null)}
+          title='Delete custom view'
+          confirmLabel='Delete custom view'
+          loading={isDeleting}
+          onConfirm={submitDelete}
+        >
+          Delete <strong>{targetSlug}</strong>? This cannot be undone.
+        </ConfirmDialog>
+      )}
     </>
   );
 }
