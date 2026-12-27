@@ -1,6 +1,4 @@
 import { Popover } from '@base-ui/react/popover';
-import { Toggle } from '@base-ui/react/toggle';
-import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { ReactNode } from 'react';
 import { IoChevronDown, IoOptions } from 'react-icons/io5';
@@ -9,12 +7,18 @@ import Button from '../../../../common/components/buttons/Button';
 import Checkbox from '../../../../common/components/checkbox/Checkbox';
 import * as Editor from '../../../../common/components/editor-utils/EditorUtils';
 import PopoverContents from '../../../../common/components/popover/Popover';
+import SegmentedControl from '../../../../common/components/segmented-control/SegmentedControl';
 import { AppMode } from '../../../../ontimeConfig';
 import { useCuesheetPermissions } from '../../useTablePermissions';
 import type { CuesheetColumn } from '../cuesheetTable.features';
 import CuesheetShareModal from './CuesheetShareModal';
 
 import style from './CuesheetTableSettings.module.scss';
+
+const modeOptions = [
+  { value: AppMode.Run, label: 'Run' },
+  { value: AppMode.Edit, label: 'Edit' },
+];
 
 type TableHeaderOptionsStore = {
   hideTableSeconds: boolean;
@@ -59,12 +63,6 @@ export default function CuesheetTableHeaderToolbar({
   const canChangeMode = useCuesheetPermissions((state) => state.canChangeMode);
   const canShare = useCuesheetPermissions((state) => state.canShare);
 
-  const toggleCuesheetMode = (mode: AppMode[]) => {
-    const newValue = mode.at(0);
-    if (!newValue || !modeControls) return;
-    modeControls.setCuesheetMode(newValue);
-  };
-
   const isBackground = !(modeControls?.isCurrentRundown ?? true);
 
   return (
@@ -80,19 +78,12 @@ export default function CuesheetTableHeaderToolbar({
       {modeControls && canChangeMode && (
         <div className={style.apart}>
           {insertElement}
-          <ToggleGroup
-            value={[modeControls.cuesheetMode]}
-            onValueChange={toggleCuesheetMode}
-            className={style.group}
+          <SegmentedControl
+            value={modeControls.cuesheetMode}
+            options={modeOptions}
+            onChange={modeControls.setCuesheetMode}
             disabled={!modeControls.isCurrentRundown}
-          >
-            <Toolbar.Button render={<Toggle />} value={AppMode.Run} className={style.radioButton}>
-              Run
-            </Toolbar.Button>
-            <Toolbar.Button render={<Toggle />} value={AppMode.Edit} className={style.radioButton}>
-              Edit
-            </Toolbar.Button>
-          </ToggleGroup>
+          />
         </div>
       )}
       {showShare && canShare && (
