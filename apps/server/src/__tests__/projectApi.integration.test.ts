@@ -1,7 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { type ProjectListResponse, type ProjectRef, RefetchKey } from 'ontime-types';
+import { type DatabaseModel, type ProjectListResponse, type ProjectRef, RefetchKey } from 'ontime-types';
 
 import { makeNewProject, makeProjectId } from '../models/dataModel.js';
 import { type TestServer, appDataDir, createDataDir, loadedProject, startTestServer } from './testServer.js';
@@ -72,6 +72,23 @@ describe('project api', { timeout: 20_000 }, () => {
     const upload = await server.request('/data/projects/from-json', { method: 'POST', body });
     expect(upload.status).toBe(201);
     expect(await upload.json()).toEqual({ id: (await loadedProject(server)).id, name: 'sent', leftOut: [] });
+  });
+
+  test('a quick project names its first rundown, and keeps the default name without one', async () => {
+    const { server } = await startWithDataDir();
+    const rundownTitles = async () => {
+      const { rundowns }: DatabaseModel = await (await server.request('/data/projects/current')).json();
+      return Object.values(rundowns).map(({ title }) => title);
+    };
+
+    await server.send('POST', '/data/projects/quick', {
+      project: { title: 'Summit' },
+      rundown: { title: ' Main stage ' },
+    });
+    expect(await rundownTitles()).toEqual(['Main stage']);
+
+    await server.send('POST', '/data/projects/quick', { project: { title: 'Gala' }, rundown: { title: '' } });
+    expect(await rundownTitles()).toEqual(['Default']);
   });
 
   test('clients are told the project list changed after create, quick, upload, duplicate, rename and delete', async () => {

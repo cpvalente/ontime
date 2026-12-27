@@ -42,6 +42,7 @@ export async function quickProject(req: Request, res: Response<ProjectRef>) {
   const maybeProjectTitle: string | undefined = req.body.project?.title;
   const maybeTimeFormat: TimeFormat | undefined = req.body.settings?.timeFormat;
   const maybeLanguage: string | undefined = req.body.settings?.language;
+  const maybeRundownTitle: string | undefined = req.body.rundown?.title;
 
   const projectTitle = maybeProjectTitle?.trim() || 'untitled';
   const project = getPartialProject('project');
@@ -51,7 +52,7 @@ export async function quickProject(req: Request, res: Response<ProjectRef>) {
   if (maybeTimeFormat) settings.timeFormat = maybeTimeFormat;
   if (maybeLanguage) settings.language = maybeLanguage;
 
-  const created = await projectService.createProjectWithPatch(projectTitle, { project, settings });
+  const created = await projectService.createProjectWithPatch(projectTitle, { project, settings }, maybeRundownTitle);
 
   res.status(200).send(created);
 }

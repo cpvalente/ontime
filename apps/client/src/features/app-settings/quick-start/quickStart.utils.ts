@@ -8,4 +8,7 @@ export const quickStartDefaults: QuickStartData = {
     timeFormat: '24',
     language: 'en',
   },
+  rundown: {
+    title: '',
+  },
 };
