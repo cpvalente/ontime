@@ -5,8 +5,8 @@ test('operator shows grouped events and does not dim the running event', async (
   await page.goto('editor');
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await page.getByRole('button', { name: 'Create group' }).click();
   await page.getByTestId('rundown-group').getByTestId('entry__title').click();
   await page.getByTestId('rundown-group').getByTestId('entry__title').fill('group 1');

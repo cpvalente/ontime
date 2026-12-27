@@ -10,8 +10,8 @@ test('operator runs a show from the editor and the output views follow', async (
   // build a rundown with three events
   await editor.getByRole('button', { name: 'Edit' }).click();
   await editor.getByRole('button', { name: 'Rundown menu' }).click();
-  await editor.getByRole('menuitem', { name: 'Clear all' }).click();
-  await editor.getByRole('button', { name: 'Delete all' }).click();
+  await editor.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await editor.getByRole('button', { name: 'Clear rundown' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(0);
 
   await editor.getByRole('button', { name: 'Create event' }).click();

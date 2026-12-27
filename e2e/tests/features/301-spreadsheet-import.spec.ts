@@ -10,8 +10,8 @@ test('imports spreadsheet and applies imported rundown to editor', async ({ page
 
   // clear the rundown
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
 
   // open the spreadsheet
