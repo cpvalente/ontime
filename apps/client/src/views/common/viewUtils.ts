@@ -104,6 +104,11 @@ export function getMainText(event: OntimeEvent | null, source: MaybeString): str
   return getPropertyValue(event, source ?? 'title') || event?.title;
 }
 
+/** Warning, danger and overtime only mean something for a timer with an end to reach */
+export function hasTimerPhases(timerType: TimerType, countToEnd: boolean): boolean {
+  return timerType === TimerType.CountDown || countToEnd;
+}
+
 export function getTotalTime(duration: MaybeNumber, addedTime: MaybeNumber): number {
   return (duration ?? 0) + (addedTime ?? 0);
 }

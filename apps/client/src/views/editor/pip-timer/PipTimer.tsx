@@ -5,7 +5,7 @@ import MultiPartProgressBar from '../../../common/components/multi-part-progress
 import { useTimerSocket } from '../../../common/hooks/useSocket';
 import { useAutoTickingClock } from '../../../common/stores/clockStore';
 import { cx } from '../../../common/utils/styleUtils';
-import { getFormattedTimer, getTimerByType, getTotalTime } from '../../common/viewUtils';
+import { getFormattedTimer, getTimerByType, getTotalTime, hasTimerPhases } from '../../common/viewUtils';
 import {
   getCurrentAux,
   getEstimatedFontSize,
@@ -38,6 +38,7 @@ export function PipTimer({ inline }: PipTimerProps) {
     '',
     false,
   );
+  const hasPhases = hasTimerPhases(timerTypeNow, countToEndNow);
   const isPlaying = getIsPlaying(time.playback);
   const subduePaused = !isPlaying && timerTypeNow !== TimerType.Clock;
   const showProgressBar = getShowProgressBar(timerTypeNow);
@@ -122,8 +123,8 @@ export function PipTimer({ inline }: PipTimerProps) {
           now={time.current}
           complete={totalTime}
           eventId={eventNow?.id}
-          warning={time.timeWarning}
-          danger={time.timeDanger}
+          warning={hasPhases ? time.timeWarning : null}
+          danger={hasPhases ? time.timeDanger : null}
           hideOvertime={!showFinished}
         />
       )}

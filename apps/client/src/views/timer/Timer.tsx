@@ -16,7 +16,7 @@ import { useTranslation } from '../../translation/TranslationProvider';
 import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
 import ViewClock from '../common/view-header/ViewClock';
-import { getFormattedTimer, getTimerByType, getTotalTime } from '../common/viewUtils';
+import { getFormattedTimer, getTimerByType, getTotalTime, hasTimerPhases } from '../common/viewUtils';
 import { getTimerOptions, useTimerOptions } from './timer.options';
 import {
   getCardData,
@@ -95,6 +95,7 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
     freezeMessage,
     hidePhase,
   );
+  const hasPhases = hasTimerPhases(viewTimerType, countToEndNow);
   const isPlaying = getIsPlaying(time.playback);
   const showClock = !hideClock && getShowClock(viewTimerType);
   const showProgressBar = !hideProgress && getShowProgressBar(viewTimerType);
@@ -219,8 +220,8 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
           now={time.current}
           complete={totalTime}
           eventId={eventNow?.id}
-          warning={time.timeWarning}
-          danger={time.timeDanger}
+          warning={hasPhases ? time.timeWarning : null}
+          danger={hasPhases ? time.timeDanger : null}
           hideOvertime={!showFinished}
         />
       )}
