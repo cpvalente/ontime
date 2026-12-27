@@ -68,8 +68,8 @@ export default function OntimeActionForm({
             { value: 'offset-reset', label: 'Offset: reset' },
             { value: 'offset-plan', label: 'Offset: back to plan' },
 
-            { value: 'message-set', label: 'Primary Message' },
-            { value: 'message-secondary', label: 'Secondary Message' },
+            { value: 'message-set', label: 'Primary message' },
+            { value: 'message-secondary', label: 'Secondary message' },
           ]}
         />
         <Panel.Error>{rowErrors?.action?.message}</Panel.Error>

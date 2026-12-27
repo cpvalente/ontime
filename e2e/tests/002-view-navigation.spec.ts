@@ -22,9 +22,9 @@ test.describe('test view navigation feature', () => {
     await expect(page).toHaveURL('backstage');
   });
 
-  test('Studio Clock', async ({ page }) => {
+  test('Studio clock', async ({ page }) => {
     await openNavigationMenu(page);
-    await page.getByRole('button', { name: 'Studio Clock' }).click();
+    await page.getByRole('button', { name: 'Studio clock' }).click();
     page.locator('data-testid=studio-view');
     await expect(page).toHaveURL('studio');
   });
@@ -36,9 +36,9 @@ test.describe('test view navigation feature', () => {
     await expect(page).toHaveURL('countdown');
   });
 
-  test('Project Info', async ({ page }) => {
+  test('Project info', async ({ page }) => {
     await openNavigationMenu(page);
-    await page.getByRole('button', { name: 'Project Info' }).click();
+    await page.getByRole('button', { name: 'Project info' }).click();
     page.locator('data-testid=project-view');
     await expect(page).toHaveURL('info');
   });
@@ -87,7 +87,7 @@ test.describe('test view navigation feature', () => {
     await openNavigationMenu(page);
 
     const menu = page.getByRole('dialog');
-    const flipScreen = page.getByRole('switch', { name: 'Flip Screen' });
+    const flipScreen = page.getByRole('switch', { name: 'Flip screen' });
     await expect(menu).toBeVisible();
 
     const initiallyChecked = await flipScreen.getAttribute('aria-checked');

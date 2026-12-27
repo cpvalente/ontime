@@ -179,10 +179,10 @@ test('cuesheet background edit from empty state', async ({ page }) => {
   await page.getByText('Edit in cuesheet').click();
 
   // expect to see and empty screen
-  await expect(page.getByRole('button', { name: 'Create Event' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create event' })).toBeVisible();
 
   // create 1 event
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
 
   // and expect to find it
   await expect(page.getByTestId('cuesheet-event')).toBeVisible();

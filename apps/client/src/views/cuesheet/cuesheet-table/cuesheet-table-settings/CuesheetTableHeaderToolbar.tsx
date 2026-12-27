@@ -150,7 +150,7 @@ function TableSettings({
         </div>
 
         <div className={style.column}>
-          <Editor.Label className={style.sectionTitle}>Table Behaviour</Editor.Label>
+          <Editor.Label className={style.sectionTitle}>Table behaviour</Editor.Label>
           <Editor.Label className={style.option}>
             <Checkbox
               defaultChecked={optionsStore.showDelayedTimes}
@@ -183,15 +183,15 @@ function TableSettings({
         </div>
 
         <div className={style.column}>
-          <Editor.Label className={style.sectionTitle}>Reset Options</Editor.Label>
+          <Editor.Label className={style.sectionTitle}>Reset options</Editor.Label>
           <Button size='small' fluid onClick={handleClearToggles}>
-            Show All
+            Show all
           </Button>
           <Button size='small' fluid onClick={handleResetResizing}>
-            Reset Resizing
+            Reset resizing
           </Button>
           <Button size='small' fluid onClick={handleResetReordering}>
-            Reset Reordering
+            Reset reordering
           </Button>
           {showShare && (
             <div className={style.shareMenu}>

@@ -12,7 +12,7 @@ test('CRUD operations on the rundown', async ({ page }) => {
   await expect(page.getByTestId('rundown-group')).toHaveCount(0);
 
   // create event from the rundown empty button
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await expect(page.getByTestId('rundown-delay')).toHaveCount(0);
   await expect(page.getByTestId('rundown-group')).toHaveCount(0);

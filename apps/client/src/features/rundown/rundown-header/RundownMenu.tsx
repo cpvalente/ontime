@@ -44,7 +44,7 @@ function RundownMenu({ allowNavigation }: RundownMenuProps) {
         items={[
           {
             type: 'item',
-            label: 'Manage Rundowns...',
+            label: 'Manage rundowns...',
             icon: IoList,
             onClick: () => setLocation('rundown__rundowns'),
             disabled: !allowNavigation,

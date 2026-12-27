@@ -9,7 +9,7 @@ test('cuesheet keyboard navigation skips hidden delays', async ({ context }) => 
   await editor.getByRole('button', { name: 'Rundown menu' }).click();
   await editor.getByRole('menuitem', { name: 'Clear all' }).click();
   await editor.getByRole('button', { name: 'Delete all' }).click();
-  await editor.getByRole('button', { name: 'Create Event' }).click();
+  await editor.getByRole('button', { name: 'Create event' }).click();
   await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Delay' }).click();
 
@@ -82,7 +82,7 @@ test('delays are shown in the editor, cuesheet and backstage', async ({ page }) 
   await page.getByRole('button', { name: 'Rundown menu' }).click();
   await page.getByRole('menuitem', { name: 'Clear all' }).click();
   await page.getByRole('button', { name: 'Delete all' }).click();
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
 
   await page.getByTestId('rundown').getByTestId('time-input-timeStart').click();
   await page.getByTestId('rundown').getByTestId('time-input-timeStart').fill('10');

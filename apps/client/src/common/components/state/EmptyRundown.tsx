@@ -24,11 +24,11 @@ export default function EmptyRundown({ handleAddNew, className }: EmptyRundownPr
         <div className={style.inline}>
           <Button onClick={() => handleAddNew(SupportedEntry.Event)} variant='primary' size='large'>
             <IoAdd />
-            Create Event
+            Create event
           </Button>
           <Button onClick={() => handleAddNew(SupportedEntry.Group)} variant='primary' size='large'>
             <IoAdd />
-            Create Group
+            Create group
           </Button>
         </div>
       )}

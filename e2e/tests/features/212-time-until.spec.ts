@@ -18,7 +18,7 @@ test('time until follows the plan', async ({ context }) => {
   await editor.getByRole('button', { name: 'Delete all' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(0);
 
-  await editor.getByRole('button', { name: 'Create Event' }).click();
+  await editor.getByRole('button', { name: 'Create event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(1);
   await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(2);
@@ -149,7 +149,7 @@ test('time until after an offset reset', async ({ context }) => {
   await editor.getByRole('button', { name: 'Delete all' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(0);
 
-  await editor.getByRole('button', { name: 'Create Event' }).click();
+  await editor.getByRole('button', { name: 'Create event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(1);
   await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(2);
