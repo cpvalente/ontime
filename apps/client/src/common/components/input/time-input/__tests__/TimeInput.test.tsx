@@ -26,7 +26,7 @@ it('keeps what the user is typing when a new time comes from the server', async 
   expect(input.value).toBe('20m');
 
   await act(async () => input.blur());
-  expect(submitHandler).toHaveBeenCalledWith('duration', '20m');
+  expect(submitHandler).toHaveBeenCalledWith('duration', 20 * 60_000);
 
   await render(20 * 60_000);
   expect(input.value).toBe('00:20:00');
@@ -81,18 +81,18 @@ it('saves what was typed when it goes away, and leaves a time which was not type
   const container = document.createElement('div');
   document.body.append(container);
   const submitHandler = vi.fn();
-  const render = async (isLocked?: boolean) => {
+  const render = async (onClear?: () => void) => {
     const root = createRoot(container);
     await act(async () =>
       root.render(
         // its text does not show the milliseconds
-        <TimeInput name='duration' time={60_500} isLocked={isLocked} submitHandler={submitHandler} />,
+        <TimeInput name='duration' time={60_500} onClear={onClear} submitHandler={submitHandler} />,
       ),
     );
     return { root, input: container.querySelector('input')! };
   };
 
-  const passed = await render(true);
+  const passed = await render(vi.fn());
   await act(async () => passed.input.focus());
   await act(async () => passed.input.blur());
   await act(async () => passed.root.unmount());
@@ -111,25 +111,35 @@ it('saves what was typed when it goes away, and leaves a time which was not type
   await typeAndUnmount(await render());
   expect(submitHandler).not.toHaveBeenCalled();
 
-  await typeAndUnmount(await render(true));
-  expect(submitHandler).toHaveBeenCalledExactlyOnceWith('duration', '20m');
+  await typeAndUnmount(await render(vi.fn()));
+  expect(submitHandler).toHaveBeenCalledExactlyOnceWith('duration', 20 * 60_000);
   container.remove();
 });
 
 it.each([
-  ['Enter locks a time which is not locked, even unchanged', false, null, 'Enter', ['00:01:00']],
-  ['Enter leaves a locked time which did not change', true, null, 'Enter', []],
-  ['leaving a time which is not locked does not lock it', false, null, null, []],
-  ['typing the time it has locks it', false, '1m', null, ['1m']],
-  ['clearing a time releases its lock', true, '', 'Enter', ['']],
-  ['a time without a lock ignores an empty value', undefined, '', 'Enter', []],
-])('%s', async (_case, isLocked, typed, key, expected) => {
+  ['Enter saves a new time', '2m', 'Enter', 120_000],
+  ['leaving saves a new time', '2m', null, 120_000],
+  ['Escape cancels', '2m', 'Escape', undefined],
+  ['Enter on an untouched time changes nothing', null, 'Enter', undefined],
+  ['typing the same time changes nothing', '1m', 'Enter', undefined],
+  ['text which is not a time is not saved', 'abc', 'Enter', undefined],
+  ['a sign is not a time', '+15m', 'Enter', undefined],
+  ['an empty field clears the time', '', 'Enter', 'cleared'],
+])('%s', async (_case, typed, key, expected) => {
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
-  const submitHandler = vi.fn();
+  const changes: unknown[] = [];
   await act(async () =>
-    root.render(<TimeInput name='timeEnd' time={60_000} isLocked={isLocked} submitHandler={submitHandler} />),
+    root.render(
+      <TimeInput
+        name='timeEnd'
+        // its text does not show the milliseconds
+        time={59_500}
+        submitHandler={(_field, value) => changes.push(value)}
+        onClear={() => changes.push('cleared')}
+      />,
+    ),
   );
 
   const input = container.querySelector('input')!;
@@ -143,7 +153,8 @@ it.each([
     if (key) input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     else input.blur();
   });
-  expect(submitHandler.mock.calls.map(([, value]) => value)).toStrictEqual(expected);
+  expect(changes).toStrictEqual(expected === undefined ? [] : [expected]);
+  if (expected === undefined) expect(input.value).toBe('00:01:00');
 
   await act(async () => root.unmount());
   container.remove();

@@ -1,6 +1,6 @@
 import { useLocalStorage } from '@mantine/hooks';
 import { Playback } from 'ontime-types';
-import { MILLIS_PER_HOUR, parseUserTime } from 'ontime-utils';
+import { MILLIS_PER_HOUR } from 'ontime-utils';
 import { IoAdd, IoRemove } from 'react-icons/io5';
 
 import TimeInput from '../../../../common/components/input/time-input/TimeInput';
@@ -17,10 +17,9 @@ export default function AddTime(props: AddTimeProps) {
   const { playback } = props;
   const [timeInMs, setTime] = useLocalStorage({ key: 'add-time', defaultValue: 300_000 }); // 5 minutes
 
-  const handleTimeChange = (_field: string, value: string) => {
-    const newTimeInMs = parseUserTime(value);
+  const handleTimeChange = (_field: string, value: number) => {
     // cap add time to 1 hour
-    setTime(Math.min(newTimeInMs, MILLIS_PER_HOUR));
+    setTime(Math.min(value, MILLIS_PER_HOUR));
   };
 
   const handleAddTime = (direction: 'add' | 'remove') => {

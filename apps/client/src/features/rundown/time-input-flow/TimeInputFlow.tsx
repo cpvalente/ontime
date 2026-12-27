@@ -29,8 +29,12 @@ function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, li
   const { updateEntry, updateTimer } = useEntryActionsContext();
 
   // In sync with EventEditorTimes
-  const handleSubmit = (field: TimeField, value: string) => {
+  const handleSubmit = (field: TimeField, value: number) => {
     updateTimer(eventId, field, value);
+  };
+
+  const handleClear = (field: TimeField) => {
+    updateTimer(eventId, field, null);
   };
 
   const handleChangeStrategy = (timeStrategy: TimeStrategy) => {
@@ -55,11 +59,11 @@ function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, li
             id='timeStart'
             name='timeStart'
             submitHandler={handleSubmit}
+            onClear={handleClear}
             time={timeStart ?? null}
             placeholder={multipleLabel}
             align='left'
             className={linkStart ? style.worked : undefined}
-            isLocked={!linkStart}
             shouldFormat
           />
           <Tooltip
@@ -79,11 +83,11 @@ function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, li
             id='timeEnd'
             name='timeEnd'
             submitHandler={handleSubmit}
+            onClear={handleClear}
             time={timeEnd ?? null}
             placeholder={multipleLabel}
             align='left'
             className={isLockedDuration ? style.worked : undefined}
-            isLocked={isLockedEnd}
             shouldFormat
           />
           <Tooltip
@@ -104,11 +108,11 @@ function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, li
             id='duration'
             name='duration'
             submitHandler={handleSubmit}
+            onClear={handleClear}
             time={duration ?? null}
             placeholder={multipleLabel}
             align='left'
             className={isLockedEnd ? style.worked : undefined}
-            isLocked={isLockedDuration}
           />
           <Tooltip
             text='Lock duration'

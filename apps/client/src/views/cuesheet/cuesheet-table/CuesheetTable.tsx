@@ -2,6 +2,7 @@ import { useTableNav } from '@table-nav/react';
 import { useTable } from '@tanstack/react-table';
 import {
   EntryId,
+  MaybeNumber,
   OntimeEntry,
   SupportedEntry,
   TimeField,
@@ -107,7 +108,7 @@ export default function CuesheetTable({
 
         updateEntry({ id: entryId, [accessor]: payload });
       },
-      handleUpdateTimer: (eventId: string, field: TimeField, payload: string) => {
+      handleUpdateTimer: (eventId: string, field: TimeField, payload: MaybeNumber) => {
         // the timer element already contains logic to avoid submitting a unchanged value
         updateTimer(eventId, field, payload);
       },

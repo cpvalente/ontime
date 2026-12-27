@@ -87,6 +87,7 @@ describe('parsePhaseThresholdInput()', () => {
     ['150%', { unit: 'percent', value: 100 }],
     ['2m', { unit: 'time', value: 120000 }],
     ['00:01:30', { unit: 'time', value: 90000 }],
+    ['10min', { unit: 'time', value: 600000 }],
     ['0', { unit: 'time', value: 0 }],
     ['', null],
     ['%', null],
