@@ -23,12 +23,12 @@ export default function EditorNavigation() {
     <>
       <NavigationMenuItem active={isCurrent('/timercontrol')} onClick={() => navigate('/timercontrol')}>
         <IoLockClosedOutline />
-        Timer Controls
+        Timer controls
       </NavigationMenuItem>
 
       <NavigationMenuItem active={isCurrent('/messagecontrol')} onClick={() => navigate('/messagecontrol')}>
         <IoLockClosedOutline />
-        Message Controls
+        Message controls
       </NavigationMenuItem>
 
       <NavigationMenuItem active={isCurrent('/rundown')} onClick={() => navigate('/rundown')}>

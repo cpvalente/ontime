@@ -9,7 +9,7 @@ test('show warning when event crosses midnight', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Clear all' }).click();
   await page.getByRole('button', { name: 'Delete all' }).click();
 
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await page.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await page.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('2', { exact: true }).click();
@@ -34,7 +34,7 @@ test('show day badge when event starts next day midnight', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Clear all' }).click();
   await page.getByRole('button', { name: 'Delete all' }).click();
 
-  await page.getByRole('button', { name: 'Create Event' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
   await page.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await page.getByTestId('entry-2').getByTestId('lock__end').click();
   await page.getByTestId('entry-2').getByTestId('time-input-timeEnd').click();

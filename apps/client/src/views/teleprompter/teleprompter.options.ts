@@ -172,7 +172,7 @@ export function getTeleprompterOptions(customFields: CustomFields, shared: Telep
         {
           id: 'flipV',
           title: 'Mirror vertically',
-          description: 'Flip Screen in the navigation menu mirrors both ways and combines with these settings.',
+          description: 'Flip screen in the navigation menu mirrors both ways and combines with these settings.',
           type: 'boolean',
           defaultValue: defaults.flipV,
         },

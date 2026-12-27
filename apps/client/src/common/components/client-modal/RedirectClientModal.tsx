@@ -54,7 +54,7 @@ export function RedirectClientModal({ id, isOpen, name, currentPath, origin, onC
     })),
     ...enabledPresets.map((preset) => ({
       value: `preset-${preset.alias}`,
-      label: `URL Preset: ${preset.alias}`,
+      label: `URL preset: ${preset.alias}`,
     })),
   ];
 
@@ -68,7 +68,7 @@ export function RedirectClientModal({ id, isOpen, name, currentPath, origin, onC
       bodyElements={
         <>
           <Help>
-            Remotely redirect the client to a different URL. Choose a custom path or select a URL Preset.
+            Remotely redirect the client to a different URL. Choose a custom path or select a URL preset.
             <ExternalLink href={settingsUrl}>Manage URL presets</ExternalLink>
           </Help>
           <section className={style.section}>
@@ -98,7 +98,7 @@ export function RedirectClientModal({ id, isOpen, name, currentPath, origin, onC
           </div>
           <section className={style.section}>
             <div className={style.sectionHeader}>
-              <span className={style.label}>Select view or URL Preset</span>
+              <span className={style.label}>Select view or URL preset</span>
               <span className={style.description}>Choose from the available destinations.</span>
             </div>
             <div className={style.inlineEntry}>
