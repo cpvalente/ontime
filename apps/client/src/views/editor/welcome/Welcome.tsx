@@ -1,5 +1,5 @@
 import { ProjectStartup, ProjectSummary } from 'ontime-types';
-import { CSSProperties, KeyboardEvent, useRef, useState } from 'react';
+import { KeyboardEvent, useRef, useState } from 'react';
 import { IoClose } from 'react-icons/io5';
 
 import { loadDemo, loadProject } from '../../../common/api/projects';
@@ -156,10 +156,7 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleSearchKeyDown}
             />
-            <div
-              className={style.projects}
-              style={{ '--project-count': data.reorderedProjectFiles.length } as CSSProperties}
-            >
+            <div className={style.projects}>
               <Panel.Table>
                 <thead>
                   <tr>

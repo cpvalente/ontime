@@ -8,6 +8,7 @@ import { IoAdd, IoBan, IoClose } from 'react-icons/io5';
 import { maybeAxiosError } from '../../../../../common/api/utils';
 import Button from '../../../../../common/components/buttons/Button';
 import IconButton from '../../../../../common/components/buttons/IconButton';
+import Help from '../../../../../common/components/help/Help';
 import Info from '../../../../../common/components/info/Info';
 import SwatchSelect from '../../../../../common/components/input/colour-input/SwatchSelect';
 import Input from '../../../../../common/components/input/input/Input';
@@ -140,11 +141,11 @@ export default function CustomFieldForm({
             />
           </div>
           {type === 'image' && (
-            <Info>
+            <Help>
               Images can impact your app&apos;s performance.
               <br />
               Prefer using small, and compressed images.
-            </Info>
+            </Help>
           )}
           <div className={style.twoCols}>
             <label>

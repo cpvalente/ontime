@@ -6,6 +6,7 @@ import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
 import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
+import Help from '../../../../common/components/help/Help';
 import Switch from '../../../../common/components/switch/Switch';
 import Tag from '../../../../common/components/tag/Tag';
 import useUrlPresets, { useUpdateUrlPreset } from '../../../../common/hooks-query/useUrlPresets';
@@ -61,9 +62,9 @@ export default function URLPresets() {
             New <IoAdd />
           </Button>
         </Panel.SubHeader>
-        <Panel.Help docsUrl={urlPresetsDocs}>
+        <Help docsUrl={urlPresetsDocs}>
           A short alias for an Ontime URL, with its parameters. Paste a URL from your browser to start.
-        </Panel.Help>
+        </Help>
         <Panel.Section>
           <Panel.Loader isLoading={status === 'pending'} />
           <Panel.Error>{actionError}</Panel.Error>

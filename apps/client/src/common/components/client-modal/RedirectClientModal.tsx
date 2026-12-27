@@ -7,7 +7,7 @@ import useUrlPresets from '../../hooks-query/useUrlPresets';
 import { setClientRemote } from '../../hooks/useSocket';
 import Button from '../buttons/Button';
 import Dialog from '../dialog/Dialog';
-import Info from '../info/Info';
+import Help from '../help/Help';
 import Input from '../input/input/Input';
 import ExternalLink from '../link/external-link/ExternalLink';
 import Select from '../select/Select';
@@ -67,14 +67,10 @@ export function RedirectClientModal({ id, isOpen, name, currentPath, origin, onC
       title={`Redirect: ${name}`}
       bodyElements={
         <>
-          <Info>
-            <Info.Body>
-              Remotely redirect the client to a different URL. Choose a custom path or select a URL Preset.
-            </Info.Body>
-            <Info.Footer>
-              <ExternalLink href={settingsUrl}>Manage URL presets</ExternalLink>
-            </Info.Footer>
-          </Info>
+          <Help>
+            Remotely redirect the client to a different URL. Choose a custom path or select a URL Preset.
+            <ExternalLink href={settingsUrl}>Manage URL presets</ExternalLink>
+          </Help>
           <section className={style.section}>
             <div className={style.sectionHeader}>
               <span className={style.label}>Enter custom path</span>
