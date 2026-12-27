@@ -56,6 +56,10 @@ $table-header-font-size: $text-caption-size;
     padding: 0.25rem;
   }
 
+  td {
+    scroll-margin: 3rem 0.25rem 0.25rem; // stay clear of the sticky header
+  }
+
   th:focus,
   td:focus {
     outline: 2px solid $ui-white;

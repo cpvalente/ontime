@@ -34,6 +34,7 @@ import { AppMode } from '../../../ontimeConfig';
 import { useTranslation } from '../../../translation/TranslationProvider';
 import { usePersistedCuesheetOptions } from '../cuesheet.options';
 import { useCuesheetPermissions } from '../useTablePermissions';
+import { handleCellKeys } from './cellKeyboard';
 import { CuesheetHeader, SortableCuesheetHeader } from './cuesheet-table-elements/CuesheetHeader';
 import DelayRow from './cuesheet-table-elements/DelayRow';
 import EventRow from './cuesheet-table-elements/EventRow';
@@ -279,6 +280,7 @@ const CuesheetTableElement = memo(function CuesheetTableElement({
       style={{ ...injectedStyles, ...context.columnSizeVars }}
       {...context.listeners}
       onKeyDown={(event) => {
+        if (handleCellKeys(event, context.visibleColumns)) return;
         const cell = event.target;
         if (
           cell instanceof HTMLTableCellElement &&
