@@ -19,7 +19,7 @@ export const operationsTools = [
   defineTool({
     name: 'ontime_apply_delay',
     description:
-      'Write a delay entry into the planned times and remove the delay entry. The entries it moves keep the times it announced, so expected times and offset stay as they were. A negative delay is only applied up to the first gap after it, and later events go back to their planned times. The first event after the delay is unlinked from the previous one, to keep the new gap. Usually done after the show, or once the new times are the plan. Returns { target, applied, order }, order being the top level entry IDs.',
+      'Write a delay entry into the planned times and remove the delay entry. The entries it moves keep the times it announced, so expected times and offset stay as they were. Refused, changing nothing, when no planned start can keep an announced one, eg: a negative delay while an earlier positive one still runs: apply the others first. An event which no longer starts at the end of the previous one is unlinked from it. Usually done after the show, or once the new times are the plan. Returns { target, applied, order }, order being the top level entry IDs.',
     annotations: WRITE_DESTRUCTIVE,
     input: { ...rundownIdField, id: z.string().describe('ID of the delay entry') },
     onAir: ({ rundownId, id }) =>

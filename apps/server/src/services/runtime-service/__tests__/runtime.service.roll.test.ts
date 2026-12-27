@@ -366,7 +366,8 @@ describe('roll after a restart', () => {
     prepare(
       [
         event('show', 22 * hour, 23 * hour),
-        makeOntimeDelay({ duration: 30 * minute }),
+        // the gap absorbs 50 minutes
+        makeOntimeDelay({ duration: 80 * minute }),
         event('late show', 23 * hour + 50 * minute, 30 * minute),
       ],
       23 * hour + 10 * minute,

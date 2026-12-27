@@ -17,6 +17,7 @@ import {
   CustomFields,
   EntryId,
   InsertOptions,
+  isOntimeDelay,
   isOntimeEvent,
   isOntimeGroup,
   isPlayableEvent,
@@ -26,6 +27,7 @@ import {
   OntimeMilestone,
   OntimeGroup,
   PatchWithId,
+  PlayableEvent,
   Rundown,
 } from 'ontime-types';
 import {
@@ -34,6 +36,7 @@ import {
   createGroup,
   customFieldLabelToKey,
   dayInMs,
+  getDelayedStart,
   getInsertAfterId,
   insertAtIndex,
   sortCustomFields,
@@ -45,7 +48,7 @@ import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { consoleError } from '../../utils/console.js';
 import { mergeCustomFieldList } from '../custom-fields/customFields.utils.js';
 import { EntryNotFoundError, InvalidEntryOperationError, RundownNotFoundError } from './rundown.errors.js';
-import { ProcessedRundownMetadata, makeRundownMetadata } from './rundown.parser.js';
+import { ProcessedRundownMetadata, makeRundownMetadata, placeEvent, startPosition } from './rundown.parser.js';
 import type { RundownMetadata } from './rundown.types.js';
 import {
   applyPatchToEntry,
@@ -177,7 +180,7 @@ export function createTransaction(
         const processedData = processRundown(rundown, committedCustomFields, { mutate: true });
         // update the cache values
         // eslint-disable-next-line @typescript-eslint/no-unused-vars -- we are not interested in the iteration data
-        const { previousEvent, latestEvent, pendingDelay, entries, order, ...metadata } = processedData;
+        const { previousEvent, latestEvent, entries, order, ...metadata } = processedData;
 
         cachedRundown.entries = entries;
         cachedRundown.order = order;
@@ -356,98 +359,92 @@ function reorder(rundown: Rundown, eventFrom: OntimeEntry, eventTo: OntimeEntry,
 }
 
 /**
- * Applies delay from given event ID
+ * Makes a delay part of the planned times, as if the rundown was flat
+ * The crew was told the delayed times, so every event which plays keeps the start it was announced at
  * Mutates the given rundown
+ * @throws if no planned start can keep an announced one, eg: at or before the start of the event above it,
+ * which Ontime reads as the next day
  */
 function applyDelay(rundown: Rundown, delay: OntimeDelay) {
-  const delayIndex = rundown.flatOrder.indexOf(delay.id);
+  let withDelay = startPosition;
+  let withoutDelay = startPosition;
+  // days are counted from the first event, which may move over midnight
+  let dayShift: number | null = null;
 
-  // if the delay is empty, or the last element
-  // there is nothing do apply
-  if (delay.duration === 0 || delayIndex === rundown.flatOrder.length - 1) {
-    return;
-  }
+  for (const entryId of rundown.flatOrder) {
+    const entry = rundown.entries[entryId];
 
-  /**
-   * We iterate through the rundown and apply the delay
-   * The delay values becomes part of the event schedule
-   * The delay is applied as if the rundown was flat
-   */
-  let delayValue = delay.duration;
-  let lastEntry: OntimeEvent | null = null;
-  let isFirstEvent = true;
-
-  for (let i = delayIndex + 1; i < rundown.flatOrder.length; i++) {
-    const currentId = rundown.flatOrder[i];
-    const currentEntry = rundown.entries[currentId];
-
-    // we don't do operation on other event types
-    if (!isOntimeEvent(currentEntry)) {
+    if (isOntimeDelay(entry)) {
+      withDelay = { ...withDelay, totalDelay: withDelay.totalDelay + entry.duration };
+      if (entry.id !== delay.id) {
+        withoutDelay = { ...withoutDelay, totalDelay: withoutDelay.totalDelay + entry.duration };
+      }
       continue;
     }
 
-    // we need to remove the link in the first event to maintain the gap
-    let shouldUnlink = isFirstEvent;
-    isFirstEvent = false;
+    if (!isOntimeEvent(entry)) continue;
 
-    // if the event is not linked, we try and maintain gaps
-    if (lastEntry !== null) {
-      // when applying negative delays, we need to unlink the event
-      // if the previous event was fully consumed by the delay
-      if (currentEntry.linkStart && delayValue < 0 && lastEntry.timeStart + delayValue < 0) {
-        shouldUnlink = true;
-      }
-
-      // a gap only absorbs time forwards, as in the parser
-      if (currentEntry.gap > 0 && delayValue > 0) {
-        delayValue = Math.max(delayValue - currentEntry.gap, 0);
-      }
-
-      if (delayValue === 0) {
-        // we can bail from continuing if there are no further delays to apply
-        break;
-      }
-    }
-
-    // save the current entry before making mutations on its values
-    lastEntry = { ...currentEntry };
-
-    if (shouldUnlink) {
-      currentEntry.linkStart = false;
-      shouldUnlink = false;
-    }
-
-    // a count to end event keeps its deadline: only its start moves, and it absorbs the delay
-    // a skipped event never plays, so like the parser we treat it as any other event
-    if (currentEntry.countToEnd && !currentEntry.skip) {
-      const consumesEvent = delayValue >= currentEntry.duration;
-      currentEntry.timeStart = consumesEvent
-        ? currentEntry.timeEnd
-        : Math.max(0, (currentEntry.timeStart + delayValue) % dayInMs);
-      currentEntry.duration = calculateDuration(currentEntry.timeStart, currentEntry.timeEnd);
-      // an event the delay consumed keeps its deadline, so it can no longer follow the end of the previous event
-      if (consumesEvent) {
-        currentEntry.linkStart = false;
-      }
-      currentEntry.revision += 1;
-
-      // only a delay longer than the event reaches the events after it
-      delayValue = Math.max(delayValue - lastEntry.duration, 0);
-      if (delayValue === 0) {
-        break;
-      }
-      // the next event moves past the deadline, so like the first event it can no longer follow it
-      isFirstEvent = true;
+    if (!isPlayableEvent(entry)) {
+      // nobody was told its time, it follows the events around it
+      const shift = withDelay.totalDelay - withoutDelay.totalDelay;
+      if (shift !== 0)
+        Object.assign(entry, moveStart(entry, entry.timeStart + shift), { revision: entry.revision + 1 });
       continue;
     }
 
-    // event times move up by the delay value
-    // we dont update the delay value since we would need to iterate through the entire dataset
-    // this is handled by the rundownCache.generate function
-    currentEntry.timeStart = Math.max(0, currentEntry.timeStart + delayValue);
-    currentEntry.timeEnd = Math.max(currentEntry.duration, currentEntry.timeEnd + delayValue);
-    currentEntry.revision += 1;
+    const announced = { ...entry };
+    withDelay = placeEvent(withDelay, announced);
+    const announcedStart = getDelayedStart(announced);
+    const getDifference = (event: PlayableEvent) => getStartInRundown(event) - getStartInRundown(announced);
+
+    // the other delays still move the event, unless there is a gap before it which absorbs them
+    const planned = [
+      entry,
+      moveStart(entry, announcedStart - withoutDelay.totalDelay),
+      moveStart(entry, announcedStart),
+    ]
+      .map((event) => ({ ...event }))
+      .find((event) => {
+        placeEvent(withoutDelay, event);
+        // the day of an event without a duration is only a guess, see isCueAfterMidnight()
+        if (dayShift === null || event.duration === 0) return getDifference(event) % dayInMs === 0;
+        return getDifference(event) === dayShift;
+      });
+    if (!planned) {
+      throw new InvalidEntryOperationError(
+        `There is no planned time which keeps "${entry.title || entry.cue}" at its announced start. Change the delay, or make the other delays permanent first.`,
+      );
+    }
+    dayShift ??= getDifference(planned);
+
+    // a link would bring the event back to the end of the one before it
+    const { previousEvent } = withoutDelay;
+    const linkStart = entry.linkStart && (previousEvent === null || planned.timeStart === previousEvent.timeEnd);
+    if (planned.timeStart !== entry.timeStart || linkStart !== entry.linkStart) {
+      Object.assign(entry, planned, { linkStart, revision: entry.revision + 1 });
+    }
+    withoutDelay = placeEvent(withoutDelay, entry);
   }
+}
+
+/** The delayed start of an event, counted from midnight of the first day */
+function getStartInRundown(event: PlayableEvent): number {
+  return event.dayOffset * dayInMs + getDelayedStart(event);
+}
+
+/** An event with another start, which only a count to end event takes out of its duration */
+function moveStart<T extends OntimeEvent>(event: T, newStart: number): T {
+  const timeStart = normaliseTimeOfDay(newStart);
+  // a skipped event never plays, so it has no deadline to keep
+  if (event.countToEnd && !event.skip) {
+    return { ...event, timeStart, duration: calculateDuration(timeStart, event.timeEnd) };
+  }
+  return { ...event, timeStart, timeEnd: normaliseTimeOfDay(timeStart + event.duration) };
+}
+
+/** A delay may move an event over midnight in either direction */
+function normaliseTimeOfDay(time: number): number {
+  return ((time % dayInMs) + dayInMs) % dayInMs;
 }
 
 /**
@@ -828,7 +825,7 @@ export function init(initialRundown: Readonly<Rundown>, initialCustomFields: Rea
   projectCustomFields = customFields;
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- we are not interested in the iteration data
-  const { previousEvent, latestEvent, pendingDelay, entries, order, ...metadata } = processedData;
+  const { previousEvent, latestEvent, entries, order, ...metadata } = processedData;
 
   // a fresh object, so that the record already stored for a previously loaded rundown keeps
   // pointing at that rundown's data - see the note on cachedRundown
