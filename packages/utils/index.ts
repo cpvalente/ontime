@@ -56,6 +56,7 @@ export {
   removeTrailingZero,
 } from './src/date-utils/timeFormatting.js';
 export { getEventVariance, getReportTimePosition } from './src/report-utils/reportUtils.js';
+export { parseTimeInput } from './src/date-utils/parseTimeInput.js';
 export { parseUserTime } from './src/date-utils/parseUserTime.js';
 export { checkRegex, regex } from './src/regex-utils/checkRegex.js';
 export { isColourHex } from './src/regex-utils/isColourHex.js';
