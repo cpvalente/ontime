@@ -116,8 +116,8 @@ test.describe('Sharing from cuesheet', () => {
 
     // we create some elements to test with
     await page.getByRole('button', { name: 'Rundown menu' }).click();
-    await page.getByRole('menuitem', { name: 'Clear all' }).click();
-    await page.getByRole('button', { name: 'Delete all' }).click();
+    await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+    await page.getByRole('button', { name: 'Clear rundown' }).click();
     await page.getByRole('button', { name: 'Create event' }).click();
     await page.getByTestId('entry-1').getByTestId('entry__title').click();
     await page.getByTestId('entry-1').getByTestId('entry__title').fill('title 1');

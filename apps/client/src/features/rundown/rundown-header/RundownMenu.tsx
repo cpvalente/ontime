@@ -4,9 +4,8 @@ import { memo, useCallback } from 'react';
 import { IoEllipsisHorizontal, IoList, IoTrash } from 'react-icons/io5';
 import { TbListNumbers } from 'react-icons/tb';
 
-import Button from '../../../common/components/buttons/Button';
 import IconButton from '../../../common/components/buttons/IconButton';
-import Dialog from '../../../common/components/dialog/Dialog';
+import ConfirmDialog from '../../../common/components/confirm-dialog/ConfirmDialog';
 import { DropdownMenu } from '../../../common/components/dropdown-menu/DropdownMenu';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
@@ -59,7 +58,7 @@ function RundownMenu({ allowNavigation }: RundownMenuProps) {
                   onClick: () => openRenumberDialog(scopeId),
                 },
                 { type: 'divider' as const },
-                { type: 'destructive' as const, label: 'Clear all', icon: IoTrash, onClick: handlers.open },
+                { type: 'destructive' as const, label: 'Clear rundown', icon: IoTrash, onClick: handlers.open },
               ]
             : []),
         ]}
@@ -67,28 +66,15 @@ function RundownMenu({ allowNavigation }: RundownMenuProps) {
         <IoEllipsisHorizontal />
       </DropdownMenu>
 
-      <Dialog
+      <ConfirmDialog
         isOpen={isOpen}
         onClose={handlers.close}
         title='Clear rundown'
-        showBackdrop
-        showCloseButton
-        bodyElements={
-          <>
-            You will lose all data in your rundown. <br /> Are you sure?
-          </>
-        }
-        footerElements={
-          <>
-            <Button variant='ghosted-white' size='large' onClick={handlers.close}>
-              Cancel
-            </Button>
-            <Button variant='destructive' size='large' onClick={deleteAll}>
-              Delete all
-            </Button>
-          </>
-        }
-      />
+        confirmLabel='Clear rundown'
+        onConfirm={deleteAll}
+      >
+        Clear this rundown? All its entries are lost for good.
+      </ConfirmDialog>
     </>
   );
 }
