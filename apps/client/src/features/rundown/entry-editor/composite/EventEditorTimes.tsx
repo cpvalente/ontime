@@ -9,6 +9,7 @@ import useSettings from '../../../../common/hooks-query/useSettings';
 import { millisToDelayString } from '../../../../common/utils/dateConfig';
 import { cx } from '../../../../common/utils/styleUtils';
 import { formatTime, normaliseWallClock } from '../../../../common/utils/time';
+import { hasTimerPhases } from '../../../../views/common/viewUtils';
 import TimeInputFlow from '../../time-input-flow/TimeInputFlow';
 import {
   PhaseThresholdIssue,
@@ -42,9 +43,9 @@ export default function EventEditorTimes({ events, handleSubmit }: EventEditorTi
   // an inherited percentage gives each event its own time
   const thresholds = events.map((event) => resolvePhaseThresholds(event, settings.phaseThresholds));
   const phaseIssues = events.map((event, index) => {
-    // views only show phases on count down timers, see getShowModifiers()
-    const showsPhases = event.timerType === TimerType.CountDown || event.countToEnd;
-    return showsPhases ? getPhaseThresholdIssue(thresholds[index], event.duration) : null;
+    return hasTimerPhases(event.timerType, event.countToEnd)
+      ? getPhaseThresholdIssue(thresholds[index], event.duration)
+      : null;
   });
   const phaseIssue = getSharedValue(phaseIssues, (issue) => issue);
   const delayLabel = getSharedValue(events, getDelayLabel);

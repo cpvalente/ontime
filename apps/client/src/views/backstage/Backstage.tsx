@@ -21,7 +21,7 @@ import ScheduleExport from '../common/schedule/ScheduleExport';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
 import ViewClock from '../common/view-header/ViewClock';
 import ViewHeader from '../common/view-header/ViewHeader';
-import { getTotalTime, isOvertime } from '../common/viewUtils';
+import { getTotalTime, hasTimerPhases, isOvertime } from '../common/viewUtils';
 import { getBackstageOptions, useBackstageOptions } from './backstage.options';
 import { getCardData, getEventColour, getIsPendingStart, getShowProgressBar } from './backstage.utils';
 
@@ -96,6 +96,7 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
 
   // gather presentation styles
   const qrSize = Math.max(window.innerWidth / 15, 72);
+  const hasPhases = eventNow !== null && hasTimerPhases(eventNow.timerType, eventNow.countToEnd);
   const showProgress = getShowProgressBar(time.playback);
   const showSchedule = hasEvents && screenHeight > 420; // in vertical screens we may not have space
   const showPending = scheduledStart && scheduledEnd;
@@ -120,8 +121,8 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
           now={time.current}
           complete={getTotalTime(time.duration, time.addedTime)}
           eventId={selectedEventId}
-          warning={time.timeWarning}
-          danger={time.timeDanger}
+          warning={hasPhases ? time.timeWarning : null}
+          danger={hasPhases ? time.timeDanger : null}
         />
       )}
 
