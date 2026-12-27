@@ -3,9 +3,9 @@ import { Playback } from 'ontime-types';
 import { MILLIS_PER_HOUR } from 'ontime-utils';
 import { IoAdd, IoRemove } from 'react-icons/io5';
 
+import IconButton from '../../../../common/components/buttons/IconButton';
 import TimeInput from '../../../../common/components/input/time-input/TimeInput';
 import { setPlayback } from '../../../../common/hooks/useSocket';
-import TapButton from '../tap-button/TapButton';
 
 import style from './AddTime.module.scss';
 
@@ -36,9 +36,16 @@ export default function AddTime(props: AddTimeProps) {
 
   return (
     <div className={style.addTime}>
-      <TapButton onClick={() => handleAddTime('remove')} disabled={doDisableButtons} label='Remove time'>
+      <IconButton
+        variant='subtle-white'
+        className={style.step}
+        onClick={() => handleAddTime('remove')}
+        disabled={doDisableButtons}
+        aria-label='Remove time'
+        title='Remove time'
+      >
         <IoRemove />
-      </TapButton>
+      </IconButton>
       <TimeInput
         name='addtime'
         submitHandler={handleTimeChange}
@@ -46,9 +53,16 @@ export default function AddTime(props: AddTimeProps) {
         placeholder='Add time'
         className={style.amount}
       />
-      <TapButton onClick={() => handleAddTime('add')} disabled={doDisableButtons} label='Add time'>
+      <IconButton
+        variant='subtle-white'
+        className={style.step}
+        onClick={() => handleAddTime('add')}
+        disabled={doDisableButtons}
+        aria-label='Add time'
+        title='Add time'
+      >
         <IoAdd />
-      </TapButton>
+      </IconButton>
     </div>
   );
 }
