@@ -7,6 +7,20 @@ export type TitleEntry = ExtendedEntry<OntimeEvent | OntimeGroup> & {
   isApart: boolean;
 };
 
+/** where a title is, compared to the part of the list on screen */
+export type TitlePosition = 'above' | 'inView' | 'below';
+
+/** A title counts as in view with a sliver of it cut off */
+export function getTitlePosition(
+  title: Pick<DOMRect, 'top' | 'bottom' | 'height'>,
+  list: Pick<DOMRect, 'top' | 'bottom'>,
+): TitlePosition {
+  const tolerance = title.height * 0.1;
+  if (title.top < list.top - tolerance) return 'above';
+  if (title.bottom > list.bottom + tolerance) return 'below';
+  return 'inView';
+}
+
 /** The groups and events of a rundown, as the list of titles shows them */
 export function getTitles(rundown: Pick<Rundown, 'entries' | 'flatOrder'>, liveId: string | null): TitleEntry[] {
   const titles: TitleEntry[] = [];

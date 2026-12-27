@@ -1,6 +1,7 @@
 import { OntimeEntry, Rundown, isOntimeEvent, isOntimeGroup, isOntimeMilestone } from 'ontime-types';
 import { useMemo } from 'react';
 
+import { cx } from '../../../common/utils/styleUtils';
 import EventEditor from './EventEditor';
 import GroupEditor from './GroupEditor';
 import MilestoneEditor from './MilestoneEditor';
@@ -24,7 +25,7 @@ export default function CuesheetEntryEditor({ entryId, rundown }: CuesheetEntryE
 
   if (isOntimeEvent(entry)) {
     return (
-      <div className={style.editor} data-testid='editor-container'>
+      <div className={cx([style.editor, style.inModal])} data-testid='editor-container'>
         <EventEditor events={[entry]} />
       </div>
     );
@@ -32,7 +33,7 @@ export default function CuesheetEntryEditor({ entryId, rundown }: CuesheetEntryE
 
   if (isOntimeMilestone(entry)) {
     return (
-      <div className={style.editor} data-testid='editor-container'>
+      <div className={cx([style.editor, style.inModal])} data-testid='editor-container'>
         <MilestoneEditor milestone={entry} />
       </div>
     );
@@ -40,7 +41,7 @@ export default function CuesheetEntryEditor({ entryId, rundown }: CuesheetEntryE
 
   if (isOntimeGroup(entry)) {
     return (
-      <div className={style.editor} data-testid='editor-container'>
+      <div className={cx([style.editor, style.inModal])} data-testid='editor-container'>
         <GroupEditor group={entry} />
       </div>
     );

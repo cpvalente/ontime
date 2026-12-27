@@ -33,7 +33,7 @@ interface RundownHeaderProps {
 export default memo(RundownHeader);
 function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProps) {
   // only the split side chooses its rundown, the other sides follow the loaded one
-  const { followsLoaded, isLoaded } = useRundownScope();
+  const { followsLoaded } = useRundownScope();
   const isChosenSplit = !followsLoaded;
   const { editorMode, setEditorMode } = useEditorFollowMode();
 
@@ -87,7 +87,6 @@ function RundownHeader({ isExtracted, viewMode, setViewMode }: RundownHeaderProp
       {isChosenSplit ? (
         <>
           <SplitRundownPicker />
-          {!isLoaded && <span className={style.notLive}>Not live</span>}
           <div className={style.apart}>
             <AddMenu />
             <SplitCloseButton />
