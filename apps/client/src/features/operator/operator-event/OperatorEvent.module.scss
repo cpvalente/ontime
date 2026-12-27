@@ -5,6 +5,8 @@
   background-color: #1c1c1c;
   padding-right: 0.625rem;
   min-height: 3rem;
+  /* the explicit min-height would let the scrolling list shrink the row below its content */
+  flex-shrink: 0;
 
   display: grid;
   align-content: start;
