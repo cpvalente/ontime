@@ -47,7 +47,8 @@
 
 .projects {
   // a sunken well, so the list reads as one block inside the dialog
-  height: 350px;
+  // room for every project up to a limit, and it stays the same while a search hides some of them
+  height: clamp(11rem, 2.5rem + var(--project-count) * 3.5rem, 350px);
   overflow-y: auto;
   background-color: $gray-1300;
   border: 1px solid $gray-1100;

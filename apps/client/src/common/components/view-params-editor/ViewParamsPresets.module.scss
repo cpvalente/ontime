@@ -1,17 +1,19 @@
 .presetSection {
-  background-color: $gray-1350;
-  border: 1px solid $white-10;
+  background-color: $white-3;
+  border: 1px solid $gray-1100;
   border-radius: $component-border-radius-md;
   margin-bottom: 0.75rem;
 }
 
 .header {
   padding: 0.5rem 1rem;
-  min-height: 2.25rem;
+  min-height: 2.75rem;
   display: flex;
   align-items: center;
+}
 
-  color: $gray-300;
+.title {
+  font-size: $text-body-size;
 }
 
 .presetList {
@@ -31,10 +33,7 @@
   font-size: $text-caption-size;
 
   &.active {
-    background-color: $bg-active;
-    box-shadow: inset 3px 0 $blue-400;
-    color: $ui-white;
-    font-weight: 600;
+    background-color: $bg-current;
   }
 }
 
@@ -54,7 +53,6 @@
   align-items: center;
   gap: 0.25rem;
   margin-left: auto;
-  color: $blue-400;
+  color: $gray-400;
   font-size: $text-caption-size;
-  font-weight: 600;
 }

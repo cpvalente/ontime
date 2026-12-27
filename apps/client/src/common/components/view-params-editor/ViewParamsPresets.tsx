@@ -36,7 +36,7 @@ export function ViewParamsPresets({ target }: { target: OntimeView }) {
   return (
     <div className={style.presetSection}>
       <div className={style.header}>
-        <Eyebrow>Saved presets</Eyebrow>
+        <Eyebrow className={style.title}>Saved presets</Eyebrow>
       </div>
       <div className={style.presetList}>
         {viewPresets.map((preset) => {
@@ -48,7 +48,7 @@ export function ViewParamsPresets({ target }: { target: OntimeView }) {
                 <span className={style.current}>Current</span>
               ) : (
                 <Button
-                  variant='ghosted'
+                  variant='ghosted-white'
                   size='small'
                   onClick={() => handleRecall(preset)}
                   className={style.presetActions}
