@@ -1,5 +1,7 @@
 $left-width: 22rem;
-$side-width: 24.25rem;
+// grows with the window on wide screens
+$side-width: clamp(24.25rem + 20px, 22vw, 32rem);
+$side-width-narrow: calc(21rem + 20px);
 // the sides give some width to the rundown
 $narrow-window: 1100px;
 $hairline: 1px solid $white-10;
@@ -45,7 +47,7 @@ $hairline: 1px solid $white-10;
   border-left: $hairline;
 
   @media (max-width: $narrow-window) {
-    flex-basis: 21rem;
-    width: 21rem;
+    flex-basis: $side-width-narrow;
+    width: $side-width-narrow;
   }
 }

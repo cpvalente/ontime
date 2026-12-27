@@ -9,13 +9,20 @@
   padding: 0.75rem 1rem;
 }
 
-// lies over the last title, so nothing moves when it comes and goes
+// lies over the last title, or the first once scrolled past, so nothing moves when it comes and goes
 .pinned {
   position: absolute;
   inset: auto 1rem 0;
   padding-block: 0.5rem 0.75rem;
   border-top: 1px solid $white-10;
   background-color: $gray-1325;
+}
+
+.pinnedTop {
+  inset: 0 1rem auto;
+  padding-block: 0.75rem 0.5rem;
+  border-top: none;
+  border-bottom: 1px solid $white-10;
 }
 
 .empty {

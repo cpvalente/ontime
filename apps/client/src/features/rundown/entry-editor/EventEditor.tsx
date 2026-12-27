@@ -27,7 +27,7 @@ export default function EventEditor({ events, menu }: EventEditorProps) {
 
   const isEditor = window.location.pathname.includes('editor');
   const entriesKey = getEntriesKey(events);
-  // automations and load commands belong to one event
+  // automations and the id belong to one event
   const event = events.length === 1 ? events[0] : null;
 
   const handleSubmit: EventEditorSubmit = (field, value) => {
@@ -52,13 +52,13 @@ export default function EventEditor({ events, menu }: EventEditorProps) {
       <CustomFieldsSection entries={events} handleSubmit={handleSubmit} />
       {event && (
         <>
+          <EventEditorFooter event={event} />
           <EditorSection
             title='Automations'
             action={isEditor && <AppLink search='settings=integrations'>Manage</AppLink>}
           >
             <EventEditorTriggers triggers={event.triggers} eventId={event.id} />
           </EditorSection>
-          <EventEditorFooter event={event} />
         </>
       )}
     </>

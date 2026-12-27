@@ -11,6 +11,7 @@ export default function PlaybackControl() {
 
   return (
     <>
+      <OffsetControl />
       <PlaybackTimer />
       <div className={style.controls}>
         <PlaybackButtons
@@ -21,7 +22,6 @@ export default function PlaybackControl() {
         />
         <AddTime playback={playback} />
       </div>
-      <OffsetControl />
     </>
   );
 }

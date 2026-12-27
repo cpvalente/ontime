@@ -6,7 +6,8 @@ import TimeInput from '../../../../common/components/input/time-input/TimeInput'
 import Tooltip from '../../../../common/components/tooltip/Tooltip';
 import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
 import { cx } from '../../../../common/utils/styleUtils';
-import { formatDelayedStart, formatRowDuration, formatRowTime } from '../rundownEvent.utils';
+import { formatDuration } from '../../../../common/utils/time';
+import { formatDelayedStart, formatRowTime } from '../rundownEvent.utils';
 
 import fieldStyle from '../../common/RowField.module.scss';
 import style from './RundownEventTimes.module.scss';
@@ -98,7 +99,7 @@ function RundownEventTimes({
         field='duration'
         label='Duration'
         time={duration}
-        display={formatRowDuration(duration)}
+        display={formatDuration(duration, false)}
         isSet={isLockedDuration}
         isEditing={isEditing}
         submit={submit}

@@ -1,30 +1,31 @@
 .quickAdd {
   position: absolute;
   left: 0.25rem;
-  // leaves the middle of the row to the drag handle
-  height: min(1rem, 45%);
+  // half over the next row, so that the middle of the row is left to the drag handle
+  height: 1.25rem;
   z-index: 3;
 }
 
 .before {
-  top: 0;
+  top: -0.625rem;
 }
 
 .after {
-  bottom: 0;
+  bottom: -0.625rem;
 }
 
 .button {
   display: grid;
   place-content: center;
-  width: 1.125rem;
+  // ends before the cue of the row
+  width: 2.5rem;
   height: 100%;
   padding: 0;
   border: 0;
-  border-radius: $component-border-radius-sm;
+  border-radius: 0.625rem;
   background-color: $action-blue;
   color: $ui-white;
-  font-size: $text-caption-size;
+  font-size: $text-body-size;
   cursor: pointer;
 
   &:hover,
