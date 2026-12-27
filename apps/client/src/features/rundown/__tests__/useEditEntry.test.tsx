@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { AppMode } from '../../../ontimeConfig';
 
 let editorMode: AppMode;
-let hasSplit: boolean;
+let splitRundownId: string | null;
 const setEditorMode = vi.fn();
 const openSide = vi.fn();
 const setEditableEntry = vi.fn();
@@ -19,7 +19,7 @@ vi.mock('../../../views/cuesheet/cuesheet-edit-modal/useEditModal', () => ({
   useEditModal: (select: (state: unknown) => unknown) => select({ setEditableEntry }),
 }));
 vi.mock('../../../views/editor/useSidePanel', () => ({ useSidePanel: () => ({ open: openSide }) }));
-vi.mock('../../../views/editor/useSplitRundown', () => ({ useSplitRundown: () => ({ hasSplit }) }));
+vi.mock('../../../views/editor/useSplitRundown', () => ({ useSplitRundown: () => ({ splitRundownId }) }));
 vi.mock('../useEditorFollowMode', () => ({ useEditorFollowMode: () => ({ editorMode, setEditorMode }) }));
 vi.mock('../useEventSelection', () => ({
   useEventSelection: (selector: (state: unknown) => unknown) => selector({ select, selectAndReveal }),
@@ -38,7 +38,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.clearAllMocks();
   editorMode = AppMode.Run;
-  hasSplit = false;
+  splitRundownId = null;
   root = createRoot(document.createElement('div'));
 });
 
@@ -75,7 +75,7 @@ describe('useEditEntry()', () => {
 
   it('opens the modal in Edit when a split takes the place of the side', async () => {
     editorMode = AppMode.Edit;
-    hasSplit = true;
+    splitRundownId = 'day-2';
     await edit();
     expect(setEditableEntry).toHaveBeenCalledOnce();
     expect(openSide).not.toHaveBeenCalled();

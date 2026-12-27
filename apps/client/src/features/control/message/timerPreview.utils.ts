@@ -1,14 +1,12 @@
 import { Playback, TimerPhase } from 'ontime-types';
 
-export type PreviewState = 'blackout' | 'overtime' | 'paused' | 'waiting' | 'onAir' | 'armed' | 'stopped';
+import { TimerState, getTimerState } from '../../../common/utils/timerState';
 
+export type PreviewState = 'blackout' | 'onAir' | Exclude<TimerState, 'playing' | 'roll'>;
+
+/** What the screens show: a blackout hides everything, and roll looks like any running timer */
 export function getPreviewState(playback: Playback, phase: TimerPhase, blackout: boolean): PreviewState {
   if (blackout) return 'blackout';
-  if (phase === TimerPhase.Overtime) return 'overtime';
-  if (playback === Playback.Pause) return 'paused';
-  // roll holds here until the next start time
-  if (phase === TimerPhase.Pending) return 'waiting';
-  if (playback === Playback.Play || playback === Playback.Roll) return 'onAir';
-  if (playback === Playback.Armed) return 'armed';
-  return 'stopped';
+  const state = getTimerState(playback, phase);
+  return state === 'playing' || state === 'roll' ? 'onAir' : state;
 }
