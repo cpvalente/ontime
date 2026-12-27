@@ -20,6 +20,48 @@
   }
 }
 
+// uses the columns of the list, see Rundown.module.scss
+.columns {
+  display: grid;
+  grid-template-columns: var(--row-columns);
+  column-gap: var(--row-gap);
+  align-items: center;
+  height: 3.375rem;
+  margin-bottom: 0.5rem;
+  padding-inline: 0.5rem;
+  border-bottom: 1px solid $white-10;
+  color: $ui-white;
+  white-space: nowrap;
+}
+
+// the room over the number, cue and title
+.lead {
+  grid-column: 1 / 4;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+// begins over the start column and runs on to the edge
+.times {
+  grid-column: 4 / -1;
+  min-width: 0;
+  display: flex;
+  gap: 0.75rem;
+
+  // wide enough for the labels, so nothing moves when the show starts
+  .value {
+    min-width: 5.5rem;
+
+    &:last-child {
+      min-width: 0;
+    }
+  }
+}
+
 .value {
   display: grid;
   line-height: 1.3;

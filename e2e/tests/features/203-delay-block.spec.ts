@@ -56,7 +56,7 @@ test('delays add time to events', async ({ page }) => {
 
   // apply delay
   await page.getByRole('button', { name: 'Make permanent' }).click();
-  await expect(page.getByTestId('rundown').getByTestId('time-input-timeStart')).toHaveText('00:08');
+  await expect(page.getByTestId('rundown').getByTestId('time-input-timeStart')).toHaveText('00:08:00');
 
   // add new delay
   await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).click();
@@ -69,7 +69,7 @@ test('delays add time to events', async ({ page }) => {
 
   // cancel delay
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByTestId('rundown').getByTestId('time-input-timeStart')).toHaveText('00:08');
+  await expect(page.getByTestId('rundown').getByTestId('time-input-timeStart')).toHaveText('00:08:00');
   await expect(page.getByText('New start 00:18')).toHaveCount(0);
 });
 
