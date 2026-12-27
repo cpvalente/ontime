@@ -52,6 +52,7 @@ export function usePlaybackKeys(isEnabled: boolean) {
     if (!event.repeat && !getControls().disableNext) setPlayback.next();
   };
 
+  // a clicked button gives the keyboard back, so that Space reaches the show
   useEffect(() => {
     if (!isEnabled) return;
     // on the way down, as the buttons of a row stop the event

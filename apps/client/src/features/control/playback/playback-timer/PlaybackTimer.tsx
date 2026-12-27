@@ -1,7 +1,7 @@
 import { MaybeNumber, Playback, RuntimeStore } from 'ontime-types';
 import { millisToString } from 'ontime-utils';
 
-import AppLink from '../../../../common/components/link/app-link/AppLink';
+import Button from '../../../../common/components/buttons/Button';
 import useReport from '../../../../common/hooks-query/useReport';
 import { useTimerProgress } from '../../../../common/hooks/useSocket';
 import { useRuntimeStore } from '../../../../common/stores/runtime';
@@ -9,11 +9,15 @@ import { getOffsetText } from '../../../../common/utils/offset';
 import { cx, enDash } from '../../../../common/utils/styleUtils';
 import { formatTime, normaliseWallClock } from '../../../../common/utils/time';
 import SuperscriptPeriod from '../../../../views/common/superscript-time/SuperscriptPeriod';
+import useAppSettingsNavigation from '../../../app-settings/useAppSettingsNavigation';
 import ExtractButton from '../../control-section/ExtractButton';
 import { getTimerState, TimerState } from './playbackTimer.utils';
 import TimerProgress from './TimerProgress';
 
 import style from './PlaybackTimer.module.scss';
+
+/** which run it was, the seconds are in the report */
+const shortTime = { format12: 'hh:mm a', format24: 'HH:mm' };
 
 const stateLabel: Record<TimerState, string> = {
   playing: 'Playing',
@@ -42,6 +46,7 @@ export default function PlaybackTimer() {
   const isPausedOvertime = state === 'overtime' && timer.playback === Playback.Pause;
   const isWaiting = state === 'waiting';
   const isIdle = state === 'stopped' || state === 'loaded';
+  const isExtracted = window.location.pathname.includes('/timercontrol');
   const title = eventNow ? eventNow.title || 'Untitled' : 'Nothing loaded';
 
   return (
@@ -52,9 +57,7 @@ export default function PlaybackTimer() {
             {title}
           </span>
           <span className={style.state}>{isPausedOvertime ? 'Overtime, paused' : stateLabel[state]}</span>
-          {!window.location.pathname.includes('/timercontrol') && (
-            <ExtractButton subject='playback' location='timercontrol' />
-          )}
+          {!isExtracted && <ExtractButton subject='playback' location='timercontrol' />}
         </div>
         <TimerDigits time={isWaiting ? timer.secondaryTimer : timer.current} />
       </div>
@@ -75,7 +78,7 @@ export default function PlaybackTimer() {
           </>
         )}
         <Field label='Added' value={isIdle ? null : timer.addedTime === 0 ? '0:00' : getOffsetText(timer.addedTime)} />
-        {state === 'stopped' && <ReportLink />}
+        {state === 'stopped' && <LastRun isExtracted={isExtracted} />}
       </div>
     </>
   );
@@ -125,14 +128,22 @@ function Field({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-/** After a show, the empty times make place for its report */
-function ReportLink() {
-  const { data } = useReport();
+/** After a run, the empty times make place for its report */
+function LastRun({ isExtracted }: { isExtracted: boolean }) {
+  const { data, report } = useReport();
+  const { setLocation } = useAppSettingsNavigation();
   if (Object.keys(data).length === 0) return null;
 
+  const { actualStart, actualEnd } = report.show;
+
   return (
-    <div className={style.report}>
-      <AppLink search='settings=rundown__report'>Go to report management</AppLink>
+    <div className={style.lastRun}>
+      <div className={style.field}>
+        <span className={style.label}>Last run</span>
+        {formatTime(actualStart, shortTime)} {enDash} {formatTime(actualEnd, shortTime)}
+      </div>
+      {/* the settings open in the editor, not in the window of the timer */}
+      {!isExtracted && <Button onClick={() => setLocation('rundown__report')}>View report</Button>}
     </div>
   );
 }
