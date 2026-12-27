@@ -3,7 +3,7 @@ import { IoPause, IoPlay, IoPlayForward, IoStop } from 'react-icons/io5';
 
 import { setPlayback } from '../../../../common/hooks/useSocket';
 import { getPlaybackControlState } from '../playbackControl.utils';
-import TapButton from '../tap-button/TapButton';
+import PlaybackButton from './PlaybackButton';
 
 import style from './PlaybackButtons.module.scss';
 
@@ -35,7 +35,7 @@ export default function PlaybackButtons({ playback, numEvents, selectedEventInde
 
   return (
     <>
-      <TapButton
+      <PlaybackButton
         disabled={disableGo}
         onClick={goAction}
         theme={goLabel === 'Start' ? 'start' : 'next'}
@@ -43,8 +43,8 @@ export default function PlaybackButtons({ playback, numEvents, selectedEventInde
       >
         {goLabel}
         {goLabel === 'Next' && <IoPlayForward />}
-      </TapButton>
-      <TapButton
+      </PlaybackButton>
+      <PlaybackButton
         onClick={playPauseAction}
         disabled={disablePlayPause}
         theme={isPlaying ? Playback.Pause : Playback.Play}
@@ -52,13 +52,13 @@ export default function PlaybackButtons({ playback, numEvents, selectedEventInde
       >
         {/* the icon and its colour are what a press does, the timer above shows the current state */}
         {isPlaying ? <IoPause /> : <IoPlay />}
-      </TapButton>
-      <TapButton onClick={setPlayback.stop} disabled={disableStop} theme={Playback.Stop} label='Stop'>
+      </PlaybackButton>
+      <PlaybackButton onClick={setPlayback.stop} disabled={disableStop} theme={Playback.Stop} label='Stop'>
         <IoStop />
-      </TapButton>
-      <TapButton onClick={setPlayback.roll} disabled={disableRoll} theme={Playback.Roll} active={isRolling}>
+      </PlaybackButton>
+      <PlaybackButton onClick={setPlayback.roll} disabled={disableRoll} theme={Playback.Roll} active={isRolling}>
         Roll
-      </TapButton>
+      </PlaybackButton>
     </>
   );
 }
