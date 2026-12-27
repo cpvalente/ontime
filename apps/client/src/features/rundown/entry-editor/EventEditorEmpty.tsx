@@ -123,6 +123,13 @@ function EventEditorEmpty() {
           </Shortcut>
         </ShortcutGroup>
 
+        {!isExtracted && (
+          <ShortcutGroup title='In Run'>
+            <Shortcut label='Delay from selected event'>
+              <Combo keys={[deviceAlt, 'Shift', 'D']} />
+            </Shortcut>
+          </ShortcutGroup>
+        )}
       </ShortcutGroups>
     </div>
   );

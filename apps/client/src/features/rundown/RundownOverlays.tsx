@@ -1,6 +1,7 @@
 import EntryEditModal from '../../views/cuesheet/cuesheet-edit-modal/EntryEditModal';
 import RenumberCuesDialog from './renumber-cues-dialog/RenumberCuesDialog';
 import { RundownContextMenu } from './rundown-context-menu/RundownContextMenu';
+import DelayDialog from './rundown-delay/DelayDialog';
 
 /**
  * What opens over a rundown, once for each scope
@@ -12,6 +13,7 @@ export default function RundownOverlays() {
       <RundownContextMenu />
       <EntryEditModal />
       <RenumberCuesDialog />
+      <DelayDialog />
     </>
   );
 }

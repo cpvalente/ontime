@@ -10,15 +10,18 @@ import type { EventOptions } from '../../../common/hooks/useEntryAction';
 import { requestFieldFocus } from '../common/fieldFocus';
 import { getInsertAnchor } from '../rundown.utils';
 
-/** Adds an entry to the rundown of the scope and selects it, ready to type its title */
+/** Adds an entry to the rundown of the scope and selects it, ready to type in it */
 export function useAddEntry() {
   const queryClient = useQueryClient();
   const { rundownId, selectionStore } = useRundownScope();
   const { addEntry } = useEntryActionsContext();
 
   return useCallback(
-    /** the parent is only needed without an anchor, eg: in an empty group */
-    async (type: SupportedEntry, options?: EventOptions, parent: MaybeString = null) => {
+    /**
+     * the parent is only needed without an anchor, eg: in an empty group
+     * a shortcut does not type in the entry, so that it can be repeated: Enter does
+     */
+    async (type: SupportedEntry, options?: EventOptions, parent: MaybeString = null, isTyping = true) => {
       const queryKey = getRundownCacheKey(rundownId);
       const readEntries = () => queryClient.getQueryData<Rundown>(queryKey)?.entries ?? {};
       const entries = readEntries();
@@ -30,7 +33,7 @@ export function useAddEntry() {
       const selectOnceShown = () => {
         if (isSelected || !(id in readEntries())) return;
         isSelected = true;
-        if (type !== SupportedEntry.Delay) requestFieldFocus(id, 'title');
+        if (isTyping) requestFieldFocus(id, type === SupportedEntry.Delay ? 'duration' : 'title');
         selectionStore.getState().select(id);
       };
       const unsubscribe = queryClient.getQueryCache().subscribe(selectOnceShown);

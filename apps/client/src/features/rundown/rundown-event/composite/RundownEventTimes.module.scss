@@ -33,6 +33,10 @@
   color: var(--row-delay, #{$ontime-delay});
 }
 
+.ahead {
+  color: var(--row-ahead, #{$playback-under});
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

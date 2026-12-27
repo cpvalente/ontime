@@ -52,7 +52,13 @@ import {
   requestFitGroupTarget,
 } from '../api/rundown';
 import { logAxiosError } from '../api/utils';
-import { isStaleRundown, optimisticDeleteEntries, patchEntry } from './entryAction.utils';
+import {
+  AnnouncedChange,
+  getAnnouncedChanges,
+  isStaleRundown,
+  optimisticDeleteEntries,
+  patchEntry,
+} from './entryAction.utils';
 
 export type EventOptions = Partial<{
   // options of any new entries (event / delay / group)
@@ -729,9 +735,14 @@ export function useEntryActions(scopedRundownId: string) {
    */
   const { mutateAsync: applyDelayMutation } = useMutation({
     ...inOrder,
-    mutationFn: ([rundownId, delayId]: Parameters<typeof requestApplyDelay>) => requestApplyDelay(rundownId, delayId),
+    mutationFn: async ([rundownId, delayId]: Parameters<typeof requestApplyDelay>) => {
+      // read here, once the edits before this one are saved
+      const before = getCurrentRundownData();
+      const response = await requestApplyDelay(rundownId, delayId);
+      return { response, changes: before ? getAnnouncedChanges(before, response.data) : [] };
+    },
     onMutate: ([rundownId]) => queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
-    onSuccess: (response, [rundownId]) => {
+    onSuccess: ({ response }, [rundownId]) => {
       if (!response.data) return;
       applyRundownResponse(getRundownCacheKey(rundownId), response.data);
     },
@@ -743,18 +754,21 @@ export function useEntryActions(scopedRundownId: string) {
 
   /**
    * Applies a given delay
+   * @returns the events which could not keep their announced start
    */
   const applyDelay = useCallback(
-    async (delayEventId: EntryId) => {
+    async (delayEventId: EntryId): Promise<AnnouncedChange[]> => {
       try {
         const rundownId = getCurrentRundownData()?.id;
         if (!rundownId) {
           throw new Error('Rundown not initialised');
         }
 
-        await applyDelayMutation([rundownId, delayEventId]);
+        const { changes } = await applyDelayMutation([rundownId, delayEventId]);
+        return changes;
       } catch (error) {
         logAxiosError('Error applying delay', error);
+        return [];
       }
     },
     [applyDelayMutation, getCurrentRundownData],

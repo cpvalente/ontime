@@ -3,6 +3,7 @@ import { IoReorderTwo } from 'react-icons/io5';
 
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { formatDuration } from '../../../common/utils/time';
+import { formatDelay } from '../rundown-delay/delay.utils';
 import { formatRowTime } from '../rundown-event/rundownEvent.utils';
 
 import style from './RundownDragPreview.module.scss';
@@ -64,5 +65,5 @@ function getMeta(entry: OntimeEntry): string {
     return 'Milestone';
   }
 
-  return formatDuration(entry.duration);
+  return formatDelay(entry.duration);
 }
