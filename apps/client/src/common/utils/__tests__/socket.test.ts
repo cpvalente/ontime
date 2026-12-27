@@ -2,7 +2,7 @@
 import { MessageTag } from 'ontime-types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getRundownQueryKey } from '../../api/constants';
+import { getRundownMutationKey, getRundownQueryKey } from '../../api/constants';
 import { ontimeQueryClient } from '../../queryClient';
 import { addLog } from '../../stores/logger';
 import { maybeInvalidateRundownCache, socketConfig } from '../socket';
@@ -338,6 +338,22 @@ describe('maybeInvalidateRundownCache()', () => {
   });
 
   it('invalidates when the change is newer than the cache', () => {
+    maybeInvalidateRundownCache(6, 'rundown');
+    expect(ontimeQueryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+  });
+
+  it('leaves the refetch to our own changes while they are on their way', () => {
+    const mutation = ontimeQueryClient.getMutationCache().build(ontimeQueryClient, {
+      mutationKey: getRundownMutationKey('rundown'),
+      mutationFn: () => new Promise(() => {}),
+    });
+    void mutation.execute(undefined);
+
+    maybeInvalidateRundownCache(6, 'rundown');
+    expect(ontimeQueryClient.getQueryState(queryKey)?.isInvalidated).toBe(false);
+
+    // the last of our changes is saved and its refetch is under way, which may predate this one
+    ontimeQueryClient.getQueryCache().find({ queryKey })?.setState({ fetchStatus: 'fetching' });
     maybeInvalidateRundownCache(6, 'rundown');
     expect(ontimeQueryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
   });

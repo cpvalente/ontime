@@ -33,7 +33,7 @@ import {
 import { useCallback, useMemo, useRef } from 'react';
 
 import { moveDown, moveUp, orderEntries } from '../../features/rundown/rundown.utils';
-import { getRundownCacheKey } from '../api/constants';
+import { getRundownCacheKey, getRundownMutationKey } from '../api/constants';
 import {
   ReorderEntry,
   deleteEntries,
@@ -73,6 +73,21 @@ export type EntryActions = ReturnType<typeof useEntryActions>;
  */
 export function useEntryActions(scopedRundownId: string) {
   const queryClient = useQueryClient();
+  // changes are sent in order: a new entry can be edited, moved or deleted before the server has saved it
+  const mutationKey = getRundownMutationKey(scopedRundownId);
+  const inOrder = { mutationKey, scope: { id: mutationKey.join('-') } };
+
+  /** While later changes wait, the server does not know them yet and its rundown would undo what is on screen */
+  const hasLaterChanges = useCallback(
+    () => queryClient.isMutating({ mutationKey: getRundownMutationKey(scopedRundownId) }) > 1,
+    [queryClient, scopedRundownId],
+  );
+
+  /** Fetches the rundown after a change, the last of the waiting changes does it for all */
+  const refetchRundown = async (rundownId: string) => {
+    if (hasLaterChanges()) return;
+    await queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) });
+  };
 
   /**
    * Returns the currently loaded rundown
@@ -87,10 +102,11 @@ export function useEntryActions(scopedRundownId: string) {
    */
   const applyRundownResponse = useCallback(
     (queryKey: QueryKey, { id, title, order, flatOrder, entries, revision }: Rundown) => {
+      if (hasLaterChanges()) return;
       if (isStaleRundown(queryClient.getQueryData<Rundown>(queryKey), revision)) return;
       queryClient.setQueryData<Rundown>(queryKey, { id, title, order, flatOrder, entries, revision });
     },
-    [queryClient],
+    [hasLaterChanges, queryClient],
   );
 
   /**
@@ -112,6 +128,7 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: addEntryMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, entry]: [string, PatchWithId & ClientInsertOptions]) => postAddEntry(rundownId, entry),
     onMutate: async ([rundownId, entry]) => {
       const queryKey = getRundownCacheKey(rundownId);
@@ -152,7 +169,7 @@ export function useEntryActions(scopedRundownId: string) {
       return { previousData, queryKey };
     },
     onSuccess: (response, _variables, context) => {
-      if (!response.data || !context?.queryKey) return;
+      if (!response.data || !context?.queryKey || hasLaterChanges()) return;
 
       const serverEntry = response.data;
       const currentData = queryClient.getQueryData<Rundown>(context.queryKey);
@@ -170,7 +187,7 @@ export function useEntryActions(scopedRundownId: string) {
       }
     },
     onSettled: (_data, _error, [rundownId]) => {
-      void queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) });
+      void refetchRundown(rundownId);
     },
   });
 
@@ -186,7 +203,7 @@ export function useEntryActions(scopedRundownId: string) {
         throw new Error('Rundown not initialised');
       }
 
-      const newEntry: PatchWithId & ClientInsertOptions = { ...entry, id: generateId() };
+      const newEntry: PatchWithId & ClientInsertOptions = { ...entry, id: entry.id ?? generateId() };
 
       // handle adding options that concern all event types
       if (options?.after) {
@@ -210,11 +227,11 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: cloneEntryMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, entryId, options]: Parameters<typeof postCloneEntry>) =>
       postCloneEntry(rundownId, entryId, options),
     onMutate: ([rundownId]) => queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
-    onSettled: (_data, _error, [rundownId]) =>
-      queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) }),
+    onSettled: (_data, _error, [rundownId]) => refetchRundown(rundownId),
   });
 
   /**
@@ -241,11 +258,11 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: pasteEntriesMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, payload]: Parameters<typeof postPasteEntries>) => postPasteEntries(rundownId, payload),
     onMutate: ([rundownId]) => queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
     onSuccess: ({ data }, [rundownId]) => applyRundownResponse(getRundownCacheKey(rundownId), data.rundown),
-    onSettled: (_data, _error, [rundownId]) =>
-      queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) }),
+    onSettled: (_data, _error, [rundownId]) => refetchRundown(rundownId),
   });
 
   /**
@@ -275,6 +292,7 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: updateEntryMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, newEvent]: Parameters<typeof putEditEntry>) => putEditEntry(rundownId, newEvent),
     // we optimistically update here
     onMutate: async ([rundownId, newEvent]) => {
@@ -315,7 +333,7 @@ export function useEntryActions(scopedRundownId: string) {
     // Mutation finished, failed or successful
     // Fetch anyway, just to be sure
     onSettled: async (_data, _error, [rundownId]) => {
-      await queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) });
+      await refetchRundown(rundownId);
     },
   });
 
@@ -441,6 +459,7 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: fitGroupDurationMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, eventId]: Parameters<typeof requestFitGroupTarget>) =>
       requestFitGroupTarget(rundownId, eventId),
     onMutate: ([rundownId]) => queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
@@ -449,7 +468,7 @@ export function useEntryActions(scopedRundownId: string) {
       applyRundownResponse(getRundownCacheKey(rundownId), response.data);
     },
     onSettled: (_data, _error, [rundownId]) => {
-      void queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) });
+      void refetchRundown(rundownId);
     },
   });
 
@@ -478,6 +497,7 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: batchUpdateEventsMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, data]: Parameters<typeof putBatchEditEvents>) => putBatchEditEvents(rundownId, data),
     onMutate: async ([rundownId, data]) => {
       const queryKey = getRundownCacheKey(rundownId);
@@ -523,7 +543,7 @@ export function useEntryActions(scopedRundownId: string) {
       }
     },
     onSettled: (_data, _error, [rundownId]) => {
-      void queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) });
+      void refetchRundown(rundownId);
     },
   });
 
@@ -544,6 +564,7 @@ export function useEntryActions(scopedRundownId: string) {
   );
 
   const { mutateAsync: renumberCuesMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, body]: Parameters<typeof patchRenumberCues>) => patchRenumberCues(rundownId, body),
     onMutate: async ([rundownId]) => {
       const queryKey = getRundownCacheKey(rundownId);
@@ -559,7 +580,7 @@ export function useEntryActions(scopedRundownId: string) {
       if (context?.previousRundown) queryClient.setQueryData<Rundown>(context.queryKey, context.previousRundown);
     },
     onSettled: (_data, _error, [rundownId]) => {
-      void queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) });
+      void refetchRundown(rundownId);
     },
   });
 
@@ -583,6 +604,7 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: deleteEntryMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, entryIds]: Parameters<typeof deleteEntries>) => deleteEntries(rundownId, entryIds),
     // we optimistically update here
     onMutate: async ([rundownId, entryIds]) => {
@@ -620,7 +642,7 @@ export function useEntryActions(scopedRundownId: string) {
     // Mutation finished, failed or successful
     // Fetch anyway, just to be sure
     onSettled: (_data, _error, [rundownId]) => {
-      void queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) });
+      void refetchRundown(rundownId);
     },
   });
 
@@ -648,6 +670,7 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: deleteAllEntriesMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId]: Parameters<typeof requestDeleteAll>) => requestDeleteAll(rundownId),
     // we optimistically update here
     onMutate: async ([rundownId]) => {
@@ -681,7 +704,7 @@ export function useEntryActions(scopedRundownId: string) {
     // Mutation finished, failed or successful
     // Fetch anyway, just to be sure
     onSettled: (_data, _error, [rundownId]) => {
-      void queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) });
+      void refetchRundown(rundownId);
     },
   });
 
@@ -706,6 +729,7 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: applyDelayMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, delayId]: Parameters<typeof requestApplyDelay>) => requestApplyDelay(rundownId, delayId),
     onMutate: ([rundownId]) => queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
     onSuccess: (response, [rundownId]) => {
@@ -714,7 +738,7 @@ export function useEntryActions(scopedRundownId: string) {
     },
     // Mutation finished, failed or successful
     onSettled: (_data, _error, [rundownId]) => {
-      void queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) });
+      void refetchRundown(rundownId);
     },
   });
 
@@ -742,14 +766,14 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: ungroupMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, groupId]: Parameters<typeof requestUngroup>) => requestUngroup(rundownId, groupId),
     onMutate: ([rundownId]) => queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
     onSuccess: (response, [rundownId]) => {
       if (!response.data) return;
       applyRundownResponse(getRundownCacheKey(rundownId), response.data);
     },
-    onSettled: (_data, _error, [rundownId]) =>
-      queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) }),
+    onSettled: (_data, _error, [rundownId]) => refetchRundown(rundownId),
   });
 
   /**
@@ -776,6 +800,7 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: groupEntriesMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, entryIds]: Parameters<typeof requestGroupEntries>) =>
       requestGroupEntries(rundownId, entryIds),
     onMutate: ([rundownId]) => queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
@@ -783,8 +808,7 @@ export function useEntryActions(scopedRundownId: string) {
       if (!response.data) return;
       applyRundownResponse(getRundownCacheKey(rundownId), response.data);
     },
-    onSettled: (_data, _error, [rundownId]) =>
-      queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) }),
+    onSettled: (_data, _error, [rundownId]) => refetchRundown(rundownId),
   });
 
   /**
@@ -820,6 +844,7 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: reorderEntryMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, data]: Parameters<typeof patchReorderEntry>) => patchReorderEntry(rundownId, data),
     onMutate: ([rundownId]) => queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
     onSuccess: (response, [rundownId]) => {
@@ -828,7 +853,7 @@ export function useEntryActions(scopedRundownId: string) {
     },
     // not awaited, the response already holds the new order and queued moves should not wait for a refetch
     onSettled: (_data, _error, [rundownId]) => {
-      void queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) });
+      void refetchRundown(rundownId);
     },
   });
 
@@ -920,6 +945,7 @@ export function useEntryActions(scopedRundownId: string) {
    * @private
    */
   const { mutateAsync: swapEventsMutation } = useMutation({
+    ...inOrder,
     mutationFn: ([rundownId, from, to]: Parameters<typeof requestEventSwap>) => requestEventSwap(rundownId, from, to),
     // we optimistically update here
     onMutate: async ([rundownId, from, to]) => {
@@ -966,7 +992,7 @@ export function useEntryActions(scopedRundownId: string) {
     // Mutation finished, failed or successful
     // Fetch anyway, just to be sure
     onSettled: (_data, _error, [rundownId]) => {
-      void queryClient.invalidateQueries({ queryKey: getRundownCacheKey(rundownId) });
+      void refetchRundown(rundownId);
     },
   });
 
