@@ -1,20 +1,14 @@
-import { ErrorBoundary } from '@sentry/react';
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { TbPictureInPicture } from 'react-icons/tb';
 
 import IconButton from '../../../common/components/buttons/IconButton';
-import { PipTimer } from './PipTimer';
+import { isPipSupported } from './pip.utils';
+import { usePipWindow } from './PipWindow';
 
-export default function PipTimerHost() {
-  const [pipContainer, setPipContainer] = useState<HTMLElement | null>(null);
+/** Opens the timer in a picture in picture window, or closes it */
+export default function PipButton() {
+  const setContainer = usePipWindow((state) => state.setContainer);
 
-  // do not leave an orphan window if the editor goes away
-  useEffect(() => {
-    return () => {
-      window.documentPictureInPicture.window?.close();
-    };
-  }, []);
+  if (!isPipSupported) return null;
 
   const openPictureInPicture = async () => {
     const existingWindow = window.documentPictureInPicture.window;
@@ -53,28 +47,19 @@ export default function PipTimerHost() {
     pipDiv.style.height = '100vh';
     pipWindow.document.body.append(pipDiv);
 
-    pipWindow.addEventListener('pagehide', () => setPipContainer(null));
-    setPipContainer(pipDiv);
+    pipWindow.addEventListener('pagehide', () => setContainer(null));
+    setContainer(pipDiv);
   };
 
   return (
-    <>
-      <IconButton
-        size='small'
-        variant='ghosted-white'
-        aria-label='Picture in picture'
-        title='Picture in picture'
-        onClick={openPictureInPicture}
-      >
-        <TbPictureInPicture />
-      </IconButton>
-      {pipContainer &&
-        createPortal(
-          <ErrorBoundary>
-            <PipTimer />
-          </ErrorBoundary>,
-          pipContainer,
-        )}
-    </>
+    <IconButton
+      size='small'
+      variant='ghosted-white'
+      aria-label='Picture in picture'
+      title='Picture in picture'
+      onClick={openPictureInPicture}
+    >
+      <TbPictureInPicture />
+    </IconButton>
   );
 }
