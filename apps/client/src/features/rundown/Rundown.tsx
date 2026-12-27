@@ -37,6 +37,7 @@ import { useEditModal } from '../../views/cuesheet/cuesheet-edit-modal/useEditMo
 import RundownEmpty from './common/RundownEmpty';
 import QuickAddButtons from './entry-editor/quick-add-buttons/QuickAddButtons';
 import QuickAddInline from './entry-editor/quick-add-cursor/QuickAddInline';
+import { useFieldNavigation } from './hooks/useFieldNavigation';
 import { useListFollow } from './hooks/useListFollow';
 import { useRundownCommands } from './hooks/useRundownCommands';
 import { useRundownDnd } from './hooks/useRundownDnd';
@@ -204,6 +205,8 @@ export default function Rundown({
   }, [editorMode, liveParentId, cursor, expandGroup, resume, reveal]);
 
   const editEntry = useEditEntry();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const { typeInEntry, onFocusCapture, onKeyDownCapture } = useFieldNavigation({ containerRef, entries, flatOrder });
   // the rows are not editable in Run, so a double click opens the entry
   const handleEdit = useCallback(
     (entryId: EntryId) => {
@@ -223,7 +226,7 @@ export default function Rundown({
     setEntryCopyIds,
     jumpToCurrent,
     followMove,
-    editEntry: handleEdit,
+    editEntry: isEditMode ? typeInEntry : handleEdit,
   });
 
   // The selection and, in Run, the live event stay visible when they move into a collapsed group.
@@ -329,7 +332,7 @@ export default function Rundown({
         <Fragment key={entry.id}>
           {dropLineBefore && <div className={style.dropLine} />}
           {isOntimeGroup(entry) ? (
-            <div className={style.group}>
+            <div className={style.group} data-entry-id={entry.id}>
               <RundownGroup
                 data={entry}
                 colour={groupColour ?? defaultGroupColour}
@@ -345,6 +348,7 @@ export default function Rundown({
           ) : (
             <div
               className={style.entry}
+              data-entry-id={entry.id}
               data-testid={`entry-${entryMetadata.eventIndex}`}
               style={groupColour ? { '--group-colour': groupColour } : undefined}
             >
@@ -395,7 +399,14 @@ export default function Rundown({
   }
 
   return (
-    <div className={style.rundownContainer} data-testid='rundown' {...longPress}>
+    <div
+      ref={containerRef}
+      className={style.rundownContainer}
+      data-testid='rundown'
+      onFocusCapture={onFocusCapture}
+      onKeyDownCapture={onKeyDownCapture}
+      {...longPress}
+    >
       <div className={style.scrollX}>
         <div
           className={cx([

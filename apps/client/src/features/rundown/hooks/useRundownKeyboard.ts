@@ -25,7 +25,7 @@ interface UseRundownKeyboardOptions {
   setEntryCopyIds: (ids: EntryId[], mode?: 'copy' | 'cut') => void;
   jumpToCurrent: () => void;
   followMove: (cursor: EntryId | null, move: Promise<void>) => void;
-  /** opens an entry for editing, in Run */
+  /** types in the row in Edit, opens the entry in Run */
   editEntry: (id: EntryId) => void;
 }
 
@@ -42,6 +42,9 @@ function isEditableElement(target: EventTarget | null): boolean {
   const tagName = target.tagName.toLowerCase();
   return tagName === 'input' || tagName === 'textarea';
 }
+
+const ownsEnter =
+  'button, a, [role="menu"], [role="dialog"], [role="listbox"], [role="switch"], [role="checkbox"], [role="radio"]';
 
 export function useRundownKeyboard({
   enabled,
@@ -161,6 +164,18 @@ export function useRundownKeyboard({
     ],
 
     [
+      'Enter',
+      (event) => {
+        // a focused control or an open popup keeps its Enter
+        if (event.target instanceof Element && event.target.closest(ownsEnter)) return;
+        if (cursor === null || event.defaultPrevented) return;
+        event.preventDefault();
+        editEntry(cursor);
+      },
+      { usePhysicalKeys: true },
+    ],
+
+    [
       'mod + C',
       (event) => {
         const copyIds = getCopyIds();
@@ -270,23 +285,7 @@ export function useRundownKeyboard({
     ],
   ];
 
-  const runKeys: Parameters<typeof useHotkeys>[0] = [
-    [
-      'Enter',
-      (event) => {
-        // a focused button or an open menu keeps its Enter
-        if (event.target instanceof Element && event.target.closest('button, a, [role="menu"], [role="dialog"]')) {
-          return;
-        }
-        if (cursor === null) return;
-        event.preventDefault();
-        editEntry(cursor);
-      },
-      { usePhysicalKeys: true },
-    ],
-  ];
-
-  const hotkeys = [...followingKeys, ...(editorMode === AppMode.Edit ? arrangingKeys : runKeys)];
+  const hotkeys = [...followingKeys, ...(editorMode === AppMode.Edit ? arrangingKeys : [])];
 
   useHotkeys(enabled ? hotkeys : []);
 }

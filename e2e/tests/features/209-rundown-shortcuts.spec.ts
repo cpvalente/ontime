@@ -290,3 +290,55 @@ test('Open settings', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Close settings' })).toBeHidden();
 });
+
+test('Type titles and times from the keyboard', async ({ page }) => {
+  await page.goto('editor');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Rundown menu' }).click();
+  await page.getByRole('menuitem', { name: 'Clear all' }).click();
+  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('button', { name: 'Create Event' }).click();
+  await expect(page.getByTestId('rundown-event')).toHaveCount(1);
+  for (const count of [2, 3]) {
+    await page.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
+    await expect(page.getByTestId('rundown-event')).toHaveCount(count);
+  }
+
+  const title = (index: number) => page.getByTestId(`entry-${index}`).getByTestId('entry__title');
+  const duration = (index: number) => page.getByTestId(`entry-${index}`).getByTestId('time-input-duration');
+
+  // Enter types in the selected entry
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await expect(title(1)).toBeFocused();
+
+  // down saves and stays in the same field
+  await page.keyboard.type('One');
+  await page.keyboard.press('ArrowDown');
+  await expect(title(2)).toBeFocused();
+  await page.keyboard.type('Two');
+  await page.keyboard.press('Tab');
+
+  // Tab skips the link and the locks
+  await expect(duration(2)).toBeFocused();
+  await page.keyboard.type('5m');
+  await page.keyboard.press('Tab');
+  await expect(title(3)).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(duration(2)).toBeFocused();
+  await expect(duration(2)).toHaveValue('00:05:00');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.type('7m');
+
+  // Enter saves, and once more goes back to the same field
+  await page.keyboard.press('Enter');
+  await expect(duration(1)).not.toBeFocused();
+  await expect(duration(1)).toHaveValue('00:07:00');
+  await page.keyboard.press('Enter');
+  await expect(duration(1)).toBeFocused();
+
+  await page.keyboard.press('ArrowDown');
+  await expect(title(1)).toHaveText('One');
+  await expect(title(2)).toHaveValue('Two');
+});
