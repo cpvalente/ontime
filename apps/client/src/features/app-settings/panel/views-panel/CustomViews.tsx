@@ -4,6 +4,7 @@ import { IoAdd } from 'react-icons/io5';
 import { restoreDemoView } from '../../../../common/api/customViews';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
+import Help from '../../../../common/components/help/Help';
 import AppLink from '../../../../common/components/link/app-link/AppLink';
 import useCustomViews from '../../../../common/hooks-query/useCustomViews';
 import * as Panel from '../../panel-utils/PanelUtils';
@@ -55,10 +56,10 @@ export default function CustomViews() {
             </Button>
           </Panel.InlineElements>
         </Panel.SubHeader>
-        <Panel.Help docsUrl={customViewsDocs}>
+        <Help docsUrl={customViewsDocs}>
           Your own HTML pages, served at <strong>/external/&lt;name&gt;/</strong>. To add one to the menu, create a{' '}
           <AppLink search='settings=sharing__presets'>URL preset</AppLink> for it.
-        </Panel.Help>
+        </Help>
 
         <Panel.Section>
           <Panel.Loader isLoading={status === 'pending'} />

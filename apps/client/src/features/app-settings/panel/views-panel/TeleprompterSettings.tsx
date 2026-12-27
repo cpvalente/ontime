@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { maybeAxiosError } from '../../../../common/api/utils';
+import Help from '../../../../common/components/help/Help';
 import Input from '../../../../common/components/input/input/Input';
 import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
 import Select from '../../../../common/components/select/Select';
@@ -75,10 +76,10 @@ export default function TeleprompterSettings() {
           />
         </Panel.SubHeader>
         <Panel.Error>{errors.root?.message}</Panel.Error>
-        <Panel.Help>
+        <Help>
           These project settings define the shared script so screens stay in sync. Adjust layout and playback separately
           in each teleprompter view. <ExternalLink href={getAppUrl('teleprompter')}>Open teleprompter</ExternalLink>
-        </Panel.Help>
+        </Help>
         <Panel.Section>
           <Panel.Loader isLoading={status === 'pending'} />
           <Panel.ListGroup className={style.fields}>

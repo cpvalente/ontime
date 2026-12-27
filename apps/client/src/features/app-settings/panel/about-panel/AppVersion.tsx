@@ -32,9 +32,7 @@ export default function AppVersion() {
               : `Version ${data.version} is available. Restart your stage to update.`
           }
         />
-        {capabilities.canDownloadUpdates && (
-          <ExternalLink href={data.url}>Download the latest version from Ontime's page</ExternalLink>
-        )}
+        {capabilities.canDownloadUpdates && <ExternalLink href={data.url}>Download latest</ExternalLink>}
       </Panel.ListItem>
     );
   }

@@ -36,12 +36,8 @@ test.describe('URL Preset', () => {
 
     // open settings
     await page.getByRole('button', { name: 'Toggle settings' }).click();
-    await page
-      .locator('div')
-      .filter({ hasText: /^testingApply$/ })
-      .getByRole('button')
-      .click();
-    await expect(page.getByText('Current')).toBeVisible();
+    await page.getByRole('button', { name: aliasName, exact: true }).click();
+    await expect(page.getByRole('button', { name: aliasName, exact: true })).toHaveAttribute('aria-current', 'true');
 
     // 2. the URL contains the preset
     expect(page.url().includes('hideTimerSeconds=true')).toBeTruthy();

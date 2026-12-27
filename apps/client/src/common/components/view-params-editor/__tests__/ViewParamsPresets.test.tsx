@@ -50,16 +50,16 @@ async function renderAt(url: string) {
   );
 }
 
-function getApplyButton() {
-  const button = Array.from(container.querySelectorAll('button')).find((element) => element.textContent === 'Apply');
-  if (!button) throw new Error('Apply button not found');
+function getPresetButton() {
+  const button = Array.from(container.querySelectorAll('button')).find((element) => element.textContent === 'stage');
+  if (!button) throw new Error('Preset button not found');
   return button;
 }
 
 it('applies a preset while keeping the access token, navigation lock and language', async () => {
   await renderAt('/timer?token=secret&n=1&lang=de&showLeadingZeros=true');
 
-  await act(async () => getApplyButton().click());
+  await act(async () => getPresetButton().click());
 
   const params = new URLSearchParams(search);
   expect(params.get('hideClock')).toBe('true');

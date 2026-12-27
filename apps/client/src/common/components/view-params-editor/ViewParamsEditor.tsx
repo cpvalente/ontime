@@ -11,7 +11,7 @@ import { useIsSmallScreen } from '../../hooks/useIsSmallScreen';
 import { useSavedViewParams } from '../../stores/savedViewParams';
 import Button from '../buttons/Button';
 import IconButton from '../buttons/IconButton';
-import Info from '../info/Info';
+import Help from '../help/Help';
 import { getLanguageSection } from './common.options';
 import { ViewOption } from './viewParams.types';
 import { getPreservedSearchParams, getURLSearchParamsFromObj } from './viewParams.utils';
@@ -95,11 +95,11 @@ function ViewParamsEditor({ target, viewOptions: ownOptions }: EditFormDrawerPro
               <IoClose />
             </IconButton>
           </div>
+          <ViewParamsPresets target={target} />
           <div className={style.body}>
             {viewSettings.overrideStyles && (
-              <Info className={style.info}>This view style is being modified by a custom CSS file.</Info>
+              <Help className={style.info}>This view style is being modified by a custom CSS file.</Help>
             )}
-            <ViewParamsPresets target={target} />
             <form key={resetCount} id='edit-params-form' onSubmit={onParamsFormSubmit} className={style.sectionList}>
               {viewOptions.map((section) => (
                 <ViewParamsSection

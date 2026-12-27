@@ -1,4 +1,4 @@
-import Info from '../../../../common/components/info/Info';
+import Help from '../../../../common/components/help/Help';
 import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
 import { documentationUrl } from '../../../../externals';
 
@@ -10,11 +10,11 @@ export const legacyProjectsDocsUrl = `${documentationUrl}/ontime/coming-from-v4/
  */
 export default function LegacyProjectsHint() {
   return (
-    <Info>
+    <Help>
       Coming from Ontime v4? Your projects are untouched.{' '}
       <ExternalLink href={legacyProjectsDocsUrl} inline>
         Bring them into v5
       </ExternalLink>
-    </Info>
+    </Help>
   );
 }
