@@ -19,7 +19,16 @@ const quickProjectSchema = z.object({
     .object({ timeFormat: z.enum(['12', '24']), language: z.string().trim() })
     .partial()
     .default({}),
-}) satisfies z.ZodType<Pick<QuickStartData, 'project'> & { settings: Partial<QuickStartData['settings']> }>;
+  rundown: z
+    .object({ title: z.string().trim().max(64, 'Rundown title must be 64 characters or fewer') })
+    .partial()
+    .default({}),
+}) satisfies z.ZodType<
+  Pick<QuickStartData, 'project'> & {
+    settings: Partial<QuickStartData['settings']>;
+    rundown: Partial<QuickStartData['rundown']>;
+  }
+>;
 
 /** the parsers check and repair what is in a section, here we only refuse what is not a section */
 const section = z.looseObject({});

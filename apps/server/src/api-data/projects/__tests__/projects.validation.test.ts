@@ -77,10 +77,11 @@ describe('validateNewProject', () => {
 });
 
 describe('validateQuickProject', () => {
-  it('needs a title, the settings are optional', () => {
+  it('needs a title, the settings and the rundown are optional', () => {
     expect(validate(validateQuickProject, { project: { title: '' } })).toStrictEqual({
       project: { title: '' },
       settings: {},
+      rundown: {},
     });
     expect(validate(validateQuickProject, { settings: {} })).toMatch(/^project: /);
     expect(validate(validateQuickProject, { project: { title: 'a' }, settings: { timeFormat: '13' } })).toMatch(
