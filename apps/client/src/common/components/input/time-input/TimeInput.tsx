@@ -1,11 +1,12 @@
 import { MaybeNumber } from 'ontime-types';
 import { millisToString, parseTimeInput } from 'ontime-utils';
-import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { useOnUnmount } from '../../../hooks/useOnUnmount';
 import { cx } from '../../../utils/styleUtils';
 import { formatTimeForInput, getFormatFromSettings } from '../../../utils/time';
 import Input from '../input/Input';
+import TimeInputNote from './TimeInputNote';
 
 import style from './TimeInput.module.scss';
 
@@ -24,6 +25,8 @@ interface TimeInputProps<T extends string> {
   className?: string;
   /** a time of day follows the 12 or 24 hour format, a duration does not */
   shouldFormat?: boolean;
+  /** says what else a time changes while it is typed, null when the field is cleared */
+  getNote?: (value: MaybeNumber) => string | null;
 }
 
 /**
@@ -42,6 +45,7 @@ export default function TimeInput<T extends string>({
   delayed,
   className,
   shouldFormat,
+  getNote,
 }: TimeInputProps<T>) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [saved, setSaved] = useState(() => formatFieldTime(time, shouldFormat));
@@ -52,21 +56,32 @@ export default function TimeInput<T extends string>({
   const formatAs12Hr = shouldFormat && getFormatFromSettings() === '12';
   const value = typed ?? saved;
 
+  const noteId = useId();
+  const isCleared = typed?.trim() === '';
+  const typedTime = typed === null ? null : parseTimeInput(typed);
+  const isNotTime = typed !== null && !isCleared && typedTime === null;
+  const note = isNotTime ? getNotTimeNote(saved) : getChangeNote();
+
+  function getChangeNote(): string | null {
+    if (typed === null || !getNote) return null;
+    if (isCleared) return time === null || !onClear ? null : getNote(null);
+    return typedTime === parseTimeInput(saved) ? null : getNote(typedTime);
+  }
+
   const save = () => {
     if (!isUnsaved.current || typed === null) return;
     isUnsaved.current = false;
 
-    if (typed.trim() === '') {
+    if (isCleared) {
       if (time !== null) onClear?.(name);
       return;
     }
 
-    const newTime = parseTimeInput(typed);
     // the text can say less than the time, eg: without its milliseconds, so we compare what they show
-    if (newTime === null || newTime === parseTimeInput(saved)) return;
-    submitHandler(name, newTime);
+    if (typedTime === null || typedTime === parseTimeInput(saved)) return;
+    submitHandler(name, typedTime);
     // show it until the new time arrives
-    setSaved(formatFieldTime(newTime, shouldFormat));
+    setSaved(formatFieldTime(typedTime, shouldFormat));
   };
 
   const handleBlur = () => {
@@ -97,28 +112,37 @@ export default function TimeInput<T extends string>({
   }, [value]);
 
   return (
-    <Input
-      id={id}
-      disabled={disabled}
-      ref={inputRef}
-      data-testid={`time-input-${name}`}
-      className={cx([style.timeInput, delayed && style.delayed, className])}
-      placeholder={placeholder}
-      onFocus={(event) => event.currentTarget.select()}
-      onChange={(event) => {
-        isUnsaved.current = true;
-        setTyped(event.target.value);
-      }}
-      onBlur={handleBlur}
-      onKeyDown={handleKeyDown}
-      value={value}
-      maxLength={11}
-      style={{
-        textAlign: align,
-        width: formatAs12Hr ? '7.5em' : '6.5em',
-      }}
-    />
+    <>
+      <Input
+        id={id}
+        disabled={disabled}
+        ref={inputRef}
+        data-testid={`time-input-${name}`}
+        className={cx([style.timeInput, delayed && style.delayed, className])}
+        placeholder={placeholder}
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => {
+          isUnsaved.current = true;
+          setTyped(event.target.value);
+        }}
+        onBlur={handleBlur}
+        onKeyDown={handleKeyDown}
+        value={value}
+        aria-invalid={isNotTime || undefined}
+        aria-describedby={note ? noteId : undefined}
+        maxLength={11}
+        style={{
+          textAlign: align,
+          width: formatAs12Hr ? '7.5em' : '6.5em',
+        }}
+      />
+      {note && <TimeInputNote id={noteId} anchor={inputRef} text={note} isError={isNotTime} />}
+    </>
   );
+}
+
+function getNotTimeNote(saved: string): string {
+  return saved === '' ? 'Not a time' : `Not a time. Stays at ${saved}`;
 }
 
 function formatFieldTime(time: MaybeNumber | undefined, shouldFormat?: boolean): string {
