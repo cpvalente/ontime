@@ -63,7 +63,6 @@ export default function EventEditorTimes({ events, handleSubmit }: EventEditorTi
               timeStrategy={getSharedValue(events, (event) => event.timeStrategy)}
               linkStart={getSharedValue(events, (event) => event.linkStart)}
               delay={getSharedValue(events, (event) => event.delay)}
-              showLabels
             />
           </fieldset>
         </div>

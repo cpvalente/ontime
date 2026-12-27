@@ -3,12 +3,12 @@ import { memo } from 'react';
 import { IoFlash } from 'react-icons/io5';
 import { LuArrowRightToLine } from 'react-icons/lu';
 
+import TimerProgress from '../../../common/components/timer-progress/TimerProgress';
 import Tooltip from '../../../common/components/tooltip/Tooltip';
 import { cx } from '../../../common/utils/styleUtils';
 import RowText from '../common/RowText';
 import RundownEventChip from './composite/RundownEventChip';
 import RundownEventPlayback from './composite/RundownEventPlayback';
-import RundownEventProgressBar from './composite/RundownEventProgressBar';
 import RundownEventState from './composite/RundownEventState';
 import RundownEventTimes from './composite/RundownEventTimes';
 import { getAutomationsLabel } from './rundownEvent.utils';
@@ -117,8 +117,8 @@ function RundownEventInner({
         isEditing={isEditing}
       />
       {showTimeUntil && (
-        <div className={style.state}>
-          {!skip && (
+        <div className={cx([style.state, style.timeUntil])}>
+          {!skip && !loaded && (
             <RundownEventChip
               id={eventId}
               timeStart={timeStart}
@@ -126,7 +126,6 @@ function RundownEventInner({
               dayOffset={dayOffset}
               isLinkedToLoaded={isLinkedToLoaded}
               isPast={isPast}
-              isLoaded={loaded}
               totalGap={totalGap}
               overlapPush={overlapPush}
             />
@@ -146,7 +145,7 @@ function RundownEventInner({
       {loaded && (
         <div className={style.progress}>
           {/* views only show phases on count down timers, see getShowModifiers() */}
-          <RundownEventProgressBar showPhases={timerType === TimerType.CountDown || countToEnd} />
+          <TimerProgress hasZones={timerType === TimerType.CountDown || countToEnd} />
         </div>
       )}
     </>

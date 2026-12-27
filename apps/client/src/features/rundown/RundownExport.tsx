@@ -13,17 +13,15 @@ import { useIsSmallDevice } from '../../common/hooks/useIsSmallDevice';
 import { cx } from '../../common/utils/styleUtils';
 import { getIsNavigationLocked } from '../../externals';
 import { AppMode } from '../../ontimeConfig';
-import EntryEditModal from '../../views/cuesheet/cuesheet-edit-modal/EntryEditModal';
 import RundownEntryEditor from './entry-editor/RundownEntryEditor';
 import FinderPlacement from './placements/FinderPlacement';
-import RenumberCuesDialog from './renumber-cues-dialog/RenumberCuesDialog';
-import { RundownContextMenu } from './rundown-context-menu/RundownContextMenu';
 import RundownHeader from './rundown-header/RundownHeader';
 import RundownHeaderMobile from './rundown-header/RundownHeaderMobile';
 import RundownSummary from './rundown-header/RundownSummary';
 import RundownTable from './rundown-table/RundownTable';
 import { RundownViewMode } from './rundown.options';
 import RundownList from './RundownList';
+import RundownOverlays from './RundownOverlays';
 import { useEditorFollowMode } from './useEditorFollowMode';
 
 import style from './RundownExport.module.scss';
@@ -60,7 +58,7 @@ function RundownExport({ isSplit }: RundownExportProps) {
           <div className={style.rundown}>
             <ErrorBoundary>
               <RundownRoot isSmallDevice isExtracted viewMode={viewMode} setViewMode={setViewMode} />
-              <RundownContextMenu />
+              <RundownOverlays />
             </ErrorBoundary>
           </div>
         </div>
@@ -85,7 +83,7 @@ function RundownExport({ isSplit }: RundownExportProps) {
           <div className={style.list}>
             <ErrorBoundary>
               <RundownRoot isExtracted={isExtracted} viewMode={viewMode} setViewMode={setViewMode} />
-              <RundownContextMenu />
+              {isExtracted && <RundownOverlays />}
             </ErrorBoundary>
           </div>
           {showSide && (
@@ -125,8 +123,6 @@ function RundownRoot({ isSmallDevice, isExtracted, viewMode, setViewMode }: Rund
       ) : (
         <RundownTable />
       )}
-      <EntryEditModal />
-      <RenumberCuesDialog />
     </div>
   );
 }
