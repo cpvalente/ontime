@@ -20,7 +20,6 @@ export const setClientRemote = {
 export const useRundownEditor = createSelector((state: RuntimeStore) => ({
   playback: state.timer.playback,
   selectedEventId: state.eventNow?.id ?? null,
-  nextEventId: state.eventNext?.id ?? null,
 }));
 
 export const useTimerViewControl = createSelector((state: RuntimeStore) => ({

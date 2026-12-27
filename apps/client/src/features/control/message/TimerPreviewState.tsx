@@ -10,7 +10,7 @@ const previewStateLabel: Record<PreviewState, string> = {
   paused: 'Paused',
   overtime: 'Overtime',
   waiting: 'Waiting',
-  armed: 'Loaded',
+  loaded: 'Loaded',
   stopped: 'Stopped',
   blackout: 'Blackout',
 };

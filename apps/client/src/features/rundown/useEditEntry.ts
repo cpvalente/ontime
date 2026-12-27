@@ -31,20 +31,20 @@ export function useEditInModal() {
  */
 export function useEditEntry() {
   const { editorMode } = useEditorFollowMode();
-  const { hasSplit } = useSplitRundown();
+  const { splitRundownId } = useSplitRundown();
   const { open: openSide } = useSidePanel(AppMode.Edit);
   const selectAndReveal = useEventSelection((state) => state.selectAndReveal);
   const editInModal = useEditInModal();
 
   return useCallback(
     (id: EntryId) => {
-      if (editorMode !== AppMode.Edit || hasSplit) {
+      if (editorMode !== AppMode.Edit || splitRundownId !== null) {
         editInModal(id);
         return;
       }
       selectAndReveal(id);
       openSide();
     },
-    [editInModal, editorMode, hasSplit, openSide, selectAndReveal],
+    [editInModal, editorMode, splitRundownId, openSide, selectAndReveal],
   );
 }
