@@ -2,7 +2,17 @@ import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable';
 import { useLongPress } from '@mantine/hooks';
 import { type EntryId, Playback, type Rundown as RundownType, isOntimeEvent, isOntimeGroup } from 'ontime-types';
-import { Fragment, type HTMLProps, forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  type HTMLProps,
+  type ReactNode,
+  forwardRef,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 
@@ -27,7 +37,6 @@ import { useRundownKeyboard } from './hooks/useRundownKeyboard';
 import { useContextMenuStore } from './rundown-context-menu/RundownContextMenu';
 import { useEntryMenu } from './rundown-context-menu/useEntryMenu';
 import RundownDragPreview from './rundown-drag-preview/RundownDragPreview';
-import { hasTimesWithSeconds } from './rundown-event/rundownEvent.utils';
 import RundownGroup from './rundown-group/RundownGroup';
 import RundownGroupEnd from './rundown-group/RundownGroupEnd';
 import { filterVisibleEntries, makeSortableList } from './rundown.utils';
@@ -56,9 +65,19 @@ interface RundownProps {
     selectedEventId: EntryId | null;
     nextEventId: EntryId | null;
   };
+  /** values about all of the rundown, shown over the columns of the list */
+  summary?: ReactNode;
 }
 
-export default function Rundown({ order, flatOrder, entries, id, rundownMetadata, featureData }: RundownProps) {
+export default function Rundown({
+  order,
+  flatOrder,
+  entries,
+  id,
+  rundownMetadata,
+  featureData,
+  summary,
+}: RundownProps) {
   // invoke the compiler for the component
   'use memo';
 
@@ -180,7 +199,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
   }, [editorMode, liveParentId, cursor, expandGroup, resume, reveal]);
 
   const editEntry = useEditEntry();
-  // nothing is edited in Run, so a double click takes the entry to Edit
+  // the rows are not editable in Run, so a double click opens the entry
   const handleEdit = useCallback(
     (entryId: EntryId) => {
       if (isEditMode) return;
@@ -234,7 +253,6 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
 
   // in its own window and on a phone, there is no list of titles to tell how the show is going
   const isExtracted = window.location.pathname.includes('/rundown');
-  const hasSeconds = useMemo(() => hasTimesWithSeconds(entries), [entries]);
 
   const openMenu = useEntryMenu();
 
@@ -379,20 +397,11 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
         <div
           className={cx([
             style.table,
-            hasSeconds && style.seconds,
             getFormatFromSettings() === '12' && style.twelveHour,
             isExtracted && style.timeUntil,
           ])}
         >
-          <div className={style.heading}>
-            <div className={style.headingRow}>
-              <span>Cue</span>
-              <span>Title</span>
-              <span className={style.headingTime}>Start</span>
-              <span className={style.headingTime}>End</span>
-              <span className={style.headingTime}>Duration</span>
-            </div>
-          </div>
+          {summary && <div className={style.heading}>{summary}</div>}
           <DndContext
             onDragEnd={dnd.handleOnDragEnd}
             onDragStart={dnd.handleOnDragStart}
@@ -412,6 +421,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
                 increaseViewportBy={{ top: 200, bottom: 400 }}
                 className={style.scroller}
                 components={{
+                  Header: VirtuosoHeader,
                   Footer: () => (
                     <>
                       <div className={cx([style.lastButtons, !isEditMode && style.hidden])}>
@@ -457,6 +467,8 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
 const noSortingStrategy: SortingStrategy = () => null;
 
 // Virtuoso components - extracted to prevent recreation on every render
+const VirtuosoHeader = () => <div className={style.topSpace} />;
+
 const VirtuosoListComponent = forwardRef<HTMLDivElement, HTMLProps<HTMLDivElement>>(({ children, ...props }, ref) => (
   <div ref={ref} {...props} className={style.list}>
     {children}

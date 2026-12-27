@@ -8,10 +8,11 @@ import { IoChevronDown, IoChevronForward, IoLockClosed, IoReorderTwo } from 'rea
 import IconButton from '../../../common/components/buttons/IconButton';
 import Tooltip from '../../../common/components/tooltip/Tooltip';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
-import { cx, timerPlaceholderMin } from '../../../common/utils/styleUtils';
+import { cx, timerPlaceholder } from '../../../common/utils/styleUtils';
 import { formatDuration } from '../../../common/utils/time';
 import { applyFieldFocus, getClickedField, requestFieldFocus } from '../common/fieldFocus';
 import RowText from '../common/RowText';
+import { useTabToTitle } from '../common/useTabToTitle';
 import { formatRowTime } from '../rundown-event/rundownEvent.utils';
 import { useEventSelection } from '../useEventSelection';
 
@@ -69,6 +70,8 @@ export default function RundownGroup({
   useEffect(() => {
     if (isEditing) applyFieldFocus(data.id, rowRef.current);
   }, [isEditing, data.id]);
+  // after the effect above, which may have focused a field
+  useTabToTitle(rowRef, isEditing);
 
   const handleClick = (event: MouseEvent) => {
     event.stopPropagation();
@@ -174,5 +177,5 @@ function GroupDuration({ duration, targetDuration }: Pick<OntimeGroup, 'duration
 
 /** an empty group has no times */
 function formatGroupTime(time: MaybeNumber) {
-  return time === null ? timerPlaceholderMin : formatRowTime(time);
+  return time === null ? timerPlaceholder : formatRowTime(time);
 }

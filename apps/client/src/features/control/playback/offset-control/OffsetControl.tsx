@@ -8,7 +8,7 @@ import { cx } from '../../../../common/utils/styleUtils';
 import style from './OffsetControl.module.scss';
 
 /**
- * How the show runs against the plan, corrected with the add time control above it
+ * How the show runs against the plan, corrected with the add time control below it
  * A reset measures the offset from now, Plan measures it from the plan again
  */
 export default function OffsetControl() {

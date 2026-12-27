@@ -60,14 +60,10 @@
   font-size: $text-caption-size;
 }
 
-.digits,
-.empty {
-  height: 5.5rem;
-}
-
 .digits {
-  // a semi bold glyph is about 0.58em wide
-  font-size: min(5.375rem, calc(100cqi / (var(--glyphs) * 0.58)));
+  height: 5.5rem;
+  // the sign and hh:mm:ss are about 4.35em wide in semi bold
+  font-size: min(5.375rem, calc(100cqi / 4.4));
   line-height: 5.5rem;
   color: $ui-white;
   font-weight: 600;
@@ -75,34 +71,21 @@
   white-space: nowrap;
 }
 
-.empty {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+// keeps its room when the time is positive
+.sign {
+  display: inline-block;
+  width: 0.36em;
+}
 
-  i {
-    width: 2.5rem;
-    height: 0.4rem;
-    border-radius: $component-border-radius-md;
-    background-color: $gray-900;
-  }
+.digits.empty {
+  color: $gray-700;
+}
 
-  b {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    height: 2rem;
-    margin-inline: 0.25rem;
-
-    &::before,
-    &::after {
-      content: '';
-      width: 0.4rem;
-      height: 0.4rem;
-      border-radius: 50%;
-      background-color: $gray-900;
-    }
-  }
+.dash {
+  display: inline-block;
+  // the width of a semi bold digit
+  width: 0.571em;
+  text-align: center;
 }
 
 .times {

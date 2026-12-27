@@ -25,15 +25,33 @@ import style from './RundownSummary.module.scss';
 interface RundownSummaryProps {
   /** a rundown in its own window has no left side to show over and under */
   showOffset?: boolean;
+  /** in the heading of the list, the times begin over the start column */
+  inColumns?: boolean;
 }
 
 /** The first line of a rundown: values about all of it */
 export default memo(RundownSummary);
-function RundownSummary({ showOffset }: RundownSummaryProps) {
+function RundownSummary({ showOffset, inColumns }: RundownSummaryProps) {
   const { isLoaded } = useRundownScope();
 
   if (!isLoaded) {
-    return <PlannedSummary />;
+    return <PlannedSummary inColumns={inColumns} />;
+  }
+
+  if (inColumns) {
+    return (
+      <div className={style.columns}>
+        <div className={style.lead}>
+          <Progress />
+          {showOffset && <Offset />}
+        </div>
+        <div className={style.times}>
+          <StartTime inColumns />
+          <EndTime inColumns />
+          <PlannedDuration />
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -47,14 +65,34 @@ function RundownSummary({ showOffset }: RundownSummaryProps) {
   );
 }
 
+interface ColumnProps {
+  /** there is less room than in the strip, so the labels are shorter */
+  inColumns?: boolean;
+}
+
 /** A rundown which is not loaded has only its plan */
-function PlannedSummary() {
+function PlannedSummary({ inColumns }: ColumnProps) {
   const { data } = useRundown();
   const { plannedStart, plannedEnd } = useMemo(() => getPlannedTimes(data), [data]);
   const numEvents = useMemo(
     () => data.flatOrder.filter((id) => isOntimeEvent(data.entries[id]) && !data.entries[id].skip).length,
     [data],
   );
+
+  if (inColumns) {
+    return (
+      <div className={style.columns}>
+        <div className={style.lead}>
+          <Value label='Events' value={String(numEvents)} />
+        </div>
+        <div className={style.times}>
+          <TimeValue label='Planned start' time={plannedStart} />
+          <TimeValue label='Planned end' time={plannedEnd} />
+          <Value label='Duration' value={getDurationText(plannedStart, plannedEnd)} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={style.summary}>
@@ -70,11 +108,23 @@ function Progress() {
   const { numEvents, selectedEventIndex } = useProgressOverview();
   const current = selectedEventIndex !== null ? selectedEventIndex + 1 : 0;
 
-  return <Value label='Progress' value={numEvents ? `${current} of ${numEvents}` : enDash} />;
+  return <Value label='Progress' value={numEvents ? `${current} / ${numEvents}` : enDash} />;
 }
 
-function StartTime() {
+function StartTime({ inColumns }: ColumnProps) {
   const { plannedStart, actualStart } = useStartTimesOverview();
+
+  if (inColumns) {
+    const hasStarted = actualStart !== null;
+    return (
+      <TimeValue
+        label={hasStarted ? `Plan ${formatPlan(plannedStart)}` : 'Planned start'}
+        title={hasStarted ? `Actual start, plan ${formatPlan(plannedStart)}` : undefined}
+        time={hasStarted ? actualStart : plannedStart}
+        testId={hasStarted ? 'actual-start-time' : undefined}
+      />
+    );
+  }
 
   if (actualStart === null) {
     return <TimeValue label='Planned start' time={plannedStart} className={style.start} />;
@@ -90,9 +140,21 @@ function StartTime() {
 }
 
 /** Its own component, the expected end ticks */
-function EndTime() {
+function EndTime({ inColumns }: ColumnProps) {
   const { plannedEnd } = useStartTimesOverview();
   const expectedEnd = useRundownExpectedEnd();
+
+  if (inColumns) {
+    const isExpected = expectedEnd !== null;
+    const [plannedTimeOfDay] = calculateEndAndDaySpan(plannedEnd);
+    return (
+      <TimeValue
+        label={isExpected ? `Plan ${formatPlan(plannedTimeOfDay)}` : 'Planned end'}
+        title={isExpected ? `Expected end, plan ${formatPlan(plannedTimeOfDay)}` : undefined}
+        time={isExpected ? expectedEnd : plannedEnd}
+      />
+    );
+  }
 
   if (expectedEnd === null) {
     return <TimeValue label='Planned end' time={plannedEnd} className={style.end} />;
@@ -163,17 +225,18 @@ function Value({ label, value }: { label: string; value: string }) {
 interface TimeValueProps {
   label: string;
   time: MaybeNumber;
+  title?: string;
   className?: string;
   testId?: string;
 }
 
-function TimeValue({ label, time, className, testId }: TimeValueProps) {
+function TimeValue({ label, time, title, className, testId }: TimeValueProps) {
   const [timeOfDay, daySpan] = calculateEndAndDaySpan(time);
   const text =
     timeOfDay === null ? timerPlaceholder : formatTime(timeOfDay, { format12: 'hh:mm:ss a', format24: 'HH:mm:ss' });
 
   return (
-    <div className={cx([style.value, className])} data-testid={testId}>
+    <div className={cx([style.value, className])} title={title} data-testid={testId}>
       <span className={style.label}>{label}</span>
       <span className={style.number}>
         <SuperscriptPeriod time={text} />

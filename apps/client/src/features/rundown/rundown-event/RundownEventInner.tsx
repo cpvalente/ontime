@@ -1,14 +1,17 @@
-import { Day, EndAction, EntryId, Playback, TimeStrategy, TimerType } from 'ontime-types';
+import { Day, EntryId, Playback, TimeStrategy, TimerType } from 'ontime-types';
 import { memo } from 'react';
+import { IoFlash } from 'react-icons/io5';
+import { LuArrowRightToLine } from 'react-icons/lu';
 
 import Tooltip from '../../../common/components/tooltip/Tooltip';
+import { cx } from '../../../common/utils/styleUtils';
 import RowText from '../common/RowText';
 import RundownEventChip from './composite/RundownEventChip';
 import RundownEventPlayback from './composite/RundownEventPlayback';
 import RundownEventProgressBar from './composite/RundownEventProgressBar';
 import RundownEventState from './composite/RundownEventState';
 import RundownEventTimes from './composite/RundownEventTimes';
-import { getEventSettings, isOverMidnight } from './rundownEvent.utils';
+import { getAutomationsLabel } from './rundownEvent.utils';
 
 import style from './RundownEvent.module.scss';
 
@@ -20,7 +23,6 @@ interface RundownEventInnerProps {
   timeStrategy: TimeStrategy;
   linkStart: boolean;
   countToEnd: boolean;
-  endAction: EndAction;
   timerType: TimerType;
   title: string;
   note: string;
@@ -49,7 +51,6 @@ function RundownEventInner({
   timeStrategy,
   linkStart,
   countToEnd,
-  endAction,
   timerType,
   title,
   note,
@@ -68,20 +69,12 @@ function RundownEventInner({
   isLinkedToLoaded,
   triggers,
 }: RundownEventInnerProps) {
-  const settings = getEventSettings({
-    skip,
-    timeStart,
-    duration,
-    countToEnd,
-    endAction,
-    timerType,
-    triggers,
-    automationsEnabled,
-  });
+  const noteText = note.trim();
+  const automationsLabel = getAutomationsLabel(triggers, automationsEnabled);
 
   return (
     <>
-      <div className={style.titles}>
+      <div className={style.titles} id='entry-status' data-timertype={timerType}>
         <div className={style.titleLine}>
           <RowText
             entryId={eventId}
@@ -93,17 +86,25 @@ function RundownEventInner({
             className={style.title}
           />
         </div>
-        <div className={style.secondLine} id='entry-status' data-timertype={timerType}>
-          <span className={style.note}>{note}</span>
-          {settings.length > 0 && (
-            <Tooltip text={settings.join(', ')} render={<span />} className={style.settings}>
-              <span data-testid={isOverMidnight({ timeStart, duration }) ? 'event-warning' : undefined}>
-                {settings[0]}
-              </span>
-              {settings.length > 1 && `, +${settings.length - 1}`}
-            </Tooltip>
-          )}
-        </div>
+        {(countToEnd || triggers > 0) && (
+          <div className={style.settings}>
+            {countToEnd && (
+              <Tooltip text='Counts to end' render={<span />}>
+                <LuArrowRightToLine role='img' aria-label='Counts to end' />
+              </Tooltip>
+            )}
+            {triggers > 0 && (
+              <Tooltip
+                text={automationsLabel}
+                render={<span />}
+                className={cx([automationsEnabled === false && style.turnedOff])}
+              >
+                <IoFlash role='img' aria-label={automationsLabel} />
+              </Tooltip>
+            )}
+          </div>
+        )}
+        {noteText && <div className={style.note}>{noteText}</div>}
       </div>
       <RundownEventTimes
         eventId={eventId}

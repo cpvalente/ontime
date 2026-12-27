@@ -7,12 +7,13 @@ import ScrollArea from '../../../common/components/scroll-area/ScrollArea';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import useRundown, { useScopedSelectedEventId } from '../../../common/hooks-query/useRundown';
 import { useNextFlag, usePlayback } from '../../../common/hooks/useSocket';
+import { cx } from '../../../common/utils/styleUtils';
 import { useEntryMenu } from '../../../features/rundown/rundown-context-menu/useEntryMenu';
 import { useEditEntry } from '../../../features/rundown/useEditEntry';
 import { useEditorFollowMode } from '../../../features/rundown/useEditorFollowMode';
 import { useEventSelection } from '../../../features/rundown/useEventSelection';
 import { AppMode } from '../../../ontimeConfig';
-import { getTitles, TitleEntry } from './titleList.utils';
+import { getTitles, TitleEntry, TitlePosition } from './titleList.utils';
 import TitleListItem from './TitleListItem';
 
 import style from './TitleList.module.scss';
@@ -44,7 +45,8 @@ function TitleListContent({ titles, liveId }: TitleListContentProps) {
 
   const playback = usePlayback();
   const { id: flagId } = useNextFlag();
-  const [isFlagInView, setIsFlagInView] = useState(false);
+  const [flagPosition, setFlagPosition] = useState<TitlePosition | null>(null);
+  const [firstRendered, setFirstRendered] = useState(0);
 
   const { selectionStore } = useRundownScope();
   const cursor = useEventSelection((state) => state.cursor);
@@ -117,7 +119,10 @@ function TitleListContent({ titles, liveId }: TitleListContentProps) {
     liveIndex === -1
       ? null
       : titles.find((entry, index) => index > liveIndex && !isOntimeGroup(entry) && !entry.skip)?.id;
-  const flagged = isPlaybackActive(playback) ? titles.find((entry) => entry.id === flagId) : undefined;
+  const flagIndex = isPlaybackActive(playback) ? titles.findIndex((entry) => entry.id === flagId) : -1;
+  const flagged = flagIndex === -1 ? undefined : titles[flagIndex];
+  // far from the screen the title is not rendered, there the rendered part tells the side
+  const flagSide = flagPosition ?? (flagIndex < firstRendered ? 'above' : 'below');
 
   const renderTitle = (entry: TitleEntry, isPinned = false) => (
     <TitleListItem
@@ -127,8 +132,8 @@ function TitleListContent({ titles, liveId }: TitleListContentProps) {
       isNext={entry.id === nextId}
       isSelected={selectedEvents.has(entry.id)}
       isPinned={isPinned}
-      visibilityRoot={entry.id === flagId && !isPinned ? scrollParent : null}
-      onVisibilityChange={setIsFlagInView}
+      positionRoot={entry.id === flagId && !isPinned ? scrollParent : null}
+      onPositionChange={setFlagPosition}
       onSelect={handleSelect}
       onEdit={handleEdit}
       onMenu={handleMenu}
@@ -144,12 +149,15 @@ function TitleListContent({ titles, liveId }: TitleListContentProps) {
             data={titles}
             computeItemKey={(_index, entry) => entry.id}
             itemContent={(_index, entry) => renderTitle(entry)}
+            rangeChanged={({ startIndex }) => setFirstRendered(startIndex)}
             increaseViewportBy={{ top: 200, bottom: 200 }}
             customScrollParent={scrollParent}
           />
         )}
       </ScrollArea>
-      {flagged && !isFlagInView && <div className={style.pinned}>{renderTitle(flagged, true)}</div>}
+      {flagged && flagSide !== 'inView' && (
+        <div className={cx([style.pinned, flagSide === 'above' && style.pinnedTop])}>{renderTitle(flagged, true)}</div>
+      )}
     </div>
   );
 }
