@@ -169,7 +169,7 @@ export function useEntryActions(scopedRundownId: string) {
       return { previousData, queryKey };
     },
     onSuccess: (response, _variables, context) => {
-      if (!response.data || !context?.queryKey) return;
+      if (!response.data || !context?.queryKey || hasLaterChanges()) return;
 
       const serverEntry = response.data;
       const currentData = queryClient.getQueryData<Rundown>(context.queryKey);

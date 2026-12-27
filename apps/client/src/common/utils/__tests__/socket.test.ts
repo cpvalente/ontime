@@ -351,6 +351,11 @@ describe('maybeInvalidateRundownCache()', () => {
 
     maybeInvalidateRundownCache(6, 'rundown');
     expect(ontimeQueryClient.getQueryState(queryKey)?.isInvalidated).toBe(false);
+
+    // the last of our changes is saved and its refetch is under way, which may predate this one
+    ontimeQueryClient.getQueryCache().find({ queryKey })?.setState({ fetchStatus: 'fetching' });
+    maybeInvalidateRundownCache(6, 'rundown');
+    expect(ontimeQueryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
   });
 
   it('invalidates when a fetch in flight may predate the change', () => {

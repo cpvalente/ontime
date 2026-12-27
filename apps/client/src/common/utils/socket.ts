@@ -488,7 +488,9 @@ export function maybeInvalidateRundownCache(revision: MaybeNumber, rundownId?: s
   }
 
   // our own changes refetch once the last of them is saved, until then this would undo what is on screen
-  if (ontimeQueryClient.isMutating({ mutationKey: getRundownMutationKey(rundownId) }) === 0) {
+  // a refetch under way means they are saved, it starts over since it may predate this change
+  const isSaving = ontimeQueryClient.isMutating({ mutationKey: getRundownMutationKey(rundownId) }) > 0;
+  if (!isSaving || queryState?.fetchStatus === 'fetching') {
     ontimeQueryClient.invalidateQueries({ queryKey, exact: true });
   }
 
