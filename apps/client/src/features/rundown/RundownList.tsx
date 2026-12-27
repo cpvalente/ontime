@@ -10,7 +10,7 @@ import Rundown from './Rundown';
 import RundownSummary from './rundown-header/RundownSummary';
 
 /** a rundown which is not loaded has no playback to follow */
-const idleFeatureData = { playback: Playback.Stop, selectedEventId: null, nextEventId: null };
+const idleFeatureData = { playback: Playback.Stop, selectedEventId: null };
 
 interface RundownListProps {
   showSummary?: boolean;

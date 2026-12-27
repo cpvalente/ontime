@@ -9,10 +9,10 @@ import { useRuntimeStore } from '../../../../common/stores/runtime';
 import { getOffsetText } from '../../../../common/utils/offset';
 import { cx, enDash } from '../../../../common/utils/styleUtils';
 import { formatTime, normaliseWallClock } from '../../../../common/utils/time';
+import { getTimerState, TimerState } from '../../../../common/utils/timerState';
 import SuperscriptPeriod from '../../../../views/common/superscript-time/SuperscriptPeriod';
 import useAppSettingsNavigation from '../../../app-settings/useAppSettingsNavigation';
 import ExtractButton from '../../control-section/ExtractButton';
-import { getTimerState, TimerState } from './playbackTimer.utils';
 
 import style from './PlaybackTimer.module.scss';
 

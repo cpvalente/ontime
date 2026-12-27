@@ -1,7 +1,7 @@
 import { Playback, TimerPhase } from 'ontime-types';
 import { expect, it } from 'vitest';
 
-import { getTimerState } from '../playback-timer/playbackTimer.utils';
+import { getTimerState } from '../timerState';
 
 it.each([
   [Playback.Play, TimerPhase.Danger, 'playing'],
