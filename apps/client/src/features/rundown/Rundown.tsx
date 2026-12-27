@@ -89,7 +89,6 @@ export default function Rundown({
   featureData,
   summary,
 }: RundownProps) {
-  // invoke the compiler for the component
   'use memo';
 
   const { data: automationSettings, status: automationStatus } = useAutomationSettings();
@@ -113,7 +112,6 @@ export default function Rundown({
   const isEditingInModal = useEditModal((state) => state.selectedEntryId !== null);
   const setEntryCopyIds = useSetEntryCopy();
 
-  // cursor
   const { editorMode } = useEditorFollowMode();
   const isEditMode = editorMode === AppMode.Edit;
 
@@ -230,7 +228,6 @@ export default function Rundown({
     if (entry && isOntimeEvent(entry) && !entry.skip) useDelayDialog.getState().onOpen(scopeId, entry.id);
   };
 
-  // Keyboard shortcuts
   useRundownKeyboard({
     // behind the edit modal, a shortcut would change the rundown out of sight
     enabled: isActiveScope && !isEditingInModal,
@@ -265,7 +262,6 @@ export default function Rundown({
     }
   }, [isRunMode, liveParentId, expandGroup, dnd.isDraggingRef]);
 
-  // gather presentation options
   const showFollow = isRunMode && Boolean(featureData.selectedEventId) && userScrolled;
 
   const draggedEntry = dnd.activeId ? entries[dnd.activeId] : undefined;
