@@ -9,13 +9,23 @@ interface WelcomeProjectListProps {
   projects: ProjectSummary[];
   loadedProjectId: string;
   query: string;
+  hasError: boolean;
   onChoose: (project: ProjectSummary) => void;
 }
 
-export default function WelcomeProjectList({ projects, loadedProjectId, query, onChoose }: WelcomeProjectListProps) {
+export default function WelcomeProjectList({
+  projects,
+  loadedProjectId,
+  query,
+  hasError,
+  onChoose,
+}: WelcomeProjectListProps) {
   return (
     <tbody>
-      {projects.length === 0 && query && <Panel.TableEmpty title={`No project matches "${query.trim()}"`} />}
+      {hasError && <Panel.TableEmpty title='Could not list your projects' description='Ontime keeps trying' />}
+      {!hasError && projects.length === 0 && query && (
+        <Panel.TableEmpty title={`No project matches "${query.trim()}"`} />
+      )}
       {projects.map((project) => {
         const isLoaded = project.id === loadedProjectId;
 

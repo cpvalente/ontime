@@ -148,16 +148,18 @@ export default function URLPresets() {
           </Panel.Table>
         </Panel.Section>
       </Panel.Card>
-      <ConfirmDialog
-        isOpen={deleteAlias !== null}
-        onClose={() => setDeleteAlias(null)}
-        title='Delete URL preset'
-        confirmLabel='Delete URL preset'
-        loading={isMutating}
-        onConfirm={() => deleteAlias && handleDelete(deleteAlias)}
-      >
-        Delete <strong>{deleteAlias}</strong>? Links that use it will stop working.
-      </ConfirmDialog>
+      {deleteAlias !== null && (
+        <ConfirmDialog
+          isOpen
+          onClose={() => setDeleteAlias(null)}
+          title='Delete URL preset'
+          confirmLabel='Delete URL preset'
+          loading={isMutating}
+          onConfirm={() => handleDelete(deleteAlias)}
+        >
+          Delete <strong>{deleteAlias}</strong>? Links that use it will stop working.
+        </ConfirmDialog>
+      )}
     </Panel.Section>
   );
 }

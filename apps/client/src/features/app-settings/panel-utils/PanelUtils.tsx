@@ -45,8 +45,8 @@ export function Card({ children, className, ...props }: { children: ReactNode } 
   );
 }
 
-export function Table({ className, children }: { className?: string; children: ReactNode }) {
-  return <table className={cx([style.table, className])}>{children}</table>;
+export function Table({ children }: { children: ReactNode }) {
+  return <table className={style.table}>{children}</table>;
 }
 
 export interface EmptyStateProps {
@@ -186,30 +186,26 @@ export function Loader({ isLoading }: { isLoading: boolean }) {
   );
 }
 
-type AllowedInlineTags = 'div' | 'td';
-type InlineProps<C extends AllowedInlineTags> = {
-  as?: C;
+type InlineProps = {
   relation?: 'inner' | 'component';
   align?: 'start' | 'end' | 'apart';
   wrap?: 'wrap' | 'nowrap';
-} & Omit<React.JSX.IntrinsicElements[C], 'align'>;
+} & Omit<React.JSX.IntrinsicElements['div'], 'align'>;
 
-export function InlineElements<C extends AllowedInlineTags = 'div'>({
+export function InlineElements({
   children,
-  as,
   relation = 'component',
   align = 'start',
   wrap = 'nowrap',
   className,
   ...elementProps
-}: PropsWithChildren<InlineProps<C>>) {
-  const Element = as ?? 'div';
+}: PropsWithChildren<InlineProps>) {
   return (
-    <Element
-      {...(elementProps as HTMLAttributes<HTMLElement>)}
+    <div
+      {...elementProps}
       className={cx([style.inlineElements, style[relation], style[align], style[wrap], className])}
     >
       {children}
-    </Element>
+    </div>
   );
 }

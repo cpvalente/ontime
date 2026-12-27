@@ -6,7 +6,6 @@ import { cx } from '../../utils/styleUtils';
 import style from './Info.module.scss';
 
 interface InfoProps {
-  className?: string;
   type: 'warning' | 'error';
 }
 
@@ -23,9 +22,9 @@ function InfoBody({ className, children }: PropsWithChildren<InfoSectionProps>) 
 }
 
 /** Something the user must know before acting. For an explanation, use Help */
-function InfoRoot({ className, type, children }: PropsWithChildren<InfoProps>) {
+function InfoRoot({ type, children }: PropsWithChildren<InfoProps>) {
   return (
-    <div className={cx([style.infoLabel, style[type], className])}>
+    <div className={cx([style.infoLabel, style[type]])}>
       <IoWarning />
       <div className={style.content}>{children}</div>
     </div>
