@@ -1,6 +1,6 @@
 import { EntryId, OntimeEvent, SupportedEntry, isOntimeEvent } from 'ontime-types';
 import { MILLIS_PER_MINUTE } from 'ontime-utils';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { create } from 'zustand';
 
 import Button from '../../../common/components/buttons/Button';
@@ -24,7 +24,14 @@ export default function DelayDialog() {
 
   const event = openScopeId === scopeId && entryId ? data.entries[entryId] : undefined;
   // another client may delete or skip the event, and nobody can delay it then
-  if (!isOntimeEvent(event) || event.skip) return null;
+  const canDelay = isOntimeEvent(event) && !event.skip;
+  const isOrphan = openScopeId === scopeId && entryId !== null && !canDelay;
+  useEffect(() => {
+    // it would open by itself when the event comes back
+    if (isOrphan) onClose();
+  }, [isOrphan, onClose]);
+
+  if (!canDelay) return null;
 
   return <DelayForm key={event.id} event={event} rundown={data} onClose={onClose} />;
 }

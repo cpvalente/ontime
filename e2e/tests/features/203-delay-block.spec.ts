@@ -178,7 +178,7 @@ test('the delay dialog previews the new start and keeps the keyboard', async ({ 
   await page.getByRole('button', { name: 'Announce delay' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(2);
   await expect(page.getByText('New start 00:20')).toBeVisible();
-  await expect(page.getByTestId('rundown-delay')).toContainText('onwards, 5m late');
+  await expect(page.getByTestId('rundown-delay')).toContainText('5m late, ');
 });
 
 test('an untouched delay dialog follows another client', async ({ page, request }) => {
@@ -206,6 +206,16 @@ test('an untouched delay dialog follows another client', async ({ page, request 
   await request.put(`data/rundowns/${rundown.id}/entry`, { data: { id: delayId, duration: 20 * 60 * 1000 } });
   await expect(page.getByRole('textbox', { name: 'Delay' })).toHaveValue('+20m');
   await expect(page.getByTestId('delay-preview')).toContainText('01:20');
+
+  // it closes when the event is skipped, and does not come back with it
+  const eventId = rundown.flatOrder.find((id: string) => rundown.entries[id].type === 'event');
+  const setSkip = (skip: boolean) => request.put(`data/rundowns/${rundown.id}/entry`, { data: { id: eventId, skip } });
+  await setSkip(true);
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await setSkip(false);
+  await expect(page.getByText('New start 01:20')).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await openDialog();
 
   await page.getByRole('button', { name: 'Announce delay' }).click();
   await expect(page.getByTestId('delay-value')).toContainText('+20m');

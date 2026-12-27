@@ -35,8 +35,7 @@ interface EntryActionsProviderProps extends PropsWithChildren {
 export function EntryActionsProvider({ children, actions, isLoaded }: EntryActionsProviderProps) {
   // keeps the action of the rundown it was asked in, so a confirm cannot reach another rundown
   const [pending, setPending] = useState<PendingAction | null>(null);
-  const [delayError, setDelayError] = useState<string | null>(null);
-  const { applyDelay, deleteEntry, updateEntry } = actions;
+  const { deleteEntry, updateEntry } = actions;
 
   // deleting or skipping the running entry affects playback, so we ask first
   // the running entry is read on call, so playback changes do not re-render consumers
@@ -65,24 +64,9 @@ export function EntryActionsProvider({ children, actions, isLoaded }: EntryActio
     [updateEntry, isLoaded],
   );
 
-  // a delay may not fit in the planned times, and the row then stays without another sign
-  const applyDelayOrExplain = useCallback(
-    async (delayId: EntryId) => {
-      const error = await applyDelay(delayId);
-      setDelayError(error);
-      return error;
-    },
-    [applyDelay],
-  );
-
   const value = useMemo(
-    () => ({
-      ...actions,
-      applyDelay: applyDelayOrExplain,
-      deleteEntry: deleteOrConfirm,
-      updateEntry: updateOrConfirm,
-    }),
-    [actions, applyDelayOrExplain, deleteOrConfirm, updateOrConfirm],
+    () => ({ ...actions, deleteEntry: deleteOrConfirm, updateEntry: updateOrConfirm }),
+    [actions, deleteOrConfirm, updateOrConfirm],
   );
 
   const close = () => setPending(null);
@@ -119,19 +103,6 @@ export function EntryActionsProvider({ children, actions, isLoaded }: EntryActio
               {copy.confirm}
             </Button>
           </>
-        }
-      />
-      <Dialog
-        isOpen={delayError !== null}
-        onClose={() => setDelayError(null)}
-        title='Could not make the delay permanent'
-        showBackdrop
-        showCloseButton
-        bodyElements={delayError}
-        footerElements={
-          <Button size='large' onClick={() => setDelayError(null)}>
-            Close
-          </Button>
         }
       />
     </EntryActionsContext.Provider>

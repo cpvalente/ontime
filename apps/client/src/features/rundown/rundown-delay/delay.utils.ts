@@ -67,11 +67,12 @@ export function getDelayReach({ id, duration }: OntimeDelay, entries: Rundown['e
   if (firstMoved === undefined) return duration === 0 ? 'Moves no event' : 'Absorbed, moves no event';
 
   const { title, cue } = entries[firstMoved] as OntimeEvent;
+  // the row cuts a long text, so what differs from its value comes first
   const from = `${title || cue || 'Untitled'} onwards`;
   const total = delays.get(firstMoved) ?? 0;
   if (total === duration) return from;
-  if (total === 0) return `${from}, on plan`;
-  return `${from}, ${formatDuration(Math.abs(total), false)} ${total < 0 ? 'early' : 'late'}`;
+  if (total === 0) return `On plan, ${from}`;
+  return `${formatDuration(Math.abs(total), false)} ${total < 0 ? 'early' : 'late'}, ${from}`;
 }
 
 /** The closest delay which starts at this event, with no event which plays between them */
