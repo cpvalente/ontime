@@ -12,6 +12,7 @@ import { runtimeStore } from '../../../common/stores/runtime';
 import { AppMode } from '../../../ontimeConfig';
 import { useSidePanel } from '../../../views/editor/useSidePanel';
 import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
+import { useDelayDialog } from '../rundown-delay/DelayDialog';
 import { pasteClipboard } from '../rundownClipboard';
 import { useEditInModal } from '../useEditEntry';
 import { useEditorFollowMode } from '../useEditorFollowMode';
@@ -106,6 +107,7 @@ export function useEntryMenu() {
               ? () => pasteClipboard(entryId, { rundownId, selectionStore }, entryActions)
               : null,
           ungroup: () => entryActions.ungroup(entryId),
+          delayFromHere: () => useDelayDialog.getState().onOpen(scopeId, entryId),
           makePermanent: () => entryActions.applyDelay(entryId),
           remove: () => {
             if (isMulti) {

@@ -5,6 +5,7 @@ import {
   type EntryId,
   Playback,
   type Rundown as RundownType,
+  SupportedEntry,
   isOntimeDelay,
   isOntimeEvent,
   isOntimeGroup,
@@ -25,7 +26,7 @@ import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 
 import FollowButton from '../../common/components/follow-button/FollowButton';
 import { useEntryActionsContext } from '../../common/context/EntryActionsContext';
-import { useIsActiveRundownScope } from '../../common/context/RundownScopeContext';
+import { useIsActiveRundownScope, useRundownScope } from '../../common/context/RundownScopeContext';
 import useAutomationSettings from '../../common/hooks-query/useAutomationSettings';
 import { useSetEntryCopy } from '../../common/stores/entryCopyStore';
 import { deviceAlt } from '../../common/utils/deviceUtils';
@@ -43,7 +44,10 @@ import { useRundownCommands } from './hooks/useRundownCommands';
 import { useRundownDnd } from './hooks/useRundownDnd';
 import { useRundownKeyboard } from './hooks/useRundownKeyboard';
 import { useContextMenuStore } from './rundown-context-menu/RundownContextMenu';
+import { useAddEntry } from './rundown-context-menu/useAddEntry';
 import { useEntryMenu } from './rundown-context-menu/useEntryMenu';
+import { getDelayTarget } from './rundown-delay/delay.utils';
+import { useDelayDialog } from './rundown-delay/DelayDialog';
 import RundownDragPreview from './rundown-drag-preview/RundownDragPreview';
 import RundownGroup from './rundown-group/RundownGroup';
 import RundownGroupEnd from './rundown-group/RundownGroupEnd';
@@ -210,11 +214,22 @@ export default function Rundown({
   // the rows are not editable in Run, so a double click opens the entry
   const handleEdit = useCallback(
     (entryId: EntryId) => {
-      // a delay has nothing else to edit
-      if (!isEditMode && !isOntimeDelay(entries[entryId])) editEntry(entryId);
+      if (isEditMode) return;
+      // a delay is typed in its row in both modes
+      if (isOntimeDelay(entries[entryId])) typeInEntry(entryId);
+      else editEntry(entryId);
     },
-    [isEditMode, editEntry, entries],
+    [isEditMode, editEntry, entries, typeInEntry],
   );
+
+  const { scopeId } = useRundownScope();
+  const addEntry = useAddEntry();
+  const insertEntry = (type: SupportedEntry, besideId: EntryId | null, above = false) =>
+    void addEntry(type, besideId ? { [above ? 'before' : 'after']: besideId } : undefined, null, false);
+  const delayFromEntry = (entryId: EntryId | null) => {
+    const entry = entryId ? entries[entryId] : undefined;
+    if (entry && isOntimeEvent(entry) && !entry.skip) useDelayDialog.getState().onOpen(scopeId, entry.id);
+  };
 
   // Keyboard shortcuts
   useRundownKeyboard({
@@ -222,6 +237,8 @@ export default function Rundown({
     enabled: isActiveScope && !isEditingInModal,
     cursor,
     commands,
+    insertEntry,
+    delayFromEntry,
     clearSelectedEvents,
     setEntryCopyIds,
     jumpToCurrent,
@@ -369,6 +386,7 @@ export default function Rundown({
                 totalGap={entryMetadata.totalGap}
                 overlapPush={entryMetadata.overlapPush}
                 isLinkedToLoaded={entryMetadata.isLinkedToLoaded}
+                delayTarget={isOntimeDelay(entry) ? getDelayTarget(entry.id, entries, flatOrder) : undefined}
                 quickAdd={quickAdd}
                 onEdit={handleEdit}
                 onMenu={openMenu}
@@ -381,6 +399,7 @@ export default function Rundown({
     },
     [
       entries,
+      flatOrder,
       metadata,
       getIsCollapsed,
       isEditMode,
@@ -405,7 +424,8 @@ export default function Rundown({
       className={style.rundownContainer}
       data-testid='rundown'
       onFocusCapture={onFocusCapture}
-      onKeyDownCapture={onKeyDownCapture}
+      // in Run only delays take typing, there are no fields to move to
+      onKeyDownCapture={isEditMode ? onKeyDownCapture : undefined}
       {...longPress}
     >
       <div className={style.scrollX}>

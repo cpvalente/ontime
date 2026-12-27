@@ -32,6 +32,7 @@ export interface EntryMenuActions {
   paste: (() => void) | null;
   ungroup: () => void;
   makePermanent: () => void;
+  delayFromHere: () => void;
   remove: () => void;
 }
 
@@ -111,15 +112,17 @@ export function getEntryMenu({
   }));
 
   if (isOntimeDelay(entry)) {
-    if (!isEditing) return [];
+    const delayHeader: DropdownMenuOption = { type: 'header', label: 'Delay' };
+    const removeItem: DropdownMenuOption = { type: 'destructive', label: 'Remove delay', onClick: actions.remove };
+    // it rewrites the schedule, which happens in Edit only
+    if (!isEditing) return [delayHeader, removeItem];
     return [
-      { type: 'header', label: 'Delay' },
+      delayHeader,
       item('Make permanent', actions.makePermanent),
-      item('Cancel delay', actions.remove),
       divider,
       ...insertItems,
       divider,
-      deleteItem,
+      { ...removeItem, shortcut: deleteItem.shortcut },
     ];
   }
 
@@ -179,6 +182,12 @@ export function getEntryMenu({
     item(entry.skip ? 'Unskip' : 'Skip', () => actions.update({ skip: !entry.skip })),
     divider,
     item(entry.flag ? 'Remove flag' : 'Add flag', () => actions.update({ flag: !entry.flag })),
+    // a skipped event has no time to move
+    item('Delay from here…', actions.delayFromHere, {
+      disabled: entry.skip,
+      // in Edit the shortcut adds the row to type in
+      shortcut: isEditing ? undefined : `${deviceAlt}+Shift+D`,
+    }),
   ];
 
   if (!isEditing) return [header, editItem, divider, ...showItems];

@@ -1,0 +1,30 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-inline: 0.5rem;
+}
+
+.amount {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.hint {
+  font-size: $text-caption-size;
+  color: $label-gray;
+}
+
+.preview {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.late {
+  color: $playback-over;
+}
+
+.ahead {
+  color: $playback-under;
+}

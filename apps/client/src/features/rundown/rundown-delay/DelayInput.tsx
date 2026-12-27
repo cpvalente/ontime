@@ -1,129 +1,51 @@
-import { millisToString, parseUserTime } from 'ontime-utils';
 import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import Input from '../../../common/components/input/input/Input';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
-import BlockRadio from './BlockRadio';
+import { formatDelay, parseDelay } from './delay.utils';
 
-import style from './DelayInput.module.scss';
+import fieldStyle from '../common/RowField.module.scss';
 
 interface DelayInputProps {
-  eventId: string;
+  delayId: string;
   duration: number;
 }
 
-export default function DelayInput({ eventId, duration }: DelayInputProps) {
+/** Lies over the value of the row, a minus sign brings the events forward */
+export default function DelayInput({ delayId, duration }: DelayInputProps) {
   const { updateEntry } = useEntryActionsContext();
+  const [value, setValue] = useState(() => formatDelay(duration));
+  // leaving with Escape also blurs, which must not save
+  const isCancelling = useRef(false);
 
-  const [value, setValue] = useState<string>('');
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  // avoid wrong submit on cancel
-  const ignoreChangeRef = useRef(false);
+  // follow changes from other clients
+  useEffect(() => setValue(formatDelay(duration)), [duration]);
 
-  // set internal value on duration change
-  useEffect(() => {
-    if (typeof duration === 'undefined') {
-      return;
-    }
-    setValue(millisToString(duration));
-  }, [duration]);
-
-  /**
-   * @description Prepare delay value for update
-   * @param {string} newValue string to be parsed
-   */
-  const validateAndSubmit = (newValue: string) => {
-    if (ignoreChangeRef.current) {
-      ignoreChangeRef.current = false;
-      return;
-    }
-
-    const isNegative = newValue.startsWith('-');
-    let newMillis = parseUserTime(newValue);
-
-    if (isNegative) {
-      newMillis = newMillis * -1;
-    }
-
-    if (newMillis === duration) {
-      return;
-    }
-
-    submitChange(newMillis);
-    setValue(millisToString(newMillis));
+  const handleBlur = () => {
+    const newDuration = isCancelling.current ? null : parseDelay(value);
+    isCancelling.current = false;
+    setValue(formatDelay(newDuration ?? duration));
+    if (newDuration !== null && newDuration !== duration) updateEntry({ id: delayId, duration: newDuration });
   };
 
-  const submitChange = (value: number) => {
-    updateEntry({
-      id: eventId,
-      duration: value,
-    });
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    isCancelling.current = event.key === 'Escape';
+    // leaving the field is what saves
+    event.currentTarget.blur();
   };
-
-  /**
-   * @description Selects input text on focus
-   */
-  const handleFocus = () => inputRef.current?.select();
-
-  /**
-   * @description Handles common keys for submit and cancel
-   * @param {KeyboardEvent} event
-   */
-  const onKeyDownHandler = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      inputRef.current?.blur();
-      validateAndSubmit((event.target as HTMLInputElement).value);
-    } else if (event.key === 'Tab') {
-      validateAndSubmit((event.target as HTMLInputElement).value);
-    } else if (event.key === 'Escape') {
-      ignoreChangeRef.current = true;
-      setValue(millisToString(duration));
-      inputRef.current?.blur();
-    }
-  };
-
-  /**
-   * @description handles direction change to delay
-   * @param newDirection
-   */
-  const handleSlipChange = (newDirection: 'add' | 'subtract') => {
-    if (newDirection === 'add') {
-      // add time
-      if (duration < 0) {
-        submitChange(duration * -1);
-      }
-    } else if (newDirection === 'subtract') {
-      // subtract time
-      if (duration > 0) {
-        submitChange(duration * -1);
-      }
-    }
-  };
-
-  const checkedOption = value.startsWith('-') ? 'subtract' : 'add';
 
   return (
-    <div className={style.delayInput}>
-      <Input
-        ref={inputRef}
-        data-testid='delay-input'
-        className={style.inputField}
-        placeholder='-'
-        onFocus={handleFocus}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={(event) => validateAndSubmit(event.target.value)}
-        onKeyDown={onKeyDownHandler}
-        value={value}
-        maxLength={9}
-      />
-      <BlockRadio
-        onValueChange={handleSlipChange}
-        value={checkedOption}
-        items={[
-          { value: 'add', label: 'Add time' },
-          { value: 'subtract', label: 'Subtract time' },
-        ]}
-      />
-    </div>
+    <Input
+      data-testid='delay-input'
+      aria-label='Delay'
+      className={fieldStyle.timeField}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+      value={value}
+      maxLength={10}
+    />
   );
 }

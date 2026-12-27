@@ -1,7 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { EntryId, OntimeDelay } from 'ontime-types';
-import { millisToString } from 'ontime-utils';
 import { MouseEvent, ReactNode, useEffect, useRef } from 'react';
 import { IoReorderTwo } from 'react-icons/io5';
 
@@ -10,21 +9,26 @@ import { useEntryActionsContext } from '../../../common/context/EntryActionsCont
 import { useReadIsActiveRundownScope } from '../../../common/context/RundownScopeContext';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx } from '../../../common/utils/styleUtils';
-import { applyFieldFocus } from '../common/fieldFocus';
+import { formatDuration } from '../../../common/utils/time';
+import { applyFieldFocus, getFieldOf, requestFieldFocus } from '../common/fieldFocus';
 import { useEventSelection } from '../useEventSelection';
+import { DelayTarget, formatDelay } from './delay.utils';
 import DelayInput from './DelayInput';
 
+import fieldStyle from '../common/RowField.module.scss';
 import style from './RundownDelay.module.scss';
 
 interface RundownDelayProps {
   data: OntimeDelay;
+  /** the first event it moves */
+  target: DelayTarget | null;
   hasCursor: boolean;
   isEditMode: boolean;
   quickAdd?: ReactNode;
   onMenu: (event: MouseEvent<HTMLElement>, id: EntryId) => void;
 }
 
-export default function RundownDelay({ data, hasCursor, isEditMode, quickAdd, onMenu }: RundownDelayProps) {
+export default function RundownDelay({ data, target, hasCursor, isEditMode, quickAdd, onMenu }: RundownDelayProps) {
   'use memo';
 
   const { applyDelay, deleteEntry } = useEntryActionsContext();
@@ -68,6 +72,8 @@ export default function RundownDelay({ data, hasCursor, isEditMode, quickAdd, on
 
   const handleClick = (event: MouseEvent) => {
     event.stopPropagation();
+    const field = getFieldOf(event.target);
+    if (!hasCursor && field) requestFieldFocus(data.id, field);
     selectSingleEntry({ id: data.id });
   };
 
@@ -79,7 +85,12 @@ export default function RundownDelay({ data, hasCursor, isEditMode, quickAdd, on
 
   return (
     <div
-      className={cx([style.delay, hasCursor && style.selected, isCopyTarget && style.copyTarget])}
+      className={cx([
+        style.delay,
+        data.duration < 0 && style.ahead,
+        hasCursor && style.selected,
+        isCopyTarget && style.copyTarget,
+      ])}
       ref={setNodeRef}
       style={dragStyle}
       onClick={handleClick}
@@ -89,42 +100,51 @@ export default function RundownDelay({ data, hasCursor, isEditMode, quickAdd, on
       <div className={style.handle} ref={handleRef} {...(isEditMode ? { ...dragAttributes, ...dragListeners } : {})}>
         <IoReorderTwo className={style.grip} />
       </div>
-      <div className={style.content}>
-        <span className={style.label}>Delay</span>
-        {isEditMode ? (
-          <div data-field='duration'>
-            <DelayInput eventId={data.id} duration={data.duration} />
-          </div>
-        ) : (
-          <span>{millisToString(data.duration)}</span>
-        )}
+      <span className={style.label}>Delay</span>
+      <span className={style.reach}>{getReach(data.duration, target)}</span>
+      <span
+        className={cx([fieldStyle.time, hasCursor && fieldStyle.editingTime, style.value])}
+        data-field='duration'
+        data-testid='delay-value'
+      >
+        <span className={fieldStyle.value}>{formatDelay(data.duration)}</span>
+        {hasCursor && <DelayInput delayId={data.id} duration={data.duration} />}
+      </span>
+      <div className={style.actions}>
         {isEditMode && (
-          <div className={style.actions}>
-            <Button
-              size='small'
-              variant='ghosted-white'
-              onClick={(event) => {
-                // the row is gone after this, it should not become the selection
-                event.stopPropagation();
-                applyDelay(data.id);
-              }}
-            >
-              Make permanent
-            </Button>
-            <Button
-              size='small'
-              variant='ghosted-white'
-              onClick={(event) => {
-                event.stopPropagation();
-                deleteEntry([data.id]);
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
+          <Button
+            size='small'
+            variant='ghosted-white'
+            onClick={(event) => {
+              // the row is gone after this, it should not become the selection
+              event.stopPropagation();
+              applyDelay(data.id);
+            }}
+          >
+            Make permanent
+          </Button>
         )}
+        <Button
+          size='small'
+          variant='ghosted-white'
+          onClick={(event) => {
+            event.stopPropagation();
+            deleteEntry([data.id]);
+          }}
+        >
+          Remove
+        </Button>
       </div>
       {quickAdd}
     </div>
   );
+}
+
+/** Which events move, and by how much in all when other delays already move them */
+function getReach(duration: number, target: DelayTarget | null): string {
+  if (!target) return 'No event after it';
+  const from = `${target.title || target.cue || 'Untitled'} onwards`;
+  if (target.delay === duration) return from;
+  if (target.delay === 0) return `${from}, on plan in total`;
+  return `${from}, ${formatDuration(Math.abs(target.delay), false)} ${target.delay < 0 ? 'early' : 'late'} in total`;
 }

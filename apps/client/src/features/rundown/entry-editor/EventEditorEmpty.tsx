@@ -131,6 +131,9 @@ function EventEditorEmpty() {
             <Shortcut label='Next'>
               <Combo keys={['N']} />
             </Shortcut>
+            <Shortcut label='Delay from selected event'>
+              <Combo keys={[deviceAlt, 'Shift', 'D']} />
+            </Shortcut>
           </ShortcutGroup>
         )}
       </ShortcutGroups>
