@@ -68,11 +68,11 @@ describe('delays and their events', () => {
 
   it.each([
     { name: 'all of it', delays: [8], gap: 0, reach: 'show onwards' },
-    { name: 'what a gap leaves', delays: [8], gap: 5, reach: 'show onwards, 3m late in total' },
+    { name: 'what a gap leaves', delays: [8], gap: 5, reach: 'show onwards, 3m late' },
     { name: 'nothing, in a longer gap', delays: [3], gap: 5, reach: 'Absorbed, moves no event' },
     { name: 'nothing, without a value', delays: [0], gap: 0, reach: 'Moves no event' },
-    { name: 'back to plan', delays: [-8, 8], gap: 0, reach: 'show onwards, on plan in total' },
-    { name: 'the sum of several', delays: [-2, -8], gap: 5, reach: 'show onwards, 10m early in total' },
+    { name: 'back to plan', delays: [-8, 8], gap: 0, reach: 'show onwards, on plan' },
+    { name: 'the sum of several', delays: [-2, -8], gap: 5, reach: 'show onwards, 10m early' },
   ])('says what a delay moves: $name', ({ delays, gap, reach }) => {
     const [delay, ...others] = delays.map((value, index) => makeDelay(String(index), value));
     const [entries, order] = makeList(delay, ...others, makeEvent('skipped', { skip: true }), {

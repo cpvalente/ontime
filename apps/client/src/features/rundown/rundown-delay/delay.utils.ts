@@ -53,7 +53,7 @@ export function getDelays(
   return delays;
 }
 
-/** Which events a delay moves, and by how much in all when other delays or a gap change it */
+/** Which events a delay moves, and how late they are when other delays or a gap change it */
 export function getDelayReach({ id, duration }: OntimeDelay, entries: Rundown['entries'], flatOrder: EntryId[]) {
   const eventsAfter = flatOrder.slice(flatOrder.indexOf(id) + 1).filter((entryId) => {
     const entry = entries[entryId];
@@ -70,8 +70,8 @@ export function getDelayReach({ id, duration }: OntimeDelay, entries: Rundown['e
   const from = `${title || cue || 'Untitled'} onwards`;
   const total = delays.get(firstMoved) ?? 0;
   if (total === duration) return from;
-  if (total === 0) return `${from}, on plan in total`;
-  return `${from}, ${formatDuration(Math.abs(total), false)} ${total < 0 ? 'early' : 'late'} in total`;
+  if (total === 0) return `${from}, on plan`;
+  return `${from}, ${formatDuration(Math.abs(total), false)} ${total < 0 ? 'early' : 'late'}`;
 }
 
 /** The closest delay which starts at this event, with no event which plays between them */

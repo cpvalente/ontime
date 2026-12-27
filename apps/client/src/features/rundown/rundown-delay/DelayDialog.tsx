@@ -23,7 +23,8 @@ export default function DelayDialog() {
   const { openScopeId, entryId, onClose } = useDelayDialog();
 
   const event = openScopeId === scopeId && entryId ? data.entries[entryId] : undefined;
-  if (!isOntimeEvent(event)) return null;
+  // another client may delete or skip the event, and nobody can delay it then
+  if (!isOntimeEvent(event) || event.skip) return null;
 
   return <DelayForm key={event.id} event={event} rundown={data} onClose={onClose} />;
 }
@@ -44,11 +45,13 @@ function DelayForm({ event, rundown, onClose }: DelayFormProps) {
   const value = typed ?? formatDelay(existingDuration);
 
   const duration = typed === null ? existingDuration : parseDelay(typed);
-  const delays = getDelays(rundown.entries, rundown.flatOrder, {
-    from: existing?.id ?? event.id,
-    by: (duration ?? existingDuration) - existingDuration,
-  });
-  const eventDelay = delays.get(event.id) ?? 0;
+  const previewDelay = (value: number) =>
+    getDelays(rundown.entries, rundown.flatOrder, {
+      from: existing?.id ?? event.id,
+      by: value - existingDuration,
+    }).get(event.id) ?? 0;
+  const eventDelay = previewDelay(duration ?? existingDuration);
+  const isAbsorbed = duration !== null && duration > 0 && eventDelay === 0 && previewDelay(0) === 0;
   const isEmpty = !existing && duration === 0;
 
   const handleSubmit = (submitEvent: FormEvent) => {
@@ -104,7 +107,9 @@ function DelayForm({ event, rundown, onClose }: DelayFormProps) {
           <div className={style.preview}>
             <span>New start</span>
             {eventDelay === 0 ? (
-              <span data-testid='delay-preview'>{formatRowTime(event.timeStart)}, on plan</span>
+              <span data-testid='delay-preview'>
+                {formatRowTime(event.timeStart)}, {isAbsorbed ? 'the gap absorbs this delay' : 'on plan'}
+              </span>
             ) : (
               <span>
                 {formatRowTime(event.timeStart)} →{' '}

@@ -124,7 +124,7 @@ export function EntryActionsProvider({ children, actions, isLoaded }: EntryActio
       <Dialog
         isOpen={delayError !== null}
         onClose={() => setDelayError(null)}
-        title='The delay was not made permanent'
+        title='Could not make the delay permanent'
         showBackdrop
         showCloseButton
         bodyElements={delayError}

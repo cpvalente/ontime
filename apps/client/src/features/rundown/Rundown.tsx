@@ -223,10 +223,6 @@ export default function Rundown({
   );
 
   const { scopeId } = useRundownScope();
-  // the dialog closes with its event, which another client may delete
-  const isDelaying = useDelayDialog(
-    (state) => state.openScopeId === scopeId && isOntimeEvent(entries[state.entryId ?? '']),
-  );
   const addEntry = useAddEntry();
   const insertEntry = (type: SupportedEntry, besideId: EntryId | null, above = false) =>
     void addEntry(type, besideId ? { [above ? 'before' : 'after']: besideId } : undefined, null, false);
@@ -237,8 +233,8 @@ export default function Rundown({
 
   // Keyboard shortcuts
   useRundownKeyboard({
-    // behind the edit modal and the delay dialog, a shortcut would change the rundown out of sight
-    enabled: isActiveScope && !isEditingInModal && !isDelaying,
+    // behind the edit modal, a shortcut would change the rundown out of sight
+    enabled: isActiveScope && !isEditingInModal,
     cursor,
     commands,
     insertEntry,

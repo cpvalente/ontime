@@ -296,5 +296,18 @@ export function useRundownKeyboard({
 
   const hotkeys = [...followingKeys, ...(editorMode === AppMode.Edit ? arrangingKeys : runningKeys)];
 
-  useHotkeys(enabled ? hotkeys : []);
+  useHotkeys(
+    enabled
+      ? hotkeys.map(([keys, handler, options]) => [
+          keys,
+          (event) => {
+            // behind a dialog, a shortcut would change the rundown out of sight
+            if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="alertdialog"]'))
+              return;
+            handler(event);
+          },
+          options,
+        ])
+      : [],
+  );
 }
