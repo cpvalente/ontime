@@ -4,6 +4,7 @@ import { RundownScopeProvider, useActivateRundownScopeProps } from '../../common
 import AppSettings from '../../features/app-settings/AppSettings';
 import useAppSettingsNavigation from '../../features/app-settings/useAppSettingsNavigation';
 import RundownEntryEditor from '../../features/rundown/entry-editor/RundownEntryEditor';
+import RundownOverlays from '../../features/rundown/RundownOverlays';
 import { useEditorFollowMode } from '../../features/rundown/useEditorFollowMode';
 import { AppMode } from '../../ontimeConfig';
 import PipWindow from './pip-timer/PipWindow';
@@ -34,6 +35,7 @@ export default function Editor() {
         <TitleList />
       </div>
       {isSettingsOpen ? <AppSettings /> : <RundownPanels />}
+      <RundownOverlays />
       <PipWindow />
     </div>
   );
@@ -54,6 +56,7 @@ function RundownPanels() {
         <div className={styles.rundown}>
           <RundownScopeProvider rundownId={splitRundownId}>
             <Rundown isSplit />
+            <RundownOverlays />
           </RundownScopeProvider>
         </div>
       )}

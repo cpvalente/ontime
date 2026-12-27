@@ -1,13 +1,12 @@
-import { OntimeEvent, Playback, RuntimeStore, TimerPhase, isOntimeGroup } from 'ontime-types';
-import { MILLIS_PER_MINUTE, MILLIS_PER_SECOND, getEventVariance, isPlaybackActive, millisToString } from 'ontime-utils';
+import { EntryId, OntimeEvent, Playback, RuntimeStore, TimerPhase, isOntimeGroup } from 'ontime-types';
+import { isPlaybackActive } from 'ontime-utils';
 import { MouseEvent, memo, useLayoutEffect, useRef } from 'react';
 import { TbFlagFilled } from 'react-icons/tb';
 
-import useReport from '../../../common/hooks-query/useReport';
 import { useRuntimeStore } from '../../../common/stores/runtime';
-import { getOffsetText } from '../../../common/utils/offset';
 import { ExtendedEntry } from '../../../common/utils/rundownMetadata';
-import { formatDuration, formatTime, normaliseWallClock, useTimeUntilExpectedStart } from '../../../common/utils/time';
+import { formatTime, normaliseWallClock } from '../../../common/utils/time';
+import EventStatus from '../../../features/rundown/common/EventStatus';
 import { getTitlePosition, TitleEntry, TitlePosition } from './titleList.utils';
 
 import style from './TitleListItem.module.scss';
@@ -24,8 +23,8 @@ interface TitleListItemProps {
   positionRoot: HTMLElement | null;
   /** null once the title is not rendered, or not tracked */
   onPositionChange: (position: TitlePosition | null) => void;
-  onSelect: (entry: TitleEntry) => void;
-  onEdit: (entry: TitleEntry) => void;
+  onSelect: (id: EntryId) => void;
+  onEdit: (id: EntryId) => void;
   onMenu: (event: MouseEvent<HTMLElement>, entry: TitleEntry) => void;
 }
 
@@ -86,8 +85,8 @@ function TitleListItem({
         data-state={state}
         data-selected={isSelected || undefined}
         data-skipped={(!isGroup && entry.skip) || undefined}
-        onClick={() => onSelect(entry)}
-        onDoubleClick={() => onEdit(entry)}
+        onClick={() => onSelect(entry.id)}
+        onDoubleClick={() => onEdit(entry.id)}
         onContextMenu={(event) => onMenu(event, entry)}
       >
         <span className={style.flag}>{!isGroup && entry.flag && <TbFlagFilled aria-label='Flagged' />}</span>
@@ -128,8 +127,20 @@ interface EventInfoProps {
 /** How a finished event did, or how long until the next ones */
 function EventInfo({ entry, isActive }: EventInfoProps) {
   if (entry.isLoaded) return isActive ? <LiveWord /> : <span>Loaded</span>;
-  if (!isActive || entry.isPast) return <EventReport id={entry.id} />;
-  return <TimeUntil entry={entry} />;
+  const { id, timeStart, delay, dayOffset, isPast, totalGap, overlapPush, isLinkedToLoaded } = entry;
+  return (
+    <EventStatus
+      id={id}
+      timeStart={timeStart}
+      delay={delay}
+      dayOffset={dayOffset}
+      isPast={isPast}
+      totalGap={totalGap}
+      overlapPush={overlapPush}
+      isLinkedToLoaded={isLinkedToLoaded}
+      isActive={isActive}
+    />
+  );
 }
 
 const selectIsWaiting = (state: RuntimeStore) => state.timer.phase === TimerPhase.Pending;
@@ -138,30 +149,4 @@ function LiveWord() {
   // roll loads the next event before its start
   const isWaiting = useRuntimeStore(selectIsWaiting);
   return <span>{isWaiting ? 'Waiting' : 'Live'}</span>;
-}
-
-function EventReport({ id }: { id: string }) {
-  const { data } = useReport();
-  // compares with the schedule recorded when the event ran, so later edits do not change it
-  const { status, delta } = getEventVariance(data[id]);
-
-  if (status === 'not-run') return null;
-  if (status === 'ontime') return <span title='Finished on time'>0:00</span>;
-
-  return (
-    <span data-report={status} title={`Ran ${status} time by ${millisToString(Math.abs(delta))}`}>
-      {getOffsetText(delta)}
-    </span>
-  );
-}
-
-function TimeUntil({ entry }: { entry: ExtendedEntry<OntimeEvent> }) {
-  const { timeStart, delay, dayOffset, totalGap, overlapPush, isLinkedToLoaded } = entry;
-  const timeUntil = useTimeUntilExpectedStart(
-    { timeStart, delay, dayOffset },
-    { totalGap, overlapPush, isLinkedToLoaded },
-  );
-
-  if (timeUntil < MILLIS_PER_SECOND) return <span className={style.due}>Due</span>;
-  return <span title='Expected time until start'>{formatDuration(timeUntil, timeUntil > 2 * MILLIS_PER_MINUTE)}</span>;
 }

@@ -46,6 +46,17 @@ describe('getEntryMenu', () => {
     expect(labels('event', false, { playback: null })).toStrictEqual(['Edit in modal', 'Skip', 'Add flag']);
   });
 
+  it('does not group a selection with an event of another group, whichever was clicked', () => {
+    const menu = getEntryMenu({
+      entries,
+      entryId: 'skipped',
+      selectedEvents: new Set(['skipped', 'event']),
+      isEditing: true,
+      actions,
+    });
+    expect(menu).toContainEqual(expect.objectContaining({ label: 'Group', disabled: true }));
+  });
+
   it('does not start or load a skipped event', () => {
     const start = getMenu('skipped', false).find((option) => option.label === 'Start');
     expect(start).toMatchObject({ disabled: true });

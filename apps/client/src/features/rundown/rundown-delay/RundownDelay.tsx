@@ -95,14 +95,21 @@ export default function RundownDelay({ data, hasCursor, isEditMode, quickAdd, on
         )}
         {isEditMode && (
           <div className={style.actions}>
-            <Button size='small' variant='ghosted-white' onClick={() => applyDelay(data.id)}>
+            <Button
+              size='small'
+              variant='ghosted-white'
+              onClick={(event) => {
+                // the row is gone after this, it should not become the selection
+                event.stopPropagation();
+                applyDelay(data.id);
+              }}
+            >
               Make permanent
             </Button>
             <Button
               size='small'
               variant='ghosted-white'
               onClick={(event) => {
-                // the row is gone after this, it should not become the selection
                 event.stopPropagation();
                 deleteEntry([data.id]);
               }}
