@@ -2,6 +2,7 @@ import { EntryId, Rundown, SupportedEntry, isOntimeDelay, isOntimeEvent, isOntim
 
 import type { DropdownMenuOption } from '../../../common/components/dropdown-menu/DropdownMenu';
 import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
+import { addableEntries } from '../addableEntries';
 import { getGroupDurationFit } from '../rundown-event/rundownEvent.utils';
 
 const groupDurationFitDescription = {
@@ -10,9 +11,7 @@ const groupDurationFitDescription = {
 };
 
 export interface EntryMenuActions {
-  /** opens the entry in a modal */
   edit: () => void;
-  /** edits the whole selection */
   editSelection: () => void;
   /** null where this rundown takes no playback */
   playback: { start: () => void; load: () => void; isRolling: boolean } | null;
@@ -103,12 +102,7 @@ export function getEntryMenu({
   const insertItems = (['above', 'below'] as const).map((position): DropdownMenuOption => ({
     type: 'submenu',
     label: `Insert ${position}`,
-    items: [
-      item('Event', () => actions.insert(SupportedEntry.Event, position)),
-      item('Group', () => actions.insert(SupportedEntry.Group, position)),
-      item('Milestone', () => actions.insert(SupportedEntry.Milestone, position)),
-      item('Delay', () => actions.insert(SupportedEntry.Delay, position)),
-    ],
+    items: addableEntries.map(({ type, label }) => item(label, () => actions.insert(type, position))),
   }));
 
   if (isOntimeDelay(entry)) {
