@@ -1,24 +1,27 @@
-import { ProjectStartup } from 'ontime-types';
-import { useState } from 'react';
+import { ProjectStartup, ProjectSummary } from 'ontime-types';
+import { KeyboardEvent, useRef, useState } from 'react';
 import { IoClose } from 'react-icons/io5';
-import { useNavigate } from 'react-router';
 
 import { loadDemo, loadProject } from '../../../common/api/projects';
 import { invalidateAllCaches, maybeAxiosError } from '../../../common/api/utils';
 import Button from '../../../common/components/buttons/Button';
 import IconButton from '../../../common/components/buttons/IconButton';
 import Checkbox from '../../../common/components/checkbox/Checkbox';
+import { useStopTimerConfirm } from '../../../common/components/confirm-dialog/useStopTimerConfirm';
 import * as Editor from '../../../common/components/editor-utils/EditorUtils';
 import Info from '../../../common/components/info/Info';
+import Input from '../../../common/components/input/input/Input';
 import ExternalLink from '../../../common/components/link/external-link/ExternalLink';
 import Modal from '../../../common/components/modal/Modal';
+import { useOrderedProjectList } from '../../../common/hooks-query/useProjectList';
 import useShowWelcomeDialog from '../../../common/hooks-query/useShowWelcomeDialog';
 import { useProjectImport } from '../../../common/hooks/useProjectImport';
 import { appVersion, discordUrl, documentationUrl, isOntimeCloud, websiteUrl } from '../../../externals';
 import * as Panel from '../../../features/app-settings/panel-utils/PanelUtils';
+import QuickStart from '../../../features/app-settings/quick-start/QuickStart';
 import LegacyProjectsHint from './composite/LegacyProjectsHint';
 import WelcomeProjectList from './composite/WelcomeProjectList';
-import { getStartupMessage, getWelcomeTitle } from './welcome.utils';
+import { filterProjects, getStartupMessage, getWelcomeTitle } from './welcome.utils';
 
 import style from './Welcome.module.scss';
 
@@ -30,7 +33,11 @@ interface WelcomeProps {
 }
 
 export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: WelcomeProps) {
-  const navigate = useNavigate();
+  const { data } = useOrderedProjectList();
+  const { confirmStop, stopTimerDialog } = useStopTimerConfirm();
+  const [isCreating, setIsCreating] = useState(false);
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isOpening, setIsOpening] = useState(false);
   const startupMessage = getStartupMessage(projectStartup, Boolean(isOntimeCloud));
@@ -39,6 +46,8 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
     onImported: onClose,
     onError: setErrorMessage,
   });
+
+  const projects = filterProjects(data.reorderedProjectFiles, query);
 
   /** loads a project, once however often it is clicked */
   const openProject = async (load: () => Promise<unknown>) => {
@@ -67,20 +76,54 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
 
   const handleImport = () => {
     setErrorMessage(null);
-    selectFile();
+    confirmStop({
+      title: 'Import project',
+      confirmLabel: 'Import project',
+      body: 'The project is loaded once it is imported.',
+      action: selectFile,
+    });
   };
 
-  /** handle redirect to create modal */
-  const handleCallCreate = () => {
-    navigate('/editor?settings=project__create');
-    onClose();
+  const handleLoadDemo = () => {
+    confirmStop({
+      title: 'New demo project',
+      confirmLabel: 'Load demo project',
+      body: 'A new demo project is made and loaded.',
+      action: () => openProject(loadDemo),
+    });
   };
+
+  const chooseProject = (project: ProjectSummary) => {
+    if (project.id === data.loadedProjectId) {
+      onClose();
+      return;
+    }
+    confirmStop({
+      title: 'Load project',
+      confirmLabel: 'Load project',
+      body: (
+        <>
+          Load <strong>{project.name}</strong>?
+        </>
+      ),
+      action: () => openProject(() => loadProject(project.id)),
+    });
+  };
+
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' && projects.length > 0) chooseProject(projects[0]);
+  };
+
+  if (isCreating) {
+    return <QuickStart onCancel={() => setIsCreating(false)} onCreated={onClose} />;
+  }
 
   return (
     <Modal
       isOpen
       onClose={() => onClose()}
       showBackdrop
+      initialFocus={searchRef}
       bodyElements={
         <div className={style.sections}>
           <div className={style.about}>
@@ -88,20 +131,28 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
             <div>Ontime v{appVersion}</div>
             <ExternalLink href={websiteUrl}>Website</ExternalLink>
             <ExternalLink href={documentationUrl}>Read the docs</ExternalLink>
-            <ExternalLink href={discordUrl}>Discord server</ExternalLink>
+            <ExternalLink href={discordUrl}>Discord</ExternalLink>
           </div>
           <div className={style.column}>
             <div className={style.header}>
               {getWelcomeTitle(projectStartup)}
-              <IconButton aria-label='close welcome modal' variant='subtle-white' onClick={() => onClose()}>
+              <IconButton aria-label='Close welcome screen' variant='subtle-white' onClick={() => onClose()}>
                 <IoClose />
               </IconButton>
             </div>
             {startupMessage && <Info type={startupMessage.type}>{startupMessage.text}</Info>}
             {hasLegacyProjects && <LegacyProjectsHint />}
-            <Editor.Title>Select project</Editor.Title>
+            <Input
+              ref={searchRef}
+              fluid
+              placeholder='Search projects'
+              aria-label='Search projects'
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={handleSearchKeyDown}
+            />
             <div className={style.projects}>
-              <Panel.Table className={style.table}>
+              <Panel.Table>
                 <thead>
                   <tr>
                     <th>Project</th>
@@ -109,27 +160,35 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
                   </tr>
                 </thead>
                 <WelcomeProjectList
-                  loadProject={(id) => openProject(() => loadProject(id))}
-                  onClose={() => onClose()}
+                  projects={projects}
+                  loadedProjectId={data.loadedProjectId}
+                  query={query}
+                  onChoose={chooseProject}
                 />
               </Panel.Table>
             </div>
           </div>
+          {stopTimerDialog}
         </div>
       }
       footerElements={
         <div className={style.column}>
           {errorMessage && <Info type='error'>{errorMessage}</Info>}
           <div className={style.buttonRow}>
-            <Button onClick={() => openProject(loadDemo)} disabled={isOpening || isImporting}>
+            <Button variant='subtle-white' onClick={handleLoadDemo} disabled={isOpening || isImporting}>
               New demo project
             </Button>
             <input {...inputProps} />
-            <Button onClick={handleImport} disabled={isOpening || isImporting} loading={isImporting}>
+            <Button
+              variant='subtle-white'
+              onClick={handleImport}
+              disabled={isOpening || isImporting}
+              loading={isImporting}
+            >
               Import project
             </Button>
-            <Button variant='primary' onClick={handleCallCreate}>
-              Create new...
+            <Button variant='primary' onClick={() => setIsCreating(true)}>
+              Create project
             </Button>
           </div>
           <Editor.Label className={style.inline}>
@@ -138,7 +197,7 @@ export default function Welcome({ projectStartup, hasLegacyProjects, onClose }: 
               disabled={showWelcomeDialog === undefined}
               onCheckedChange={handleShowOnStartup}
             />
-            Show this modal on next startup
+            Show when Ontime starts
           </Editor.Label>
         </div>
       }

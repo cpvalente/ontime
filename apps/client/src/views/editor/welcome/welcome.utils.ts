@@ -1,4 +1,4 @@
-import { ProjectStartup } from 'ontime-types';
+import { ProjectStartup, ProjectSummary } from 'ontime-types';
 
 type StartupMessage = { type: 'info' | 'warning'; text: string };
 
@@ -37,4 +37,18 @@ export function getStartupMessage(projectStartup: ProjectStartup | null, isCloud
  */
 export function getWelcomeTitle(projectStartup: ProjectStartup | null): string {
   return projectStartup?.reason === 'resumed' ? 'Welcome back' : 'Welcome to Ontime';
+}
+
+/** lower case and without accents, so "elan" finds "Élan" */
+function normaliseSearch(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+}
+
+export function filterProjects(projects: ProjectSummary[], query: string): ProjectSummary[] {
+  const search = normaliseSearch(query.trim());
+  if (!search) return projects;
+  return projects.filter(({ name, title }) => [name, title].some((text) => normaliseSearch(text).includes(search)));
 }
