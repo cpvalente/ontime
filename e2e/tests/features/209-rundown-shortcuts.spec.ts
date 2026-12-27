@@ -6,8 +6,8 @@ test('Copy-paste', async ({ page }) => {
 
   // clear rundown
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
 
   // create event
   await page.getByRole('button', { name: 'Create event' }).click();
@@ -37,8 +37,8 @@ test('Cut-paste', async ({ page }) => {
 
   // clear rundown
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
 
   // create events
   await page.getByRole('button', { name: 'Create event' }).click();
@@ -75,8 +75,8 @@ test('Move', async ({ page }) => {
 
   // clear rundown
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
 
   // create events
@@ -110,8 +110,8 @@ test('Add group', async ({ page }) => {
 
   // clear rundown
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
   await expect(page.getByTestId('rundown-group')).toHaveCount(0);
 
@@ -151,8 +151,8 @@ test('Add delay', async ({ page }) => {
 
   // clear rundown
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
   await expect(page.getByTestId('rundown-delay')).toHaveCount(0);
 
@@ -188,8 +188,8 @@ test('Add event', async ({ page }) => {
 
   // clear rundown
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
 
   // create events
@@ -215,8 +215,8 @@ test('Delete event', async ({ page }) => {
 
   // clear rundown
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
 
   // create event
@@ -237,8 +237,8 @@ test('Finder searches the rundown and reveals a result', async ({ page }) => {
 
   // clear rundown
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
 
   // two events, where the one we are looking for is identified only by its note
@@ -301,8 +301,8 @@ test('Type titles and times from the keyboard', async ({ page }) => {
   await page.goto('editor');
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await page.getByRole('button', { name: 'Create event' }).click();
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   for (const count of [2, 3]) {

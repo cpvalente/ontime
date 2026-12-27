@@ -7,8 +7,8 @@ test('cuesheet keyboard navigation skips hidden delays', async ({ context }) => 
 
   await editor.getByRole('button', { name: 'Edit' }).click();
   await editor.getByRole('button', { name: 'Rundown menu' }).click();
-  await editor.getByRole('menuitem', { name: 'Clear all' }).click();
-  await editor.getByRole('button', { name: 'Delete all' }).click();
+  await editor.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await editor.getByRole('button', { name: 'Clear rundown' }).click();
   await editor.getByRole('button', { name: 'Create event' }).click();
   await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Delay' }).click();
@@ -28,8 +28,8 @@ test('delays add time to events', async ({ page }) => {
   // delete all events and add a new one
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await page.getByRole('button', { name: 'Create event' }).click();
 
   // add data to new event
@@ -80,8 +80,8 @@ test('delays are shown in the editor, cuesheet and backstage', async ({ page }) 
   // add a test event
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await page.getByRole('button', { name: 'Create event' }).click();
 
   await page.getByTestId('rundown').getByTestId('time-input-timeStart').click();
@@ -118,8 +118,8 @@ test('a delay can be announced, changed and removed in Run', async ({ page }) =>
   await page.goto('editor');
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await page.getByRole('button', { name: 'Create event' }).click();
   await page.getByTestId('rundown').getByPlaceholder('Start').fill('1h');
   await page.getByTestId('rundown').getByPlaceholder('Start').press('Enter');
@@ -149,8 +149,8 @@ test('the delay dialog previews the new start and keeps the keyboard', async ({ 
   await page.goto('editor');
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await page.getByRole('button', { name: 'Create event' }).click();
   await page.getByTestId('rundown').getByPlaceholder('Duration').fill('10m');
   await page.getByTestId('rundown').getByPlaceholder('Duration').press('Enter');
@@ -185,8 +185,8 @@ test('an untouched delay dialog follows another client', async ({ page, request 
   await page.goto('editor');
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await page.getByRole('button', { name: 'Create event' }).click();
   await page.getByTestId('rundown').getByPlaceholder('Start').fill('1h');
   await page.getByTestId('rundown').getByPlaceholder('Start').press('Enter');
@@ -226,8 +226,8 @@ test('making a delay permanent names the events which lose their announced start
   await page.goto('editor');
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await page.getByRole('button', { name: 'Create event' }).click();
   await page.getByTestId('rundown').getByPlaceholder('Start').fill('1h');
   await page.getByTestId('rundown').getByPlaceholder('Start').press('Enter');

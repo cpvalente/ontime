@@ -6,8 +6,8 @@ test('Rearrange while playing', async ({ page }) => {
 
   // clear rundown
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
 
   // create events
   await page.getByRole('button', { name: 'Create event' }).click();
@@ -42,8 +42,8 @@ test('flag and unflag an event while playing', async ({ context }) => {
   await page.getByRole('button', { name: 'Edit' }).click();
 
   await page.getByRole('button', { name: 'Rundown menu' }).click();
-  await page.getByRole('menuitem', { name: 'Clear all' }).click();
-  await page.getByRole('button', { name: 'Delete all' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
   await page.getByRole('button', { name: 'Create event' }).click();
   await page.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
 
