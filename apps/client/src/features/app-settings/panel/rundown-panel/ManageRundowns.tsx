@@ -1,4 +1,5 @@
 import { useDisclosure } from '@mantine/hooks';
+import type { ProjectRundownsList } from 'ontime-types';
 import { useState } from 'react';
 import {
   IoAdd,
@@ -15,38 +16,44 @@ import { downloadAllAsExcel, downloadAsExcel } from '../../../../common/api/exce
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
-import Dialog from '../../../../common/components/dialog/Dialog';
+import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
+import { useStopTimerConfirm } from '../../../../common/components/confirm-dialog/useStopTimerConfirm';
 import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import Tag from '../../../../common/components/tag/Tag';
 import { useMutateProjectRundowns, useProjectRundowns } from '../../../../common/hooks-query/useProjectRundowns';
-import { cx } from '../../../../common/utils/styleUtils';
 import { useDirectLinkToBackgroundEdit } from '../../../../views/cuesheet/useCuesheetRundownSelection';
 import * as Panel from '../../panel-utils/PanelUtils';
 import RundownRenameForm from './composite/RundownRenameForm';
 import { ManageRundownForm } from './ManageRundownForm';
 
-import style from './RundownPanel.module.scss';
+type ProjectRundown = ProjectRundownsList['rundowns'][number];
 
 export default function ManageRundowns() {
   const { data } = useProjectRundowns();
   const { duplicate, remove, load, rename } = useMutateProjectRundowns();
-  const [isOpenDelete, deleteHandlers] = useDisclosure();
-  const [isOpenLoad, loadHandlers] = useDisclosure();
+  const { confirmStop, stopTimerDialog } = useStopTimerConfirm();
   const [isNewLoad, newHandlers] = useDisclosure();
-  const [targetRundown, setTargetRundown] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<ProjectRundown | null>(null);
   const [renamingRundown, setRenamingRundown] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const openLoad = (id: string) => {
+  const requestLoad = (id: string, title: string) => {
     setActionError(null);
-    setTargetRundown(id);
-    loadHandlers.open();
+    confirmStop({
+      title: 'Load rundown',
+      confirmLabel: 'Load rundown',
+      body: (
+        <>
+          Load <strong>{title}</strong>?
+        </>
+      ),
+      action: () => submitRundownLoad(id),
+    });
   };
 
-  const openDelete = (id: string) => {
+  const openDelete = (rundown: ProjectRundown) => {
     setActionError(null);
-    setTargetRundown(id);
-    deleteHandlers.open();
+    setDeleteTarget(rundown);
   };
 
   const openRename = (id: string) => {
@@ -54,20 +61,17 @@ export default function ManageRundowns() {
     setRenamingRundown(id);
   };
 
-  const submitRundownLoad = async () => {
+  const submitRundownLoad = async (id: string) => {
     try {
-      await load(targetRundown);
+      await load(id);
     } catch (error) {
       setActionError(`Failed to load rundown. ${maybeAxiosError(error)}`);
-    } finally {
-      loadHandlers.close();
     }
   };
 
   const submitRundownDuplicate = async (id: string) => {
     setActionError(null);
     setRenamingRundown(null);
-    setTargetRundown('');
 
     try {
       await duplicate(id);
@@ -85,13 +89,12 @@ export default function ManageRundowns() {
     }
   };
 
-  const submitRundownDelete = async () => {
+  const submitRundownDelete = async (id: string) => {
+    setDeleteTarget(null);
     try {
-      await remove(targetRundown);
+      await remove(id);
     } catch (error) {
       setActionError(`Failed to delete rundown. ${maybeAxiosError(error)}`);
-    } finally {
-      deleteHandlers.close();
     }
   };
 
@@ -122,10 +125,11 @@ export default function ManageRundowns() {
           <Panel.SubHeader>
             Rundowns
             <Panel.InlineElements>
-              <Button onClick={handleDownloadAll}>
+              <Button variant='subtle-white' onClick={handleDownloadAll}>
                 Export all .xlsx <IoDocumentOutline />
               </Button>
               <Button
+                variant='subtle-white'
                 onClick={() => {
                   setActionError(null);
                   newHandlers.open();
@@ -135,10 +139,9 @@ export default function ManageRundowns() {
               </Button>
             </Panel.InlineElements>
           </Panel.SubHeader>
-          <Panel.Divider />
           <Panel.Section>
+            <Panel.Error>{actionError}</Panel.Error>
             {isNewLoad && <ManageRundownForm onClose={newHandlers.close} />}
-            {actionError && <Panel.Error>{actionError}</Panel.Error>}
             <Panel.Table>
               <thead>
                 <tr>
@@ -148,7 +151,8 @@ export default function ManageRundowns() {
                 </tr>
               </thead>
               <tbody>
-                {data?.rundowns?.map(({ id, numEntries, title }) => {
+                {data?.rundowns?.map((rundown) => {
+                  const { id, numEntries, title } = rundown;
                   const isLoaded = data.loaded === id;
                   const isRenaming = renamingRundown === id;
 
@@ -167,14 +171,20 @@ export default function ManageRundowns() {
                   }
 
                   return (
-                    <tr key={id} className={cx([isLoaded && style.current])}>
+                    <tr key={id} data-current={isLoaded}>
                       <td>{numEntries}</td>
                       <td>
-                        {title} {isLoaded && <Tag variant='active'>Loaded</Tag>}
+                        {title} {isLoaded && <Tag>Loaded</Tag>}
                       </td>
-                      <td>
+                      <Panel.RowActions>
                         <DropdownMenu
-                          render={<IconButton variant='ghosted-white' data-testid='rundown_menu' />}
+                          render={
+                            <IconButton
+                              variant='ghosted-white'
+                              aria-label={`Actions for ${title}`}
+                              data-testid='rundown_menu'
+                            />
+                          }
                           items={[
                             {
                               type: 'item',
@@ -186,13 +196,13 @@ export default function ManageRundowns() {
                               type: 'item',
                               icon: IoDownloadOutline,
                               label: 'Load',
-                              onClick: () => openLoad(id),
+                              onClick: () => requestLoad(id, title),
                               disabled: isLoaded,
                             },
                             {
                               type: 'item',
                               icon: IoDocumentOutline,
-                              label: 'Download .xlsx',
+                              label: 'Export .xlsx',
                               onClick: () => handleDownloadXlsx(id, title),
                             },
                             {
@@ -212,14 +222,14 @@ export default function ManageRundowns() {
                               type: 'destructive',
                               icon: IoTrash,
                               label: 'Delete',
-                              onClick: () => openDelete(id),
+                              onClick: () => openDelete(rundown),
                               disabled: isLoaded,
                             },
                           ]}
                         >
                           <IoEllipsisHorizontal />
                         </DropdownMenu>
-                      </td>
+                      </Panel.RowActions>
                     </tr>
                   );
                 })}
@@ -228,50 +238,24 @@ export default function ManageRundowns() {
           </Panel.Section>
         </Panel.Card>
       </Panel.Section>
-      <Dialog
-        isOpen={isOpenDelete}
-        onClose={deleteHandlers.close}
-        title='Delete rundown'
-        showBackdrop
-        showCloseButton
-        bodyElements={
-          <>
-            You will lose all data in your rundown. <br /> Are you sure?
-          </>
-        }
-        footerElements={
-          <>
-            <Button size='large' onClick={deleteHandlers.close}>
-              Cancel
-            </Button>
-            <Button variant='destructive' size='large' onClick={submitRundownDelete}>
-              Delete rundown
-            </Button>
-          </>
-        }
-      />
-      <Dialog
-        isOpen={isOpenLoad}
-        onClose={loadHandlers.close}
-        title='Load rundown'
-        showBackdrop
-        showCloseButton
-        bodyElements={
-          <>
-            The current playback will be stopped. <br /> Are you sure?
-          </>
-        }
-        footerElements={
-          <>
-            <Button size='large' onClick={loadHandlers.close}>
-              Cancel
-            </Button>
-            <Button variant='primary' size='large' onClick={submitRundownLoad}>
-              Load rundown
-            </Button>
-          </>
-        }
-      />
+      {deleteTarget && (
+        <ConfirmDialog
+          isOpen
+          title='Delete rundown'
+          confirmLabel='Delete rundown'
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={() => submitRundownDelete(deleteTarget.id)}
+        >
+          Delete <strong>{deleteTarget.title}</strong>? {getEntriesLost(deleteTarget.numEntries)}
+        </ConfirmDialog>
+      )}
+      {stopTimerDialog}
     </>
   );
+}
+
+function getEntriesLost(numEntries: number): string {
+  if (numEntries === 0) return 'It has no entries.';
+  if (numEntries === 1) return 'Its only entry is lost for good.';
+  return `Its ${numEntries} entries are lost for good.`;
 }

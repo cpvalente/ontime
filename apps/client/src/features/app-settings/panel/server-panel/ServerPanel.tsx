@@ -1,6 +1,6 @@
 import useScrollIntoView from '../../../../common/hooks/useScrollIntoView';
 import { usePing } from '../../../../common/hooks/useSocket';
-import { capabilities, isDocker } from '../../../../externals';
+import { capabilities, isOntimeCloud } from '../../../../externals';
 import type { PanelBaseProps } from '../../panel-list/PanelList';
 import * as Panel from '../../panel-utils/PanelUtils';
 import ShutdownPanel from '../shutdown-panel/ShutdownPanel';
@@ -15,12 +15,7 @@ export default function ServerPanel({ location }: PanelBaseProps) {
 
   return (
     <>
-      <Panel.Header>Server</Panel.Header>
-      {isDocker && (
-        <Panel.Section>
-          <OntimeCloudStats />
-        </Panel.Section>
-      )}
+      {isOntimeCloud && <OntimeCloudStats />}
       <div ref={clientsRef}>
         {capabilities.canChangePort && <ServerPortSettings />}
         <ClientControlPanel />
@@ -39,9 +34,11 @@ function OntimeCloudStats() {
   const ping = usePing();
 
   return (
-    <Panel.SubHeader>
-      Ontime cloud
-      <Panel.Description>Current ping: {Math.round(ping)}ms</Panel.Description>
-    </Panel.SubHeader>
+    <Panel.Section>
+      <Panel.Card>
+        <Panel.SubHeader>Ontime Cloud</Panel.SubHeader>
+        <Panel.Description>Current ping: {Math.round(ping)}ms</Panel.Description>
+      </Panel.Card>
+    </Panel.Section>
   );
 }

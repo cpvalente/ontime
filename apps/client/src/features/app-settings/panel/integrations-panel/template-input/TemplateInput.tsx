@@ -227,7 +227,9 @@ function TemplateEditorModal({ autocompleteList, isOpen, onClose, onSave, value 
       footerElements={
         <>
           <span className={style.footerHint}>Start a template with {'{{'} to see autocomplete.</span>
-          <Button onClick={handleClose}>Cancel</Button>
+          <Button variant='subtle-white' onClick={handleClose}>
+            Cancel
+          </Button>
           <Button onClick={handleSave} variant='primary'>
             Save
           </Button>

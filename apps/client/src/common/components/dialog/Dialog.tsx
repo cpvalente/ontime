@@ -39,15 +39,15 @@ export default function Dialog({
         {showBackdrop && <BaseDialog.Backdrop className={style.backdrop} />}
         <BaseDialog.Popup className={cx([style.dialog, size === 'wide' && style.wide])}>
           <div className={style.title}>
-            {title}
+            <BaseDialog.Title className={style.titleText}>{title}</BaseDialog.Title>
             {showCloseButton && (
-              <IconButton variant='subtle-white' onClick={onClose}>
+              <IconButton variant='subtle-white' aria-label='Close' onClick={onClose}>
                 <IoClose />
               </IconButton>
             )}
           </div>
           <div className={style.body}>{bodyElements}</div>
-          <div className={style.footer}>{footerElements}</div>
+          {footerElements && <div className={style.footer}>{footerElements}</div>}
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>

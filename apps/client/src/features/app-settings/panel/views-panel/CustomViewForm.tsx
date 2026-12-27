@@ -116,7 +116,7 @@ export default function CustomViewForm({ takenSlugs, onComplete, onRefresh, onCl
             <div className={style.stepTitle}>2. Select index.html</div>
             <Panel.Description>Upload file</Panel.Description>
             <Panel.InlineElements wrap='wrap' className={style.filePicker}>
-              <Button onClick={() => fileInputRef.current?.click()}>
+              <Button variant='subtle-white' onClick={() => fileInputRef.current?.click()}>
                 {selectedFile ? 'Replace index.html' : 'Choose index.html'}
               </Button>
               <span className={style.fileName}>
@@ -131,7 +131,9 @@ export default function CustomViewForm({ takenSlugs, onComplete, onRefresh, onCl
       footerElements={
         <>
           {error && <Panel.Error>{error}</Panel.Error>}
-          <Button onClick={onClose}>Cancel</Button>
+          <Button variant='subtle-white' onClick={onClose}>
+            Cancel
+          </Button>
           <Button variant='primary' type='submit' form={formId} loading={isUploading} disabled={!canUpload}>
             {isReplacing ? 'Replace view' : 'Upload view'} <IoCloudUploadOutline />
           </Button>

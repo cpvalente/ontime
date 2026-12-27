@@ -22,7 +22,7 @@ export function ProjectName({ name, title }: { name: string; title?: string }) {
  */
 export function ProjectModified({ updatedAt, isLoaded }: { updatedAt: string; isLoaded: boolean }) {
   if (isLoaded) {
-    return <Tag variant='active'>Loaded</Tag>;
+    return <Tag>Loaded</Tag>;
   }
   return (
     <time dateTime={updatedAt} title={new Date(updatedAt).toLocaleString()}>

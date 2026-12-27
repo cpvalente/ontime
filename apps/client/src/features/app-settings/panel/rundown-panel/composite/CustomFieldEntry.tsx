@@ -1,5 +1,5 @@
 import { useSortable } from '@dnd-kit/sortable';
-import { CustomField, CustomFieldKey } from 'ontime-types';
+import { CustomField } from 'ontime-types';
 import { IoPencil, IoReorderTwo, IoTrash } from 'react-icons/io5';
 
 import IconButton from '../../../../../common/components/buttons/IconButton';
@@ -16,7 +16,7 @@ interface CustomFieldEntryProps {
   fieldKey: string;
   type: CustomField['type'];
   onEdit: () => void;
-  onDelete: (key: CustomFieldKey) => void;
+  onDelete: () => void;
 }
 
 export default function CustomFieldEntry(props: CustomFieldEntryProps) {
@@ -51,18 +51,18 @@ export default function CustomFieldEntry(props: CustomFieldEntryProps) {
       </td>
       <td className={style.halfWidth}>{label}</td>
       <td className={style.fullWidth}>
-        <CopyTag size='small' copyValue={fieldKey}>
+        <CopyTag size='small' copyValue={fieldKey} label={`key of ${label}`}>
           {fieldKey}
         </CopyTag>
       </td>
-      <Panel.InlineElements relation='inner' as='td'>
+      <Panel.RowActions>
         <IconButton variant='ghosted-white' aria-label={`Edit ${label}`} onClick={onEdit}>
           <IoPencil />
         </IconButton>
-        <IconButton variant='ghosted-destructive' aria-label={`Delete ${label}`} onClick={() => onDelete(fieldKey)}>
+        <IconButton variant='ghosted-destructive' aria-label={`Delete ${label}`} onClick={onDelete}>
           <IoTrash />
         </IconButton>
-      </Panel.InlineElements>
+      </Panel.RowActions>
     </tr>
   );
 }

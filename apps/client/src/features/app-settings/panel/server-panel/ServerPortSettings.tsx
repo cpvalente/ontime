@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { maybeAxiosError } from '../../../../common/api/utils';
-import Button from '../../../../common/components/buttons/Button';
 import Info from '../../../../common/components/info/Info';
 import Input from '../../../../common/components/input/input/Input';
 import useServerPort from '../../../../common/hooks-query/useServerPort';
@@ -64,24 +63,16 @@ export default function ServerPortSettings() {
       <Panel.Card>
         <Panel.SubHeader>
           Server port
-          <Panel.InlineElements>
-            <Button disabled={!isDirty || isSubmitting} variant='ghosted' onClick={onReset}>
-              Revert to saved
-            </Button>
-            <Button
-              type='submit'
-              form='server-port-settings'
-              name='server-port-settings-submit'
-              loading={isSubmitting}
-              disabled={!isDirty || !isValid || isSubmitting}
-              variant='primary'
-            >
-              Save
-            </Button>
-          </Panel.InlineElements>
+          <Panel.SaveActions
+            isDirty={isDirty}
+            isSubmitting={isSubmitting}
+            isValid={isValid}
+            hasSaveError={errors.root !== undefined}
+            form='server-port-settings'
+            onRevert={onReset}
+          />
         </Panel.SubHeader>
-        {rootError && <Panel.Error>{rootError}</Panel.Error>}
-        <Panel.Divider />
+        <Panel.Error>{rootError}</Panel.Error>
         <Panel.Section>
           <Panel.Loader isLoading={status === 'pending'} />
           {data.pendingRestart && (

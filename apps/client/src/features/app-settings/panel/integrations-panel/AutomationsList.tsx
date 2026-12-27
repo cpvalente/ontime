@@ -6,6 +6,7 @@ import { deleteAutomation } from '../../../../common/api/automation';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
+import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
 import Dialog from '../../../../common/components/dialog/Dialog';
 import Info from '../../../../common/components/info/Info';
 import Tag from '../../../../common/components/tag/Tag';
@@ -13,8 +14,6 @@ import useAutomationSettings from '../../../../common/hooks-query/useAutomationS
 import { summariseOutputs } from '../../../../common/utils/automationOutputs';
 import * as Panel from '../../panel-utils/PanelUtils';
 import AutomationForm from './AutomationForm';
-
-import style from './AutomationsList.module.scss';
 
 const automationPlaceholder: AutomationDTO = {
   title: '',
@@ -26,7 +25,7 @@ const automationPlaceholder: AutomationDTO = {
 interface AutomationsListProps {
   automations: NormalisedAutomation;
   triggers: Trigger[];
-  enabledAutomations?: boolean;
+  enabledAutomations: boolean;
   isLoading: boolean;
 }
 
@@ -55,6 +54,8 @@ export default function AutomationsList({
 
   const usedByCount = deleteId === null ? 0 : triggers.filter((trigger) => trigger.automationId === deleteId).length;
 
+  const deleteTitle = deleteId === null ? '' : automations[deleteId]?.title;
+
   const arrayAutomations = Object.keys(automations);
 
   return (
@@ -65,21 +66,18 @@ export default function AutomationsList({
         )}
         <Panel.SubHeader>
           Automations
-          <Button onClick={() => setAutomationFormData(automationPlaceholder)}>
+          <Button variant='subtle-white' onClick={() => setAutomationFormData(automationPlaceholder)}>
             New <IoAdd />
           </Button>
         </Panel.SubHeader>
-
-        <Panel.Divider />
-
         <Panel.Section>
-          {enabledAutomations === false && (
+          {!enabledAutomations && arrayAutomations.length > 0 && (
             <Info type='warning'>
               Automations are disabled. You can still manage them, but they won&apos;t run until enabled.
             </Info>
           )}
 
-          <Panel.Table className={style.table}>
+          <Panel.Table>
             <thead>
               <tr>
                 <th style={{ width: '45%' }}>Title</th>
@@ -122,22 +120,22 @@ export default function AutomationsList({
                           ))
                         )}
                       </td>
-                      <Panel.InlineElements align='end' relation='inner' as='td'>
+                      <Panel.RowActions>
                         <IconButton
                           variant='ghosted-white'
-                          aria-label='Edit entry'
+                          aria-label={`Edit ${automations[automationId].title}`}
                           onClick={() => setAutomationFormData(automations[automationId])}
                         >
                           <IoPencil />
                         </IconButton>
                         <IconButton
                           variant='ghosted-destructive'
-                          aria-label='Delete entry'
+                          aria-label={`Delete ${automations[automationId].title}`}
                           onClick={() => setDeleteId(automationId)}
                         >
                           <IoTrash />
                         </IconButton>
-                      </Panel.InlineElements>
+                      </Panel.RowActions>
                     </tr>
                   </Fragment>
                 );
@@ -154,32 +152,32 @@ export default function AutomationsList({
         </Panel.Section>
       </Panel.Card>
       <Dialog
-        isOpen={deleteId !== null}
+        isOpen={deleteId !== null && usedByCount > 0}
         onClose={() => setDeleteId(null)}
-        title='Delete automation'
+        title='Cannot delete automation'
         showBackdrop
         showCloseButton
         bodyElements={
-          usedByCount > 0
-            ? `This automation is used by ${usedByCount} ${usedByCount === 1 ? 'trigger' : 'triggers'}. Remove or reassign them before deleting it.`
-            : 'You will permanently remove this automation. Are you sure?'
+          <p>
+            <strong>{deleteTitle}</strong> is used by {usedByCount} {usedByCount === 1 ? 'trigger' : 'triggers'}. Remove
+            or reassign them before deleting it.
+          </p>
         }
         footerElements={
-          <>
-            <Button size='large' onClick={() => setDeleteId(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant='destructive'
-              size='large'
-              disabled={usedByCount > 0}
-              onClick={() => deleteId && handleDelete(deleteId)}
-            >
-              Delete automation
-            </Button>
-          </>
+          <Button variant='subtle-white' size='large' onClick={() => setDeleteId(null)}>
+            Close
+          </Button>
         }
       />
+      <ConfirmDialog
+        isOpen={deleteId !== null && usedByCount === 0}
+        onClose={() => setDeleteId(null)}
+        title='Delete automation'
+        confirmLabel='Delete automation'
+        onConfirm={() => deleteId && handleDelete(deleteId)}
+      >
+        Delete <strong>{deleteTitle}</strong>? This cannot be undone.
+      </ConfirmDialog>
     </Panel.Section>
   );
 }

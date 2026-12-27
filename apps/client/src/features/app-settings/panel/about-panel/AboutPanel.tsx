@@ -16,11 +16,17 @@ import ExternalLinkRow from './ExternalLinkRow';
 export default function AboutPanel() {
   return (
     <>
-      <Panel.Header>About</Panel.Header>
+      <Panel.Section>
+        <Panel.Card>
+          <Panel.SubHeader>Current version</Panel.SubHeader>
+          <Panel.ListGroup>
+            <AppVersion />
+          </Panel.ListGroup>
+        </Panel.Card>
+      </Panel.Section>
       <Panel.Section>
         <Panel.Card>
           <Panel.SubHeader>Ontime</Panel.SubHeader>
-          <Panel.Divider />
           <Panel.ListGroup>
             <ExternalLinkRow href={websiteUrl} title='www.getontime.no' />
             <ExternalLinkRow href={githubSponsorUrl} title='GitHub Sponsors' />
@@ -31,17 +37,7 @@ export default function AboutPanel() {
       <CloudPanel />
       <Panel.Section>
         <Panel.Card>
-          <Panel.SubHeader>Current version</Panel.SubHeader>
-          <Panel.Divider />
-          <Panel.ListGroup>
-            <AppVersion />
-          </Panel.ListGroup>
-        </Panel.Card>
-      </Panel.Section>
-      <Panel.Section>
-        <Panel.Card>
           <Panel.SubHeader>Helpful links</Panel.SubHeader>
-          <Panel.Divider />
           <Panel.ListGroup>
             <ExternalLinkRow href={documentationUrl} title='Read the docs' />
             <ExternalLinkRow href={githubUrl} title='GitHub' />

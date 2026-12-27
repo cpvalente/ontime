@@ -46,7 +46,7 @@ test('rename', async ({ context }) => {
     .click();
   await controllerPage.getByPlaceholder('new name').click();
   await controllerPage.getByPlaceholder('new name').fill('test');
-  await controllerPage.getByRole('button', { name: 'Submit' }).click();
+  await controllerPage.getByRole('dialog', { name: 'Rename client' }).getByRole('button', { name: 'Rename' }).click();
   await controllerPage
     .getByRole('row')
     .filter({ hasText: /\/timer/ })

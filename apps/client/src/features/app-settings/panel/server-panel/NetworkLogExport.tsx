@@ -18,11 +18,10 @@ export default function LogExport() {
       <Panel.Card>
         <Panel.SubHeader>
           Event log
-          <Button onClick={extract}>
+          <Button variant='subtle-white' onClick={extract}>
             Extract <IoArrowUp className={style.iconRotate} />
           </Button>
         </Panel.SubHeader>
-        <Panel.Divider />
         <Log />
       </Panel.Card>
     </Panel.Section>

@@ -4,9 +4,7 @@ import { IoAdd } from 'react-icons/io5';
 import { restoreDemoView } from '../../../../common/api/customViews';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
-import Info from '../../../../common/components/info/Info';
 import AppLink from '../../../../common/components/link/app-link/AppLink';
-import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
 import useCustomViews from '../../../../common/hooks-query/useCustomViews';
 import * as Panel from '../../panel-utils/PanelUtils';
 import CustomViewForm from './CustomViewForm';
@@ -49,25 +47,18 @@ export default function CustomViews() {
         <Panel.SubHeader>
           Custom views
           <Panel.InlineElements>
-            <Button variant='ghosted' onClick={handleRestoreDemo} disabled={hasDemoView}>
+            <Button variant='ghosted-white' onClick={handleRestoreDemo} disabled={hasDemoView}>
               Restore demo
             </Button>
-            <Button onClick={() => setIsUploadOpen(true)}>
+            <Button variant='subtle-white' onClick={() => setIsUploadOpen(true)}>
               New <IoAdd />
             </Button>
           </Panel.InlineElements>
         </Panel.SubHeader>
-        <Panel.Divider />
-
-        <Panel.Section>
-          <Info>
-            <span>
-              Your own HTML pages, served at <strong>/external/&lt;name&gt;/</strong>. To add one to the menu, create a{' '}
-              <AppLink search='settings=sharing__presets'>URL preset</AppLink> for it.
-            </span>
-            <ExternalLink href={customViewsDocs}>See the docs</ExternalLink>
-          </Info>
-        </Panel.Section>
+        <Panel.Help docsUrl={customViewsDocs}>
+          Your own HTML pages, served at <strong>/external/&lt;name&gt;/</strong>. To add one to the menu, create a{' '}
+          <AppLink search='settings=sharing__presets'>URL preset</AppLink> for it.
+        </Panel.Help>
 
         <Panel.Section>
           <Panel.Loader isLoading={status === 'pending'} />

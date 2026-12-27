@@ -10,6 +10,7 @@ import RundownPanel from './panel/rundown-panel/RundownPanel';
 import ServerPanel from './panel/server-panel/ServerPanel';
 import SharingPanel from './panel/sharing-panel/SharingPanel';
 import ViewsPanel from './panel/views-panel/ViewsPanel';
+import { getPanelTitle } from './useAppSettingsMenu';
 import useAppSettingsNavigation from './useAppSettingsNavigation';
 
 import style from './AppSettings.module.scss';
@@ -22,7 +23,7 @@ export default function AppSettings() {
     <div className={style.container}>
       <ErrorBoundary>
         <PanelList selectedPanel={panel} location={location} />
-        <PanelContent onClose={close}>
+        <PanelContent title={getPanelTitle(panel)} onClose={close}>
           {panel === 'project' && <ProjectPanel location={location} setLocation={setLocation} />}
           {panel === 'rundown' && <RundownPanel location={location} />}
           {panel === 'views' && <ViewsPanel location={location} />}

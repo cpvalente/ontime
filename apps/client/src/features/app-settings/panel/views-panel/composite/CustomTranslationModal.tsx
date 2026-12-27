@@ -4,7 +4,7 @@ import { Suspense, lazy, useState } from 'react';
 import { postUserTranslation } from '../../../../../common/api/assets';
 import { maybeAxiosError } from '../../../../../common/api/utils';
 import Button from '../../../../../common/components/buttons/Button';
-import Dialog from '../../../../../common/components/dialog/Dialog';
+import ConfirmDialog from '../../../../../common/components/confirm-dialog/ConfirmDialog';
 import Info from '../../../../../common/components/info/Info';
 import ExternalLink from '../../../../../common/components/link/external-link/ExternalLink';
 import Modal from '../../../../../common/components/modal/Modal';
@@ -128,7 +128,7 @@ export default function CustomTranslationModal({ isOpen, onClose }: TranslationM
             )}
             {error && <Panel.Error>{error}</Panel.Error>}
             <Panel.InlineElements align='end'>
-              <Button onClick={handleClose} disabled={isSaving}>
+              <Button variant='subtle-white' onClick={handleClose} disabled={isSaving}>
                 Cancel
               </Button>
               <Button variant='primary' onClick={handleSave} disabled={isDisabled || draft === null} loading={isSaving}>
@@ -138,24 +138,15 @@ export default function CustomTranslationModal({ isOpen, onClose }: TranslationM
           </div>
         }
       />
-      <Dialog
+      <ConfirmDialog
         isOpen={confirmDiscard}
         onClose={() => setConfirmDiscard(false)}
         title='Discard changes'
-        showBackdrop
-        showCloseButton
-        bodyElements='You have unsaved changes to the custom language. Close the editor and discard them?'
-        footerElements={
-          <>
-            <Button size='large' onClick={() => setConfirmDiscard(false)}>
-              Cancel
-            </Button>
-            <Button variant='destructive' size='large' onClick={close}>
-              Discard changes
-            </Button>
-          </>
-        }
-      />
+        confirmLabel='Discard changes'
+        onConfirm={close}
+      >
+        You have unsaved changes to the custom language. Close the editor and discard them?
+      </ConfirmDialog>
     </>
   );
 }

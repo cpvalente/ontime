@@ -37,16 +37,21 @@ export default function McpSection() {
     <Panel.Section>
       <Panel.Card>
         <Panel.SubHeader>MCP server</Panel.SubHeader>
-        <Panel.Divider />
         <Panel.ListGroup>
           <Panel.ListItem>
             <Panel.Field title='Endpoint URL' description='For your MCP client settings' />
-            {mcpEndpointUrl && <CopyTag copyValue={mcpEndpointUrl}>{mcpEndpointUrl}</CopyTag>}
+            {mcpEndpointUrl && (
+              <CopyTag copyValue={mcpEndpointUrl} label='endpoint URL'>
+                {mcpEndpointUrl}
+              </CopyTag>
+            )}
           </Panel.ListItem>
           {readOnlyUrl && (
             <Panel.ListItem>
               <Panel.Field title='Read-only endpoint URL' description='Cannot make changes' />
-              <CopyTag copyValue={readOnlyUrl}>{readOnlyUrl}</CopyTag>
+              <CopyTag copyValue={readOnlyUrl} label='read-only URL'>
+                {readOnlyUrl}
+              </CopyTag>
             </Panel.ListItem>
           )}
           <Panel.ListItem>
@@ -54,7 +59,11 @@ export default function McpSection() {
               title='Client configuration snippet'
               description='Paste this into your AI agent settings under "mcpServers"'
             />
-            {mcpEndpointUrl && <CopyTag copyValue={mcpClientConfig}>{mcpClientConfig}</CopyTag>}
+            {mcpEndpointUrl && (
+              <CopyTag copyValue={mcpClientConfig} label='client configuration'>
+                {mcpClientConfig}
+              </CopyTag>
+            )}
           </Panel.ListItem>
         </Panel.ListGroup>
       </Panel.Card>

@@ -1,40 +1,22 @@
 .copytag {
   display: flex;
   align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
 }
 
 .action {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+  padding-inline: 0;
 }
 
 .label {
-  border-radius: $component-border-radius-md 0 0 $component-border-radius-md;
-  border: 1px solid $gray-1200;
-  background-color: $white-3;
-  padding-inline: 0.5rem 1rem;
-  line-height: 1em;
-  display: flex;
-  align-items: center;
-  color: $label-gray;
-}
-
-.small {
-  height: 1.5rem;
+  min-width: 0;
   font-size: $text-caption-size;
-}
-
-.medium {
-  height: 2rem;
-  font-size: $text-caption-size;
-}
-
-.large {
-  height: 2.5rem;
-  font-weight: 600;
+  color: $gray-300;
+  overflow-wrap: anywhere;
 }
 
 .copy {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+  flex-shrink: 0;
+  color: $gray-400;
 }

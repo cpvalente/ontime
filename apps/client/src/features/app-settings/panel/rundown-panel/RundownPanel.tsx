@@ -1,6 +1,5 @@
 import useScrollIntoView from '../../../../common/hooks/useScrollIntoView';
 import type { PanelBaseProps } from '../../panel-list/PanelList';
-import * as Panel from '../../panel-utils/PanelUtils';
 import AuxTimerSettings from './AuxTimerSettings';
 import CustomFieldSettings from './CustomFields';
 import ManageRundowns from './ManageRundowns';
@@ -18,7 +17,6 @@ export default function RundownPanel({ location }: PanelBaseProps) {
 
   return (
     <>
-      <Panel.Header>Rundown</Panel.Header>
       <div ref={rundownsRef}>
         <ManageRundowns />
       </div>

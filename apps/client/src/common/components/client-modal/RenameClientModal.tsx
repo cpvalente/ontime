@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { type FormEvent, useState } from 'react';
 
-import Button from '../../../common/components/buttons/Button';
 import { setClientRemote } from '../../hooks/useSocket';
-import Dialog from '../dialog/Dialog';
+import Button from '../buttons/Button';
 import Input from '../input/input/Input';
+import Modal from '../modal/Modal';
 
 import style from './RenameClientModal.module.scss';
+
+const formId = 'rename-client-form';
 
 interface RenameClientModalProps {
   id: string;
@@ -19,24 +21,25 @@ export function RenameClientModal({ id, name: currentName = '', isOpen, onClose 
 
   const { setClientName } = setClientRemote;
 
-  const handleRename = () => {
-    if (name !== currentName && name !== '') {
-      setClientName({ target: id, rename: name });
-    }
+  const canSubmit = name !== currentName && name !== '';
+
+  const handleRename = (event: FormEvent) => {
+    event.preventDefault();
+    if (!canSubmit) return;
+    setClientName({ target: id, rename: name });
     onClose();
   };
 
-  const canSubmit = name !== currentName && name !== '';
-
   return (
-    <Dialog
+    <Modal
       isOpen={isOpen}
-      title={`Rename Client: ${currentName}`}
+      title='Rename client'
+      size='small'
       showCloseButton
       showBackdrop
       onClose={onClose}
       bodyElements={
-        <div className={style.form}>
+        <form id={formId} onSubmit={handleRename}>
           <label className={style.label}>
             Client name
             <Input
@@ -48,15 +51,15 @@ export function RenameClientModal({ id, name: currentName = '', isOpen, onClose 
               onChange={(event) => setName(event.target.value)}
             />
           </label>
-        </div>
+        </form>
       }
       footerElements={
         <>
-          <Button variant='subtle' size='large' onClick={onClose}>
+          <Button variant='subtle-white' onClick={onClose}>
             Cancel
           </Button>
-          <Button variant='primary' size='large' onClick={handleRename} disabled={!canSubmit}>
-            Submit
+          <Button variant='primary' type='submit' form={formId} disabled={!canSubmit}>
+            Rename
           </Button>
         </>
       }
