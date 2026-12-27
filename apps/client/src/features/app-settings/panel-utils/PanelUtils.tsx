@@ -1,7 +1,6 @@
 import { HTMLAttributes, PropsWithChildren, ReactNode } from 'react';
 
 import Button from '../../../common/components/buttons/Button';
-import ExternalLink from '../../../common/components/link/external-link/ExternalLink';
 import { cx } from '../../../common/utils/styleUtils';
 
 import style from './PanelUtils.module.scss';
@@ -120,16 +119,6 @@ export function Field({
 
 export function Description({ children, tone = 'default' }: { children: ReactNode; tone?: 'default' | 'warning' }) {
   return <div className={cx([style.fieldDescription, tone === 'warning' && style.warningText])}>{children}</div>;
-}
-
-/** A line of help under the title of a card, long explanations belong in the docs */
-export function Help({ children, docsUrl }: { children: ReactNode; docsUrl?: string }) {
-  return (
-    <div className={style.help}>
-      <span>{children}</span>
-      {docsUrl && <ExternalLink href={docsUrl}>See the docs</ExternalLink>}
-    </div>
-  );
 }
 
 export function Highlight({ children }: { children: ReactNode }) {

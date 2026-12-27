@@ -2,7 +2,7 @@ import { useForm } from 'react-hook-form';
 
 import { editAutomationSettings } from '../../../../common/api/automation';
 import { maybeAxiosError } from '../../../../common/api/utils';
-import Info from '../../../../common/components/info/Info';
+import Help from '../../../../common/components/help/Help';
 import Input from '../../../../common/components/input/input/Input';
 import Switch from '../../../../common/components/switch/Switch';
 import { preventEscape } from '../../../../common/utils/keyEvent';
@@ -77,7 +77,7 @@ export default function AutomationSettingsForm({
           />
         </Panel.SubHeader>
         <Panel.Error>{errors.root?.message}</Panel.Error>
-        <Panel.Help docsUrl={oscApiDocsUrl}>An automation is what to send, a trigger is when to send it.</Panel.Help>
+        <Help docsUrl={oscApiDocsUrl}>An automation is what to send, a trigger is when to send it.</Help>
 
         <Panel.Section
           as='form'
@@ -106,7 +106,7 @@ export default function AutomationSettingsForm({
           <Panel.Title>OSC input</Panel.Title>
           <Panel.ListGroup>
             {!capabilities.canUseOsc && (
-              <Info>For security reasons OSC integrations are not available in the cloud service.</Info>
+              <Help>For security reasons OSC integrations are not available in the cloud service.</Help>
             )}
             <Panel.ListItem>
               <Panel.Field

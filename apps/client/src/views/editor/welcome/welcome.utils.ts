@@ -1,6 +1,6 @@
 import { ProjectStartup, ProjectSummary } from 'ontime-types';
 
-type StartupMessage = { type: 'info' | 'warning'; text: string };
+type StartupMessage = { type: 'warning'; text: string };
 
 /**
  * Explains which project the server loaded on startup

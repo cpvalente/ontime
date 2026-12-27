@@ -34,29 +34,21 @@ export function ViewParamsPresets({ target }: { target: OntimeView }) {
   }
 
   return (
-    <div className={style.presetSection}>
-      <div className={style.header}>
-        <Eyebrow className={style.title}>Saved presets</Eyebrow>
-      </div>
+    <div className={style.presets}>
+      <Eyebrow className={style.title}>Saved presets</Eyebrow>
       <div className={style.presetList}>
         {viewPresets.map((preset) => {
-          const active = alias === preset.alias;
+          const isCurrent = alias === preset.alias;
           return (
-            <div key={preset.alias} className={cx([style.preset, active && style.active])}>
-              <span className={style.presetName}>{preset.alias}</span>
-              {active ? (
-                <span className={style.current}>Current</span>
-              ) : (
-                <Button
-                  variant='ghosted-white'
-                  size='small'
-                  onClick={() => handleRecall(preset)}
-                  className={style.presetActions}
-                >
-                  Apply
-                </Button>
-              )}
-            </div>
+            <Button
+              key={preset.alias}
+              variant='ghosted-white'
+              className={cx([style.preset, isCurrent && style.current])}
+              aria-current={isCurrent}
+              onClick={() => handleRecall(preset)}
+            >
+              {preset.alias}
+            </Button>
           );
         })}
       </div>

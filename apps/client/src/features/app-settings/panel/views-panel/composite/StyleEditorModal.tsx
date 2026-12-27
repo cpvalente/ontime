@@ -4,6 +4,7 @@ import { getCSSContents, getCSSExample, postCSSContents } from '../../../../../c
 import { maybeAxiosError } from '../../../../../common/api/utils';
 import Button from '../../../../../common/components/buttons/Button';
 import ConfirmDialog from '../../../../../common/components/confirm-dialog/ConfirmDialog';
+import Help from '../../../../../common/components/help/Help';
 import Info from '../../../../../common/components/info/Info';
 import Modal from '../../../../../common/components/modal/Modal';
 import { useOnLoadedProjectChange } from '../../../../../common/hooks-query/useProjectList';
@@ -170,11 +171,11 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
             {isOtherProject ? (
               <OtherProjectWarning />
             ) : isOverrideEnabled ? (
-              <Info>
+              <Help>
                 Saved changes apply immediately to all open views. Keep a view open to see your changes as you work.
                 <br />
                 Invalid CSS will be refused by the browser.
-              </Info>
+              </Help>
             ) : (
               <Info type='warning'>
                 CSS override is OFF, views do not use this stylesheet. Saving will turn the override on.
