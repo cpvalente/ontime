@@ -1,6 +1,6 @@
 import Button from '../../../common/components/buttons/Button';
 import { setMessage, useTimerViewControl } from '../../../common/hooks/useSocket';
-import PipRoot from '../../../views/editor/pip-timer/PipRoot';
+import PipButton from '../../../views/editor/pip-timer/PipButton';
 import { PipTimer } from '../../../views/editor/pip-timer/PipTimer';
 import ControlSection from '../control-section/ControlSection';
 import ExtractButton from '../control-section/ExtractButton';
@@ -17,7 +17,7 @@ export default function TimerViewControl() {
       actions={
         <>
           <TimerPreviewState />
-          <PipRoot />
+          <PipButton />
           <ExtractButton subject='timer' location='timer' />
         </>
       }
