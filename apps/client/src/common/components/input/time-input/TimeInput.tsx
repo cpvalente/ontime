@@ -1,6 +1,6 @@
 import { MaybeNumber } from 'ontime-types';
-import { millisToString, parseUserTime } from 'ontime-utils';
-import { FocusEvent, KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { millisToString, parseTimeInput } from 'ontime-utils';
+import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useOnUnmount } from '../../../hooks/useOnUnmount';
 import { cx } from '../../../utils/styleUtils';
@@ -12,7 +12,9 @@ import style from './TimeInput.module.scss';
 interface TimeInputProps<T extends string> {
   id?: T;
   name: T;
-  submitHandler: (field: T, value: string) => void;
+  submitHandler: (field: T, value: number) => void;
+  /** for a time which can be cleared, others ignore an empty field */
+  onClear?: (field: T) => void;
   /** null leaves the input empty, with its placeholder */
   time?: MaybeNumber;
   placeholder?: string;
@@ -20,17 +22,19 @@ interface TimeInputProps<T extends string> {
   align?: 'left' | 'center';
   delayed?: boolean;
   className?: string;
+  /** a time of day follows the 12 or 24 hour format, a duration does not */
   shouldFormat?: boolean;
-  /**
-   * for a time which can be locked: Enter locks one which is not, even unchanged, and clearing it releases the lock
-   */
-  isLocked?: boolean;
 }
 
+/**
+ * Leaving the field saves a new time which was typed. Escape, passing through,
+ * typing the same time and text which is not a time all leave the time as it is.
+ */
 export default function TimeInput<T extends string>({
   id,
   name,
   submitHandler,
+  onClear,
   time,
   placeholder,
   disabled,
@@ -38,123 +42,58 @@ export default function TimeInput<T extends string>({
   delayed,
   className,
   shouldFormat,
-  isLocked,
 }: TimeInputProps<T>) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  // formatted from the first render, a field which is focused as it appears selects its text
-  const [value, setValue] = useState(() => formatFieldTime(time, shouldFormat));
-  const ignoreChange = useRef(false);
-  const isTyping = useRef(false);
-  const isConfirming = useRef(false);
-  const formatAs12Hr = useMemo(() => shouldFormat && getFormatFromSettings() === '12', [shouldFormat]);
+  const [saved, setSaved] = useState(() => formatFieldTime(time, shouldFormat));
+  /** null when the user is not typing */
+  const [typed, setTyped] = useState<string | null>(null);
+  // leaving the field can take it away before it renders again, which must not save twice
+  const isUnsaved = useRef(false);
+  const formatAs12Hr = shouldFormat && getFormatFromSettings() === '12';
+  const value = typed ?? saved;
 
-  /**
-   * @description Resets input value to given
-   */
-  const resetValue = useCallback(() => {
-    setValue(formatFieldTime(time, shouldFormat));
-  }, [time, shouldFormat]);
+  const save = () => {
+    if (!isUnsaved.current || typed === null) return;
+    isUnsaved.current = false;
 
-  /**
-   * @description Selects input text on focus
-   */
-  const handleFocus = useCallback(() => {
-    inputRef.current?.select();
-  }, []);
+    if (typed.trim() === '') {
+      if (time !== null) onClear?.(name);
+      return;
+    }
 
-  /**
-   * @description Submit handler
-   * @param {string} newValue
-   */
-  const handleSubmit = useCallback(
-    (newValue: string) => {
-      // Check if there is anything there
-      if (newValue === '') {
-        const canRelease = isLocked !== undefined && time !== null;
-        if (canRelease) submitHandler(name, newValue);
-        return canRelease;
-      }
+    const newTime = parseTimeInput(typed);
+    // the text can say less than the time, eg: without its milliseconds, so we compare what they show
+    if (newTime === null || newTime === parseTimeInput(saved)) return;
+    submitHandler(name, newTime);
+    // show it until the new time arrives
+    setSaved(formatFieldTime(newTime, shouldFormat));
+  };
 
-      // we dont know the values in the rundown, escalate to handler
-      if (newValue.startsWith('p') || newValue.startsWith('+')) {
-        submitHandler(name, newValue);
-        return true;
-      }
+  const handleBlur = () => {
+    save();
+    setTyped(null);
+  };
 
-      const valueInMillis = parseUserTime(newValue);
-      if (valueInMillis === time && isLocked !== false) {
-        return false;
-      }
-
-      submitHandler(name, newValue);
-      return true;
-    },
-    [isLocked, name, submitHandler, time],
-  );
-
-  /**
-   * @description Prepare time fields
-   * @param {string} value string to be parsed
-   */
-  const validateAndSubmit = useCallback(
-    (newValue: string) => {
-      const success = handleSubmit(newValue);
-      if (!success) {
-        resetValue();
-      }
-    },
-    [handleSubmit, resetValue],
-  );
-
-  /**
-   * @description Handles common keys for submit and cancel
-   * @param {KeyboardEvent} event
-   */
-  const onKeyDownHandler = useCallback(
-    (event: KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === 'Enter') {
-        isConfirming.current = isLocked === false && time !== null;
-        inputRef.current?.blur();
-      }
-      if (event.key === 'Escape') {
-        ignoreChange.current = true;
-        inputRef.current?.blur();
-        resetValue();
-      }
-    },
-    [isLocked, resetValue, time],
-  );
-
-  const onBlurHandler = useCallback(
-    (event: FocusEvent<HTMLInputElement>) => {
-      const shouldSubmit = isTyping.current || isConfirming.current;
-      isTyping.current = false;
-      isConfirming.current = false;
-      if (ignoreChange.current) {
-        ignoreChange.current = false;
-        return;
-      }
-      // the text can say less than the time, eg: without its milliseconds, so passing through does not submit it
-      if (shouldSubmit) validateAndSubmit((event.target as HTMLInputElement).value);
-    },
-    [validateAndSubmit],
-  );
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    if (event.key === 'Escape') isUnsaved.current = false;
+    // leaving the field is what saves
+    event.currentTarget.blur();
+  };
 
   // a row which scrolls out of view takes its field away without a blur
   // other fields go away because their value took over, eg: an aux timer which starts
   useOnUnmount(() => {
-    if (isLocked !== undefined && isTyping.current) handleSubmit(value);
+    const isEntryTime = onClear !== undefined;
+    if (isEntryTime) save();
   });
 
-  useEffect(() => {
-    // a new time from the server does not replace what the user is typing
-    if (isTyping.current) return;
-    resetValue();
-  }, [resetValue]);
+  // follow changes from the server, what the user is typing shows over them
+  useEffect(() => setSaved(formatFieldTime(time, shouldFormat)), [time, shouldFormat]);
 
   // a time which changes under the cursor stays selected, so typing still replaces it
   useLayoutEffect(() => {
-    if (!isTyping.current && document.activeElement === inputRef.current) inputRef.current?.select();
+    if (!isUnsaved.current && document.activeElement === inputRef.current) inputRef.current?.select();
   }, [value]);
 
   return (
@@ -165,15 +104,15 @@ export default function TimeInput<T extends string>({
       data-testid={`time-input-${name}`}
       className={cx([style.timeInput, delayed && style.delayed, className])}
       placeholder={placeholder}
-      onFocus={handleFocus}
+      onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => {
-        isTyping.current = true;
-        setValue(event.target.value);
+        isUnsaved.current = true;
+        setTyped(event.target.value);
       }}
-      onBlur={onBlurHandler}
-      onKeyDown={onKeyDownHandler}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
       value={value}
-      maxLength={formatAs12Hr ? 11 : 8}
+      maxLength={11}
       style={{
         textAlign: align,
         width: formatAs12Hr ? '7.5em' : '6.5em',

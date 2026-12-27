@@ -7,7 +7,7 @@ import {
   isOntimeEvent,
   isPlayableEvent,
 } from 'ontime-types';
-import { absorbDelay, parseUserTime } from 'ontime-utils';
+import { absorbDelay, parseTimeInput } from 'ontime-utils';
 
 import { formatDuration } from '../../../common/utils/time';
 
@@ -23,8 +23,8 @@ export function formatDelay(delay: number): string {
  */
 export function parseDelay(value: string): number | null {
   const [, sign, time] = value.trim().match(/^([+-]?)\s*(.*)$/)!;
-  if (!/\d/.test(time)) return null;
-  const millis = parseUserTime(time);
+  const millis = parseTimeInput(time);
+  if (millis === null) return null;
   // avoid -0, which is not equal to 0 in every comparison
   return sign === '-' && millis !== 0 ? -millis : millis;
 }
