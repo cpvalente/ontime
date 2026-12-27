@@ -5,7 +5,6 @@ test('switching rundowns preserves edits per rundown', async ({ page, request })
   const nameA = `Rundown A ${suffix}`;
   const nameB = `Rundown B ${suffix}`;
 
-  // loading a rundown asks first while a timer is running
   await request.get('api/stop');
   await page.goto('editor');
 
@@ -65,11 +64,17 @@ test('switching rundowns preserves edits per rundown', async ({ page, request })
   await expect(page.getByTestId('entry-1')).toContainText('Event in rundown A');
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
 
+  // a load stops the timer, so it asks first while one is running
+  await request.get('api/start/next');
+
   // switch back to Rundown B and verify its event is preserved
   await page.getByRole('button', { name: 'Rundown menu' }).click();
   await page.getByRole('menuitem', { name: 'Manage rundowns...' }).click();
   await page.getByRole('row', { name: nameB }).getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Load', exact: true }).click();
+  await expect(page.getByText('The running timer will stop.')).toBeVisible();
+  await page.getByRole('button', { name: 'Load rundown' }).click();
+  await expect(page.getByRole('row', { name: nameB }).getByText('Loaded')).toBeVisible();
   await page.getByRole('button', { name: 'Close settings' }).click();
 
   await expect(page.getByTestId('entry-1')).toContainText('Event in rundown B');
