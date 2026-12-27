@@ -10,6 +10,7 @@ import { useEntryActionsContext } from '../../../common/context/EntryActionsCont
 import { useReadIsActiveRundownScope } from '../../../common/context/RundownScopeContext';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
 import { cx } from '../../../common/utils/styleUtils';
+import { applyFieldFocus } from '../common/fieldFocus';
 import { useEventSelection } from '../useEventSelection';
 import DelayInput from './DelayInput';
 
@@ -58,10 +59,12 @@ export default function RundownDelay({ data, hasCursor, isEditMode, quickAdd, on
   // the row also mounts when scrolled into view: only the rundown the user works in may take the focus
   useEffect(() => {
     const handle = handleRef.current;
+    // the keyboard may ask to type in it
+    if (hasCursor && applyFieldFocus(data.id, handle?.parentElement ?? null)) return;
     // a click in the input selects the row, and keeps the focus where it is
     if (!hasCursor || !handle || handle.parentElement?.contains(document.activeElement)) return;
     if (readIsActiveScope()) handle.focus();
-  }, [hasCursor, readIsActiveScope]);
+  }, [data.id, hasCursor, readIsActiveScope]);
 
   const handleClick = (event: MouseEvent) => {
     event.stopPropagation();
@@ -89,7 +92,9 @@ export default function RundownDelay({ data, hasCursor, isEditMode, quickAdd, on
       <div className={style.content}>
         <span className={style.label}>Delay</span>
         {isEditMode ? (
-          <DelayInput eventId={data.id} duration={data.duration} />
+          <div data-field='duration'>
+            <DelayInput eventId={data.id} duration={data.duration} />
+          </div>
         ) : (
           <span>{millisToString(data.duration)}</span>
         )}

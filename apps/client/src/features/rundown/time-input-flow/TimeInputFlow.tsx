@@ -58,7 +58,7 @@ function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, li
             time={timeStart ?? null}
             placeholder={multipleLabel}
             align='left'
-            disabled={linkStart}
+            className={linkStart ? style.worked : undefined}
             shouldFormat
           />
           <Tooltip
@@ -81,7 +81,7 @@ function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, li
             time={timeEnd ?? null}
             placeholder={multipleLabel}
             align='left'
-            disabled={isLockedDuration}
+            className={isLockedDuration ? style.worked : undefined}
             shouldFormat
           />
           <Tooltip
@@ -105,7 +105,7 @@ function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, li
             time={duration ?? null}
             placeholder={multipleLabel}
             align='left'
-            disabled={isLockedEnd}
+            className={isLockedEnd ? style.worked : undefined}
           />
           <Tooltip
             text='Lock duration'

@@ -361,41 +361,30 @@ export function useEntryActions(scopedRundownId: string) {
    * @param eventId {EntryId} - id of the event
    * @param field {TimeField} - field to update
    * @param value {string} - new value string to be parsed
-   * @param lockOnUpdate {boolean} - whether we will apply the lock / release on update
    */
   const updateTimer = useCallback(
-    async (eventId: EntryId, field: TimeField, value: string, lockOnUpdate?: boolean) => {
+    async (eventId: EntryId, field: TimeField, value: string) => {
       const rundownId = getCurrentRundownData()?.id;
       if (!rundownId) {
         throw new Error('Rundown not initialised');
-      }
-
-      // an empty value with no lock has no domain validity
-      if (!lockOnUpdate && value === '') {
-        return;
       }
 
       const newEvent: Partial<OntimeEvent> = {
         id: eventId,
       };
 
-      // check if we should lock the field
-      if (lockOnUpdate) {
-        if (field === 'timeEnd') {
-          // an empty value indicates that we should unlock the field
-          newEvent.timeStrategy = value === '' ? TimeStrategy.LockDuration : TimeStrategy.LockEnd;
-          newEvent.timeEnd = value === '' ? undefined : calculateNewValue();
-        } else if (field === 'duration') {
-          // an empty value indicates that we should unlock the field
-          newEvent.timeStrategy = value === '' ? TimeStrategy.LockEnd : TimeStrategy.LockDuration;
-          newEvent.duration = value === '' ? undefined : calculateNewValue();
-        } else if (field === 'timeStart') {
-          // an empty values means we should link to the previous
-          newEvent.linkStart = value === '';
-          newEvent.timeStart = value === '' ? undefined : calculateNewValue();
-        }
+      // setting a time locks it, an empty value leaves it for Ontime to work out
+      const isEmpty = value === '';
+      const newValue = isEmpty ? undefined : calculateNewValue();
+      if (field === 'timeStart') {
+        newEvent.linkStart = isEmpty;
+        newEvent.timeStart = newValue;
+      } else if (field === 'timeEnd') {
+        newEvent.timeStrategy = isEmpty ? TimeStrategy.LockDuration : TimeStrategy.LockEnd;
+        newEvent.timeEnd = newValue;
       } else {
-        newEvent[field] = calculateNewValue();
+        newEvent.timeStrategy = isEmpty ? TimeStrategy.LockEnd : TimeStrategy.LockDuration;
+        newEvent.duration = newValue;
       }
 
       try {

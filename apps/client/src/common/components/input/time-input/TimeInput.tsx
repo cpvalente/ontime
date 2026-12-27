@@ -1,6 +1,6 @@
 import { MaybeNumber } from 'ontime-types';
 import { millisToString, parseUserTime } from 'ontime-utils';
-import { FocusEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FocusEvent, KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { cx } from '../../../utils/styleUtils';
 import { formatTime, getFormatFromSettings } from '../../../utils/time';
@@ -35,7 +35,8 @@ export default function TimeInput<T extends string>({
   shouldFormat,
 }: TimeInputProps<T>) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const [value, setValue] = useState<string>('');
+  // formatted from the first render, a field which is focused as it appears selects its text
+  const [value, setValue] = useState(() => formatFieldTime(time, shouldFormat));
   const ignoreChange = useRef(false);
   const isTyping = useRef(false);
   const formatAs12Hr = useMemo(() => shouldFormat && getFormatFromSettings() === '12', [shouldFormat]);
@@ -44,15 +45,7 @@ export default function TimeInput<T extends string>({
    * @description Resets input value to given
    */
   const resetValue = useCallback(() => {
-    if (time === null) {
-      setValue('');
-    } else if (typeof time !== 'number' || isNaN(time)) {
-      setValue('00:00:00');
-    } else if (shouldFormat) {
-      setValue(formatTime(time));
-    } else {
-      setValue(millisToString(time));
-    }
+    setValue(formatFieldTime(time, shouldFormat));
   }, [time, shouldFormat]);
 
   /**
@@ -140,6 +133,11 @@ export default function TimeInput<T extends string>({
     resetValue();
   }, [resetValue]);
 
+  // a time which changes under the cursor stays selected, so typing still replaces it
+  useLayoutEffect(() => {
+    if (!isTyping.current && document.activeElement === inputRef.current) inputRef.current?.select();
+  }, [value]);
+
   return (
     <Input
       id={id}
@@ -163,4 +161,10 @@ export default function TimeInput<T extends string>({
       }}
     />
   );
+}
+
+function formatFieldTime(time: MaybeNumber | undefined, shouldFormat?: boolean): string {
+  if (time === null) return '';
+  if (typeof time !== 'number' || isNaN(time)) return '00:00:00';
+  return shouldFormat ? formatTime(time) : millisToString(time);
 }

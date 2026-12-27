@@ -7,6 +7,7 @@ import * as eventSelection from '../../useEventSelection';
 import { useRundownKeyboard } from '../useRundownKeyboard';
 
 const cloneEntry = vi.fn();
+const typeInTitle = vi.fn(() => true);
 
 function Panel({ enabled }: { enabled: boolean }) {
   useRundownKeyboard({
@@ -28,6 +29,7 @@ function Panel({ enabled }: { enabled: boolean }) {
     jumpToCurrent: vi.fn(),
     followMove: vi.fn(),
     editEntry: vi.fn(),
+    typeInTitle,
   });
   return null;
 }
@@ -81,5 +83,18 @@ describe('useRundownKeyboard', () => {
     await act(async () => renderPanel(true, 'run'));
     pressClone();
     expect(cloneEntry).not.toHaveBeenCalled();
+  });
+
+  it('sends Tab to the title only while nothing has the focus', async () => {
+    const button = document.body.appendChild(document.createElement('button'));
+    const pressTab = (target: Element) =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true }));
+
+    await act(async () => renderPanel(true));
+    expect(pressTab(button)).toBe(true);
+    expect(typeInTitle).not.toHaveBeenCalled();
+    expect(pressTab(document.body)).toBe(false);
+    expect(typeInTitle).toHaveBeenCalledWith('entry');
+    button.remove();
   });
 });

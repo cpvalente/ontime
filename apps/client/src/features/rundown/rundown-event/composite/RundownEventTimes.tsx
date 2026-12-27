@@ -25,7 +25,7 @@ interface RundownEventTimesProps {
 
 /**
  * Start, end and duration of a row: the times which the user set stand out from the ones Ontime works out
- * The rules for link and locks are the ones of TimeInputFlow
+ * Typing a time sets it, as in TimeInputFlow and the cuesheet
  */
 export default memo(RundownEventTimes);
 function RundownEventTimes({
@@ -157,7 +157,6 @@ function TimeCell({
             time={time}
             placeholder={label}
             align='left'
-            disabled={!isSet}
             shouldFormat={field !== 'duration'}
             className={fieldStyle.timeField}
           />
