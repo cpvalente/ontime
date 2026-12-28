@@ -446,6 +446,8 @@ export default function Rundown({
               computeItemKey={(_index, entryId) => entryId}
               itemContent={itemContent}
               increaseViewportBy={{ top: 200, bottom: 400 }}
+              // else scrolling up over rows not yet measured shows them jump back for a frame
+              skipAnimationFrameInResizeObserver
               className={style.scroller}
               components={{
                 Header: VirtuosoHeader,
