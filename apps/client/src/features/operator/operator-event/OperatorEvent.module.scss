@@ -95,7 +95,6 @@
 .timeUntil {
   flex: none;
   padding: 0 0.5rem;
-  border-radius: $component-border-radius-sm;
   background-color: $white-20;
   color: $ui-white;
   font-weight: 600;
@@ -174,7 +173,6 @@
 .fieldPanel {
   padding: 0.25rem 0.625rem 0.375rem;
   border-left: 4px solid $white-20;
-  border-radius: $component-border-radius-sm;
   background-color: $white-7;
 }
 

@@ -43,7 +43,6 @@ $content-width: min(100%, clamp(1100px, calc(1100 * var(--viewer-font-unit, 1px)
 
   .info__card {
     background-color: var(--card-background-color-override, $viewer-card-bg-color);
-    border-radius: $element-border-radius;
     padding: $view-block-padding $view-inline-padding;
 
     display: flex;

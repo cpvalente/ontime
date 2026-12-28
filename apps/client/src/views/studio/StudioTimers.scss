@@ -11,7 +11,6 @@
   .card {
     background-color: var(--card-background-color-override, $viewer-card-bg-color);
     padding: $view-card-padding;
-    border-radius: $element-border-radius;
     display: flex;
     flex-direction: column;
     gap: 1rem;
