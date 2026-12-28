@@ -137,8 +137,7 @@ interface TimeValueProps {
 
 function TimeValue({ label, time, plan, testId }: TimeValueProps) {
   const [timeOfDay, daySpan] = calculateEndAndDaySpan(time);
-  const text =
-    timeOfDay === null ? timerPlaceholder : formatTime(timeOfDay, { format12: 'hh:mm:ss a', format24: 'HH:mm:ss' });
+  const text = timeOfDay === null ? timerPlaceholder : formatTime(timeOfDay);
   const planText = plan === undefined ? null : `, plan ${formatPlan(plan)}`;
 
   return (
