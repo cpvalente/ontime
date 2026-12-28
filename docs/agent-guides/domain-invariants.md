@@ -2,7 +2,7 @@
 
 Load only for touched domains. Add only stable, recurring invariants; not one-off bugs.
 
-Behaviour specs (rundown lists, teleprompter, reports, projects, roll, custom fields, delays, offset reset, timers) are kept outside this repo. Read the relevant one from your Home Repo's `specs/` before changing that behaviour.
+Behaviour specs are kept outside this repo, in your Home Repo's `specs/`. Read the relevant one before changing behaviour, and update it when what it promises changes.
 
 ## Rundowns and entries
 
@@ -65,8 +65,6 @@ When relevant, cover interactions among:
 Pass time/state explicitly to keep rules deterministic and unit-testable.
 
 Runtime state owns roll transitions: it decides what loads and starts, the runtime service only reports what happened.
-
-The roll spec is kept outside this repo. Read it from your Home Repo's `specs/roll.md` before changing roll, and update it, and the tests it names, with any change to roll behaviour.
 
 ## Lifecycle events
 

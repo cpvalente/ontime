@@ -54,7 +54,6 @@ type PlacedEvent = {
 /**
  * Decides every roll transition from the schedule, read it top to bottom to follow a roll
  * Never reads the clock, so a transition applied late with its instant decides the same
- * See apps/spec/roll.md
  */
 export function nextRollStep(input: RollInput, rundown: Rundown, metadata: RundownMetadata, at: Instant): RollStep {
   const { events, runDays } = placeEvents(rundown, metadata);
