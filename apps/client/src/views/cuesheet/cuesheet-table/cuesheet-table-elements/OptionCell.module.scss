@@ -1,34 +1,69 @@
-.option {
+// a value is a chip in its cell, so its colour is not read as the colour of the row
+.chip {
   display: flex;
   align-items: center;
-  min-height: 2rem;
+  gap: 0.25rem;
+  width: fit-content;
+  max-width: 100%;
+  height: 1.5rem;
+  margin-block: 0.25rem;
   padding-inline: 0.5rem;
   border-radius: $component-border-radius-sm;
+  box-shadow: 0 0 0 1px $black-60; // separates it from a row of a similar colour
+  opacity: var(--content-opacity, 1);
+  font-size: $text-caption-size;
+  font-style: normal; // milestones are in italic
+  font-weight: 600;
 }
 
-// the select blends in the cell, a subtle arrow and a faint hint tell it can be picked
-button.option {
-  background-color: transparent;
+button.chip:hover {
+  filter: brightness(1.1);
+}
+
+// an option without a colour
+.plain {
+  box-shadow: inset 0 0 0 1px $white-40;
+  opacity: 1;
+
+  &,
+  &:hover:not([data-disabled]) {
+    background-color: rgba($gray-1350, 0.45);
+    color: inherit;
+  }
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  min-height: 2rem;
+}
+
+// nothing to see until the user is on the cell, the whole of it can be clicked
+button.empty {
+  width: 100%;
+  padding-inline: 0.25rem;
   color: inherit;
+  opacity: 0;
 
-  svg {
-    opacity: 0.45;
+  &:not(:hover, [data-popup-open]) {
+    background-color: transparent;
   }
 
-  [data-placeholder] {
-    opacity: 0.2;
-
-    > * {
-      color: inherit;
-    }
+  [data-placeholder] > * {
+    color: inherit;
   }
 
-  &:hover,
-  &:focus-visible,
-  &[data-popup-open] {
-    svg,
-    [data-placeholder] {
-      opacity: 1;
-    }
+  &[data-popup-open],
+  td:is(:hover, :focus, :focus-within) & {
+    opacity: 0.8;
+  }
+
+  // touch cannot hover, a quiet hint says the cell can be filled
+  @media (hover: none) {
+    opacity: 0.4;
   }
 }

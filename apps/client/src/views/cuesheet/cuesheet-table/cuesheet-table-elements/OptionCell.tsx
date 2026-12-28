@@ -3,6 +3,7 @@ import { KeyboardEvent, memo, useRef } from 'react';
 
 import Select from '../../../../common/components/select/Select';
 import { getOptionTint, makeOptionSelectItems } from '../../../../common/utils/customFieldOptions';
+import { cx } from '../../../../common/utils/styleUtils';
 
 import style from './OptionCell.module.scss';
 
@@ -14,16 +15,18 @@ interface OptionCellProps {
 }
 
 /**
- * Shows the value of an option field tinted with the option colour, and picks a new one
+ * Shows the value of an option field as a chip of the option colour, and picks a new one
  */
 function OptionCell({ field, value, readOnly, handleUpdate }: OptionCellProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const tint = getOptionTint(field, value);
 
+  const className = value ? cx([style.chip, !tint && style.plain]) : style.empty;
+
   if (readOnly) {
     return (
-      <div className={style.option} style={tint}>
-        {value}
+      <div className={className} style={tint}>
+        <span className={style.label}>{value}</span>
       </div>
     );
   }
@@ -54,9 +57,8 @@ function OptionCell({ field, value, readOnly, handleUpdate }: OptionCellProps) {
           });
         }}
         placeholder='Select option'
-        triggerClassName={style.option}
+        triggerClassName={className}
         triggerStyle={tint}
-        fluid
       />
     </div>
   );
