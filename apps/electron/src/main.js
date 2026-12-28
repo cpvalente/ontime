@@ -270,9 +270,6 @@ function showImportError(name, reason) {
   return dialog.showMessageBox(win, { type: 'error', message: `Could not open "${name}"`, detail: reason });
 }
 
-/**
- * Focuses the window when the app is launched again
- */
 async function focusRunningApp() {
   // the window is blank until then
   await windowReady.promise;
@@ -476,9 +473,6 @@ ipcMain.on('send-to-link', (_event, arg) => {
   }
 });
 
-/**
- * Handles requests to show the folder of a project in the file manager
- */
 const revealProjectFolder = createRevealProjectFolder(projectsPath, (folder) => shell.openPath(folder));
 ipcMain.on('reveal-project-folder', (_event, arg) => {
   revealProjectFolder(arg);

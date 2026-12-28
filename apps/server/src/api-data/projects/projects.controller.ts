@@ -38,9 +38,6 @@ export async function createProject(req: Request, res: Response<ProjectRef>) {
   res.status(200).send(created);
 }
 
-/**
- * Creates and loads a new project with partial DataBase data
- */
 export async function quickProject(req: Request, res: Response<ProjectRef>) {
   const maybeProjectTitle: string | undefined = req.body.project?.title;
   const maybeTimeFormat: TimeFormat | undefined = req.body.settings?.timeFormat;
@@ -72,9 +69,6 @@ export async function exportProject(req: Request, res: Response) {
   await sendProjectArchive(res, req.params.id as string);
 }
 
-/**
- * Answers the export of the loaded project
- */
 export async function exportCurrentProject(_req: Request, res: Response) {
   const { id } = await projectService.getCurrentProject();
   await sendProjectArchive(res, id);
@@ -109,9 +103,6 @@ async function sendProjectData(res: Response, id: string) {
   res.status(200).send(toStoredProject(await projectService.readProject(id)));
 }
 
-/**
- * Brings back an exported project as it was, and loads it
- */
 export async function importProject(req: Request, res: Response<ProjectRef | ErrorResponse>) {
   if (!req.file) {
     res.status(400).send({ message: 'File not found' });
@@ -169,24 +160,14 @@ export async function listProjects(_req: Request, res: Response<ProjectListRespo
   res.status(200).send(await projectService.getProjectList());
 }
 
-/**
- * Loads the project with the `id` of the request parameters
- */
 export async function loadProject(req: Request, res: Response<ProjectRef>) {
   res.status(201).send(await projectService.loadProject(req.params.id as string));
 }
 
-/**
- * Loads the demo project
- */
 export async function loadDemo(_req: Request, res: Response<ProjectRef>) {
   res.status(201).send(await projectService.loadDemoProject());
 }
 
-/**
- * Duplicates a project, with its folder
- * Receives the id of the original in the request parameters and the name of the duplicate in the body
- */
 export async function duplicateProject(req: Request, res: Response<ProjectRef>) {
   const { name } = req.body;
   const duplicate = await projectService.duplicateProject(req.params.id as string, name);
@@ -194,10 +175,6 @@ export async function duplicateProject(req: Request, res: Response<ProjectRef>) 
   res.status(201).send(duplicate);
 }
 
-/**
- * Renames a project
- * Receives the id of the project in the request parameters and its new name in the body
- */
 export async function renameProject(req: Request, res: Response<MessageResponse>) {
   const { name } = req.body;
   await projectService.renameProject(req.params.id as string, name);
@@ -205,10 +182,6 @@ export async function renameProject(req: Request, res: Response<MessageResponse>
   res.status(201).send({ message: `Renamed project to ${name}` });
 }
 
-/**
- * Deletes a project and its folder
- * Receives the id of the project in the request parameters
- */
 export async function deleteProject(req: Request, res: Response<MessageResponse>) {
   const id = req.params.id as string;
   await projectService.deleteProject(id);

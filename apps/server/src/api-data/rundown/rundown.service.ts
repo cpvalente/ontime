@@ -647,7 +647,7 @@ async function updateBackgroundRundowns(loadedRundownId: string, mutate: (rundow
 
 /**
  * Edits an existing custom field
- * Only the label and the colour can change
+ * Only the label, the colour and the options can change
  * @throws if the field does not exist
  * @throws if the label is invalid or taken
  */

@@ -100,7 +100,6 @@ export default function CustomFieldForm({
     setFocus('label');
   }, [setFocus]);
 
-  // if initial values are given, we can assume we are in edit mode
   const isEditMode = initialKey !== undefined;
   const type = watch('type');
   const colour = watch('colour');

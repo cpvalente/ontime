@@ -178,9 +178,6 @@ export async function postCloneEntry(
   return axios.post(`${rundownPath}/${rundownId}/clone/${entryId}`, options);
 }
 
-/**
- * HTTP request to copy entries from a rundown into another
- */
 export async function postPasteEntries(
   rundownId: RundownId,
   payload: PasteEntries,

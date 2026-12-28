@@ -87,10 +87,7 @@ export async function getCurrentProject(): Promise<ProjectRef> {
 }
 
 /**
- * Private function makes a project the loaded one and handles necessary side effects
  * Runs inside the switch queue
- * @param projectData
- * @param entry the project in the store
  */
 async function applyProject(projectData: DatabaseModel, entry: ProjectEntry, rundownId?: string) {
   // change LowDB to point to new file, it saves the outgoing project first
@@ -117,7 +114,7 @@ async function applyProject(projectData: DatabaseModel, entry: ProjectEntry, run
     throw error;
   }
 
-  // persist the project selection, the next start falls back to the demo or a new project if this fails
+  // if this fails, the next start may open the project which was loaded before
   try {
     await setLastLoaded(entry.id, rundown.id);
   } catch (error) {
@@ -145,10 +142,6 @@ async function loadDemoUnlocked(): Promise<ProjectRef> {
   return addAndLoad(() => addNewProject(demo, { name: config.demoProject, assetFiles, files }));
 }
 
-/**
- * Private function loads a new, empty project
- * to be composed in the loading functions
- */
 async function loadNewProject(): Promise<ProjectRef> {
   const { data: emptyProject } = parseStoredProject(toStoredProject(makeNewProject()));
   return addAndLoad(() => addNewProject(emptyProject, { name: config.newProject }));
@@ -362,9 +355,6 @@ async function loadProjectUnlocked(id: string, rundownId?: string): Promise<Proj
   return { id: entry.id, name: entry.name };
 }
 
-/**
- * Scans the projects folder
- */
 export async function scanProjects(): Promise<void> {
   await store.scan();
 }
@@ -399,7 +389,6 @@ function assertProjectId(id: string) {
   if (!isProjectId(id)) throw new InvalidInputError('Not a project id');
 }
 
-/** the entry of a project in the store */
 function requireEntry(id: string): ProjectEntry {
   assertProjectId(id);
   const entry = store.get(id);
@@ -586,9 +575,6 @@ export async function deleteProject(id: string): Promise<void> {
   });
 }
 
-/**
- * applies a partial database model
- */
 export function patchCurrentProject(data: Partial<DatabaseModel>) {
   // queued, so a patch never lands on half of a project switch
   return exclusive(() => patchCurrentProjectUnlocked(data));

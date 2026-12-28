@@ -51,16 +51,10 @@ function getServerMessage(body: string): string | null {
   }
 }
 
-/**
- * HTTP request to bring back an exported project
- */
 export function importProject(file: File): Promise<ProjectRef> {
   return sendProject('import', file);
 }
 
-/**
- * HTTP request to start a new project from the data in a JSON file
- */
 export function createProjectFromJson(file: File): Promise<ProjectFromJson> {
   return sendProject('from-json', file);
 }
@@ -84,9 +78,6 @@ export async function patchData(patchDb: Partial<DatabaseModel>): Promise<AxiosR
   return await axios.patch(`${projectsPath}/current`, patchDb);
 }
 
-/**
- * HTTP request to create a project
- */
 export async function createProject(
   project: Partial<
     ProjectData & {
@@ -98,17 +89,11 @@ export async function createProject(
   return res.data;
 }
 
-/**
- * HTTP request to create a project
- */
 export async function quickProject(data: QuickStartData): Promise<ProjectRef> {
   const res = await axios.post(`${projectsPath}/quick`, data);
   return res.data;
 }
 
-/**
- * HTTP request to get the list of projects
- */
 export async function getProjects(options?: RequestOptions): Promise<ProjectListResponse> {
   const res = await axios.get(projectsPath, {
     signal: options?.signal,
@@ -117,33 +102,21 @@ export async function getProjects(options?: RequestOptions): Promise<ProjectList
   return res.data;
 }
 
-/**
- * HTTP request to load a project by id
- */
 export async function loadProject(id: string): Promise<ProjectRef> {
   const res = await axios.post(`${projectsPath}/${id}/load`);
   return res.data;
 }
 
-/**
- * HTTP request to load the demo project
- */
 export async function loadDemo(): Promise<ProjectRef> {
   const res = await axios.post(`${projectsPath}/demo`);
   return res.data;
 }
 
-/**
- * HTTP request to duplicate a project
- */
 export async function duplicateProject(id: string, name: string): Promise<ProjectRef> {
   const res = await axios.post(`${projectsPath}/${id}/duplicate`, { name });
   return res.data;
 }
 
-/**
- * HTTP request to rename a project
- */
 export async function renameProject(id: string, name: string): Promise<MessageResponse> {
   const res = await axios.put(`${projectsPath}/${id}/rename`, { name });
   return res.data;

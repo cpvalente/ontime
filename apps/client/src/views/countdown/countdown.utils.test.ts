@@ -18,7 +18,6 @@ import {
 
 /**
  * Minimal builders for the extended (metadata enriched) entries the countdown view consumes.
- * Only the fields exercised by resolveSubscriptionTarget are provided; the rest are cast away.
  */
 function makeEvent(patch: Partial<ExtendedEntry<OntimeEvent>>): ExtendedEntry<OntimeEvent> {
   return {

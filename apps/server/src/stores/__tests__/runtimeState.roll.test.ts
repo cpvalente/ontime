@@ -196,7 +196,6 @@ describe('starting roll', () => {
   });
 });
 
-// `.fails` keeps known bugs executable; remove it with the corresponding fix.
 describe('roll across midnight (edge cases for overnight shows)', () => {
   test('rolling into an event after midnight adds no runtime delay and rolls on into the next', () => {
     const { rundown, metadata } = prepare([
@@ -249,6 +248,7 @@ describe('roll across midnight (edge cases for overnight shows)', () => {
     expect(getState()).toMatchObject({ timer: { current: hour }, offset: { absolute: 0 } });
   });
 
+  // `.fails` keeps known bugs executable; remove it with the corresponding fix.
   test.fails('an event starting inside a DST gap ends on its planned end', () => {
     // Europe/Copenhagen springs forward from 02:00 to 03:00 on 2026-03-29, 02:30 does not exist
     const { rundown, metadata } = prepare([event('gap', 2 * hour + 30 * minute, 4 * hour)]);

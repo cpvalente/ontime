@@ -7,7 +7,6 @@ import { TRANSLATION } from '../../common/api/constants';
 
 const noTranslations: TranslationObject = {};
 
-/** The texts of the custom language of the loaded project */
 export function useCustomTranslation() {
   const { data, status } = useQuery({
     queryKey: TRANSLATION,

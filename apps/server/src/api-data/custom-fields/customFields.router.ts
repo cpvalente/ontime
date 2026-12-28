@@ -32,9 +32,6 @@ router.post('/', validateCustomField, async (req: Request, res: Response<Readonl
   res.status(201).json(await createCustomField(req.body as NewCustomField));
 });
 
-/**
- * Sets the order of the custom fields
- */
 router.patch('/order', validateReorderCustomFields, async (req: Request, res: Response<Readonly<CustomFields>>) => {
   res.status(200).json(await reorderCustomFields(req.body.order));
 });

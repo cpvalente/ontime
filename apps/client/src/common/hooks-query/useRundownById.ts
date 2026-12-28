@@ -18,8 +18,6 @@ const cachedRundownPlaceholder: Rundown = {
 };
 
 /**
- * Query for a specific rundown by ID.
- *
  * Without an ID we do not yet know which rundown is loaded, so we bootstrap via
  * the `/current` alias to keep the first paint to a single round-trip, and seed
  * the id-keyed cache that every reader moves to once the loaded id is known.

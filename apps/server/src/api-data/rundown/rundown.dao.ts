@@ -599,9 +599,6 @@ export function previewEdits(patches: PatchWithId[]): { rundown: Rundown; metada
   return { rundown, metadata: processRundown(rundown, customFields, { mutate: true }) };
 }
 
-/**
- * Adds a new custom field at the end of the list
- */
 function customFieldAdd(customFields: CustomFields, newCustomField: CustomField) {
   customFields.push(newCustomField);
 }
@@ -628,9 +625,6 @@ function customFieldEdit(
   return { oldKey: key, newKey };
 }
 
-/**
- * Removes a custom field from the list
- */
 function customFieldRemove(customFields: CustomFields, key: CustomFieldKey) {
   const index = customFields.findIndex((field) => field.key === key);
   if (index !== -1) {

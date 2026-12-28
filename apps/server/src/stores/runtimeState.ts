@@ -803,7 +803,7 @@ export function rollNext(rundown: Rundown, metadata: RundownMetadata, at: Instan
 
 /**
  * Rolls again after a restart as after a time skip: roll finds its place by the clock in the run the restore point saved
- * The run keeps where it started, so the rundown day goes on, roll spec "When roll loses its place, it finds it again by the clock, in the run it was in"
+ * The run keeps where it started, so the rundown day goes on
  */
 export function resumeRoll(
   snapshot: RuntimeRestore,

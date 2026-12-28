@@ -14,9 +14,6 @@ export async function getCustomFields(options?: RequestOptions): Promise<CustomF
   return res.data;
 }
 
-/**
- * Creates a custom field
- */
 export async function postCustomField(newField: NewCustomField): Promise<CustomFields> {
   const res = await axios.post(customFieldsPath, { ...newField });
   return res.data;
@@ -30,9 +27,6 @@ export async function editCustomField(key: CustomFieldKey, patch: CustomFieldPat
   return res.data;
 }
 
-/**
- * Sets the order of the custom fields
- */
 export async function reorderCustomFields(order: CustomFieldKey[]): Promise<CustomFields> {
   const res = await axios.patch(`${customFieldsPath}/order`, { order });
   return res.data;

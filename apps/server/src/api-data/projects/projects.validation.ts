@@ -56,17 +56,13 @@ const patchProjectSchema = z
   } satisfies Partial<Record<keyof DatabaseModel, z.ZodType>>)
   .partial();
 
-/** Validates request for a new project */
 export const validateNewProject = validateBody(nameSchema.extend(projectDataSchema.shape));
 
-/** Validates request for a quick project */
 export const validateQuickProject = validateBody(quickProjectSchema);
 
 /** Validates request for patching data in the project, sections we do not know are dropped */
 export const validatePatchProject = validateBody(patchProjectSchema);
 
-/** Validates request with the name of a project in the body */
 export const validateNameBody = validateBody(nameSchema);
 
-/** Validates request with a project id in the params */
 export const validateProjectIdParam = validateParams(projectIdSchema);
