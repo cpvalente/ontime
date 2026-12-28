@@ -15,6 +15,8 @@ export type PasteEntries = {
   ids: EntryId[];
   after?: EntryId;
   before?: EntryId;
+  /** a group to add to the end of */
+  into?: EntryId;
 };
 
 export type PasteResult = {

@@ -42,6 +42,11 @@
     --until-room: 4.5rem;
   }
 
+  // the row a clone is made of stays, so it does not fade as one which moves away
+  &.cloning {
+    --dragged-opacity: 1;
+  }
+
   // side by side with another rundown
   @container (max-width: 42rem) {
     --row-gap: 0.5rem;
