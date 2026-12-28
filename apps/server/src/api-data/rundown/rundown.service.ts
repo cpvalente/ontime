@@ -35,6 +35,8 @@ import {
   resolveInsertParent,
   validateCustomFieldLabel,
   sanitiseCustomFieldOptions,
+  calculateEnd,
+  getGroupFitDuration,
   validateCustomFieldOptions,
   validateRundownTitle,
 } from 'ontime-utils';
@@ -81,7 +83,6 @@ import {
   getPreviousInsertId,
   hasChanges,
   mergeRundownPreservingFields,
-  eventDurationMatchGroupTarget,
 } from './rundown.utils.js';
 import { assertInsertAnchorExists, assertInsertAnchorInOrder, assertSingleInsertAnchor } from './rundown.validation.js';
 
@@ -505,22 +506,16 @@ export async function entryFitGroupDuration(rundownId: string, entryId: EntryId)
     throw new InvalidEntryOperationError('Group is not a group');
   }
 
-  const newDuration = eventDurationMatchGroupTarget({
-    targetDuration: group.targetDuration,
-    groupDuration: group.duration,
-    eventDuration: entry.duration,
-  });
+  const newDuration = getGroupFitDuration(entryId, group, rundown.entries, rundown.flatOrder);
 
   if (newDuration === null) {
     throw new InvalidEntryOperationError('Unable to fit a duration');
   }
 
-  const newEnd = entry.timeStart + newDuration;
-
   rundownMutation.edit(rundown, {
     id: entryId,
     duration: newDuration,
-    timeEnd: newEnd,
+    timeEnd: calculateEnd(entry.timeStart, newDuration),
     timeStrategy: entry.timeStrategy,
   });
   const { rundown: rundownResult, revision } = await commit();

@@ -2,6 +2,7 @@ import {
   type Day,
   CustomFields,
   OntimeDelay,
+  OntimeEntry,
   OntimeEvent,
   OntimeGroup,
   OntimeMilestone,
@@ -937,6 +938,76 @@ describe('processRundown()', () => {
 
       expect(entries['101']).toMatchObject({ gap: 90 });
       expect(entries['1']).toMatchObject({ timeStart: 100, timeEnd: 350, duration: 250 });
+    });
+
+    describe('spans a group from its first start to the end which is furthest', () => {
+      const at = (hours: number, minutes = 0) => (hours * 60 + minutes) * MILLIS_PER_MINUTE;
+      const event = (id: string, timeStart: number, duration: number, patch: Partial<OntimeEvent> = {}) =>
+        makeOntimeEvent({ id, timeStart, timeEnd: (timeStart + duration) % dayInMs, duration, ...patch });
+
+      function processGroup(nested: OntimeEntry[], before: OntimeEvent[] = []) {
+        const rundown = makeRundown({
+          order: [...before.map(({ id }) => id), 'group'],
+          entries: {
+            group: makeOntimeGroup({ id: 'group', entries: nested.map(({ id }) => id) }),
+            ...Object.fromEntries([...before, ...nested].map((entry) => [entry.id, entry])),
+          },
+        });
+        return processRundown(rundown, []).entries.group;
+      }
+
+      it('when an event is contained in a longer one', () => {
+        const group = processGroup([
+          event('workshop', at(11, 15), at(0, 45)),
+          event('short talk', at(11, 20), at(0, 15)),
+          event('closing talk', at(11, 40), at(0, 30)),
+        ]);
+
+        expect(group).toMatchObject({ timeStart: at(11, 15), timeEnd: at(12, 10), duration: at(0, 55) });
+      });
+
+      it('when the last event is contained in a longer one', () => {
+        const group = processGroup([event('a', at(10), at(2)), event('b', at(10, 30), at(0, 30))]);
+
+        expect(group).toMatchObject({ timeStart: at(10), timeEnd: at(12), duration: at(2) });
+      });
+
+      it('when an event before the group ends after the events in it', () => {
+        const group = processGroup(
+          [event('a', at(10), at(0, 30)), event('b', at(10, 30), at(0, 30))],
+          [event('before', at(9), at(3))],
+        );
+
+        expect(group).toMatchObject({ timeStart: at(10), timeEnd: at(11), duration: at(1) });
+      });
+
+      it('when it runs over midnight and into several days', () => {
+        const group = processGroup([
+          event('night', at(23), at(3)),
+          event('contained', at(23, 30), at(1)),
+          event('next night', at(22), at(4)),
+        ]);
+
+        expect(group).toMatchObject({ timeStart: at(23), timeEnd: at(2), duration: at(27) });
+      });
+
+      it('when a cue without a duration is planned before the events around it', () => {
+        const group = processGroup([event('a', at(10), at(1)), event('cue', at(9), 0)]);
+
+        expect(group).toMatchObject({ timeStart: at(10), timeEnd: at(11), duration: at(1) });
+      });
+
+      it('leaving out skipped events and delays', () => {
+        const group = processGroup([
+          event('skipped first', at(8), at(1), { skip: true }),
+          event('a', at(10), at(2)),
+          makeOntimeDelay({ id: 'delay', duration: at(0, 10) }),
+          event('b', at(10, 30), at(0, 30)),
+          event('skipped last', at(12), at(1), { skip: true }),
+        ]);
+
+        expect(group).toMatchObject({ timeStart: at(10), timeEnd: at(12), duration: at(2) });
+      });
     });
   });
 });
