@@ -4,14 +4,8 @@
   @include row;
   @include row-outlines;
 
-  --delay: #{$ontime-delay};
-
   height: 1.75rem;
   background-color: rgba($ontime-delay, 0.11);
-
-  &.ahead {
-    --delay: #{$playback-under};
-  }
 
   &:hover,
   &.selected {
@@ -28,7 +22,7 @@
 }
 
 .label {
-  color: var(--delay);
+  color: $ontime-delay;
   text-align: center;
   font-size: $text-caption-size;
   font-weight: 600;
@@ -41,7 +35,7 @@
 }
 
 .value {
-  color: var(--delay);
+  color: $ontime-delay;
   font-weight: 600;
 }
 

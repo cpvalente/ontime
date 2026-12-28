@@ -30,11 +30,11 @@
 }
 
 .delayed {
-  color: var(--row-delay, #{$ontime-delay});
-}
-
-.ahead {
-  color: var(--row-ahead, #{$playback-under});
+  margin-right: -0.25rem;
+  padding-inline: 0.25rem;
+  border-radius: $component-border-radius-sm;
+  color: $ontime-delay;
+  background-color: var(--row-delay-label, transparent);
 }
 
 .srOnly {

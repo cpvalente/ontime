@@ -60,7 +60,7 @@ function RundownEventTimes({
         getNote={getNote}
       >
         {delay !== 0 && (
-          <span className={delay < 0 ? style.ahead : style.delayed}>
+          <span className={style.delayed}>
             <span className={style.srOnly}>New start </span>
             {formatDelayedStart(timeStart, delay)}
           </span>

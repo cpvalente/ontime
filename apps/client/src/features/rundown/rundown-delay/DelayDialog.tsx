@@ -120,7 +120,7 @@ function DelayForm({ event, rundown, onClose }: DelayFormProps) {
             ) : (
               <span>
                 {formatRowTime(event.timeStart)} →{' '}
-                <span className={eventDelay < 0 ? style.ahead : style.late} data-testid='delay-preview'>
+                <span className={style.delayed} data-testid='delay-preview'>
                   {formatDelayedStart(event.timeStart, eventDelay)}
                 </span>
               </span>
