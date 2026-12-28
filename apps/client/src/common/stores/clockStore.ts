@@ -1,11 +1,10 @@
 import { create } from 'zustand';
 
-import { getDisplayedClock, getLocalUtcOffset, getPublishedAge } from '../utils/clockSync';
+import { getClockDifference, getDisplayedClock } from '../utils/clockSync';
 
-/** The clock in whole seconds, in the browser's timezone once measured, the published server time of day until then, ticked locally once for every reader, also while the server is unreachable. */
+/** The server's time of day in whole seconds, whatever the timezone of the browser, ticked locally once for every reader, also while the server is unreachable. */
 export const useAutoTickingClock = create<number>(() => 0);
 
-// maps performance.now to the published time of day until measured, then to the server epoch
 let offset = 0;
 let hasMeasurement = false;
 let tickTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -20,24 +19,17 @@ export function setPublishedClock(clock: number): number {
   }
   const publishedOffset = clock - performance.now();
   if (hasMeasurement) {
-    return getPublishedAge(publishedOffset, getShownOffset());
+    return getClockDifference(offset, publishedOffset);
   }
   offset = publishedOffset;
   tick();
   return 0;
 }
 
-/** The measured offset is to the server epoch, shown in the browser's timezone. */
-export function setMeasuredClockOffset(epochOffset: number) {
+export function setMeasuredClockOffset(measuredOffset: number) {
   hasMeasurement = true;
-  offset = epochOffset;
+  offset = measuredOffset;
   tick();
-}
-
-/** The browser timezone is read on every tick, so a daylight saving change shows at once. */
-function getShownOffset(): number {
-  // daylight saving is read at the server time, the browser date may be wrong
-  return hasMeasurement ? offset + getLocalUtcOffset(performance.now() + offset) : offset;
 }
 
 /** One local schedule lasts for the client session, including disconnection and view changes. */
@@ -45,7 +37,7 @@ function tick() {
   // nothing is shown before the first tick
   const shown = tickTimeout === null ? null : useAutoTickingClock.getState();
   clearTimeout(tickTimeout ?? undefined);
-  const { clock, untilNextSecond } = getDisplayedClock(getShownOffset(), performance.now(), shown);
+  const { clock, untilNextSecond } = getDisplayedClock(offset, performance.now(), shown);
   tickTimeout = setTimeout(tick, untilNextSecond);
   useAutoTickingClock.setState(clock, true);
 }

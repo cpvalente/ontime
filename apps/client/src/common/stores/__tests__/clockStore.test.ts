@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { dayInMs } from 'ontime-utils';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,8 +17,6 @@ describe('clockStore', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    // the browser is on UTC
-    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(0);
     vi.resetModules();
     ({ useAutoTickingClock, setPublishedClock, setMeasuredClockOffset } = await import('../clockStore'));
     setPublishedClock(10000);
@@ -68,40 +65,19 @@ describe('clockStore', () => {
     expect(container.textContent).toBe('20000');
   });
 
-  it('shows the measured epoch in the browser timezone', async () => {
-    vi.mocked(Date.prototype.getTimezoneOffset).mockReturnValue(-60);
+  it('shows the time of day of the server to a browser in another timezone', async () => {
+    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-60);
     await act(async () => root.render(createElement(Clock)));
     await act(async () => setMeasuredClockOffset(20000));
 
-    expect(container.textContent).toBe(String(20000 + 3600000));
+    expect(container.textContent).toBe('20000');
   });
 
-  it('follows a browser daylight saving change on the next tick', async () => {
-    await act(async () => root.render(createElement(Clock)));
-    await act(async () => setMeasuredClockOffset(20000));
-    vi.mocked(Date.prototype.getTimezoneOffset).mockReturnValue(-60);
-    await act(async () => vi.advanceTimersByTime(1000));
-
-    expect(container.textContent).toBe(String(21000 + 3600000));
-  });
-
-  it('reads daylight saving at the server time, not the browser date', async () => {
-    // summer for instants before day 300, eg: the server time, winter after, eg: the browser date
-    const summerEnd = 300 * dayInMs;
-    vi.mocked(Date.prototype.getTimezoneOffset).mockImplementation(function (this: Date) {
-      return this.getTime() < summerEnd ? -120 : -60;
-    });
-    await act(async () => root.render(createElement(Clock)));
-    await act(async () => setMeasuredClockOffset(200 * dayInMs + 20000 - performance.now()));
-
-    expect(container.textContent).toBe(String(20000 + 7200000));
-  });
-
-  it('returns how long ago a clock was published once measured, whatever the timezone of the server', () => {
+  it('returns how long ago a clock was published once measured', () => {
     expect(setPublishedClock(10000)).toBe(0);
     setMeasuredClockOffset(20000);
 
-    expect(setPublishedClock(20000 + performance.now() + 3600000 - 1500)).toBe(1500);
+    expect(setPublishedClock(20000 + performance.now() - 1500)).toBe(1500);
   });
 
   it('shares one ticking schedule which keeps advancing while no readers are mounted', async () => {
