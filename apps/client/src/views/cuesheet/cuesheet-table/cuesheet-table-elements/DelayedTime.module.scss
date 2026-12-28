@@ -1,0 +1,17 @@
+.delayedTime {
+  display: block;
+  width: fit-content;
+  // sits right under the planned time, which has the height of an input
+  margin-top: -0.375rem;
+  padding-bottom: 0.125rem;
+  line-height: 1rem;
+  font-size: $text-caption-size;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  color: var(--delayed-time, $ontime-delay-text);
+
+  &[data-ahead='true'] {
+    color: var(--ahead-time, $playback-under);
+  }
+}

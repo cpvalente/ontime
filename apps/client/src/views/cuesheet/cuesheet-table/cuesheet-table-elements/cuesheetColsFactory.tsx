@@ -8,15 +8,16 @@ import {
   isOntimeDelay,
   isOntimeEvent,
 } from 'ontime-types';
-import { getDelayedEnd, millisToString } from 'ontime-utils';
+import { getDelayedEnd, getDelayedStart, millisToString } from 'ontime-utils';
 import { useCallback } from 'react';
 
 import DelayIndicator from '../../../../common/components/delay-indicator/DelayIndicator';
 import { getStrategyNote } from '../../../../common/components/input/time-input/timeInput.utils';
-import { formatDuration, formatTime } from '../../../../common/utils/time';
+import { formatDuration, formatTime, normaliseWallClock } from '../../../../common/utils/time';
 import { AppMode } from '../../../../ontimeConfig';
 import { getCuesheetColumnAccessPolicy } from '../../cuesheet.policies';
-import type { CuesheetCellContext, CuesheetColumnDef } from '../cuesheetTable.features';
+import type { CuesheetCellContext, CuesheetColumnDef, CuesheetTableMeta } from '../cuesheetTable.features';
+import DelayedTime from './DelayedTime';
 import EditableImage from './EditableImage';
 import FlagCell from './FlagCell';
 import GhostedText from './GhostedText';
@@ -30,41 +31,74 @@ function getColumnLabel(column: CuesheetCellContext['column']): string {
   return typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id;
 }
 
+const hiddenSeconds = { format12: 'h:mm a', format24: 'HH:mm' };
+
+interface EventTimeProps {
+  plannedTime: number;
+  delayedTime: number;
+  /** the user set this time, the others follow from it */
+  isSet: boolean;
+  canWrite?: boolean;
+  options: CuesheetTableMeta['options'];
+  onSubmit: (newValue: MaybeNumber) => void;
+  /** says what else a new time changes while it is typed */
+  getNote?: (value: MaybeNumber) => string | null;
+}
+
+/** The planned time stays in place. The delayed time goes under it, or an arrow beside it if the user hides those */
+function EventTime({ plannedTime, delayedTime, isSet, canWrite, options, onSubmit, getNote }: EventTimeProps) {
+  const formatOpts = options.hideTableSeconds ? hiddenSeconds : undefined;
+  const delay = delayedTime - plannedTime;
+
+  const planned = (
+    <>
+      {formatTime(plannedTime, formatOpts)}
+      {!options.showDelayedTimes && <DelayIndicator delayValue={delay} tooltipPrefix={millisToString(plannedTime)} />}
+    </>
+  );
+
+  return (
+    <>
+      {canWrite ? (
+        <TimeInput initialValue={plannedTime} onSubmit={onSubmit} getNote={getNote} lockedValue={isSet}>
+          {planned}
+        </TimeInput>
+      ) : (
+        <MutedText numeric isSet={isSet}>
+          {planned}
+        </MutedText>
+      )}
+      {options.showDelayedTimes && delay !== 0 && (
+        <DelayedTime delay={delay}>{formatTime(normaliseWallClock(delayedTime), formatOpts)}</DelayedTime>
+      )}
+    </>
+  );
+}
+
 function MakeStart({ getValue, row, table, column }: CuesheetCellContext) {
   if (!table.options.meta) {
     return null;
   }
 
-  const { showDelayedTimes, hideTableSeconds } = table.options.meta.options;
-  const formatOpts = hideTableSeconds ? { format12: 'h:mm a', format24: 'HH:mm' } : undefined;
-
+  const { options } = table.options.meta;
   const event = row.original;
   if (!isOntimeEvent(event)) {
-    return <MutedText numeric>{formatTime(getValue() as number, formatOpts)}</MutedText>;
-  }
-
-  const update = (newValue: MaybeNumber) =>
-    table.options.meta?.handleUpdateTimer(row.original.id, 'timeStart', newValue);
-
-  const startTime = getValue() as number;
-  const isStartLocked = !event.linkStart;
-  const displayTime = showDelayedTimes ? startTime + event.delay : startTime;
-  const formattedTime = formatTime(displayTime, formatOpts);
-
-  const canWrite = column.columnDef.meta?.canWrite;
-  if (!canWrite) {
     return (
       <MutedText numeric>
-        {formattedTime}
-        <DelayIndicator delayValue={event.delay} tooltipPrefix={millisToString(startTime)} />
+        {formatTime(getValue() as number, options.hideTableSeconds ? hiddenSeconds : undefined)}
       </MutedText>
     );
   }
+
   return (
-    <TimeInput initialValue={startTime} onSubmit={update} lockedValue={isStartLocked} delayed={event.delay !== 0}>
-      {formattedTime}
-      <DelayIndicator delayValue={event.delay} tooltipPrefix={millisToString(startTime)} />
-    </TimeInput>
+    <EventTime
+      plannedTime={event.timeStart}
+      delayedTime={getDelayedStart(event)}
+      isSet={!event.linkStart}
+      canWrite={column.columnDef.meta?.canWrite}
+      options={options}
+      onSubmit={(newValue) => table.options.meta?.handleUpdateTimer(event.id, 'timeStart', newValue)}
+    />
   );
 }
 
@@ -73,44 +107,26 @@ function MakeEnd({ getValue, row, table, column }: CuesheetCellContext) {
     return null;
   }
 
-  const { showDelayedTimes, hideTableSeconds } = table.options.meta.options;
-  const formatOpts = hideTableSeconds ? { format12: 'h:mm a', format24: 'HH:mm' } : undefined;
-
+  const { options } = table.options.meta;
   const event = row.original;
   if (!isOntimeEvent(event)) {
-    return <MutedText numeric>{formatTime(getValue() as number, formatOpts)}</MutedText>;
-  }
-
-  const update = (newValue: MaybeNumber) => table.options.meta?.handleUpdateTimer(row.original.id, 'timeEnd', newValue);
-
-  const endTime = getValue() as number;
-  const isEndLocked = event.timeStrategy === TimeStrategy.LockEnd;
-  const displayTime = showDelayedTimes ? getDelayedEnd({ ...event, timeEnd: endTime }) : endTime;
-  const formattedTime = formatTime(displayTime, formatOpts);
-  // a delay never moves a count to end deadline, so the end has nothing to flag
-  const endDelay = event.countToEnd ? 0 : event.delay;
-
-  const canWrite = column.columnDef.meta?.canWrite;
-  if (!canWrite) {
     return (
       <MutedText numeric>
-        {formattedTime}
-        <DelayIndicator delayValue={endDelay} tooltipPrefix={millisToString(endTime)} />
+        {formatTime(getValue() as number, options.hideTableSeconds ? hiddenSeconds : undefined)}
       </MutedText>
     );
   }
 
   return (
-    <TimeInput
-      initialValue={endTime}
-      onSubmit={update}
+    <EventTime
+      plannedTime={event.timeEnd}
+      delayedTime={getDelayedEnd(event)}
+      isSet={event.timeStrategy === TimeStrategy.LockEnd}
+      canWrite={column.columnDef.meta?.canWrite}
+      options={options}
+      onSubmit={(newValue) => table.options.meta?.handleUpdateTimer(event.id, 'timeEnd', newValue)}
       getNote={(value) => getStrategyNote(event, 'timeEnd', value)}
-      lockedValue={isEndLocked}
-      delayed={endDelay !== 0}
-    >
-      {formattedTime}
-      <DelayIndicator delayValue={endDelay} tooltipPrefix={millisToString(endTime)} />
-    </TimeInput>
+    />
   );
 }
 
@@ -134,7 +150,11 @@ function MakeDuration({ getValue, row, table, column }: CuesheetCellContext) {
 
   const canWrite = column.columnDef.meta?.canWrite;
   if (!canWrite) {
-    return <MutedText numeric>{formattedDuration}</MutedText>;
+    return (
+      <MutedText numeric isSet={isDurationLocked}>
+        {formattedDuration}
+      </MutedText>
+    );
   }
 
   return (

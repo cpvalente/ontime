@@ -5,6 +5,7 @@
   color: $ontime-delay-text;
   border-left: 4px solid transparent;
   position: relative;
+  overflow-x: clip;
 
   &[data-cursor='true'] {
     outline: 2px solid $blue-500;
@@ -14,24 +15,25 @@
 
   td {
     position: static;
-    min-height: 3rem;
+    min-height: 2.25rem;
   }
 
   .indexColumn {
     background: transparent;
   }
 
+  // without a left, it starts in the first column. It is as wide as the row, which clips what is over
   .label {
     position: absolute;
-    inset: 0;
+    top: 0;
+    bottom: 0;
+    width: 100%;
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.75rem 1rem;
     pointer-events: none;
     font-size: $text-caption-size;
 
-    &::before,
     &::after {
       content: '';
       flex: 1;
@@ -55,10 +57,5 @@
     height: 1px;
     line-height: 1px;
     font-size: 0;
-
-    &::before,
-    &::after {
-      content: none;
-    }
   }
 }

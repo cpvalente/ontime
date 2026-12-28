@@ -1,3 +1,4 @@
+@use 'sass:color';
 @use '@/theme/themeTokens' as *;
 
 @mixin cuesheet-row-columns($header-font-size: $text-caption-size) {
@@ -34,6 +35,8 @@
  */
 @mixin past-row {
   --quiet-text: #{$gray-600};
+  --delayed-time: #{color.mix($ontime-delay-text, $gray-1300, 70%)};
+  --ahead-time: #{color.mix($playback-under, $gray-1300, 70%)};
   --content-opacity: 0.6;
   color: $gray-400;
 
