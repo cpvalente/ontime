@@ -2,6 +2,7 @@ import { EntryId, MaybeString } from 'ontime-types';
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { VirtuosoHandle } from 'react-virtuoso';
 
+import { isTypingInRow } from '../common/fieldFocus';
 import { makePinLocation, makeRevealLocation } from '../rundown.utils';
 import { useEventSelection } from '../useEventSelection';
 import { useUserScrolled } from './useUserScrolled';
@@ -26,7 +27,7 @@ interface UseListFollowOptions {
 /**
  * Decides when a rundown list scrolls, from user intent rather than data changes
  * - Run follows the live event, pinning it to the top through edits, until the user scrolls or navigates
- * - a new live event, entering Run or resume() follows again
+ * - a new live event, entering Run or resume() follows again, except while the user types in a row
  * - entering Run does not scroll while the live event is in view, it stays in place until the next one
  * - explicit navigation (the selection store's scrollToEntry) reveals the entry with the smallest scroll
  * - a keyboard move in Edit is followed by the entry's rendered position until the move settles
@@ -113,7 +114,8 @@ export function useListFollow({
   // a new live event or entering Run follows again; content edits never end the user's take over
   useEffect(() => {
     if (isRunMode && liveId && !blockedRef?.current) {
-      setUserScrolled(false);
+      // scrolling to the live event would take away the field, with half a value in it
+      setUserScrolled(isTypingInRow());
     }
   }, [isRunMode, liveId, blockedRef, setUserScrolled]);
 

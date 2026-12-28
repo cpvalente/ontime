@@ -240,6 +240,29 @@ describe('Run mode follow', () => {
     expect(isFollowShown()).toBe(false);
   });
 
+  it('leaves the list in place when an event goes live while the user types in a row', async () => {
+    await render();
+    // the rows are not rendered here
+    const row = document.createElement('div');
+    row.dataset.field = 'duration';
+    const field = row.appendChild(document.createElement('input'));
+    scroller().append(row);
+    field.focus();
+    scrollToIndex.mockClear();
+
+    props = { ...props, featureData: { ...props.featureData, selectedEventId: 'second' } };
+    await render();
+    expect(scrollToIndex).not.toHaveBeenCalled();
+    expect(isFollowShown()).toBe(true);
+
+    // the next event follows again
+    field.blur();
+    props = { ...props, featureData: { ...props.featureData, selectedEventId: 'first' } };
+    await render();
+    expect(scrollToIndex).toHaveBeenCalled();
+    expect(isFollowShown()).toBe(false);
+  });
+
   it('does not offer Follow when nothing is running', async () => {
     props = { ...props, featureData: { ...props.featureData, selectedEventId: null } };
     await render();
