@@ -53,6 +53,7 @@ import {
   cloneRundown,
   cloneSimpleRundownEntry,
   deleteById,
+  getCloneId,
   getUniqueId,
   IncrementNumber,
   makeDeepClone,
@@ -416,7 +417,7 @@ function clone(
 
     return newGroup;
   } else {
-    const clonedEntry = cloneSimpleRundownEntry(entry, getUniqueId(rundown));
+    const clonedEntry = cloneSimpleRundownEntry(entry, getCloneId(entry.id, rundown));
     if (options?.into) {
       return addToRundown(rundown, clonedEntry, options.into, null, null);
     }

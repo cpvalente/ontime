@@ -332,6 +332,14 @@ export function getUniqueId(rundown: Rundown): EntryId {
 }
 
 /**
+ * An entry keeps its ID in another rundown, so what refers to it finds the copy too
+ * It gets a new one where the ID is taken, eg: when it is pasted twice
+ */
+export function getCloneId(entryId: EntryId, rundown: Rundown): EntryId {
+  return hasId(rundown, entryId) ? getUniqueId(rundown) : entryId;
+}
+
+/**
  * Builds an entry patch containing exactly the fields the spreadsheet supplied, for both built-in
  * and custom fields. Everything the sheet did not map is left out, so applying the patch keeps the
  * existing value for those fields.
@@ -484,10 +492,10 @@ export function cloneGroup(entry: OntimeGroup, newId: EntryId): OntimeGroup {
 export function makeDeepClone(
   group: OntimeGroup,
   rundown: Rundown,
-  // the nested entries are read from the rundown the group comes from, new ids are unique in the target rundown
+  // the nested entries are read from the rundown the group comes from
   source: Readonly<Rundown> = rundown,
 ): { newGroup: OntimeGroup; nestedEntries: OntimeEntry[] } {
-  const newGroupId = getUniqueId(rundown);
+  const newGroupId = getCloneId(group.id, rundown);
   const newGroup = cloneGroup(group, newGroupId);
   // the copy marker tells a group from its original, a group pasted into another rundown has no original beside it
   if (source !== rundown) {
@@ -504,7 +512,7 @@ export function makeDeepClone(
     }
 
     // clone the event and assign it to the new group
-    const nestedEntryNewId = getUniqueId(rundown);
+    const nestedEntryNewId = getCloneId(nestedEntryId, rundown);
     const newNestedEntry = cloneSimpleRundownEntry(nestedEntry, nestedEntryNewId);
     (newNestedEntry as OntimeEvent | OntimeDelay | OntimeMilestone).parent = newGroup.id;
 

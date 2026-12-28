@@ -2303,6 +2303,29 @@ describe('rundownMutation.clone()', () => {
     expect(source.entries.group).toMatchObject({ entries: ['nested'] });
   });
 
+  it('keeps the ids of entries from another rundown, unless they are taken', () => {
+    const source = makeRundown({
+      order: ['group'],
+      entries: {
+        group: makeOntimeGroup({ id: 'group', entries: ['nested', 'taken'] }),
+        nested: makeOntimeEvent({ id: 'nested', parent: 'group' }),
+        taken: makeOntimeEvent({ id: 'taken', cue: 'copied', parent: 'group' }),
+      },
+    });
+    const target = makeRundown({
+      order: ['taken'],
+      entries: { taken: makeOntimeEvent({ id: 'taken', cue: 'original', parent: null }) },
+    });
+
+    rundownMutation.clone(target, source.entries.group, { after: 'taken' }, source);
+    const again = rundownMutation.clone(target, source.entries.nested, { after: 'taken' }, source);
+
+    expect(target.entries.group).toMatchObject({ entries: ['nested', expect.not.stringMatching(/^taken$/)] });
+    expect(target.entries.taken).toMatchObject({ cue: 'original' });
+    expect(target.order).toStrictEqual(['taken', again.id, 'group']);
+    expect(again.id).not.toBe('nested');
+  });
+
   it('clones an entry from a group inside another group', () => {
     const testRundown = makeRundown({
       order: ['group1', 'group2'],
