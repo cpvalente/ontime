@@ -37,7 +37,6 @@ import {
   patchReorderEntry,
   postAddEntry,
   postCloneEntry,
-  postMoveEntries,
   postPasteEntries,
   patchRenumberCues,
   putBatchEditEvents,
@@ -87,10 +86,6 @@ export function useEntryActions(scopedRundownId: string) {
     () => queryClient.isMutating({ mutationKey: getRundownMutationKey(scopedRundownId) }) > 1,
     [queryClient, scopedRundownId],
   );
-
-  /** Whether a change to another rundown is on its way, which will refetch it */
-  const isChanging = (rundownId: string) =>
-    queryClient.isMutating({ mutationKey: getRundownMutationKey(rundownId) }) > 0;
 
   /** Fetches the rundown after a change, the last of the waiting changes does it for all */
   const refetchRundown = async (rundownId: string) => {
@@ -294,58 +289,6 @@ export function useEntryActions(scopedRundownId: string) {
       }
     },
     [pasteEntriesMutation, getCurrentRundownData],
-  );
-
-  const { mutateAsync: moveEntriesMutation } = useMutation({
-    ...inOrder,
-    mutationFn: ([rundownId, payload]: Parameters<typeof postMoveEntries>) => postMoveEntries(rundownId, payload),
-    // the entries leave at once, so that nobody moves them again while the server is slow, and return if it fails
-    onMutate: async ([rundownId, { fromRundownId, ids }]) => {
-      const sourceKey = getRundownCacheKey(fromRundownId);
-      await Promise.all([
-        queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
-        queryClient.cancelQueries({ queryKey: sourceKey }),
-      ]);
-      const previousSource = queryClient.getQueryData<Rundown>(sourceKey);
-      if (previousSource) {
-        const remaining = optimisticDeleteEntries(ids, previousSource);
-        queryClient.setQueryData<Rundown>(sourceKey, { ...previousSource, ...remaining, revision: -1 });
-      }
-      return { previousSource, sourceKey };
-    },
-    onError: (_error, _variables, context) => {
-      if (context) queryClient.setQueryData<Rundown>(context.sourceKey, context.previousSource);
-    },
-    onSuccess: ({ data }, [rundownId, { fromRundownId }]) => {
-      applyRundownResponse(getRundownCacheKey(rundownId), data.rundown);
-      if (!isChanging(fromRundownId)) applyRundownResponse(getRundownCacheKey(fromRundownId), data.source);
-    },
-    onSettled: (_data, _error, [rundownId, { fromRundownId }]) => {
-      if (!isChanging(fromRundownId)) void refetchRundown(fromRundownId);
-      return refetchRundown(rundownId);
-    },
-  });
-
-  /**
-   * Moves entries of another rundown into this one, they get new ids
-   * Resolves to the new ids, or to none if the move failed
-   */
-  const moveEntries = useCallback(
-    async (payload: PasteEntries): Promise<EntryId[]> => {
-      try {
-        const rundownId = getCurrentRundownData()?.id;
-        if (!rundownId) {
-          throw new Error('Rundown not initialised');
-        }
-
-        const { data } = await moveEntriesMutation([rundownId, payload]);
-        return data.pastedIds;
-      } catch (error) {
-        logAxiosError('Error moving entries', error);
-        return [];
-      }
-    },
-    [moveEntriesMutation, getCurrentRundownData],
   );
 
   /**
@@ -1029,7 +972,6 @@ export function useEntryActions(scopedRundownId: string) {
       getEntryById,
       groupEntries,
       move,
-      moveEntries,
       pasteEntries,
       reorderEntry,
       renumberCues,
@@ -1049,7 +991,6 @@ export function useEntryActions(scopedRundownId: string) {
       getEntryById,
       groupEntries,
       move,
-      moveEntries,
       pasteEntries,
       reorderEntry,
       renumberCues,

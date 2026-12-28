@@ -35,22 +35,12 @@ interface Drop {
   target: DropTarget;
   isSameRundown: boolean;
   isTargetCollapsed: boolean;
-  /** whether the drop takes the loaded event, or its group, out of the loaded rundown */
-  takesLoaded: boolean;
 }
 
 /** Why the entry cannot be dropped, as shown to the user */
-export function getDropProblem({
-  dragged,
-  target,
-  isSameRundown,
-  isTargetCollapsed,
-  takesLoaded,
-}: Drop): string | null {
+export function getDropProblem({ dragged, target, isSameRundown, isTargetCollapsed }: Drop): string | null {
   if (target.kind === 'outside') return 'Drop entries on a rundown';
   if (target.kind === 'table') return 'Show the list to drop entries here';
-  // it would stop the timer
-  if (takesLoaded) return 'The loaded event stays in its rundown';
   if (target.kind === 'empty' || dragged.type !== SupportedEntry.Group) return null;
 
   const { row, placement } = target;

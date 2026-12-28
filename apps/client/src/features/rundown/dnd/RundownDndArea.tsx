@@ -15,7 +15,6 @@ import { SupportedEntry, isOntimeEvent } from 'ontime-types';
 import { type PropsWithChildren, useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { isLoadedEntry } from '../../../common/stores/runtime';
 import RundownDragPreview from '../rundown-drag-preview/RundownDragPreview';
 import { rundownCollision } from './rundownCollision';
 import {
@@ -59,7 +58,7 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
   // dnd-kit loses the data of the dragged row when its list scrolls it away, so it is kept
   const [dragged, setDragged] = useState<Dragged | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
-  // Alt clones, what counts is the key when the entry is dropped
+  // Alt clones, what counts is the key when the entry is dropped. Into another rundown an entry is always cloned
   const { isAltPressed, isAltPressedRef } = useIsAltPressed(dragged !== null);
 
   const registerSide = useCallback((side: DndSide) => {
@@ -70,18 +69,18 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
     };
   }, []);
 
-  const getProblem = (dropTarget: DropTarget, isCloning: boolean) => {
-    const from = dragged && sidesRef.current.get(dragged.scopeId);
-    if (!from) return null;
+  /** What a drop there would mean, rundowns can be the same on both sides */
+  const resolveDrop = (row: Dragged, dropTarget: DropTarget) => {
+    const from = sidesRef.current.get(row.scopeId);
     const to = sidesRef.current.get(getTargetScopeId(dropTarget) ?? '');
-    const isSameRundown = from.rundownId === to?.rundownId;
-    return getDropProblem({
-      dragged,
+    const isAcross = from !== undefined && to !== undefined && from.rundownId !== to.rundownId;
+    const problem = getDropProblem({
+      dragged: row,
       target: dropTarget,
-      isSameRundown,
+      isSameRundown: !isAcross,
       isTargetCollapsed: dropTarget.kind === 'row' && Boolean(to?.getIsCollapsed(dropTarget.row.rowId)),
-      takesLoaded: !isCloning && !isSameRundown && from.isLoaded && isLoadedEntry(dragged.rowId),
     });
+    return { from, to, isAcross, problem };
   };
 
   const handleDragStart = ({ active }: DragStartEvent) => {
@@ -123,15 +122,13 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
   };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    const isCloning = isAltPressedRef.current;
-    const dropTarget = dragged && getTarget(dragged, active, over);
-    const problem = dropTarget && getProblem(dropTarget, isCloning);
+    const isAltDown = isAltPressedRef.current;
     endDrag();
-    if (!dropTarget || problem !== null) return;
+    if (!dragged) return;
 
-    const from = sidesRef.current.get(dragged.scopeId);
-    const to = sidesRef.current.get(getTargetScopeId(dropTarget) ?? '');
-    if (!from || !to) return;
+    const dropTarget = getTarget(dragged, active, over);
+    const { from, to, isAcross, problem } = resolveDrop(dragged, dropTarget);
+    if (!from || !to || problem !== null) return;
 
     const { rowId, type } = dragged;
     const { entryActions } = to;
@@ -139,12 +136,11 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
       dropTarget.kind === 'row' &&
       getDropDestination(dropTarget.row.rowId, dropTarget.placement, to.entries, type === SupportedEntry.Group);
 
-    if (isCloning || from.rundownId !== to.rundownId) {
+    if (isAltDown || isAcross) {
       const anchor = destination && {
         [destination.order === 'insert' ? 'into' : destination.order]: destination.destinationId,
       };
-      const send = isCloning ? entryActions.pasteEntries : entryActions.moveEntries;
-      void send({ fromRundownId: from.rundownId, ids: [rowId], ...anchor });
+      void entryActions.pasteEntries({ fromRundownId: from.rundownId, ids: [rowId], ...anchor });
       return;
     }
 
@@ -154,11 +150,16 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
     entryActions.reorderEntry(rowId, destination.destinationId, destination.order).catch(() => undo?.());
   };
 
-  const problem = target && getProblem(target, isAltPressed);
+  const drop = dragged && target && resolveDrop(dragged, target);
+  const problem = drop ? drop.problem : null;
+  const isCloning = isAltPressed || Boolean(drop?.isAcross);
   // only a clone can go beside the entry itself
-  const wouldDrop = dragged && target && problem === null && (isAltPressed || !isOnItself(dragged, target));
+  const wouldDrop = dragged && target && problem === null && (isCloning || !isOnItself(dragged, target));
   const dropTarget = wouldDrop ? target : null;
-  const value = useMemo(() => ({ registerSide, isDraggingRef, dropTarget }), [registerSide, dropTarget]);
+  const value = useMemo(
+    () => ({ registerSide, isDraggingRef, dropTarget, isCloning }),
+    [registerSide, dropTarget, isCloning],
+  );
 
   const draggedSide = dragged ? sidesRef.current.get(dragged.scopeId) : undefined;
   const draggedEntry = dragged && draggedSide?.entries[dragged.rowId];
@@ -183,7 +184,7 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
               entry={draggedEntry}
               eventIndex={isOntimeEvent(draggedEntry) ? draggedSide?.metadata[draggedEntry.id]?.eventIndex : undefined}
               problem={problem}
-              isCloning={isAltPressed}
+              isCloning={isCloning}
             />
           )}
         </DragOverlay>,

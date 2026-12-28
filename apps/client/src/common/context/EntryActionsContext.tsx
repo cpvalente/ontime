@@ -1,4 +1,4 @@
-import { EntryId, OntimeEntry, PasteEntries } from 'ontime-types';
+import { EntryId, OntimeEntry } from 'ontime-types';
 import { PropsWithChildren, createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
 import { formatDelayedStart } from '../../features/rundown/rundown-event/rundownEvent.utils';
@@ -6,15 +6,14 @@ import Button from '../components/buttons/Button';
 import Dialog from '../components/dialog/Dialog';
 import type { AnnouncedChange } from '../hooks/entryAction.utils';
 import type { EntryActions } from '../hooks/useEntryAction';
-import { isLoadedEntry, runtimeStore } from '../stores/runtime';
+import { runtimeStore } from '../stores/runtime';
 
 type EntryActionsContextValue = EntryActions;
 const EntryActionsContext = createContext<EntryActionsContextValue | null>(null);
 
 type PendingAction =
   | { kind: 'delete'; entryIds: EntryId[]; deleteEntry: EntryActions['deleteEntry'] }
-  | { kind: 'skip'; entry: Partial<OntimeEntry>; updateEntry: EntryActions['updateEntry'] }
-  | { kind: 'move'; payload: PasteEntries; pasteEntries: EntryActions['pasteEntries'] };
+  | { kind: 'skip'; entry: Partial<OntimeEntry>; updateEntry: EntryActions['updateEntry'] };
 
 const dialogCopy = {
   delete: {
@@ -27,31 +26,26 @@ const dialogCopy = {
     body: 'This is the running event. Skipping it will stop the timer.',
     confirm: 'Skip and stop',
   },
-  move: {
-    title: 'Paste a copy?',
-    body: 'This includes the loaded event. It stays in its rundown, because moving it would stop the timer.',
-    confirm: 'Paste a copy',
-  },
 } as const;
 
 interface EntryActionsProviderProps extends PropsWithChildren {
   actions: EntryActionsContextValue;
   /** whether the actions target the loaded rundown, the only one with a running entry */
   isLoaded: boolean;
-  loadedRundownId: string;
 }
 
-export function EntryActionsProvider({ children, actions, isLoaded, loadedRundownId }: EntryActionsProviderProps) {
+export function EntryActionsProvider({ children, actions, isLoaded }: EntryActionsProviderProps) {
   // keeps the action of the rundown it was asked in, so a confirm cannot reach another rundown
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [announcedChanges, setAnnouncedChanges] = useState<AnnouncedChange[]>([]);
-  const { applyDelay, deleteEntry, moveEntries, pasteEntries, updateEntry } = actions;
+  const { applyDelay, deleteEntry, updateEntry } = actions;
 
   // deleting or skipping the running entry affects playback, so we ask first
   // the running entry is read on call, so playback changes do not re-render consumers
   const deleteOrConfirm = useCallback(
     async (entryIds: EntryId[]) => {
-      if (isLoaded && entryIds.some(isLoadedEntry)) {
+      const { eventNow, groupNow } = runtimeStore.getState();
+      if (isLoaded && entryIds.some((id) => id === eventNow?.id || id === groupNow?.id)) {
         // a request made while the dialog is open is ignored
         setPending((current) => current ?? { kind: 'delete', entryIds, deleteEntry });
         return;
@@ -73,17 +67,6 @@ export function EntryActionsProvider({ children, actions, isLoaded, loadedRundow
     [updateEntry, isLoaded],
   );
 
-  const moveOrConfirm = useCallback(
-    async (payload: PasteEntries): Promise<EntryId[]> => {
-      if (payload.fromRundownId === loadedRundownId && payload.ids.some(isLoadedEntry)) {
-        setPending((current) => current ?? { kind: 'move', payload, pasteEntries });
-        return [];
-      }
-      return moveEntries(payload);
-    },
-    [moveEntries, pasteEntries, loadedRundownId],
-  );
-
   // the crew was told these starts, so whoever changes them has to know
   const applyDelayAndNotify = useCallback(
     async (delayId: EntryId) => {
@@ -99,10 +82,9 @@ export function EntryActionsProvider({ children, actions, isLoaded, loadedRundow
       ...actions,
       applyDelay: applyDelayAndNotify,
       deleteEntry: deleteOrConfirm,
-      moveEntries: moveOrConfirm,
       updateEntry: updateOrConfirm,
     }),
-    [actions, applyDelayAndNotify, deleteOrConfirm, moveOrConfirm, updateOrConfirm],
+    [actions, applyDelayAndNotify, deleteOrConfirm, updateOrConfirm],
   );
 
   const close = () => setPending(null);
@@ -111,8 +93,6 @@ export function EntryActionsProvider({ children, actions, isLoaded, loadedRundow
       void pending.deleteEntry(pending.entryIds);
     } else if (pending?.kind === 'skip') {
       void pending.updateEntry(pending.entry);
-    } else if (pending?.kind === 'move') {
-      void pending.pasteEntries(pending.payload);
     }
     close();
   };
@@ -137,7 +117,7 @@ export function EntryActionsProvider({ children, actions, isLoaded, loadedRundow
             <Button variant='ghosted-white' size='large' onClick={close}>
               Cancel
             </Button>
-            <Button variant={lastKind.current === 'move' ? 'primary' : 'destructive'} size='large' onClick={confirm}>
+            <Button variant='destructive' size='large' onClick={confirm}>
               {copy.confirm}
             </Button>
           </>

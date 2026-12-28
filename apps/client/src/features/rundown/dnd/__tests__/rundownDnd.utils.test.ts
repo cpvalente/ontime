@@ -17,7 +17,6 @@ describe('getDropProblem()', () => {
     target: onRow({}),
     isSameRundown: false,
     isTargetCollapsed: false,
-    takesLoaded: false,
   };
 
   it.each([
@@ -39,8 +38,6 @@ describe('getDropProblem()', () => {
     ['a group into a group', { dragged: group, target: onRow({ parent: 'other-group' }) }],
     ['a group below the header of an open group', { dragged: group, target: onRow({ type: SupportedEntry.Group }) }],
     ['a group into itself', { dragged: group, target: onOwnEnd, isSameRundown: true }],
-    ['the loaded event out of its rundown', { takesLoaded: true }],
-    ['the loaded event into an empty rundown', { takesLoaded: true, target: onEmpty }],
     ['an entry on a table', { target: { kind: 'table' } as DropTarget }],
     ['an entry outside of the rundowns', { target: { kind: 'outside' } as DropTarget }],
   ])('refuses %s', (_case, change) => {

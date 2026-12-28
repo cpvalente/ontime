@@ -9,7 +9,6 @@ import type { DropTarget } from './rundownDnd.utils';
 export type DndSide = {
   scopeId: string;
   rundownId: string;
-  isLoaded: boolean;
   entries: Rundown['entries'];
   metadata: RundownMetadataObject;
   entryActions: EntryActions;
@@ -24,6 +23,7 @@ type RundownDndContextValue = {
   isDraggingRef: RefObject<boolean>;
   /** where the entry would go now, null when nothing would happen */
   dropTarget: DropTarget | null;
+  isCloning: boolean;
 };
 
 export const RundownDndContext = createContext<RundownDndContextValue | null>(null);

@@ -27,8 +27,8 @@ export function useRundownDnd({
   handleCollapseGroup,
   entryActions,
 }: UseRundownDndOptions) {
-  const { scopeId, rundownId, isLoaded } = useRundownScope();
-  const { registerSide, dropTarget, isDraggingRef } = useRundownDndContext();
+  const { scopeId, rundownId } = useRundownScope();
+  const { registerSide, dropTarget, isCloning, isDraggingRef } = useRundownDndContext();
 
   const previewMove = useCallback(
     (fromIndex: number, toIndex: number) => {
@@ -44,7 +44,6 @@ export function useRundownDnd({
       registerSide({
         scopeId,
         rundownId,
-        isLoaded,
         entries,
         metadata,
         entryActions,
@@ -56,7 +55,6 @@ export function useRundownDnd({
       registerSide,
       scopeId,
       rundownId,
-      isLoaded,
       entries,
       metadata,
       entryActions,
@@ -68,6 +66,7 @@ export function useRundownDnd({
 
   return {
     isDraggingRef,
+    isCloning,
     dropTarget: dropTarget && getTargetScopeId(dropTarget) === scopeId ? dropTarget : null,
   };
 }

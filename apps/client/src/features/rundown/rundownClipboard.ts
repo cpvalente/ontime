@@ -8,16 +8,16 @@ import { useEntryCopy } from '../../common/stores/entryCopyStore';
 import { deviceMod } from '../../common/utils/deviceUtils';
 
 type Scope = Pick<RundownScopeValue, 'rundownId' | 'selectionStore'>;
-type ClipboardActions = Pick<EntryActions, 'getEntryById' | 'moveEntries' | 'pasteEntries' | 'reorderEntry'>;
+type ClipboardActions = Pick<EntryActions, 'getEntryById' | 'pasteEntries' | 'reorderEntry'>;
 
 /**
- * Pastes the clipboard beside an entry of the given scope, or without one at the end
- * A cut within its own rundown goes to the top instead, where the first entry is
+ * Pastes the clipboard beside an entry of the given scope, a copy without one goes to the end
+ * The first entry of the rundown is where a cut lands without an entry to go beside
  */
 export async function pasteClipboard(
   atId: EntryId | null,
   { rundownId, selectionStore }: Scope,
-  { getEntryById, moveEntries, pasteEntries, reorderEntry }: ClipboardActions,
+  { getEntryById, pasteEntries, reorderEntry }: ClipboardActions,
   { above = false, firstId }: { above?: boolean; firstId?: EntryId } = {},
 ) {
   const { entryCopyIds, entryCopyRundownId, entryCopyMode, setEntryCopyIds } = useEntryCopy.getState();
@@ -25,6 +25,7 @@ export async function pasteClipboard(
     return;
   }
 
+  // a move stays within its rundown, elsewhere a cut pastes as a copy
   if (entryCopyMode === 'cut' && entryCopyRundownId === rundownId) {
     const [cutId] = entryCopyIds;
     const elementToMove = getEntryById(cutId);
@@ -46,15 +47,12 @@ export async function pasteClipboard(
   }
 
   const { cursor } = selectionStore.getState();
-  const isMove = entryCopyMode === 'cut';
-  const pastedIds = await (isMove ? moveEntries : pasteEntries)({
+  const pastedIds = await pasteEntries({
     fromRundownId: entryCopyRundownId,
     ids: entryCopyIds,
     after: above ? undefined : (atId ?? undefined),
     before: above ? (atId ?? undefined) : undefined,
   });
-  // what did not move is still where it was cut, and can be pasted again
-  if (isMove && pastedIds.length > 0) setEntryCopyIds([], null);
   // the next paste follows this one, unless the user moved on while it was on its way
   const lastId = pastedIds.at(-1);
   if (lastId && selectionStore.getState().cursor === cursor) {
