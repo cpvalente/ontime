@@ -36,6 +36,15 @@
   min-height: 0;
 }
 
+// in a narrow window the summary scrolls on its own, a scrollbar would push the table down
+.tableSummary {
+  flex: none;
+
+  > * {
+    scrollbar-width: none;
+  }
+}
+
 .list {
   display: flex;
   height: inherit;

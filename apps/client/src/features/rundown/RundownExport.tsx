@@ -20,6 +20,7 @@ import RundownHeader from './rundown-header/RundownHeader';
 import RundownSummary from './rundown-header/RundownSummary';
 import RundownTable from './rundown-table/RundownTable';
 import { RundownViewMode } from './rundown.options';
+import RundownColumns from './RundownColumns';
 import RundownList from './RundownList';
 import RundownOverlays from './RundownOverlays';
 import { useEditorFollowMode } from './useEditorFollowMode';
@@ -108,8 +109,6 @@ interface RundownRootProps {
 
 function RundownRoot({ isSmallDevice, isExtracted, viewMode, setViewMode }: RundownRootProps) {
   const isTable = viewMode === RundownViewMode.Table;
-  // the list shows the summary over its columns, a phone has no room for that
-  const isSummaryInList = !isSmallDevice && !isTable;
 
   return (
     <RundownDndSide className={style.rundownRoot} kind={isTable ? 'table' : 'list'}>
@@ -119,8 +118,14 @@ function RundownRoot({ isSmallDevice, isExtracted, viewMode, setViewMode }: Rund
         viewMode={viewMode}
         setViewMode={setViewMode}
       />
-      {!isSummaryInList && <RundownSummary />}
-      {isTable ? <RundownTable /> : <RundownList showSummary={isSummaryInList} />}
+      {/* a phone has no room for the columns */}
+      {isSmallDevice && <RundownSummary />}
+      {isTable && !isSmallDevice && (
+        <div className={style.tableSummary}>
+          <RundownColumns showSummary />
+        </div>
+      )}
+      {isTable ? <RundownTable /> : <RundownList showSummary={!isSmallDevice} />}
     </RundownDndSide>
   );
 }
