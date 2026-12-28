@@ -120,7 +120,6 @@ function Backstage({ events, customFields, projectData, isMirrored, settings }: 
           className='progress-container'
           now={time.current}
           complete={getTotalTime(time.duration, time.addedTime)}
-          eventId={selectedEventId}
           warning={hasPhases ? time.timeWarning : null}
           danger={hasPhases ? time.timeDanger : null}
         />

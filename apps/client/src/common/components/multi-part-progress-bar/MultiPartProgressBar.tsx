@@ -9,7 +9,6 @@ import './MultiPartProgressBar.scss';
 interface MultiPartProgressBar {
   now: MaybeNumber;
   complete: MaybeNumber;
-  eventId?: string | null;
   warning?: MaybeNumber;
   danger?: MaybeNumber;
   hidden?: boolean;
@@ -21,7 +20,6 @@ interface MultiPartProgressBar {
 export default function MultiPartProgressBar({
   now,
   complete,
-  eventId,
   warning,
   danger,
   hidden,
@@ -29,7 +27,7 @@ export default function MultiPartProgressBar({
   ignoreCssOverride,
   className = '',
 }: MultiPartProgressBar) {
-  const percentRemaining = 100 - useAnimatedProgress(now, complete, eventId);
+  const percentRemaining = 100 - useAnimatedProgress(now, complete);
   const dangerWidth = danger ? 100 - getProgress(danger, complete) : 0;
   // a warning which starts after the danger has no part of its own
   const warningWidth = warning ? Math.max(0, 100 - dangerWidth - getProgress(warning, complete)) : 0;

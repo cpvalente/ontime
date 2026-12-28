@@ -54,7 +54,7 @@ export function getSubscriptionDisplayData(
   }
 
   const bigDuration = (value: number) => {
-    if (value <= 0) return getLocalizedString('countdown.overtime').toUpperCase();
+    if (value < 0) return getLocalizedString('countdown.overtime').toUpperCase();
     if (value < MILLIS_PER_MINUTE * 10) {
       return removeLeadingZero(millisToString(value));
     }

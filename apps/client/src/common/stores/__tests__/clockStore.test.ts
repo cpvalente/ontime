@@ -97,18 +97,11 @@ describe('clockStore', () => {
     expect(container.textContent).toBe(String(20000 + 7200000));
   });
 
-  it('does not report a published clock in another timezone as a disagreement', () => {
+  it('returns how long ago a clock was published once measured, whatever the timezone of the server', () => {
+    expect(setPublishedClock(10000)).toBe(0);
     setMeasuredClockOffset(20000);
 
-    expect(setPublishedClock(20000 + performance.now() + 3600000)).toBe(false);
-    expect(setPublishedClock(20000 + performance.now() - 5.75 * 3600000)).toBe(false);
-  });
-
-  it('reports a published clock which disagrees with the measured one by more than its delay', () => {
-    setMeasuredClockOffset(20000);
-
-    expect(setPublishedClock(20000 + performance.now() - 1500)).toBe(false);
-    expect(setPublishedClock(20000 + performance.now() + 5000)).toBe(true);
+    expect(setPublishedClock(20000 + performance.now() + 3600000 - 1500)).toBe(1500);
   });
 
   it('shares one ticking schedule which keeps advancing while no readers are mounted', async () => {

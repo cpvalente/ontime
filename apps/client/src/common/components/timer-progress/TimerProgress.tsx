@@ -12,7 +12,7 @@ interface TimerProgressProps {
 
 /** How much of the running event has passed, with its added time */
 export default function TimerProgress({ hasZones }: TimerProgressProps) {
-  const { current, duration, eventId, timeWarning, timeDanger } = useProgressData();
+  const { current, duration, timeWarning, timeDanger } = useProgressData();
   const addedTime = useRuntimeStore((state) => state.timer.addedTime);
 
   return (
@@ -20,7 +20,6 @@ export default function TimerProgress({ hasZones }: TimerProgressProps) {
       <MultiPartProgressBar
         now={current}
         complete={getTotalTime(duration, addedTime)}
-        eventId={eventId}
         warning={hasZones ? timeWarning : null}
         danger={hasZones ? timeDanger : null}
         className={style.bar}
