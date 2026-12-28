@@ -9,7 +9,7 @@ import {
 } from 'ontime-types';
 import { z } from 'zod';
 
-import { validateBody } from '../../middleware/validation.js';
+import { validateBody, validateQuery } from '../../middleware/validation.js';
 import { replaceHTTPTemplatesForValidation, replaceTemplatesForValidation } from './utils/automation.templates.js';
 import { isHostname } from './utils/automation.utils.js';
 
@@ -113,5 +113,13 @@ export const automationSettingsSchema = z.object({
 
 export const validateAutomationSettings = validateBody(automationSettingsSchema);
 export const validateAutomation = validateBody(automationSchema);
+
+/** an automation which events use is only deleted when it is also removed from them */
+export const validateDeleteAutomation = validateQuery(
+  z.object({ removeFromEvents: z.enum(['true', 'false']).optional() }),
+);
+
+/** without a rundown, the triggers are removed from all of them */
+export const validateRemoveTriggers = validateQuery(z.object({ rundownId: z.string().min(1).optional() }));
 
 export const validateTestPayload = validateBody(outputSchema);

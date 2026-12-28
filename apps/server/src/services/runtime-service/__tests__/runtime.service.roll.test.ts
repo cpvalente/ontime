@@ -15,6 +15,7 @@ import {
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent, dayInMs } from 'ontime-utils';
 
 import { addAutomation } from '../../../api-data/automation/automation.dao.js';
+import { initAutomations } from '../../../api-data/automation/automation.service.js';
 import * as httpClient from '../../../api-data/automation/clients/http.client.js';
 import * as logger from '../../../api-data/logs/logs.service.js';
 import { makeOntimeDelay, makeOntimeGroup, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
@@ -93,6 +94,7 @@ beforeEach(async () => {
     project.automation.automations[cycle] = { ...httpAutomation(cycle, [cycle]), id: cycle };
   }
   await initPersistence(join(process.env.ONTIME_DATA!, 'roll.json'), project);
+  initAutomations();
   vi.useFakeTimers();
   vi.spyOn(httpClient, 'emitHTTP').mockImplementation(() => {});
   vi.spyOn(restoreService, 'save').mockResolvedValue();

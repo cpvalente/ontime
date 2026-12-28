@@ -7,7 +7,8 @@ export class AutomationNotFoundError extends NotFoundError {
 }
 
 export class AutomationUsedByEventError extends ConflictError {
-  constructor(rundownId: string, eventId: string) {
-    super(`Unable to delete automation used in rundown: ${rundownId}, in event with ID: ${eventId}`);
+  constructor(rundownId: string, title: string, count: number) {
+    const events = count === 1 ? '1 event' : `${count} events`;
+    super(`Unable to delete automation, it is used by ${events} in rundown ${title} [${rundownId}]`);
   }
 }

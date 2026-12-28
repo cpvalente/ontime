@@ -1,8 +1,8 @@
-import { ProjectRundowns, TimerLifeCycle, runtimeStorePlaceholder } from 'ontime-types';
+import { TimerLifeCycle, runtimeStorePlaceholder } from 'ontime-types';
 
-import { makeOntimeEvent } from '../../rundown/__mocks__/rundown.mocks.js';
+import { makeOntimeEvent, makeRundown } from '../../rundown/__mocks__/rundown.mocks.js';
 import { parseTemplateNested } from '../utils/automation.templates.js';
-import { isAutomationUsed, isHostname, stringToOSCArgs, toAutomationState } from '../utils/automation.utils.js';
+import { collectRundownUsage, isHostname, stringToOSCArgs, toAutomationState } from '../utils/automation.utils.js';
 
 describe('isHostname()', () => {
   it.each(['localhost', 'qlab', 'osc.example.com', 'osc-target.example'])('accepts %s', (hostname) => {
@@ -93,108 +93,30 @@ describe('test stringToOSCArgs()', () => {
   });
 });
 
-describe('isAutomationUsed()', () => {
-  it('returns the first event which uses an automation', () => {
-    const projectRundowns: ProjectRundowns = {
-      'rundown-1': {
-        id: 'rundown-1',
-        title: 'Rundown 1',
-        order: ['1'],
-        flatOrder: ['1'],
-        entries: {
-          '1': makeOntimeEvent({
-            id: '1',
-            triggers: [
-              {
-                id: 'trigger-1',
-                cycle: TimerLifeCycle.onClock,
-                automationId: 'test-automation',
-              },
-            ],
-          }),
-        },
-        revision: 1,
+describe('collectRundownUsage()', () => {
+  it('lists each event once, however many lifecycles it starts the automation on', () => {
+    const trigger = (cycle: TimerLifeCycle, automationId: string) => ({ id: cycle, cycle, automationId });
+    const rundown = makeRundown({
+      title: 'Morning',
+      entries: {
+        a: makeOntimeEvent({
+          id: 'a',
+          triggers: [trigger(TimerLifeCycle.onStart, 'lights'), trigger(TimerLifeCycle.onFinish, 'lights')],
+        }),
+        b: makeOntimeEvent({
+          id: 'b',
+          triggers: [trigger(TimerLifeCycle.onLoad, 'lights'), trigger(TimerLifeCycle.onLoad, 'sound')],
+        }),
       },
-    };
-    const automationId = 'test-automation';
+    });
 
-    const result = isAutomationUsed(projectRundowns, automationId);
-    expect(result).toStrictEqual(['Rundown 1', '1']);
-  });
-
-  it('finds usages in any rundown', () => {
-    const projectRundowns: ProjectRundowns = {
-      'rundown-1': {
-        id: 'rundown-1',
-        title: 'Rundown 1',
-        order: ['1'],
-        flatOrder: ['1'],
-        entries: {
-          '1': makeOntimeEvent({
-            id: '1',
-            triggers: [
-              {
-                id: 'trigger-1',
-                cycle: TimerLifeCycle.onClock,
-                automationId: 'test-automation',
-              },
-            ],
-          }),
-        },
-        revision: 1,
-      },
-      'rundown-2': {
-        id: 'rundown-2',
-        title: 'Rundown 2',
-        order: ['1'],
-        flatOrder: ['1'],
-        entries: {
-          '1': makeOntimeEvent({
-            id: '1',
-            triggers: [
-              {
-                id: 'trigger-1',
-                cycle: TimerLifeCycle.onClock,
-                automationId: 'in-the-second-rundown',
-              },
-            ],
-          }),
-        },
-        revision: 1,
-      },
-    };
-    const automationId = 'in-the-second-rundown';
-
-    const result = isAutomationUsed(projectRundowns, automationId);
-    expect(result).toStrictEqual(['Rundown 2', '1']);
-  });
-
-  it('returns returns undefined if there are no matches', () => {
-    const projectRundowns: ProjectRundowns = {
-      'rundown-1': {
-        id: 'rundown-1',
-        title: 'Rundown 1',
-        order: ['1'],
-        flatOrder: ['1'],
-        entries: {
-          '1': makeOntimeEvent({
-            id: '1',
-            triggers: [
-              {
-                id: 'trigger-1',
-                cycle: TimerLifeCycle.onClock,
-                automationId: 'test-automation',
-              },
-            ],
-          }),
-        },
-        revision: 1,
-      },
-    };
-    const automationId = 'does-not-exist';
-
-    const result = isAutomationUsed(projectRundowns, automationId);
-    expect(result).toBeUndefined();
+    expect(collectRundownUsage(rundown)).toStrictEqual({
+      title: 'Morning',
+      automations: new Map([
+        ['lights', ['a', 'b']],
+        ['sound', ['b']],
+      ]),
+    });
   });
 });
 

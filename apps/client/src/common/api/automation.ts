@@ -1,5 +1,12 @@
 import axios from 'axios';
-import type { Automation, AutomationDTO, AutomationOutput, AutomationSettings, AutomationUsage } from 'ontime-types';
+import type {
+  Automation,
+  AutomationDTO,
+  AutomationOutput,
+  AutomationSettings,
+  AutomationUsage,
+  AutomationId,
+} from 'ontime-types';
 
 import { apiEntryUrl } from './constants';
 import type { RequestOptions } from './requestOptions';
@@ -42,9 +49,18 @@ export async function editAutomation(id: string, automation: Automation): Promis
 
 /**
  * HTTP request to delete a automation
+ * It is refused while events use the automation, unless it is also removed from them
  */
-export function deleteAutomation(id: string): Promise<void> {
-  return axios.delete(`${automationsPath}/automation/${id}`);
+export function deleteAutomation(id: string, removeFromEvents: boolean): Promise<void> {
+  return axios.delete(`${automationsPath}/automation/${id}`, { params: { removeFromEvents } });
+}
+
+/**
+ * Counts the events of each rundown that use an automation, automations no event uses are left out
+ */
+export async function getAllAutomationUsage(options?: RequestOptions): Promise<Record<AutomationId, AutomationUsage>> {
+  const res = await axios.get(`${automationsPath}/usage`, { signal: options?.signal });
+  return res.data;
 }
 
 /**
@@ -56,10 +72,10 @@ export async function getAutomationUsage(id: string): Promise<AutomationUsage> {
 }
 
 /**
- * Removes the automation from the events of every rundown, this cannot be undone
+ * Removes the automation from the events of a rundown, or of every rundown if none is given, this cannot be undone
  */
-export function removeAutomationFromAllEvents(id: string): Promise<void> {
-  return axios.delete(`${automationsPath}/automation/${id}/triggers`);
+export function removeAutomationFromEvents(id: string, rundownId?: string): Promise<void> {
+  return axios.delete(`${automationsPath}/automation/${id}/triggers`, { params: { rundownId } });
 }
 
 /**

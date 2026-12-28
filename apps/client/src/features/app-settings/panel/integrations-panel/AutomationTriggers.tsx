@@ -1,11 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query';
 import type { TimerLifeCycle } from 'ontime-types';
-import { type PropsWithChildren, useMemo, useState } from 'react';
+import { type PropsWithChildren, useMemo } from 'react';
 import { IoAdd, IoList, IoTrash } from 'react-icons/io5';
 
-import { getRundownQueryKey } from '../../../../common/api/constants';
-import { putEditEntry } from '../../../../common/api/rundown';
-import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
 import Select from '../../../../common/components/select/Select';
@@ -13,6 +9,7 @@ import Tooltip from '../../../../common/components/tooltip/Tooltip';
 import { useLoadedRundown } from '../../../../common/hooks-query/useLoadedRundown';
 import * as Panel from '../../panel-utils/PanelUtils';
 import { cycles, findEventsUsingAutomation, type TriggerRow } from './automationUtils';
+import RemoveFromEvents from './RemoveFromEvents';
 
 import style from './AutomationForm.module.scss';
 
@@ -89,34 +86,12 @@ export default function AutomationTriggers({
 }
 
 function EventTriggersRow({ automationId }: { automationId?: string }) {
-  const queryClient = useQueryClient();
   const { data: rundown } = useLoadedRundown();
-  const [isRemoving, setIsRemoving] = useState(false);
-  const [removeError, setRemoveError] = useState<string>();
 
   const events = useMemo(
     () => (automationId ? findEventsUsingAutomation(rundown, automationId) : []),
     [rundown, automationId],
   );
-
-  const handleRemoveFromEvents = async () => {
-    if (!automationId) return;
-    setIsRemoving(true);
-    setRemoveError(undefined);
-    try {
-      for (const event of events) {
-        await putEditEntry(rundown.id, {
-          id: event.id,
-          triggers: event.triggers.filter((trigger) => trigger.automationId !== automationId),
-        });
-      }
-    } catch (error) {
-      setRemoveError(maybeAxiosError(error));
-    } finally {
-      setIsRemoving(false);
-      await queryClient.invalidateQueries({ queryKey: getRundownQueryKey(rundown.id) });
-    }
-  };
 
   return (
     <div className={style.eventsRow}>
@@ -131,13 +106,8 @@ function EventTriggersRow({ automationId }: { automationId?: string }) {
               .join(', ')}`}
       </span>
       <span className={style.rowEnd}>
-        {events.length > 0 && (
-          <Button variant='ghosted-white' onClick={handleRemoveFromEvents} loading={isRemoving}>
-            Remove from all events
-          </Button>
-        )}
+        {automationId && <RemoveFromEvents automationId={automationId} loadedRundownId={rundown.id} />}
       </span>
-      {removeError && <Panel.Error className={style.fullRow}>{removeError}</Panel.Error>}
     </div>
   );
 }

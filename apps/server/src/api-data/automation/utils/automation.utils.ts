@@ -1,14 +1,16 @@
 import {
-  AutomationUsage,
+  AutomationId,
   EntryId,
+  NormalisedAutomation,
   Offset,
-  ProjectRundowns,
-  RundownEntries,
+  Rundown,
   RuntimeStore,
+  TimerLifeCycle,
   isOntimeEvent,
 } from 'ontime-types';
 import { splitWhitespace } from 'ontime-utils';
 import type { OscArgInput, OscArgOrArrayInput } from 'osc-min';
+import type { DeepReadonly } from 'ts-essentials';
 
 /** The runtime store with the one offset users see, the offset from the plan stays in the runtime */
 export type AutomationState = Omit<RuntimeStore, 'offset'> & {
@@ -68,60 +70,42 @@ export function stringToOSCArgs(argsString: string | undefined): OscArgInput | O
   return parsedArguments;
 }
 
-/**
- * Checks is an automation is used in a rundown
- */
-function isAutomationUsedInRundown(
-  entries: RundownEntries,
-  flatOrder: EntryId[],
-  automationId: string,
-): EntryId | undefined {
-  for (let i = 0; i < flatOrder.length; i++) {
-    const eventId = flatOrder[i];
-    const entry = entries[eventId];
+/** Ids of the automations each lifecycle starts */
+export type AutomationsByCycle = Map<TimerLifeCycle, Set<AutomationId>>;
 
-    // only ontime events can contain triggers
-    if (isOntimeEvent(entry) && entry.triggers) {
-      for (const trigger of entry.triggers) {
-        if (trigger.automationId === automationId) {
-          return entry.id;
-        }
+export function groupByCycle(automations: DeepReadonly<NormalisedAutomation>): AutomationsByCycle {
+  const byCycle: AutomationsByCycle = new Map();
+  for (const { id, triggers } of Object.values(automations)) {
+    for (const cycle of triggers) {
+      const automationIds = byCycle.get(cycle);
+      if (!automationIds) {
+        byCycle.set(cycle, new Set([id]));
+      } else {
+        automationIds.add(id);
       }
     }
   }
+  return byCycle;
 }
 
-/**
- * Checks if an automation is used in any of the project rundowns
- */
-export function isAutomationUsed(
-  projectRundowns: ProjectRundowns,
-  automationId: string,
-): [string, EntryId] | undefined {
-  for (const rundownId in projectRundowns) {
-    const rundown = projectRundowns[rundownId];
-    const usedInEvent = isAutomationUsedInRundown(rundown.entries, rundown.flatOrder, automationId);
+/** The events of a rundown which start each automation, by automation id */
+export type RundownUsage = { title: string; automations: Map<AutomationId, EntryId[]> };
 
-    if (usedInEvent) {
-      return [rundown.title, usedInEvent];
-    }
-  }
-}
-
-/**
- * Counts the events of each rundown which trigger the automation
- */
-export function countAutomationUsage(projectRundowns: ProjectRundowns, automationId: string): AutomationUsage {
-  const usage: AutomationUsage = [];
-  for (const rundownId in projectRundowns) {
-    const { title, entries } = projectRundowns[rundownId];
-    let eventCount = 0;
-    for (const entry of Object.values(entries)) {
-      if (isOntimeEvent(entry) && entry.triggers?.some((trigger) => trigger.automationId === automationId)) {
-        eventCount++;
+export function collectRundownUsage(rundown: Readonly<Rundown>): RundownUsage {
+  const usage: RundownUsage['automations'] = new Map();
+  for (const entry of Object.values(rundown.entries)) {
+    if (!isOntimeEvent(entry)) continue;
+    // an event can start the same automation on several lifecycles
+    const automationIds = new Set(entry.triggers?.map(({ automationId }) => automationId));
+    for (const automationId of automationIds) {
+      const automationUsage = usage.get(automationId);
+      if (!automationUsage) {
+        usage.set(automationId, [entry.id]);
+      } else {
+        automationUsage.push(entry.id);
       }
     }
-    if (eventCount > 0) usage.push({ rundownId, title, eventCount });
   }
-  return usage;
+  const { title } = rundown;
+  return { title, automations: usage };
 }

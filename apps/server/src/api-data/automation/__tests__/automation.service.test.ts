@@ -7,7 +7,7 @@ import { RuntimeState } from '../../../stores/runtimeState.js';
 import * as logger from '../../logs/logs.service.js';
 import { makeOntimeEvent } from '../../rundown/__mocks__/rundown.mocks.js';
 import { addAutomation, deleteAll } from '../automation.dao.js';
-import { testOutput, triggerAutomations } from '../automation.service.js';
+import { initAutomations, shutdownAutomations, testOutput, triggerAutomations } from '../automation.service.js';
 import * as httpClient from '../clients/http.client.js';
 import * as oscClient from '../clients/osc.client.js';
 import { makeHTTPAction, makeOSCAction } from './testUtils.js';
@@ -35,12 +35,14 @@ vi.mock('../../../classes/data-provider/DataProvider.js', () => {
       return {
         getAutomation: vi.fn().mockImplementation(() => automations),
         setAutomation: vi.fn().mockImplementation((newData) => (automations = newData)),
+        getProjectRundowns: () => ({}),
       };
     }),
   };
 });
 
 afterAll(() => {
+  shutdownAutomations();
   vi.clearAllMocks();
 });
 
@@ -59,6 +61,7 @@ describe('triggerAction()', () => {
   let httpSpy = vi.spyOn(httpClient, 'emitHTTP');
 
   beforeAll(() => {
+    initAutomations();
     eventStore.init(makeRuntimeStoreData());
   });
 

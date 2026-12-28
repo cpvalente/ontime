@@ -1,6 +1,5 @@
-import { AutomationDTO, ProjectRundowns, TimerLifeCycle } from 'ontime-types';
+import { AutomationDTO, TimerLifeCycle } from 'ontime-types';
 
-import { makeOntimeEvent } from '../../rundown/__mocks__/rundown.mocks.js';
 import {
   addAutomation,
   deleteAll,
@@ -42,24 +41,6 @@ function makeAutomation(automation: Partial<AutomationDTO> = {}): AutomationDTO 
   };
 }
 
-function makeRundownsUsing(automationId: string): ProjectRundowns {
-  return {
-    'rundown-1': {
-      id: 'rundown-1',
-      title: 'Rundown 1',
-      order: ['1'],
-      flatOrder: ['1'],
-      entries: {
-        '1': makeOntimeEvent({
-          id: '1',
-          triggers: [{ id: 'trigger-1', cycle: TimerLifeCycle.onClock, automationId }],
-        }),
-      },
-      revision: 1,
-    },
-  };
-}
-
 beforeEach(async () => {
   await deleteAll();
 });
@@ -96,15 +77,8 @@ describe('deleteAutomation()', () => {
   it('removes the automation with its triggers', async () => {
     const { id } = await addAutomation(makeAutomation({ triggers: [TimerLifeCycle.onStart] }));
 
-    await deleteAutomation(makeRundownsUsing('another-automation'), id);
+    await deleteAutomation(id);
 
     expect(getAutomationSettings().automations).toStrictEqual({});
-  });
-
-  it('refuses an automation an event uses', async () => {
-    const { id } = await addAutomation(makeAutomation());
-
-    await expect(deleteAutomation(makeRundownsUsing(id), id)).rejects.toThrow(/used in rundown/);
-    expect(getAutomationSettings().automations[id]).toBeDefined();
   });
 });

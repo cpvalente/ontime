@@ -3,7 +3,6 @@ import {
   type AutomationDTO,
   type AutomationSettings,
   type NormalisedAutomation,
-  type ProjectRundowns,
   RefetchKey,
 } from 'ontime-types';
 import { generateId } from 'ontime-utils';
@@ -11,8 +10,7 @@ import type { DeepReadonly } from 'ts-essentials';
 
 import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { notifyChange } from '../../services/change-service/change.service.js';
-import { AutomationNotFoundError, AutomationUsedByEventError } from './automation.errors.js';
-import { isAutomationUsed } from './utils/automation.utils.js';
+import { AutomationNotFoundError } from './automation.errors.js';
 
 export function getAutomationSettings(): DeepReadonly<AutomationSettings> {
   return getDataProvider().getAutomation();
@@ -22,7 +20,7 @@ export function getAutomationsEnabled(): boolean {
   return getAutomationSettings().enabledAutomations;
 }
 
-function getAutomations(): Readonly<NormalisedAutomation> {
+export function getAutomations(): Readonly<NormalisedAutomation> {
   return getDataProvider().getAutomation().automations;
 }
 
@@ -73,17 +71,11 @@ export async function editAutomation(id: string, newAutomation: AutomationDTO): 
 /**
  * Deletes a automation given its ID, its triggers go with it
  */
-export async function deleteAutomation(projectRundowns: ProjectRundowns, automationId: string): Promise<void> {
+export async function deleteAutomation(automationId: string): Promise<void> {
   const automations = { ...getAutomations() };
   // ignore request if automation does not exist
   if (!Object.hasOwn(automations, automationId)) {
     return;
-  }
-
-  // prevent deleting a automation that is in use in events
-  const isInUse = isAutomationUsed(projectRundowns, automationId);
-  if (isInUse) {
-    throw new AutomationUsedByEventError(isInUse[0], isInUse[1]);
   }
 
   delete automations[automationId];

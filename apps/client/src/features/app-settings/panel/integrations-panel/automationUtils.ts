@@ -2,6 +2,7 @@ import {
   Automation,
   AutomationDTO,
   AutomationOutput,
+  AutomationUsage,
   CustomFields,
   FilterCondition,
   FilterRule,
@@ -127,6 +128,17 @@ export function findRepeatedCycles(rows: TriggerRow[]): Set<number> {
     seen.add(row.cycle);
   }
   return repeated;
+}
+
+/** Counts the events which start an automation, in the loaded rundown and in all the others */
+export function countEventUsage(usage: AutomationUsage, loadedRundownId: string) {
+  let loaded = 0;
+  let unloaded = 0;
+  for (const { rundownId, eventCount } of usage) {
+    if (rundownId === loadedRundownId) loaded += eventCount;
+    else unloaded += eventCount;
+  }
+  return { loaded, unloaded };
 }
 
 /** Events in rundown order which trigger the automation themselves */

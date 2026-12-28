@@ -238,24 +238,20 @@ export async function batchEditEntries(
 }
 
 /**
- * Removes the triggers of an automation from the events of every rundown in the project
+ * Removes the triggers of an automation from the events of the given rundowns
+ * Every rundown given is committed, so callers leave out those which do not use the automation
+ * @throws RundownNotFoundError if a rundown does not exist
  */
-export async function removeAutomationTriggers(automationId: string): Promise<void> {
-  const rundownIds = Object.keys(getDataProvider().getProjectRundowns());
+export async function removeAutomationTriggers(automationId: string, rundownIds: string[]): Promise<void> {
   await Promise.all(
     rundownIds.map(async (rundownId) => {
       const { rundown, commit } = createTransaction({ rundownId, mutableRundown: true });
-      let didChange = false;
 
       for (const entry of Object.values(rundown.entries)) {
         if (!isOntimeEvent(entry) || !entry.triggers) continue;
-        const kept = entry.triggers.filter((trigger) => trigger.automationId !== automationId);
-        if (kept.length === entry.triggers.length) continue;
-        entry.triggers = kept;
-        didChange = true;
+        entry.triggers = entry.triggers.filter((trigger) => trigger.automationId !== automationId);
       }
 
-      if (!didChange) return;
       const { revision } = await commit();
       notifyChange({ target: RefetchKey.Rundown, revision, rundownId });
     }),

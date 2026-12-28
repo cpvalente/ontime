@@ -1,4 +1,4 @@
-import { operators } from '../automationUtils';
+import { countEventUsage, operators } from '../automationUtils';
 
 describe('automation form options', () => {
   it('offers the complete filter operator contract', () => {
@@ -10,5 +10,17 @@ describe('automation form options', () => {
       'greater_than',
       'less_than',
     ]);
+  });
+});
+
+describe('countEventUsage()', () => {
+  it('counts the loaded rundown apart from all the others', () => {
+    const usage = [
+      { rundownId: 'morning', title: 'Morning', eventCount: 1 },
+      { rundownId: 'loaded', title: 'Matinee', eventCount: 3 },
+      { rundownId: 'evening', title: 'Evening', eventCount: 4 },
+    ];
+
+    expect(countEventUsage(usage, 'loaded')).toStrictEqual({ loaded: 3, unloaded: 5 });
   });
 });

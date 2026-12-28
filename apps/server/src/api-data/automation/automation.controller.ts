@@ -1,13 +1,12 @@
 import type { Request, Response } from 'express';
-import type { Automation, AutomationSettings, AutomationUsage } from 'ontime-types';
+import type { Automation, AutomationId, AutomationSettings, AutomationUsage } from 'ontime-types';
 import type { DeepReadonly } from 'ts-essentials';
 
 import { oscServer } from '../../adapters/OscAdapter.js';
-import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { removeAutomationTriggers } from '../rundown/rundown.service.js';
 import * as automationDao from './automation.dao.js';
+import { AutomationUsedByEventError } from './automation.errors.js';
 import * as automationService from './automation.service.js';
-import { countAutomationUsage } from './utils/automation.utils.js';
 
 /* handlers receive bodies parsed by the zod validators in automation.validation.ts */
 
@@ -35,18 +34,42 @@ export async function editAutomation(req: Request, res: Response<Automation>) {
   res.status(200).send(newAutomation);
 }
 
-export function getAutomationUsage(req: Request, res: Response<AutomationUsage>) {
-  res.status(200).json(countAutomationUsage(getDataProvider().getProjectRundowns(), req.params.id));
+export function getAllAutomationUsage(_req: Request, res: Response<Record<AutomationId, AutomationUsage>>) {
+  res.status(200).json(automationService.getAllAutomationEventUsage());
 }
 
-export async function deleteAutomationTriggers(req: Request, res: Response<void>) {
-  await removeAutomationTriggers(req.params.id);
+export function getAutomationUsage(req: Request, res: Response<AutomationUsage>) {
+  res.status(200).json(automationService.getAutomationEventUsage(req.params.id) ?? []);
+}
+
+export async function deleteAutomationTriggers(
+  req: Request<{ id: string }, void, unknown, { rundownId?: string }>,
+  res: Response<void>,
+) {
+  const { id } = req.params;
+  const { rundownId: target } = req.query;
+  const usedIn = (automationService.getAutomationEventUsage(id) ?? []).map(({ rundownId }) => rundownId);
+  const rundownIds = target === undefined ? usedIn : usedIn.filter((rundownId) => rundownId === target);
+  await removeAutomationTriggers(id, rundownIds);
   res.status(204).send();
 }
 
-export async function deleteAutomation(req: Request, res: Response<void>) {
-  const projectRundowns = getDataProvider().getProjectRundowns();
-  await automationDao.deleteAutomation(projectRundowns, req.params.id);
+export async function deleteAutomation(
+  req: Request<{ id: string }, void, unknown, { removeFromEvents?: 'true' | 'false' }>,
+  res: Response<void>,
+) {
+  const { id } = req.params;
+  const usage = automationService.getAutomationEventUsage(id);
+  if (usage && req.query.removeFromEvents === 'true') {
+    await removeAutomationTriggers(
+      id,
+      usage.map(({ rundownId }) => rundownId),
+    );
+  } else if (usage) {
+    const { rundownId, eventCount, title } = usage[0];
+    throw new AutomationUsedByEventError(rundownId, title, eventCount);
+  }
+  await automationDao.deleteAutomation(id);
   res.status(204).send();
 }
 
