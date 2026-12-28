@@ -61,7 +61,14 @@ export function PositionedDropdownMenu({ items, isOpen, position, onClose }: Pos
     >
       <BaseMenu.Trigger style={{ position: 'fixed', left: position.x, top: position.y }} aria-hidden />
       <BaseMenu.Portal>
-        <BaseMenu.Positioner className={style.positioner} align='start' sideOffset={8} alignOffset={8}>
+        <BaseMenu.Positioner
+          className={style.positioner}
+          side='right'
+          align='start'
+          sideOffset={2}
+          // it moves up to fit, but never under the pointer, where a second click could start an event
+          collisionAvoidance={{ side: 'flip', align: 'shift' }}
+        >
           <BaseMenu.Popup className={style.popup}>
             <MenuItems items={items} />
           </BaseMenu.Popup>
