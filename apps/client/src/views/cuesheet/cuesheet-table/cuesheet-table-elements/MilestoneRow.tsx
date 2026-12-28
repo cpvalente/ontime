@@ -1,13 +1,11 @@
 import { FlexRender } from '@tanstack/react-table';
 import { OntimeMilestone, SupportedEntry } from 'ontime-types';
 import { CSSProperties, memo } from 'react';
-import { IoEllipsisHorizontal } from 'react-icons/io5';
 
-import IconButton from '../../../../common/components/buttons/IconButton';
-import { useRundownScope } from '../../../../common/context/RundownScopeContext';
+import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
 import { cx, enDash, getAccessibleColour } from '../../../../common/utils/styleUtils';
 import { AppMode } from '../../../../ontimeConfig';
-import { useCuesheetTableMenu } from '../cuesheet-table-menu/useCuesheetTableMenu';
+import RowMenuButton from '../cuesheet-table-menu/RowMenuButton';
 import type { CuesheetColumn, CuesheetTable, CuesheetTableMeta } from '../cuesheetTable.features';
 
 import style from './MilestoneRow.module.scss';
@@ -17,7 +15,6 @@ interface MilestoneRowProps {
   isPast: boolean;
   parentBgColour?: string;
   rowId: string;
-  rowIndex: number;
   table: CuesheetTable;
   options: CuesheetTableMeta['options'];
   visibleColumns: CuesheetColumn[];
@@ -31,7 +28,6 @@ function MilestoneRow({
   isPast,
   parentBgColour,
   rowId,
-  rowIndex,
   table,
   options,
   visibleColumns,
@@ -39,11 +35,9 @@ function MilestoneRow({
   hasCursor,
   ...virtuosoProps
 }: MilestoneRowProps) {
-  const { id: entryId, parent: parentId, colour } = entry;
+  const { id: entryId, colour } = entry;
   const { cuesheetMode } = options;
-
-  const { scopeId } = useRundownScope();
-  const openMenu = useCuesheetTableMenu((store) => store.openMenu);
+  const isCopyTarget = useIsEntryCopyTarget(entryId);
 
   const cells = table.getRow(rowId).getAllCellsByColumnId();
 
@@ -53,6 +47,7 @@ function MilestoneRow({
         style.milestoneRow,
         colour && style.coloured,
         isPast && style.past,
+        isCopyTarget && style.copyTarget,
         Boolean(parentBgColour) && style.hasParent,
       ])}
       style={{
@@ -66,18 +61,7 @@ function MilestoneRow({
     >
       {cuesheetMode === AppMode.Edit && (
         <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <IconButton
-            aria-label='Options'
-            variant='ghosted-white'
-            size='small'
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              const yPos = 8 + rect.y + rect.height / 2;
-              openMenu({ x: rect.x, y: yPos }, entryId, SupportedEntry.Milestone, rowIndex, parentId, null, scopeId);
-            }}
-          >
-            <IoEllipsisHorizontal />
-          </IconButton>
+          <RowMenuButton entryId={entryId} type={SupportedEntry.Milestone} />
         </td>
       )}
       <td className={style.indexColumn} tabIndex={-1} role='cell'>

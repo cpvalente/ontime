@@ -42,4 +42,6 @@
   .indexColumn {
     color: $label-gray;
   }
+
+  @include rows.copy-target;
 }
