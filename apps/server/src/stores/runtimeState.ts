@@ -34,7 +34,13 @@ import { RundownMetadata } from '../api-data/rundown/rundown.types.js';
 import { getPlayableIndexFromTimedIndex } from '../api-data/rundown/rundown.utils.js';
 import * as timeCore from '../lib/time-core/timeCore.js';
 import type { RuntimeRestore } from '../services/restore-service/restore.types.js';
-import { type RollInput, type RollStep, nextRollStep, scheduledStart } from '../services/runtime-service/roll.utils.js';
+import {
+  type RollInput,
+  type RollStep,
+  getRollEvents,
+  nextRollStep,
+  scheduledStart,
+} from '../services/runtime-service/roll.utils.js';
 import {
   type CurrentInput,
   type ElapsedInput,
@@ -494,6 +500,8 @@ export function updateAll(rundown: Rundown, metadata: RundownMetadata): Day {
     // the wait follows the event's new time, delay and rundown day in the run roll is in
     // a wait which has now passed ends on the next update, where roll decides what starts and reports it
     setRollWait(runtimeState, eventNow, _dayZero);
+    // roll would hold the events after one it no longer plays, eg: moved out of schedule order
+    if (!getRollEvents(rundown, metadata).includes(eventNow)) runtimeState._timer.rollStartsAt = runtimeState._now;
   }
   loadGroupFlagAndEnd(rundown, metadata);
   resolveTimerPhases(runtimeState);
@@ -897,8 +905,8 @@ function applyRollStep(
 ) {
   if (step.type === 'takeover') return;
   if (step.type === 'over') {
-    // roll with nothing left to roll to, eg: every event left without a duration, stops rather than sit in Roll on a
-    // finished event, or in a wait which would end again on every update
+    // roll with nothing left to roll to, eg: only count to end events with no time left, stops rather than sit in Roll
+    // on a finished event, or in a wait which would end again on every update
     if (runtimeState.timer.playback === Playback.Roll) clearState(at);
     return;
   }

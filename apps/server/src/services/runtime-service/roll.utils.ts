@@ -3,6 +3,7 @@ import { dayInMs, getDelayedStart } from 'ontime-utils';
 
 import { RundownMetadata } from '../../api-data/rundown/rundown.types.js';
 import * as timeCore from '../../lib/time-core/timeCore.js';
+import { timerConfig } from '../../setup/config.js';
 
 /**
  * What roll acts from: the loaded event, and the day zero of the run roll is in
@@ -60,7 +61,7 @@ export function nextRollStep(input: RollInput, rundown: Rundown, metadata: Rundo
   const isDaily = runDays === 1;
   if (events.length === 0) return { type: 'over', reason: 'no-events' };
 
-  // the loaded event's place: a loaded event without a duration, eg: after an edit, is placed before the next event
+  // the loaded event's place: a loaded event roll does not play, eg: after an edit, is placed before the next event
   // roll plays, and with nothing loaded roll starts from the first event
   const orderIndex = input.eventId === null ? -1 : metadata.playableEventOrder.indexOf(input.eventId);
   const fromLoaded = new Set(metadata.playableEventOrder.slice(Math.max(orderIndex, 0)));
@@ -79,11 +80,13 @@ export function nextRollStep(input: RollInput, rundown: Rundown, metadata: Rundo
   // roll finding its place again on the event it was on, in its run, picks it up rather than playing it again
   const isResumed =
     input.playback === 'resync' && isPlaced && target.id === input.eventId && found.dayZero === input.dayZero;
-  const isDue = timeCore.timeUntil(at, found.startsAt) <= 0;
+  // the end of an event is found a moment ahead, and views would show an event without a duration while roll waits it out
+  const ahead = isZeroLength(target) ? timerConfig.triggerAhead : 0;
+  const isDue = timeCore.timeUntil(at, found.startsAt) <= ahead;
   const placed: PlacedEvent = {
     eventId: target.id,
     dayZero: found.dayZero,
-    startsAt: found.startsAt,
+    startsAt: isDue && at < found.startsAt ? at : found.startsAt,
     loads: target.id !== input.eventId || input.playback === 'finished' || input.playback === 'resync',
     // a wait sends the start once it ends, eg: after the clock moved back before the event, so only its load was sent
     resumed: isResumed ? (input.wasPlaying && isDue ? 'started' : 'loaded') : null,
@@ -125,20 +128,48 @@ function hasTimeToPlay(event: PlayableEvent): boolean {
   return event.duration !== 0 && !(event.countToEnd && event.delay >= event.duration);
 }
 
+function isZeroLength(event: PlayableEvent): boolean {
+  return event.duration === 0;
+}
+
+function onRundownClock(event: PlayableEvent): number {
+  return event.dayOffset * dayInMs + event.timeStart;
+}
+
+/**
+ * An event without a duration only plays in schedule order, and not at midnight before the first event with one, where a
+ * new event starts. Its time may be a placeholder, and roll would play it hours early or hold the next event for it
+ */
+export function getRollEvents(rundown: Rundown, metadata: RundownMetadata): PlayableEvent[] {
+  const planned = metadata.playableEventOrder.map((id) => rundown.entries[id] as PlayableEvent);
+  let previousEnd: Maybe<number> = null;
+  return planned.filter((event, index) => {
+    const start = onRundownClock(event);
+    if (isZeroLength(event)) {
+      const next = planned.slice(index + 1).find((other) => !isZeroLength(other));
+      const isPlaceholder = previousEnd === null && next !== undefined && start === 0;
+      const isInOrder = start >= (previousEnd ?? 0) && (next === undefined || start <= onRundownClock(next));
+      if (isPlaceholder || !isInOrder) return false;
+    } else if (!hasTimeToPlay(event)) {
+      return false;
+    }
+    previousEnd = Math.max(previousEnd ?? 0, start + event.duration);
+    return true;
+  });
+}
+
 /**
  * The events roll plays, on the rundown's days, see calculateDayOffset()
  * The rundown runs again once it is over, on the next day its first event's time comes after its last end:
  * a rundown which fits in a day runs every day, a longer one every runDays days
  */
 function placeEvents(rundown: Rundown, metadata: RundownMetadata): { events: PlayableEvent[]; runDays: number } {
-  const events = metadata.playableEventOrder
-    .map((id) => rundown.entries[id] as PlayableEvent)
-    // events without time to play would keep roll stuck, roll passes over them and misses none
-    .filter(hasTimeToPlay);
-  if (events.length === 0) return { events, runDays: 1 };
-  const onRundownClock = (event: PlayableEvent) => event.dayOffset * dayInMs + event.timeStart;
-  const lastEnd = Math.max(...events.map((event) => onRundownClock(event) + event.duration));
-  return { events, runDays: Math.max(1, Math.ceil((lastEnd - onRundownClock(events[0])) / dayInMs)) };
+  const events = getRollEvents(rundown, metadata);
+  // one without a duration, eg: hours before an evening show, does not make the run longer
+  const timed = events.filter((event) => !isZeroLength(event));
+  if (timed.length === 0) return { events, runDays: 1 };
+  const lastEnd = Math.max(...timed.map((event) => onRundownClock(event) + event.duration));
+  return { events, runDays: Math.max(1, Math.ceil((lastEnd - onRundownClock(timed[0])) / dayInMs)) };
 }
 
 /**
@@ -167,8 +198,10 @@ function startOf(event: PlayableEvent, dayZero: Instant, notBefore: Maybe<Instan
  * Whether an event roll starts at startsAt has ended, as playback ends it: once its full duration passed on the wall
  * clock, so a DST change is no lateness. A count to end event ends once the clock reads its planned end, whenever it
  * starts, so an end before it past that skips it
+ * One without a duration ends as it starts, so only an update later than a late tick missed it, eg: the system slept
  */
 function hasEnded(event: PlayableEvent, dayZero: Instant, at: Instant, startsAt = scheduledStart(event, dayZero)) {
+  if (isZeroLength(event)) return timeCore.timeSince(at, startsAt) > timerConfig.skipLimit;
   if (event.countToEnd) {
     return timeCore.wallTimeSince(at, dayZero) >= event.dayOffset * dayInMs + event.timeStart + event.duration;
   }
@@ -247,7 +280,7 @@ function nextRun(events: PlayableEvent[], runDays: number, dayZero: Instant, at:
 /**
  * Finds the event a manual load next moves to during roll, after the last event it wraps to the first
  * Unlike roll, it wraps deliberately: the operator chose to move on
- * It passes over the events roll does, see hasTimeToPlay()
+ * It passes over events without time to play, which would go into overtime at once, see hasTimeToPlay()
  * In a rundown with one event, that event follows itself
  */
 export function findNextRollEvent(
