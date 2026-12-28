@@ -228,6 +228,18 @@ $row-padding: calc(($row-height - $lines-height) / 2);
   }
 }
 
-.skippedWord {
-  font-weight: 400;
+// a skipped event keeps its skip button, the other actions show as in any row
+// a loaded event says its state there
+.rundownEvent.skip:not(.loaded) {
+  .actions {
+    opacity: 1;
+  }
+
+  .toggleSkip {
+    pointer-events: auto;
+  }
+
+  &:not(.selected, :hover, :has(.actions :focus-visible)) .actions button:not(.toggleSkip) {
+    visibility: hidden;
+  }
 }

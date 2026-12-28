@@ -134,7 +134,6 @@ function RundownEventInner({
       )}
       <div className={style.state}>
         {playback && <RundownEventState playback={playback} />}
-        {skip && !playback && <span className={cx([style.word, style.skippedWord])}>Skipped</span>}
         <RundownEventPlayback
           eventId={eventId}
           skip={skip}
