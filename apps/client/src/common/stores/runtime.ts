@@ -1,4 +1,4 @@
-import { EndAction, Playback, RuntimeStore, SimpleTimerState, TimerState, runtimeStorePlaceholder } from 'ontime-types';
+import { Playback, RuntimeStore, SimpleTimerState, TimerState, runtimeStorePlaceholder } from 'ontime-types';
 import { countAuxTimer, countTimer } from 'ontime-utils';
 import isEqual from 'react-fast-compare';
 import { createWithEqualityFn, useStoreWithEqualityFn } from 'zustand/traditional';
@@ -61,15 +61,14 @@ function countOn(key: CountedKey, sent: TimerState | SimpleTimerState, trueAt: n
   countTimeouts[key] = undefined;
   const now = performance.now();
   const ms = now - trueAt;
-  const { eventNow } = runtimeStore.getState();
-  const hasEndAction = eventNow !== null && eventNow.endAction !== EndAction.None;
-  const counted = 'direction' in sent ? countAuxTimer(sent, ms) : countTimer(sent, ms, hasEndAction);
+  const counted = 'direction' in sent ? countAuxTimer(sent, ms) : countTimer(sent, ms);
   if (counted === sent) return;
 
   runtimeStore.setState({ [key]: counted });
   countTimeouts[key] = setTimeout(countOn, untilNextCount(ms), key, sent, trueAt);
   if (key === 'timer') {
-    timerCountedAt = now;
+    // a timer which waits at its end was true when it got there
+    timerCountedAt = trueAt + (sent.current ?? 0) - (counted.current ?? -ms);
     countClock();
   }
 }
@@ -83,9 +82,9 @@ function countClock() {
   const { playback, current } = runtimeStore.getState().timer;
   if (playback === Playback.Pause) return;
 
-  const isOvertime = playback === Playback.Play && current !== null && current < 0;
+  const isOver = playback === Playback.Play && current !== null && current <= 0;
   // just past 0, or rounding shows a second left
-  const countedUntil = isOvertime ? timerCountedAt + current + 1 : performance.now();
+  const countedUntil = isOver ? timerCountedAt + current + 1 : performance.now();
   const ms = Math.max(0, countedUntil - publishedClock.trueAt);
   runtimeStore.setState({ clock: publishedClock.clock + ms });
   // the times change together with a timer which counts

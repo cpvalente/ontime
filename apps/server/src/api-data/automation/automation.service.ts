@@ -2,6 +2,7 @@ import {
   type AutomationId,
   type AutomationOutput,
   type AutomationUsage,
+  type Instant,
   LogOrigin,
   RefetchKey,
   type RundownId,
@@ -51,8 +52,9 @@ export function shutdownAutomations() {
 /**
  * Exposes a method for triggering actions based on a TimerLifeCycle event
  * @param carried - store keys as they were when the cycle happened, laid over the store read on delivery
+ * @param finishedAt - when the event ended, on finish only, so the next event follows on without a gap
  */
-export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<RuntimeStore> = {}) {
+export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<RuntimeStore> = {}, finishedAt?: Instant) {
   if (!automationDao.getAutomationsEnabled()) return;
 
   const store = toAutomationState({ ...eventStore.poll(), ...carried });
@@ -74,7 +76,7 @@ export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<Runti
 
     if (testConditions(automation.filter.conditions, automation.filter.rule, store)) {
       logger.info(LogOrigin.Automation, 'Automation sent', { title: automation.title, trigger: cycle });
-      send(availableOutputs, store);
+      send(availableOutputs, store, finishedAt);
     } else {
       logger.info(LogOrigin.Automation, 'Automation skipped', {
         reason: 'filters',
@@ -102,14 +104,14 @@ function isAvailable(output: AutomationOutput): boolean {
  * Handles preparing and sending of the data
  * Returns a boolean indicating whether a message was sent
  */
-function send(output: AutomationOutput[], store: AutomationState) {
+function send(output: AutomationOutput[], store: AutomationState, finishedAt?: Instant) {
   output.forEach((payload) => {
     if (isOSCOutput(payload)) {
       emitOSC(payload, store);
     } else if (isHTTPOutput(payload)) {
       emitHTTP(payload, store);
     } else if (isOntimeAction(payload)) {
-      toOntimeAction(payload, store);
+      toOntimeAction(payload, store, finishedAt);
     } else {
       logger.warning(LogOrigin.Automation, 'Automation output skipped', { reason: 'unknown-type' });
     }

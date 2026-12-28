@@ -1,4 +1,4 @@
-import { type Day, EndAction, OntimeEvent, SupportedEntry, TimeStrategy, TimerType } from 'ontime-types';
+import { type Day, OntimeEvent, SupportedEntry, TimeStrategy, TimerType } from 'ontime-types';
 import { millisToString } from 'ontime-utils';
 
 import { cellRequestFromEvent, getA1Notation } from '../sheets.utils.js';
@@ -30,7 +30,6 @@ describe('cellRequestFromEvent()', () => {
       timeEnd: 57600000,
       timeStrategy: TimeStrategy.LockEnd,
       linkStart: false,
-      endAction: EndAction.None,
       timerType: TimerType.CountDown,
       countToEnd: false,
       duration: 10800000,
@@ -54,7 +53,6 @@ describe('cellRequestFromEvent()', () => {
       note: { row: 1, col: 19 },
       timeStart: { row: 1, col: 20 },
       timeEnd: { row: 1, col: 21 },
-      endAction: { row: 1, col: 22 },
       timerType: { row: 1, col: 23 },
       duration: { row: 1, col: 24 },
       skip: { row: 1, col: 26 },
@@ -77,7 +75,6 @@ describe('cellRequestFromEvent()', () => {
       note: 'Blue button on the right',
       timeStart: 46800000,
       timeEnd: 57600000,
-      endAction: EndAction.None,
       timerType: TimerType.CountDown,
       countToEnd: false,
       duration: 10800000,
@@ -103,7 +100,6 @@ describe('cellRequestFromEvent()', () => {
       note: { row: 1, col: 19 },
       timeStart: { row: 1, col: 20 },
       timeEnd: { row: 1, col: 21 },
-      endAction: { row: 1, col: 22 },
       timerType: { row: 1, col: 23 },
       duration: { row: 1, col: 24 },
       skip: { row: 1, col: 26 },
@@ -128,7 +124,6 @@ describe('cellRequestFromEvent()', () => {
       note: 'Blue button on the right',
       timeStart: 46800000,
       timeEnd: 57600000,
-      endAction: EndAction.None,
       timerType: TimerType.CountDown,
       countToEnd: false,
       duration: 10800000,
@@ -154,7 +149,6 @@ describe('cellRequestFromEvent()', () => {
       note: { row: 1, col: 19 },
       timeStart: { row: 1, col: 20 },
       timeEnd: { row: 1, col: 21 },
-      endAction: { row: 1, col: 22 },
       timerType: { row: 1, col: 23 },
       duration: { row: 1, col: 24 },
       skip: { row: 1, col: 26 },
@@ -177,7 +171,6 @@ describe('cellRequestFromEvent()', () => {
       note: 'Blue button on the right',
       timeStart: 46800000,
       timeEnd: 57600000,
-      endAction: EndAction.None,
       timerType: TimerType.CountDown,
       countToEnd: false,
       timeStrategy: TimeStrategy.LockEnd,
@@ -214,7 +207,6 @@ describe('cellRequestFromEvent()', () => {
       note: 'Blue button on the right',
       timeStart: 46800000,
       timeEnd: 57600000,
-      endAction: EndAction.None,
       timerType: TimerType.CountDown,
       countToEnd: false,
       duration: 10800000,
@@ -252,7 +244,6 @@ describe('cellRequestFromEvent()', () => {
       note: 'Blue button on the right',
       timeStart: 46800000,
       timeEnd: 57600000,
-      endAction: EndAction.None,
       timerType: TimerType.CountDown,
       countToEnd: false,
       duration: 10800000,

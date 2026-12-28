@@ -1,4 +1,4 @@
-import { type Duration, EndAction, type Instant, Playback, type PlayableEvent, TimerLifeCycle } from 'ontime-types';
+import { type Duration, type Instant, Playback, type PlayableEvent, TimerLifeCycle } from 'ontime-types';
 
 import { triggerAutomations } from '../../../api-data/automation/automation.service.js';
 import { makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
@@ -54,7 +54,7 @@ const interval = timerConfig.updateRate;
 // and the next tick lands after the end, so only an anticipated tick can catch it in time
 const duration = 32 * interval - 15;
 
-function makeEvent(id: string, endAction = EndAction.None) {
+function makeEvent(id: string) {
   return {
     type: 'event',
     id,
@@ -64,7 +64,6 @@ function makeEvent(id: string, endAction = EndAction.None) {
     duration,
     skip: false,
     parent: null,
-    endAction,
   } as PlayableEvent;
 }
 
@@ -208,19 +207,8 @@ describe('runtime service playback', () => {
     expect(runtimeState.getState().timer.playback).toBe(Playback.Stop);
   });
 
-  it('plays the next event when an event with PlayNext ends', async () => {
-    await loadRundown(makeEvent('first', EndAction.PlayNext), makeEvent('second'));
-    runtimeService.startById('first');
-
-    vi.advanceTimersByTime(duration + interval);
-
-    const { eventNow, timer } = runtimeState.getState();
-    expect(eventNow?.id).toBe('second');
-    expect(timer.playback).toBe(Playback.Play);
-  });
-
-  it('does not finish again or run the end action when resuming a timer past its end', async () => {
-    await loadRundown(makeEvent('overtime', EndAction.PlayNext), makeEvent('next'));
+  it('does not finish again when resuming a timer past its end', async () => {
+    await loadRundown(makeEvent('overtime'), makeEvent('next'));
     const startedAt = (Date.now() - 2 * duration) as Instant;
     runtimeService.resume({
       rundownId: getCurrentRundownId(),

@@ -16,7 +16,6 @@ export const defaultImportMap = {
   skip: 'skip',
   note: 'note',
   colour: 'colour',
-  endAction: 'end action',
   timerType: 'timer type',
   timeWarning: 'warning time',
   timeDanger: 'danger time',

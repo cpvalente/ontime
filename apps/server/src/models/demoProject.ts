@@ -1,6 +1,7 @@
 import { DatabaseModel, OntimeView } from 'ontime-types';
 import { defaultRundownDefaults, defaultTeleprompterSettings, scriptSourceOfCustomField } from 'ontime-utils';
 
+import { makeDefaultAutomations } from './defaultAutomations.js';
 import { backstageRundown, broadcastRundown, stageRundown } from './demoRundowns.js';
 
 /** each project made from the demo gets its own id */
@@ -85,10 +86,10 @@ export const demoDb: Omit<DatabaseModel, 'projectId'> = {
     { key: 'Script', type: 'text', colour: '#A790F5', label: 'Script' },
   ],
   automation: {
-    enabledAutomations: false,
+    enabledAutomations: true,
     enabledOscIn: false,
     oscPortIn: 8888,
-    automations: {},
+    automations: makeDefaultAutomations(),
   },
   // the presenters read the Script field, the note holds production notes
   teleprompter: { ...defaultTeleprompterSettings, script: scriptSourceOfCustomField('Script') },

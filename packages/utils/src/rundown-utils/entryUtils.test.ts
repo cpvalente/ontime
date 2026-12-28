@@ -1,4 +1,4 @@
-import { EndAction, SupportedEntry, TimeStrategy } from 'ontime-types';
+import { SupportedEntry, TimeStrategy } from 'ontime-types';
 
 import { createDelay, createEvent, createGroup, createMilestone, makeString } from './entryUtils.js';
 
@@ -47,8 +47,8 @@ describe('createEvent()', () => {
   });
 
   it('cleans user text and falls back to defaults for invalid values', () => {
-    const event = createEvent({ title: '  Opening  ', endAction: 'not-an-action' as EndAction, skip: 'yes' as never });
-    expect(event).toMatchObject({ title: 'Opening', endAction: EndAction.None, skip: false });
+    const event = createEvent({ title: '  Opening  ', skip: 'yes' as never });
+    expect(event).toMatchObject({ title: 'Opening', skip: false });
   });
 
   it('keeps the custom field values provided', () => {

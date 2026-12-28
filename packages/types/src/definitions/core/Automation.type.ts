@@ -75,6 +75,7 @@ export const ontimeAuxSetAction = ['aux1-set', 'aux2-set', 'aux3-set'] as const;
 export const ontimePlaybackAction = [
   'playback-start',
   'playback-next',
+  'playback-load-next',
   'playback-stop',
   'playback-pause',
   'playback-roll',

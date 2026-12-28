@@ -1,7 +1,6 @@
 import {
   CustomField,
   DatabaseModel,
-  EndAction,
   EntryCustomFields,
   OntimeEntry,
   OntimeGroup,
@@ -15,13 +14,7 @@ import {
   ViewSettings,
   Day,
 } from 'ontime-types';
-import {
-  checkRegex,
-  customFieldLabelToKey,
-  eventDef as eventModel,
-  isKnownTimerType,
-  validateEndAction,
-} from 'ontime-utils';
+import { checkRegex, customFieldLabelToKey, eventDef as eventModel, isKnownTimerType } from 'ontime-utils';
 
 import { getPartialProject } from '../../../models/dataModel.js';
 import { is } from '../../../utils/is.js';
@@ -338,7 +331,6 @@ export function migrateAutomations(jsonData: object): LegacyAutomationSettings |
  *
  * - events:
  *  - add flag
- *  - ensure end action is not stop
  *  - move the timer type count-to-end to it owen setting
  *  - ensure triggers
  *  - add parent
@@ -397,7 +389,8 @@ export function migrateRundown(
           cue: entry.cue,
           title: entry.title,
           note: entry.note,
-          endAction: validateEndAction(entry.endAction, EndAction.None), // ensure end action is not stop
+          // @ts-expect-error -- not in the current event, migrateEndActions() moves it to an automation
+          endAction: entry.endAction,
           timerType: isKnownTimerType(entry.timerType) ? entry.timerType : eventModel.timerType, // ensure the timer type is not count-to-end
           countToEnd: entry.timerType === 'count-to-end', // countToEnd was previously a timer type
           linkStart: Boolean(entry.linkStart), //this has been null/string

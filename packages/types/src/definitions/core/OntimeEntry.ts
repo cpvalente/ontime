@@ -1,5 +1,4 @@
 import type { MaybeNumber } from '../../utils/utils.type.js';
-import type { EndAction } from '../EndAction.type.js';
 import type { TimerType } from '../TimerType.type.js';
 import type { TimeStrategy } from '../TimeStrategy.type.js';
 import type { AutomationTrigger } from './Automation.type.js';
@@ -60,7 +59,6 @@ export type OntimeEvent = OntimeBaseEvent & {
   cue: string;
   title: string;
   note: string;
-  endAction: EndAction;
   timerType: TimerType;
   countToEnd: boolean;
   linkStart: boolean;

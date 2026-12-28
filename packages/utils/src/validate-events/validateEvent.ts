@@ -1,4 +1,4 @@
-import { EndAction, TimeStrategy, TimerType } from 'ontime-types';
+import { TimeStrategy, TimerType } from 'ontime-types';
 
 /**
  * Check if a given value is a valid time strategy, returns the fallback otherwise
@@ -9,15 +9,6 @@ export function validateTimeStrategy(maybeTimeStrategy: unknown, fallback = Time
   return Object.values(TimeStrategy).includes(maybeTimeStrategy as TimeStrategy)
     ? (maybeTimeStrategy as TimeStrategy)
     : fallback;
-}
-
-/**
- * Checks if given value is a valid type of EndAction, returns the fallback otherwise
- * @param {EndAction} maybeAction
- * @param {EndAction} [fallback]
- */
-export function validateEndAction(maybeAction: unknown, fallback = EndAction.None): EndAction {
-  return Object.values(EndAction).includes(maybeAction as EndAction) ? (maybeAction as EndAction) : fallback;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { EndAction, Settings, TimeStrategy, TimerType } from 'ontime-types';
+import { Settings, TimeStrategy, TimerType } from 'ontime-types';
 import { defaultPhaseThresholds, defaultRundownDefaults } from 'ontime-utils';
 
 import { parseSettings } from '../settings.parser.js';
@@ -39,7 +39,6 @@ describe('parseSettings()', () => {
           linkPrevious: false,
           timeStrategy: TimeStrategy.LockEnd,
           timerType: 'not-a-timer',
-          endAction: EndAction.PlayNext,
           inheritGroupColour: 'yes',
         },
       } as unknown as Settings,
@@ -49,7 +48,6 @@ describe('parseSettings()', () => {
       linkPrevious: false,
       timeStrategy: TimeStrategy.LockEnd,
       timerType: TimerType.CountDown,
-      endAction: EndAction.PlayNext,
       inheritGroupColour: false,
     });
   });

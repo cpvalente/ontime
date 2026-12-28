@@ -1,10 +1,8 @@
 import {
   type Day,
-  EndAction,
   AutomationTrigger,
   OntimeView,
   ProjectData,
-  Rundown,
   Settings,
   SupportedEntry,
   TimeStrategy,
@@ -26,7 +24,7 @@ describe('v3 to v4', () => {
         cue: '123',
         title: 'ABC',
         note: 'DEF',
-        endAction: EndAction.None,
+        endAction: 'none',
         timerType: TimerType.CountDown,
         countToEnd: false,
         linkStart: false,
@@ -55,7 +53,7 @@ describe('v3 to v4', () => {
         cue: '124',
         title: 'ABC',
         note: 'DEF',
-        endAction: EndAction.None,
+        endAction: 'none',
         timerType: TimerType.CountDown,
         countToEnd: false,
         linkStart: false,
@@ -84,7 +82,7 @@ describe('v3 to v4', () => {
         cue: '125',
         // title: 'ABC', this has a missing field
         note: 'DEF',
-        endAction: EndAction.None,
+        endAction: 'none',
         timerType: TimerType.CountDown,
         countToEnd: false,
         linkStart: false,
@@ -270,14 +268,14 @@ describe('v3 to v4', () => {
   });
 
   test('migrate rundown', () => {
-    // v3 keeps the event trigger as it was, the v5 automation migration changes its shape
+    // v3 keeps the event trigger and end action as they were, the v5 migrations change their shape
     const legacyEventTrigger = {
       id: 'testTrig',
       title: 'Test trigger',
       trigger: TimerLifeCycle.onStart,
       automationId: '1',
     } as unknown as AutomationTrigger;
-    const expectedRundown: Rundown = {
+    const expectedRundown = {
       id: 'default',
       title: 'Default',
       order: ['event1', 'group0', 'group1'],
@@ -289,7 +287,7 @@ describe('v3 to v4', () => {
           cue: '123',
           title: 'ABC',
           note: 'DEF',
-          endAction: EndAction.None,
+          endAction: 'none',
           timerType: TimerType.CountDown,
           countToEnd: false,
           linkStart: false,
@@ -331,7 +329,7 @@ describe('v3 to v4', () => {
           cue: '124',
           title: 'ABC',
           note: 'DEF',
-          endAction: EndAction.None,
+          endAction: 'none',
           timerType: TimerType.CountDown,
           countToEnd: false,
           linkStart: false,
@@ -362,7 +360,7 @@ describe('v3 to v4', () => {
           //@ts-expect-error - if a field is missing we should pass it through a let our normal import fix it
           title: undefined,
           note: 'DEF',
-          endAction: EndAction.None,
+          endAction: 'none',
           timerType: TimerType.CountDown,
           countToEnd: false,
           linkStart: false,

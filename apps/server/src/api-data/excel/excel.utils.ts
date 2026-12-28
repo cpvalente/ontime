@@ -93,7 +93,6 @@ export function generateImportHandlers(importMap: ImportMap) {
     duration: null,
     timeWarning: null,
     timeDanger: null,
-    endAction: null,
     timerType: null,
     id: null,
     custom: {},
@@ -146,10 +145,6 @@ export function generateImportHandlers(importMap: ImportMap) {
     [importMap.colour]: (row: number, col: number) => {
       indexMap.colour = col;
       sheetMetadata.colour = { row, col };
-    },
-    [importMap.endAction]: (row: number, col: number) => {
-      indexMap.endAction = col;
-      sheetMetadata.endAction = { row, col };
     },
     [importMap.timerType]: (row: number, col: number) => {
       indexMap.timerType = col;
@@ -248,14 +243,6 @@ export function rundownToTabular(rundown: Rundown, customFields: Readonly<Custom
         }
       }
 
-      // handle edge cases for events
-      if (entry.type === 'event') {
-        if (key === 'endAction' && entry.endAction === 'none') {
-          entryRow.push(emptyCellValue);
-          continue;
-        }
-      }
-
       if (key in entry) {
         entryRow.push(parseField(key, entry[key as keyof typeof entry]));
       } else {
@@ -313,7 +300,6 @@ const matchedWithDefaultImportMap = {
   countToEnd: 'Count to end',
   note: 'Note',
   timerType: 'Timer Type',
-  endAction: 'End Action',
   timeWarning: 'Warning Time',
   timeDanger: 'Danger Time',
   skip: 'Skip',

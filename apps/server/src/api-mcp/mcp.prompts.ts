@@ -125,11 +125,9 @@ Count to end (countToEnd):
 - This can surprise operators if an event starts late or the schedule shifts, because the displayed time may be shorter or longer than the nominal duration.
 - Do not set \`countToEnd: true\` unless the user explicitly asks for "count to end", "count to scheduled end", or confirms after you explain this behaviour.
 
-End action (endAction):
-- Controls what happens when the event's timer reaches zero and can have surprising effect. Use only if the user explicitly asks for it.
-- \`none\` (default): stops at end; operator must manually start the next event.
-- \`load-next\`: pre-arms the next event; operator triggers start. Use when a human handoff is needed.
-- \`play-next\`: automatically starts the next event. Use for seamless back-to-back segments with no gap.
+When an event ends:
+- The timer goes on into overtime and the operator starts the next event, unless the event has an automation on \`onFinish\` which starts or loads the next one.
+- Automations cannot be set through these tools. If the user asks for events which follow on by themselves, point them to the Automations of the event in the editor: \`On finish\` with "Start next event" or "Load next event".
 
 Linking (linkStart):
 - \`linkStart\` controls schedule-change propagation through the rundown.
@@ -180,7 +178,6 @@ Time shift mechanics:
 - For "shift everything N minutes later": update timeStart and timeEnd per event (or just timeStart on the anchor event of a linkStart chain). Do not use ontime_batch_update_entries for this unless every target event should receive the exact same timeStart/timeEnd values.
 
 Automation risks:
-- Setting \`endAction: 'play-next'\` on multiple events creates an automatic playback chain that removes operator control between those events. Confirm with the user before applying.
 - Bulk-setting \`skip: true\` will hide events from playback. Confirm before applying to many events.`,
     );
   }
@@ -214,7 +211,7 @@ Timing and linking:
 - Groups with a \`targetDuration\` which the scheduled content does not fit
 
 Automation:
-- Events with \`endAction: 'play-next'\`: these form automatic playback chains. List each chain so the user can confirm the automation is intentional.
+- Events with \`triggers\` on \`onFinish\`: the automation may start the next event (\`start-next\` does in a new project), which forms automatic playback chains. List them so the user can confirm this is intentional.
 - Events with \`flag: true\`: these are the show's critical markers. List them so the user can verify they are correct and complete.
 
 Views:

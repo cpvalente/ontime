@@ -2,8 +2,8 @@ import { join } from 'node:path';
 
 import {
   AutomationDTO,
+  AutomationTrigger,
   Duration,
-  EndAction,
   Instant,
   OntimeEntry,
   PlayableEvent,
@@ -72,6 +72,10 @@ function httpAutomation(title: string, triggers: TimerLifeCycle[] = []): Automat
     filter: { rule: 'all', conditions: [] },
     outputs: [{ type: 'http', url: title }],
   };
+}
+
+function onFinish(automationId: string): AutomationTrigger {
+  return { id: automationId, cycle: TimerLifeCycle.onFinish, automationId };
 }
 
 function lifecycleOutputs() {
@@ -177,9 +181,12 @@ describe('roll lifecycle', () => {
     expect(lifecycleOutputs()).toEqual([]);
   });
 
-  test('roll ignores end actions and waits through a gap before starting the next event', async () => {
+  test('roll ignores the automation which starts the next event and waits through a gap before starting the next event', async () => {
     prepare(
-      [event('now', hour, 2 * hour, { endAction: EndAction.PlayNext }), event('next', 2 * hour + minute, 3 * hour)],
+      [
+        event('now', hour, 2 * hour, { triggers: [onFinish('start-next')] }),
+        event('next', 2 * hour + minute, 3 * hour),
+      ],
       2 * hour - 100,
     );
     runtimeService.roll();
@@ -221,6 +228,25 @@ describe('roll lifecycle', () => {
     (runtimeService as unknown as TimerUpdate).checkTimerUpdate(update(tick), tick);
 
     expect(getState()).toMatchObject({ eventNow: { id: 'next' }, clock: 2 * hour, timer: expected });
+  });
+});
+
+describe('automations which move on when an event finishes', () => {
+  test.each([
+    { automationId: 'start-next', playback: Playback.Play, startedAt: 2 * hour },
+    { automationId: 'load-next', playback: Playback.Armed, startedAt: null },
+  ])('$automationId leaves the next event in $playback', async ({ automationId, playback, startedAt }) => {
+    prepare(
+      [event('now', hour, 2 * hour, { triggers: [onFinish(automationId)] }), event('next', 3 * hour, 4 * hour)],
+      hour,
+    );
+    runtimeService.startById('now');
+
+    // seen a moment ahead of the end, the next event still starts at the end
+    await tickAt(2 * hour - 5);
+    vi.advanceTimersByTime(5);
+
+    expect(getState()).toMatchObject({ eventNow: { id: 'next' }, timer: { playback, startedAt } });
   });
 });
 
@@ -530,7 +556,7 @@ describe('roll after a restart', () => {
     });
   });
 
-  test('roll restarted after the event it played ran out goes on to the next one, without its end actions', async () => {
+  test('roll restarted after the event it played ran out goes on to the next one, without its automations on finish', async () => {
     prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)], 9 * hour + 10 * minute);
     runtimeService.roll();
     await flushLifecycle();

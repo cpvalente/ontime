@@ -291,12 +291,15 @@ function reportSkippedFiles(project: string, count: number) {
  * @throws {NewerProject} nor is it here
  */
 export async function createProjectFromJson(content: string, fileName: string): Promise<ProjectFromJson> {
-  const { data, errors } = parseStoredProject(convertLegacyProject(parseUploadedJson(content)));
+  const { project, hasInactiveEndActions } = convertLegacyProject(parseUploadedJson(content));
+  const { data, errors } = parseStoredProject(project);
   const leftOut: ProjectFromJson['leftOut'] = [];
   // files next to the project, which its JSON only refers to
   if (data.project.logo) leftOut.push('logo');
   if (data.viewSettings.overrideStyles) leftOut.push('css');
   if (data.settings.language === 'custom') leftOut.push('translations');
+
+  if (hasInactiveEndActions) leftOut.push('endActions');
 
   let name = removeFileExtension(fileName);
   const files: ProjectFiles = new Map();
@@ -312,9 +315,9 @@ export async function createProjectFromJson(content: string, fileName: string): 
 }
 
 /** @throws {InvalidProjectFile} the project is from v3 or v4 and cannot be converted */
-function convertLegacyProject(project: Partial<DatabaseModel>): Partial<DatabaseModel> {
+function convertLegacyProject(project: Partial<DatabaseModel>): ReturnType<typeof migrateLegacyProject> {
   // the shape of a newer project may look like a legacy one, it is left for the parser to refuse
-  if (isNewerProject(project) || !isLegacyProject(project)) return project;
+  if (isNewerProject(project) || !isLegacyProject(project)) return { project, hasInactiveEndActions: false };
   try {
     return migrateLegacyProject(project);
   } catch (error) {

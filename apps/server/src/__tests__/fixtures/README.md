@@ -33,4 +33,4 @@ one as the app does at startup, then updates the timer at fixed instants. `resum
 events and phase at each instant. Updating at every third instant, with the clock a few milliseconds late, must give the
 same values at the instants both share. What the runtime saves after resuming must read back as the restore point.
 
-Events with an end action are avoided, since their action runs on a timer outside the samples.
+Events which move on when they finish are avoided, since their automation runs outside the samples.

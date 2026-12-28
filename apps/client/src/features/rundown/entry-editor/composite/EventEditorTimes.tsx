@@ -1,4 +1,4 @@
-import { EndAction, OntimeEvent, TimerType } from 'ontime-types';
+import { OntimeEvent, TimerType } from 'ontime-types';
 import { getDelayedEnd, resolvePhaseThresholds } from 'ontime-utils';
 
 import * as Editor from '../../../../common/components/editor-utils/EditorUtils';
@@ -36,7 +36,6 @@ const phaseIssueLabel: Record<PhaseThresholdIssue, string> = {
 
 export default function EventEditorTimes({ events, handleSubmit }: EventEditorTimesProps) {
   const { data: settings } = useSettings();
-  const endAction = getSharedValue(events, (event) => event.endAction);
   const timerType = getSharedValue(events, (event) => event.timerType);
   const countToEnd = getSharedValue(events, (event) => event.countToEnd);
 
@@ -69,24 +68,6 @@ export default function EventEditorTimes({ events, handleSubmit }: EventEditorTi
         </div>
         {delayLabel && <div className={style.delayLabel}>{delayLabel}</div>}
         <div className={style.row3}>
-          <div>
-            <Editor.Label htmlFor='endAction'>When it ends</Editor.Label>
-            <Select
-              id='endAction'
-              fluid
-              value={endAction ?? null}
-              placeholder={multipleLabel}
-              onValueChange={(value: EndAction | null) => {
-                if (value === null) return;
-                handleSubmit('endAction', value);
-              }}
-              options={[
-                { value: EndAction.None, label: 'None' },
-                { value: EndAction.LoadNext, label: 'Load next event' },
-                { value: EndAction.PlayNext, label: 'Play next event' },
-              ]}
-            />
-          </div>
           <div>
             <Editor.Label htmlFor='countToEnd'>Count to end</Editor.Label>
             <Editor.Label className={style.switchLabel}>
