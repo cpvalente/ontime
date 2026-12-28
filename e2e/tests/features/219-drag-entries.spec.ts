@@ -3,8 +3,14 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/override';
 
 let created: string[] = [];
+let loadedBefore: string;
+
+test.beforeEach(async ({ request }) => {
+  loadedBefore = (await (await request.get('data/rundowns')).json()).loaded;
+});
 
 test.afterEach(async ({ request }) => {
+  await request.post(`data/rundowns/${loadedBefore}/load`);
   for (const id of created) await request.delete(`data/rundowns/${id}`);
   created = [];
 });
@@ -56,4 +62,30 @@ test('dragging moves an entry, and clones it while Alt is held', async ({ page }
   await page.mouse.up();
   await page.keyboard.up('Alt');
   await expect(titlesOf(panel)).toHaveText(['two', 'one', 'three', 'two']);
+});
+
+test('dragging into the other side of a split clones the entry', async ({ page }) => {
+  const left = await createRundown(page.request, `Left ${Date.now()}`, ['one', 'two']);
+  const right = await createRundown(page.request, `Right ${Date.now()}`, []);
+  await page.request.post(`data/rundowns/${left}/load`);
+  await page.goto(`editor?layout=planning&split=${right}`);
+  const leftPanel = page.getByTestId('panel-rundown').first();
+  const rightPanel = page.getByTestId('panel-rundown').last();
+  await expect(titlesOf(leftPanel)).toHaveText(['one', 'two']);
+
+  // into an empty rundown
+  await dragOver(page, rowOf(leftPanel, 'one'), rightPanel.getByText('This rundown is empty'), 'lower');
+  await expect(page.getByRole('img', { name: 'Clone' })).toBeVisible();
+  await page.mouse.up();
+  await expect(titlesOf(rightPanel)).toHaveText(['one']);
+
+  // letting go over the playback controls changes nothing
+  await dragOver(page, rowOf(rightPanel, 'one'), page.getByTestId('panel-timer-control'), 'lower');
+  await expect(page.getByText('Drop entries on a rundown')).toBeVisible();
+  await page.mouse.up();
+
+  await dragOver(page, rowOf(leftPanel, 'two'), rowOf(rightPanel, 'one'), 'upper');
+  await page.mouse.up();
+  await expect(titlesOf(rightPanel)).toHaveText(['two', 'one']);
+  await expect(titlesOf(leftPanel)).toHaveText(['one', 'two']);
 });

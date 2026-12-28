@@ -1,6 +1,9 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
+import { useRundownScope } from '../../../common/context/RundownScopeContext';
+import { type RowDragData, getRowDragId } from '../dnd/rundownDnd.utils';
+
 import style from './RundownGroupEnd.module.scss';
 
 interface RundownGroupEndProps {
@@ -9,6 +12,8 @@ interface RundownGroupEndProps {
 }
 
 export default function RundownGroupEnd({ id, colour }: RundownGroupEndProps) {
+  const { scopeId } = useRundownScope();
+  const data: RowDragData = { kind: 'row', scopeId, rowId: id, type: 'end-group', parent: null };
   const {
     attributes: dragAttributes,
     listeners: dragListeners,
@@ -16,10 +21,8 @@ export default function RundownGroupEnd({ id, colour }: RundownGroupEndProps) {
     transform,
     transition,
   } = useSortable({
-    id,
-    data: {
-      type: 'end-group',
-    },
+    id: getRowDragId(scopeId, id),
+    data,
     animateLayoutChanges: () => false,
     disabled: true, // we do not want to drag end groups
   });
