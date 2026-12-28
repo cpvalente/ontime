@@ -15,6 +15,14 @@ Make the smallest maintainable change. Keep scope narrow. Inspect nearby code fi
 
 Load multiple guides when needed. Skip unrelated guides for mechanical work.
 
+## Start Ontime in a sandbox
+
+- `xlsx` (SheetJS) installs from `cdn.sheetjs.com`, not npm. Sandboxes often block that host and `pnpm install` fails with `ERR_PNPM_TARBALL_FETCH_TARBALL`.
+- Install with `PNPM_CONFIG_FETCH_RETRIES=0 pnpm install --frozen-lockfile`, so a blocked host fails in seconds.
+- If it is blocked, ask the user to allow `cdn.sheetjs.com`, then install again. Do not retry, look for mirrors, change the `xlsx` version or edit the lockfile. The version on npm is old and has known vulnerabilities.
+- Only the server needs `xlsx`. For work in the client or shared packages, install without it: `pnpm install --frozen-lockfile --filter ontime --filter 'ontime-ui...'`.
+- If `pnpm dev` or another turbo script fails with `Exec format error`, call turbo directly: `node_modules/.bin/turbo run dev`.
+
 ## Before handoff
 
 - Check the final diff for scope, stale comments, temporary code, redundant tests, generated files.
