@@ -13,7 +13,7 @@ export default function StatusBarTimers() {
         label={getLocalizedString('common.stage_timer')}
         waitingLabel={getLocalizedString('countdown.to_start')}
       />
-      <ClockOverview className={style.timeNow} label={getLocalizedString('common.time_now')} shouldFormat />
+      <ClockOverview className={style.timeNow} label={getLocalizedString('common.time_now')} />
     </div>
   );
 }

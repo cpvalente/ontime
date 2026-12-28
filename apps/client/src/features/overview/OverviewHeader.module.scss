@@ -87,3 +87,9 @@
     letter-spacing: 0;
   }
 }
+
+@media (max-width: $min-tablet) {
+  .overview .notOnPhones {
+    display: none;
+  }
+}

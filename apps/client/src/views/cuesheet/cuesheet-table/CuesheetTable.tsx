@@ -10,7 +10,7 @@ import {
   isOntimeGroup,
   isOntimeMilestone,
 } from 'ontime-types';
-import { ComponentProps, ReactNode, memo, useCallback, useMemo, useRef } from 'react';
+import { ComponentProps, memo, useCallback, useMemo, useRef } from 'react';
 import {
   ContextProp,
   ItemProps,
@@ -23,7 +23,6 @@ import {
 import EmptyFill from '../../../common/components/state/EmptyFill';
 import EmptyRundown from '../../../common/components/state/EmptyRundown';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
-import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { useRundownWithMetadata, useScopedSelectedEventId } from '../../../common/hooks-query/useRundown';
 import { useFlatEntries } from '../../../common/hooks-query/useRundownById';
 import type { RundownMetadataObject } from '../../../common/utils/rundownMetadata';
@@ -53,32 +52,15 @@ import { useColumnOrder, useColumnSizes, useColumnVisibility } from './useColumn
 
 import style from './CuesheetTable.module.scss';
 
-type CuesheetTableBaseProps = {
+interface CuesheetTableProps {
   columns: CuesheetColumnDef[];
   cuesheetMode: AppMode;
-  insertElement?: ReactNode;
-};
+  tableRoot: 'editor' | 'cuesheet';
+  /** element which holds the options, without it they have a row over the table */
+  optionsSlot?: HTMLElement | null;
+}
 
-type EditorCuesheetTableProps = CuesheetTableBaseProps & {
-  tableRoot: 'editor';
-  setCuesheetMode?: undefined;
-};
-
-type ViewCuesheetTableProps = CuesheetTableBaseProps & {
-  tableRoot: 'cuesheet';
-  setCuesheetMode: (mode: AppMode) => void;
-};
-
-type CuesheetTableProps = EditorCuesheetTableProps | ViewCuesheetTableProps;
-
-export default function CuesheetTable({
-  columns,
-  cuesheetMode,
-  tableRoot,
-  setCuesheetMode,
-  insertElement,
-}: CuesheetTableProps) {
-  const { isLoaded: isCurrentRundown } = useRundownScope();
+export default function CuesheetTable({ columns, cuesheetMode, tableRoot, optionsSlot }: CuesheetTableProps) {
   // entries keep their query cache references and metadata stays apart, so a change re-renders only the rows it touches
   const { data: rundown, status, rundownMetadata } = useRundownWithMetadata();
   const flatRundown = useFlatEntries(rundown);
@@ -213,17 +195,7 @@ export default function CuesheetTable({
         optionsStore={optionsStore}
         handleShowAllColumns={setAllVisible}
         handleResetLayout={resetLayout}
-        insertElement={insertElement}
-        modeControls={
-          tableRoot === 'cuesheet'
-            ? {
-                cuesheetMode,
-                setCuesheetMode,
-                isCurrentRundown,
-              }
-            : undefined
-        }
-        showShare={tableRoot === 'cuesheet'}
+        optionsSlot={optionsSlot}
       />
       {flatRundown.length === 0 ? (
         <EmptyRundown
