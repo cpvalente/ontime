@@ -47,7 +47,7 @@ function EventRow({
   ...virtuosoProps
 }: EventRowProps) {
   const { id, colour, flag, skip, parent } = entry;
-  const { cuesheetMode, hideIndexColumn } = options;
+  const { cuesheetMode } = options;
 
   const { scopeId } = useRundownScope();
   const openMenu = useCuesheetTableMenu((store) => store.openMenu);
@@ -102,16 +102,14 @@ function EventRow({
           </IconButton>
         </td>
       )}
-      {!hideIndexColumn && (
-        <td
-          className={style.indexColumn}
-          style={isPast ? undefined : { backgroundColor, color: mutedText }}
-          tabIndex={-1}
-          role='cell'
-        >
-          {eventIndex}
-        </td>
-      )}
+      <td
+        className={style.indexColumn}
+        style={isPast ? undefined : { backgroundColor, color: mutedText }}
+        tabIndex={-1}
+        role='cell'
+      >
+        {eventIndex}
+      </td>
       {visibleColumns.map((column) => {
         const cell = cells[column.id];
         return (

@@ -40,7 +40,7 @@ function MilestoneRow({
   ...virtuosoProps
 }: MilestoneRowProps) {
   const { id: entryId, parent: parentId, colour } = entry;
-  const { cuesheetMode, hideIndexColumn } = options;
+  const { cuesheetMode } = options;
 
   const { scopeId } = useRundownScope();
   const openMenu = useCuesheetTableMenu((store) => store.openMenu);
@@ -80,11 +80,9 @@ function MilestoneRow({
           </IconButton>
         </td>
       )}
-      {!hideIndexColumn && (
-        <td className={style.indexColumn} tabIndex={-1} role='cell'>
-          {enDash}
-        </td>
-      )}
+      <td className={style.indexColumn} tabIndex={-1} role='cell'>
+        {enDash}
+      </td>
       {visibleColumns.map((column) => {
         const cell = cells[column.id];
         const canRender = column.id !== 'duration' && column.id !== 'timeStart' && column.id !== 'timeEnd';

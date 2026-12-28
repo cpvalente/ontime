@@ -55,7 +55,7 @@ view screenshots; no second set is needed for documentation. Keep existing filen
 | ------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | 01–11: standard views           | Website view gallery and unannotated documentation view pages | Approved on-time demo profile                                                                                      |
 | 12: Cuesheet — Video department | Website collaboration example                                 | Edit mode; schedule, notes and Video Notes visible; Audio Notes and PowerPoint fields hidden through table options |
-| 13: Editor — Run delayed        | Website delay-management example                              | Run table with Show delayed times enabled and five minutes added to Session 1                                      |
+| 13: Editor — Run delayed        | Website delay-management example                              | Run table with five minutes added to Session 1                                                                     |
 | 14: Teleprompter                | Documentation view page                                       | Local role showing only the loaded event, the Session 1 script paused with the reading marker on its first line    |
 | 15: Countdown — single event    | Documentation view page                                       | Countdown subscribed to Lunch only, with no secondary text                                                         |
 
