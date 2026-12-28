@@ -11,7 +11,6 @@ import style from '../CuesheetTable.module.scss';
 interface CuesheetHeaderProps {
   headerGroup: CuesheetHeaderGroup;
   cuesheetMode: AppMode;
-  hideIndexColumn: boolean;
 }
 
 interface HeaderLabelProps {
@@ -30,15 +29,13 @@ function HeaderLabel({ header, cuesheetMode }: HeaderLabelProps) {
   );
 }
 
-export function SortableCuesheetHeader({ headerGroup, cuesheetMode, hideIndexColumn }: CuesheetHeaderProps) {
+export function SortableCuesheetHeader({ headerGroup, cuesheetMode }: CuesheetHeaderProps) {
   return (
     <tr key={headerGroup.id}>
       {cuesheetMode === AppMode.Edit && <th className={style.actionColumn} tabIndex={-1} />}
-      {!hideIndexColumn && (
-        <th className={style.indexColumn} tabIndex={-1}>
-          #
-        </th>
-      )}
+      <th className={style.indexColumn} tabIndex={-1}>
+        #
+      </th>
       <SortableContext key={headerGroup.id} items={headerGroup.headers} strategy={horizontalListSortingStrategy}>
         {headerGroup.headers.map((header) => {
           return (
@@ -59,15 +56,13 @@ export function SortableCuesheetHeader({ headerGroup, cuesheetMode, hideIndexCol
   );
 }
 
-export function CuesheetHeader({ headerGroup, cuesheetMode, hideIndexColumn }: CuesheetHeaderProps) {
+export function CuesheetHeader({ headerGroup, cuesheetMode }: CuesheetHeaderProps) {
   return (
     <tr key={headerGroup.id}>
       {cuesheetMode === AppMode.Edit && <th className={style.actionColumn} tabIndex={-1} />}
-      {!hideIndexColumn && (
-        <th className={style.indexColumn} tabIndex={-1}>
-          #
-        </th>
-      )}
+      <th className={style.indexColumn} tabIndex={-1}>
+        #
+      </th>
       {headerGroup.headers.map((header) => {
         return (
           <TableCell
