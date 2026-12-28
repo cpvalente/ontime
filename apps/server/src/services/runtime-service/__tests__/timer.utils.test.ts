@@ -1,4 +1,4 @@
-import { Day, Duration, Playback, TimeOfDay, TimerPhase } from 'ontime-types';
+import { Day, Duration, Playback, TimeOfDay } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs, millisToString } from 'ontime-utils';
 
 import { makeOntimeEvent } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
@@ -9,7 +9,6 @@ import {
   type ExpectedTimesInput,
   type RuntimeOffsetInput,
   type TimeToBoundaryInput,
-  type TimerPhaseInput,
   findDayOffset,
   getCurrent,
   getElapsed,
@@ -17,7 +16,6 @@ import {
   getExpectedTimes,
   getRuntimeOffset,
   getTimeToBoundary,
-  getTimerPhase,
 } from '../timer.utils.js';
 
 const tod = (value: number) => value as TimeOfDay;
@@ -435,59 +433,6 @@ describe('getRuntimeOffset() with delays', () => {
         }),
       );
     expect(offsetWith(10)).toStrictEqual(offsetWith(0));
-  });
-});
-
-describe('getTimerPhase()', () => {
-  const event = { timeDanger: dur(100), timeWarning: dur(200) };
-  const makeInput = (patch: Partial<TimerPhaseInput>): TimerPhaseInput => ({
-    playback: Playback.Play,
-    current: null,
-    secondaryTimer: null,
-    event,
-    ...patch,
-  });
-
-  it('should be None if the timer is not running', () => {
-    const phase = getTimerPhase(makeInput({ playback: Playback.Stop, event: null }));
-    expect(phase).toBe(TimerPhase.None);
-  });
-
-  it('can be in overtime', () => {
-    const phase = getTimerPhase(makeInput({ current: dur(-50) }));
-    expect(phase).toBe(TimerPhase.Overtime);
-  });
-
-  it('can be danger', () => {
-    const phase = getTimerPhase(makeInput({ current: dur(0) }));
-    expect(phase).toBe(TimerPhase.Danger);
-  });
-
-  it('can be warning', () => {
-    const phase = getTimerPhase(makeInput({ current: dur(150) }));
-    expect(phase).toBe(TimerPhase.Warning);
-  });
-
-  it('is default if the timer is playing and there is none of the above', () => {
-    const phase = getTimerPhase(makeInput({ current: dur(250) }));
-    expect(phase).toBe(TimerPhase.Default);
-  });
-
-  it.each([
-    ['warning', 200, TimerPhase.Warning],
-    ['danger', 100, TimerPhase.Danger],
-  ])('has entered the phase at exactly %s', (_name, current, expected) => {
-    expect(getTimerPhase(makeInput({ current: dur(current) }))).toBe(expected);
-  });
-
-  it('keeps the phase while paused', () => {
-    const phase = getTimerPhase(makeInput({ playback: Playback.Pause, current: dur(150) }));
-    expect(phase).toBe(TimerPhase.Warning);
-  });
-
-  it('#1042 identifies waiting to roll', () => {
-    const phase = getTimerPhase(makeInput({ playback: Playback.Roll, event: null, secondaryTimer: dur(168950) }));
-    expect(phase).toBe(TimerPhase.Pending);
   });
 });
 

@@ -1,4 +1,4 @@
-import { Day, Duration, Maybe, MaybeNumber, Offset, OntimeEvent, Playback, TimeOfDay, TimerPhase } from 'ontime-types';
+import { Day, Duration, Maybe, MaybeNumber, Offset, OntimeEvent, Playback, TimeOfDay } from 'ontime-types';
 import {
   MILLIS_PER_HOUR,
   dayInMs,
@@ -6,7 +6,6 @@ import {
   getExpectedEnd,
   getExpectedStart,
   getScheduleShift,
-  isPlaybackActive,
 } from 'ontime-utils';
 
 export type TimeToBoundaryInput = {
@@ -192,42 +191,6 @@ export function getRuntimeOffset(input: RuntimeOffsetInput): { absolute: Duratio
   const relative = absolute - (offsetBaseline ?? 0);
 
   return { absolute: absolute as Duration, relative: relative as Duration };
-}
-
-export type TimerPhaseInput = {
-  playback: Playback;
-  current: Maybe<Duration>;
-  secondaryTimer: Maybe<Duration>;
-  event: Maybe<{ timeDanger: Duration; timeWarning: Duration }>;
-};
-
-/**
- * Checks running timer to see which phase it currently is in
- */
-export function getTimerPhase(input: TimerPhaseInput): TimerPhase {
-  const { playback, current, secondaryTimer, event } = input;
-
-  if (!isPlaybackActive(playback)) {
-    return TimerPhase.None;
-  }
-
-  if (current === null || event === null || secondaryTimer != null) {
-    return TimerPhase.Pending;
-  }
-
-  if (current < 0) {
-    return TimerPhase.Overtime;
-  }
-
-  if (current <= event.timeDanger) {
-    return TimerPhase.Danger;
-  }
-
-  if (current <= event.timeWarning) {
-    return TimerPhase.Warning;
-  }
-
-  return TimerPhase.Default;
 }
 
 /** How long ago an event which has not started was due, 0 when it still has time. Counts to the closest day, as starting it does */
