@@ -4,8 +4,9 @@
   @include row;
   @include row-outlines;
 
-  height: 1.75rem;
-  background-color: rgba($ontime-delay, 0.11);
+  height: 2.5rem;
+  // the same line as below an event
+  box-shadow: inset 0 -1px $white-7;
 
   &:hover,
   &.selected {
@@ -22,15 +23,17 @@
 }
 
 .label {
-  color: $ontime-delay;
-  text-align: center;
-  font-size: $text-caption-size;
-  font-weight: 600;
+  @include cue-cell;
+
+  --cue-bg: #{$ontime-delay};
+  --cue-text: #{$ui-black};
+  align-content: center;
+  // leaves the line below the row visible
+  margin-bottom: 1px;
 }
 
 .reach {
   @include ellipsis-overflow;
-  font-size: $text-caption-size;
   color: $gray-400;
 }
 

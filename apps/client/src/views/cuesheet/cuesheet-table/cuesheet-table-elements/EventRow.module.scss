@@ -83,13 +83,7 @@
       position: absolute;
       inset: 0;
       pointer-events: none;
-      background: repeating-linear-gradient(
-        -45deg,
-        rgba(255, 255, 255, 0.03),
-        rgba(255, 255, 255, 0.03) 10px,
-        rgba(255, 255, 255, 0.08) 10px,
-        rgba(255, 255, 255, 0.08) 20px
-      );
+      @include skipped-stripes;
     }
   }
 }

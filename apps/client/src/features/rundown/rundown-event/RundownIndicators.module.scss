@@ -1,29 +1,66 @@
-.strip {
+.gap,
+.overlap {
   display: flex;
   align-items: center;
-  height: 1.25rem;
-  // lines up with the titles
-  padding-left: var(--row-title);
-  font-size: $text-caption-size;
+  gap: 0.75rem;
+  height: 2.25rem;
+  font-weight: 600;
+
+  // the line shows that this is between two rows, and stops on both sides of the text
+  &::before,
+  &::after {
+    content: '';
+    border-top: var(--line);
+  }
+
+  &::before {
+    // the text lines up with the titles
+    width: calc(var(--row-title) - 0.75rem);
+  }
+
+  &::after {
+    flex: 1;
+  }
+
+  // the whole height can be tapped
+  .menuTrigger {
+    align-self: stretch;
+  }
 }
 
 .gap {
-  color: $blue-300;
-  background: repeating-linear-gradient(135deg, $white-3 0 4px, transparent 4px 9px);
+  --line: 1px dashed #{$gray-800};
+  color: $gray-300;
 }
 
 .overlap {
+  --line: 2px solid #{$orange-800};
   color: $orange-400;
-  background-color: rgba($ontime-delay, 0.15);
+}
+
+.gap.past,
+.overlap.past {
+  --line: 1px dashed #{$gray-900};
+  color: $gray-600;
+}
+
+.break {
+  margin-left: 0.75rem;
+  color: $gray-400;
 }
 
 .day {
+  display: flex;
+  align-items: center;
   height: 1.5rem;
+  // lines up with the titles
+  padding-left: var(--row-title);
+  font-size: $text-caption-size;
   color: $blue-200;
   background-color: rgba($blue-600, 0.2);
 }
 
-.dayTrigger {
+.menuTrigger {
   display: flex;
   align-items: center;
   gap: 0.25em;
@@ -46,6 +83,6 @@
   }
 }
 
-.dayCaret {
+.caret {
   font-size: 1.1em;
 }

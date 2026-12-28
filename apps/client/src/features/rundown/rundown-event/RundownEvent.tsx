@@ -40,6 +40,7 @@ interface RundownEventProps {
   playback?: Playback;
   isRolling: boolean;
   gap: number;
+  canFixTiming: boolean;
   isNextDay: boolean;
   dayOffset: Day;
   totalGap: number;
@@ -77,6 +78,7 @@ export default function RundownEvent({
   playback,
   isRolling,
   gap,
+  canFixTiming,
   isNextDay,
   dayOffset,
   totalGap,
@@ -132,7 +134,14 @@ export default function RundownEvent({
 
   return (
     <>
-      <RundownIndicators gap={gap} isNextDay={isNextDay} dayOffset={dayOffset} />
+      <RundownIndicators
+        eventId={eventId}
+        gap={gap}
+        isNextDay={isNextDay}
+        dayOffset={dayOffset}
+        isPast={isPast}
+        canFixTiming={canFixTiming}
+      />
       <div
         className={cx([
           style.rundownEvent,
