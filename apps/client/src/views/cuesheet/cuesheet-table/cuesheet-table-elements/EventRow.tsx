@@ -52,26 +52,15 @@ function EventRow({
   const { scopeId } = useRundownScope();
   const openMenu = useCuesheetTableMenu((store) => store.openMenu);
 
-  const { rowBgColour, backgroundColor, mutedText } = useMemo(() => {
+  const { backgroundColor, mutedText } = useMemo(() => {
     const accessible = getAccessibleColour(colour);
     const tmpColour = cssOrHexToColour(accessible.color) as RGBColour;
 
-    let rowBgColour: string | undefined;
-    if (isLoaded) {
-      rowBgColour = '#087A27'; // $active-green
-    } else if (colour) {
-      const accessibleBg = cssOrHexToColour(accessible.backgroundColor);
-      if (accessibleBg !== null) {
-        rowBgColour = colourToHex({ ...accessibleBg, alpha: accessibleBg.alpha * 0.25 });
-      }
-    }
-
     return {
-      rowBgColour,
       backgroundColor: accessible.backgroundColor,
       mutedText: colourToHex({ ...tmpColour, alpha: tmpColour.alpha * 0.8 }),
     };
-  }, [colour, isLoaded]);
+  }, [colour]);
 
   const cells = table.getRow(rowId).getAllCellsByColumnId();
 
@@ -80,14 +69,17 @@ function EventRow({
       id={rowId}
       className={cx([
         style.eventRow,
+        colour && style.coloured,
+        isPast && style.past,
+        isLoaded && style.loaded,
         skip && style.skip,
         isFirstAfterGroup && style.firstAfterGroup,
         parent && style.hasParent,
       ])}
       style={{
         ...injectedStyles,
-        opacity: `${isPast ? '0.2' : '1'}`,
         '--user-bg': groupColour ?? 'transparent',
+        '--entry-colour': backgroundColor,
       }}
       data-cursor={hasCursor}
       data-testid='cuesheet-event'
@@ -111,7 +103,12 @@ function EventRow({
         </td>
       )}
       {!hideIndexColumn && (
-        <td className={style.indexColumn} style={{ backgroundColor, color: mutedText }} tabIndex={-1} role='cell'>
+        <td
+          className={style.indexColumn}
+          style={isPast ? undefined : { backgroundColor, color: mutedText }}
+          tabIndex={-1}
+          role='cell'
+        >
           {eventIndex}
         </td>
       )}
@@ -120,10 +117,7 @@ function EventRow({
         return (
           <td
             key={cell.id}
-            style={{
-              width: `calc(var(--col-${column.id}-size) * 1px)`,
-              backgroundColor: rowBgColour,
-            }}
+            style={{ width: `calc(var(--col-${column.id}-size) * 1px)` }}
             tabIndex={-1}
             role='cell'
             data-testid={`cuesheet-cell-${column.id}`}
