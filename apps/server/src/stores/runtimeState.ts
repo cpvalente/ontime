@@ -25,6 +25,7 @@ import {
   getDelayedStart,
   getLastEventNormal,
   getLinksToLoaded,
+  getTimerPhase,
   isPlaybackActive,
   resolvePhaseThresholds,
 } from 'ontime-utils';
@@ -47,7 +48,6 @@ import {
   type ExpectedFinishInput,
   type ExpectedMetadata,
   type RuntimeOffsetInput,
-  type TimerPhaseInput,
   findDayOffset,
   getOverdueStart,
   getCurrent,
@@ -56,7 +56,6 @@ import {
   getExpectedTimes,
   getRuntimeOffset,
   getTimeToBoundary,
-  getTimerPhase,
 } from '../services/runtime-service/timer.utils.js';
 import { timerConfig } from '../setup/config.js';
 
@@ -314,7 +313,7 @@ function restoreStartAnchor(state: RuntimeState, snapshot: RuntimeRestore): bool
 export function setPhaseThresholds(thresholds: PhaseThresholds) {
   runtimeState._phaseThresholds = thresholds;
   resolveTimerPhases(runtimeState);
-  runtimeState.timer.phase = getTimerPhase(timerPhaseInput(runtimeState));
+  runtimeState.timer.phase = getTimerPhase(runtimeState.timer);
 }
 
 function resolveTimerPhases(state: RuntimeState) {
@@ -581,7 +580,7 @@ export function start(
   state.timer.elapsed = getElapsed(elapsedInput(state));
 
   // update timer phase
-  runtimeState.timer.phase = getTimerPhase(timerPhaseInput(runtimeState));
+  runtimeState.timer.phase = getTimerPhase(runtimeState.timer);
 
   // update offset
   const { absolute, relative } = getRuntimeOffset(runtimeOffsetInput(runtimeState));
@@ -729,7 +728,7 @@ export function update(at: Instant): UpdateResult {
   // update timer state
   runtimeState.timer.current = getCurrent(currentInput(runtimeState));
   runtimeState.timer.expectedFinish = getExpectedFinish(expectedFinishInput(runtimeState));
-  runtimeState.timer.phase = getTimerPhase(timerPhaseInput(runtimeState));
+  runtimeState.timer.phase = getTimerPhase(runtimeState.timer);
   runtimeState.timer.elapsed = getElapsed(elapsedInput(runtimeState));
 
   // update runtime, needs up-to-date timer state
@@ -1079,19 +1078,6 @@ export function getOffsetWithEvent(
 export function startedAtDay(state: DeepReadonly<RuntimeState>): Maybe<Day> {
   const { startedAt } = state._timer;
   return startedAt === null || state._dayZero === null ? null : timeCore.daysSinceStart(state._dayZero, startedAt);
-}
-
-function timerPhaseInput(state: RuntimeState): TimerPhaseInput {
-  const { timer } = state;
-  const hasThresholds = timer.timeWarning !== null && timer.timeDanger !== null;
-  return {
-    playback: timer.playback,
-    current: timer.current as Maybe<Duration>,
-    secondaryTimer: timer.secondaryTimer as Maybe<Duration>,
-    event: hasThresholds
-      ? { timeDanger: timer.timeDanger as Duration, timeWarning: timer.timeWarning as Duration }
-      : null,
-  };
 }
 
 /**
