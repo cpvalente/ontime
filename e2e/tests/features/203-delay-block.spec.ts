@@ -60,7 +60,7 @@ test('delays add time to events', async ({ page }) => {
   await expect(page.getByTestId('rundown').getByTestId('time-input-timeStart')).toHaveText('00:08:00');
 
   // add new delay
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).click();
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).click();
   await page.getByRole('button', { name: 'Insert above' }).click();
   await page.getByRole('menuitem', { name: 'Delay' }).click();
   await page.getByTestId('delay-input').click();

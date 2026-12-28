@@ -166,7 +166,7 @@ export default function RundownEvent({
           <IoReorderTwo className={style.grip} />
           {flag && <TbFlagFilled className={style.flag} role='img' aria-label='Flag' />}
         </div>
-        <div className={style.cue} title={cue}>
+        <div className={style.cue} data-testid='entry__cue'>
           {cue}
         </div>
         <RundownEventInner
