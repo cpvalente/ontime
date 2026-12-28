@@ -366,6 +366,9 @@ function swap(rundown: Rundown, eventFrom: OntimeEvent, eventTo: OntimeEvent) {
   rundown.entries[eventTo.id] = newTo;
 }
 
+/** Where a clone goes, `into` is a group of the rundown to add it to the end of */
+export type CloneOptions = InsertOptions & { into?: OntimeGroup };
+
 /**
  * Inserts a clone of the given entry into the rundown
  * The source rundown holds the entry and, for a group, its nested entries
@@ -373,7 +376,7 @@ function swap(rundown: Rundown, eventFrom: OntimeEvent, eventTo: OntimeEvent) {
 function clone(
   rundown: Rundown,
   entry: OntimeEntry,
-  options?: InsertOptions,
+  options?: CloneOptions,
   source: Readonly<Rundown> = rundown,
 ): OntimeEntry {
   if (isOntimeGroup(entry)) {
@@ -414,6 +417,10 @@ function clone(
     return newGroup;
   } else {
     const clonedEntry = cloneSimpleRundownEntry(entry, getUniqueId(rundown));
+    if (options?.into) {
+      return addToRundown(rundown, clonedEntry, options.into, null, null);
+    }
+
     const parent = (() => {
       const referenceId = (() => {
         if (typeof options?.after === 'string') return options.after;
