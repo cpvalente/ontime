@@ -28,7 +28,6 @@ $viewer-card-bg-color: rgba(white, 5%); // --card-background-color-override
 $viewer-opaque-card-bg-color: color-mix(in srgb, white 5%, var(--background-color-override, $viewer-background-color)); // --card-background-color-override
 $viewer-live-color: $active-green; // --live-color-override
 $viewer-live-text-color: rgba(white, 95%);
-$element-border-radius: 4px;
 
 // Generic element sizes
 $view-element-gap: min(2vh, 16px);
@@ -50,7 +49,6 @@ $studio-breakpoint: 1300px;
 
 @mixin live-tag {
   padding: 0 0.5em;
-  border-radius: $element-border-radius;
   background-color: var(--live-color-override, $viewer-live-color);
   color: $viewer-live-text-color;
   font-weight: 600;

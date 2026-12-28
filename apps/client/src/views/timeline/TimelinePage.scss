@@ -95,7 +95,6 @@
 
   .section__until--over {
     padding-inline: 0.25em;
-    border-radius: $element-border-radius;
     background-color: var(--timer-overtime-color-override, $red-700);
     color: white;
   }
