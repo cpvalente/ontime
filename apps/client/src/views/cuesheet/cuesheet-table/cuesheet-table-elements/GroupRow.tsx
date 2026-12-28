@@ -35,7 +35,7 @@ function GroupRow({
   ...virtuosoProps
 }: GroupRowProps) {
   const { id: groupId, colour } = entry;
-  const { cuesheetMode, hideIndexColumn } = options;
+  const { cuesheetMode } = options;
 
   const { scopeId } = useRundownScope();
   const openMenu = useCuesheetTableMenu((store) => store.openMenu);
@@ -65,7 +65,7 @@ function GroupRow({
           </IconButton>
         </td>
       )}
-      {!hideIndexColumn && <td className={style.indexColumn} tabIndex={-1} role='cell' />}
+      <td className={style.indexColumn} tabIndex={-1} role='cell' />
       {visibleColumns.map((column) => {
         const cell = cells[column.id];
         return (

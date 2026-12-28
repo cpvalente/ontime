@@ -89,15 +89,12 @@ export default function CuesheetTable({
 
   const useOptions = tableRoot === 'editor' ? usePersistedRundownOptions : usePersistedCuesheetOptions;
   const optionsStore = useOptions();
-  const { showDelayedTimes, hideTableSeconds, hideIndexColumn } = optionsStore;
+  const { hideTableSeconds } = optionsStore;
 
   const virtuosoRef = useRef<TableVirtuosoHandle | null>(null);
   const { listeners } = useTableNav();
 
-  const options = useMemo(
-    () => ({ showDelayedTimes, hideTableSeconds, cuesheetMode, hideIndexColumn }),
-    [cuesheetMode, hideIndexColumn, hideTableSeconds, showDelayedTimes],
-  );
+  const options = useMemo(() => ({ hideTableSeconds, cuesheetMode }), [cuesheetMode, hideTableSeconds]);
 
   const meta = useMemo(
     (): CuesheetTableMeta => ({
@@ -141,9 +138,10 @@ export default function CuesheetTable({
     table.toggleAllColumnsVisible(true);
   }, [table]);
 
-  const resetColumnResizing = useCallback(() => {
+  const resetLayout = useCallback(() => {
     setColumnSizing({});
-  }, [setColumnSizing]);
+    resetColumnOrder();
+  }, [resetColumnOrder, setColumnSizing]);
 
   // Run follows the current event until the user scrolls or navigates; explicit jumps reveal with the smallest scroll
   const rowIds = useMemo(() => flatRundown.map((entry) => entry.id), [flatRundown]);
@@ -195,16 +193,9 @@ export default function CuesheetTable({
       const HeaderComponent = table.state.columnResizing.isResizingColumn ? CuesheetHeader : SortableCuesheetHeader;
 
       // if the table is being resized, we render non-sortable headers to avoid performance issues
-      return (
-        <HeaderComponent
-          key={headerGroup.id}
-          cuesheetMode={cuesheetMode}
-          headerGroup={headerGroup}
-          hideIndexColumn={hideIndexColumn}
-        />
-      );
+      return <HeaderComponent key={headerGroup.id} cuesheetMode={cuesheetMode} headerGroup={headerGroup} />;
     });
-  }, [cuesheetMode, hideIndexColumn, table]);
+  }, [cuesheetMode, table]);
 
   // avoid showing the editable empty state before we know whether the rundown is actually empty
   if (status === 'pending') {
@@ -220,9 +211,8 @@ export default function CuesheetTable({
       <CuesheetTableHeaderToolbar
         columns={allLeafColumns}
         optionsStore={optionsStore}
-        handleResetResizing={resetColumnResizing}
-        handleResetReordering={resetColumnOrder}
-        handleClearToggles={setAllVisible}
+        handleShowAllColumns={setAllVisible}
+        handleResetLayout={resetLayout}
         insertElement={insertElement}
         modeControls={
           tableRoot === 'cuesheet'

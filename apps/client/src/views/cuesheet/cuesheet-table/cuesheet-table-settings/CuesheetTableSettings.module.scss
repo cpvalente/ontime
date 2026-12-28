@@ -54,6 +54,13 @@
   align-self: start;
 }
 
+// the list of columns is long, on a phone it would push these out of sight
+.actions {
+  @media (max-width: $min-tablet) {
+    order: -1;
+  }
+}
+
 .inline {
   display: flex;
   flex-wrap: wrap;

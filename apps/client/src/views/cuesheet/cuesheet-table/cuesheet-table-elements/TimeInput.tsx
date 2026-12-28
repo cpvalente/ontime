@@ -9,7 +9,6 @@ import style from './TimeInput.module.scss';
 interface TimeInputProps {
   initialValue: number;
   lockedValue: boolean;
-  delayed?: boolean;
   /** a time of day follows the 12 or 24 hour format */
   isDuration?: boolean;
   /** null when the user clears the time */
@@ -24,7 +23,6 @@ export default memo(TimeInput);
 function TimeInput({
   initialValue,
   lockedValue,
-  delayed,
   isDuration,
   onSubmit,
   getNote,
@@ -58,7 +56,6 @@ function TimeInput({
         data-opens-field
         onFocus={() => setIsEditing(true)}
         muted={!lockedValue}
-        offset={delayed ? 'over' : undefined}
       >
         {children}
       </TextLikeInput>
