@@ -7,3 +7,6 @@ export const addableEntries = [
   { type: SupportedEntry.Milestone, label: 'Milestone', shortcutKey: 'M' },
   { type: SupportedEntry.Delay, label: 'Delay', shortcutKey: 'D' },
 ];
+
+/** Only the list shows a delay without a value, and takes typing in it */
+export const entriesWithoutDelay = addableEntries.filter(({ type }) => type !== SupportedEntry.Delay);

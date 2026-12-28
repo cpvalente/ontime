@@ -1,8 +1,17 @@
-import { EntryId, Rundown, SupportedEntry, isOntimeDelay, isOntimeEvent, isOntimeGroup } from 'ontime-types';
+import {
+  EntryId,
+  OntimeEntry,
+  OntimeEvent,
+  Rundown,
+  SupportedEntry,
+  isOntimeDelay,
+  isOntimeEvent,
+  isOntimeGroup,
+} from 'ontime-types';
 
 import type { DropdownMenuOption } from '../../../common/components/dropdown-menu/DropdownMenu';
 import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
-import { addableEntries } from '../addableEntries';
+import { addableEntries, entriesWithoutDelay } from '../addableEntries';
 import { getGroupDurationFit } from '../rundown-event/rundownEvent.utils';
 
 const groupDurationFitDescription = {
@@ -11,29 +20,32 @@ const groupDurationFitDescription = {
   impossible: 'Changing this event alone cannot meet the target',
 };
 
-export interface EntryMenuActions {
-  edit: () => void;
-  editSelection: () => void;
+interface EventListActions {
   /** null where this rundown takes no playback */
   playback: { start: () => void; load: () => void; isRolling: boolean } | null;
-  update: (patch: { flag?: boolean; skip?: boolean; targetDuration?: number }) => void;
-  linkSelection: (linkStart: boolean) => void;
-  groupSelection: () => void;
-  renumberSelection: () => void;
-  matchGroupDuration: () => void;
+  /** null without the list on screen, which has the field to type it in */
+  delayFromHere: (() => void) | null;
   markForSwap: () => void;
   /** null without another event marked for swap */
   swap: { cue: string; run: () => void } | null;
+}
+
+export interface EntryMenuActions {
+  edit: () => void;
+  /** what only the list offers for an event, null in the table */
+  list: EventListActions | null;
+  update: (patch: { flag?: boolean; skip?: boolean; targetDuration?: number }) => void;
+  matchGroupDuration: () => void;
   insert: (type: SupportedEntry, position: 'above' | 'below') => void;
   clone: () => void;
   copy: () => void;
   cut: () => void;
   /** null with an empty clipboard */
   paste: (() => void) | null;
+  /** null where rows are dragged, a direction is null at the end of the rundown */
+  move: { up: (() => void) | null; down: (() => void) | null } | null;
   ungroup: () => void;
   makePermanent: () => void;
-  /** null without the list on screen, which has the field to type it in */
-  delayFromHere: (() => void) | null;
   remove: () => void;
 }
 
@@ -41,93 +53,130 @@ interface EntryMenuContext {
   entries: Rundown['entries'];
   flatOrder: EntryId[];
   entryId: EntryId;
-  selectedEvents: Set<EntryId>;
   /** arranging the rundown happens in Edit only */
   isEditing: boolean;
   actions: EntryMenuActions;
 }
 
+export interface SelectionMenuActions extends Pick<EntryMenuActions, 'copy' | 'paste' | 'remove'> {
+  edit: () => void;
+  link: (linkStart: boolean) => void;
+  group: () => void;
+  renumber: () => void;
+}
+
+interface SelectionMenuContext {
+  entries: Rundown['entries'];
+  selectedEvents: Set<EntryId>;
+  isEditing: boolean;
+  actions: SelectionMenuActions;
+}
+
 const divider: DropdownMenuOption = { type: 'divider' };
+
+const item = (label: string, onClick: () => void, rest: { disabled?: boolean; shortcut?: string } = {}) => ({
+  type: 'item' as const,
+  label,
+  onClick,
+  ...rest,
+});
+
+const makeDeleteItem = (onClick: () => void) => ({
+  type: 'destructive' as const,
+  label: 'Delete',
+  shortcut: `${deviceAlt}+Backspace`,
+  onClick,
+});
+
+const makeClipboardItems = ({ copy, paste }: Pick<EntryMenuActions, 'copy' | 'paste'>) => ({
+  copyItem: item('Copy', copy, { shortcut: `${deviceMod}+C` }),
+  pasteItem: item('Paste', () => paste?.(), { shortcut: `${deviceMod}+V`, disabled: paste === null }),
+});
+
+export function getEntryHeader(entry: OntimeEntry): DropdownMenuOption {
+  if (isOntimeDelay(entry)) return { type: 'header', label: 'Delay' };
+  return { type: 'header', label: entry.title || ('cue' in entry && entry.cue) || entry.type };
+}
+
+export function getFlagItem(entry: OntimeEvent, update: EntryMenuActions['update']): DropdownMenuOption {
+  return item(entry.flag ? 'Remove flag' : 'Add flag', () => update({ flag: !entry.flag }));
+}
+
+export function getSelectionMenu({
+  entries,
+  selectedEvents,
+  isEditing,
+  actions,
+}: SelectionMenuContext): DropdownMenuOption[] {
+  const header: DropdownMenuOption = { type: 'header', label: `${selectedEvents.size} events` };
+  if (!isEditing) return [header, item('Edit events', actions.edit)];
+
+  const isAnyGrouped = Array.from(selectedEvents).some((id) => {
+    const selected = entries[id];
+    return isOntimeEvent(selected) && selected.parent !== null;
+  });
+  const { copyItem, pasteItem } = makeClipboardItems(actions);
+
+  return [
+    header,
+    item('Link to previous', () => actions.link(true)),
+    item('Unlink from previous', () => actions.link(false)),
+    divider,
+    item('Group', actions.group, { disabled: isAnyGrouped }),
+    item('Renumber cues', actions.renumber),
+    divider,
+    copyItem,
+    pasteItem,
+    divider,
+    makeDeleteItem(actions.remove),
+  ];
+}
 
 export function getEntryMenu({
   entries,
   flatOrder,
   entryId,
-  selectedEvents,
   isEditing,
   actions,
 }: EntryMenuContext): DropdownMenuOption[] {
   const entry = entries[entryId];
   if (!entry) return [];
 
-  const item = (label: string, onClick: () => void, rest: { disabled?: boolean; shortcut?: string } = {}) => ({
-    type: 'item' as const,
-    label,
-    onClick,
-    ...rest,
-  });
+  const header = getEntryHeader(entry);
+  const deleteItem = makeDeleteItem(actions.remove);
+  const { copyItem, pasteItem } = makeClipboardItems(actions);
 
-  const deleteItem: DropdownMenuOption = {
-    type: 'destructive',
-    label: 'Delete',
-    shortcut: `${deviceAlt}+Backspace`,
-    onClick: actions.remove,
-  };
-  const copyItem = item('Copy', actions.copy, { shortcut: `${deviceMod}+C` });
-  const pasteItem = item('Paste', () => actions.paste?.(), {
-    shortcut: `${deviceMod}+V`,
-    disabled: actions.paste === null,
-  });
-
-  if (isOntimeEvent(entry) && selectedEvents.size > 1 && selectedEvents.has(entryId)) {
-    const header: DropdownMenuOption = { type: 'header', label: `${selectedEvents.size} events` };
-    if (!isEditing) return [header, item('Edit events', actions.editSelection)];
-
-    const isAnyGrouped = Array.from(selectedEvents).some((id) => {
-      const selected = entries[id];
-      return isOntimeEvent(selected) && selected.parent !== null;
-    });
-
-    return [
-      header,
-      item('Link to previous', () => actions.linkSelection(true)),
-      item('Unlink from previous', () => actions.linkSelection(false)),
-      divider,
-      item('Group', actions.groupSelection, { disabled: isAnyGrouped }),
-      item('Renumber cues', actions.renumberSelection),
-      divider,
-      copyItem,
-      pasteItem,
-      divider,
-      deleteItem,
-    ];
-  }
-
+  const insertable = actions.list?.delayFromHere ? addableEntries : entriesWithoutDelay;
   const insertItems = (['above', 'below'] as const).map((position): DropdownMenuOption => ({
     type: 'submenu',
     label: `Insert ${position}`,
-    items: addableEntries.map(({ type, label }) => item(label, () => actions.insert(type, position))),
+    items: insertable.map(({ type, label }) => item(label, () => actions.insert(type, position))),
   }));
 
+  const { move } = actions;
+  const moveItems: DropdownMenuOption[] = move
+    ? [
+        item('Move up', () => move.up?.(), { disabled: move.up === null }),
+        item('Move down', () => move.down?.(), { disabled: move.down === null }),
+        divider,
+      ]
+    : [];
+
   if (isOntimeDelay(entry)) {
-    const delayHeader: DropdownMenuOption = { type: 'header', label: 'Delay' };
-    const removeItem: DropdownMenuOption = { type: 'destructive', label: 'Remove delay', onClick: actions.remove };
+    const removeItem = { ...deleteItem, label: 'Remove delay' };
     // it rewrites the schedule, which happens in Edit only
-    if (!isEditing) return [delayHeader, removeItem];
+    if (!isEditing) return [header, { ...removeItem, shortcut: undefined }];
     return [
-      delayHeader,
+      header,
       item('Make permanent', actions.makePermanent),
       divider,
       ...insertItems,
       divider,
-      { ...removeItem, shortcut: deleteItem.shortcut },
+      ...moveItems,
+      removeItem,
     ];
   }
 
-  const header: DropdownMenuOption = {
-    type: 'header',
-    label: entry.title || ('cue' in entry && entry.cue) || entry.type,
-  };
   const editItem = item('Edit in modal', actions.edit, { shortcut: isEditing ? undefined : 'Enter' });
   const arrangeItems: DropdownMenuOption[] = [
     ...insertItems,
@@ -137,6 +186,7 @@ export function getEntryMenu({
     item('Cut', actions.cut, { shortcut: `${deviceMod}+X` }),
     pasteItem,
     divider,
+    ...moveItems,
   ];
 
   if (isOntimeGroup(entry)) {
@@ -167,33 +217,44 @@ export function getEntryMenu({
     return [header, editItem, divider, ...arrangeItems, deleteItem];
   }
 
-  const { playback } = actions;
+  const { list } = actions;
   // Ontime refuses to start or load a skipped event, and while rolling
-  const playbackDisabled = entry.skip || playback?.isRolling;
-  const showItems: DropdownMenuOption[] = [
-    ...(playback
-      ? [
-          item('Start', playback.start, { disabled: playbackDisabled }),
-          item('Load', playback.load, { disabled: playbackDisabled }),
-        ]
-      : []),
-    item(entry.skip ? 'Unskip' : 'Skip', () => actions.update({ skip: !entry.skip })),
-    divider,
-    item(entry.flag ? 'Remove flag' : 'Add flag', () => actions.update({ flag: !entry.flag })),
-    {
-      // a skipped event has no time to move
-      ...item('Delay from here', () => actions.delayFromHere?.(), {
-        disabled: entry.skip || actions.delayFromHere === null,
-        // in Edit the shortcut only adds the row
-        shortcut: isEditing ? undefined : `${deviceAlt}+Shift+D`,
-      }),
-      description: actions.delayFromHere === null ? 'Show the rundown list to type a delay' : undefined,
-    },
-  ];
+  const playbackDisabled = entry.skip || list?.playback?.isRolling;
+  const flagItem = getFlagItem(entry, actions.update);
+  const showItems: DropdownMenuOption[] = list
+    ? [
+        ...(list.playback
+          ? [
+              item('Start', list.playback.start, { disabled: playbackDisabled }),
+              item('Load', list.playback.load, { disabled: playbackDisabled }),
+            ]
+          : []),
+        item(entry.skip ? 'Unskip' : 'Skip', () => actions.update({ skip: !entry.skip })),
+        divider,
+        flagItem,
+        {
+          // a skipped event has no time to move
+          ...item('Delay from here', () => list.delayFromHere?.(), {
+            disabled: entry.skip || list.delayFromHere === null,
+            // in Edit the shortcut only adds the row
+            shortcut: isEditing ? undefined : `${deviceAlt}+Shift+D`,
+          }),
+          description: list.delayFromHere === null ? 'Show the rundown list to type a delay' : undefined,
+        },
+      ]
+    : [flagItem];
 
   if (!isEditing) return [header, editItem, divider, ...showItems];
 
   const fit = getGroupDurationFit(entry, entries, flatOrder);
+  const swapItems: DropdownMenuOption[] = list
+    ? [
+        item('Add to swap', list.markForSwap),
+        item(list.swap ? `Swap with ${list.swap.cue}` : 'Swap with…', () => list.swap?.run(), {
+          disabled: list.swap === null,
+        }),
+      ]
+    : [];
 
   return [
     header,
@@ -204,10 +265,7 @@ export function getEntryMenu({
       ...item('Match group target', actions.matchGroupDuration, { disabled: fit === null || fit === 'impossible' }),
       description: fit ? groupDurationFitDescription[fit] : undefined,
     },
-    item('Add to swap', actions.markForSwap),
-    item(actions.swap ? `Swap with ${actions.swap.cue}` : 'Swap with…', () => actions.swap?.run(), {
-      disabled: actions.swap === null,
-    }),
+    ...swapItems,
     divider,
     ...arrangeItems,
     deleteItem,

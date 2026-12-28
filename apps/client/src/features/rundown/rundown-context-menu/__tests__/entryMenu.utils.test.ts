@@ -1,6 +1,6 @@
 import { OntimeEvent, OntimeGroup, RundownEntries, SupportedEntry } from 'ontime-types';
 
-import { EntryMenuActions, getEntryMenu } from '../entryMenu.utils';
+import { EntryMenuActions, SelectionMenuActions, getEntryMenu, getSelectionMenu } from '../entryMenu.utils';
 
 const entries = {
   event: { id: 'event', type: SupportedEntry.Event, parent: 'group', skip: false, flag: false } as OntimeEvent,
@@ -11,9 +11,9 @@ const entries = {
 
 const actions = {
   edit: vi.fn(),
-  playback: { start: vi.fn(), load: vi.fn(), isRolling: false },
-  swap: null,
+  list: { playback: { start: vi.fn(), load: vi.fn(), isRolling: false }, swap: null },
   paste: null,
+  move: null,
 } as unknown as EntryMenuActions;
 
 function getMenu(entryId: string, isEditing: boolean, overrides: Partial<EntryMenuActions> = {}) {
@@ -21,7 +21,6 @@ function getMenu(entryId: string, isEditing: boolean, overrides: Partial<EntryMe
     entries,
     flatOrder: Object.keys(entries),
     entryId,
-    selectedEvents: new Set([entryId]),
     isEditing,
     actions: { ...actions, ...overrides },
   });
@@ -51,7 +50,7 @@ describe('getEntryMenu', () => {
   });
 
   it('has no playback for a rundown which takes none', () => {
-    expect(labels('event', false, { playback: null })).toStrictEqual([
+    expect(labels('event', false, { list: { ...actions.list!, playback: null } })).toStrictEqual([
       'Edit in modal',
       'Skip',
       'Add flag',
@@ -60,24 +59,23 @@ describe('getEntryMenu', () => {
   });
 
   it('does not delay from an event which is skipped, or without the list to type it in', () => {
-    const getDelayItem = (entryId: string, delayFromHere: EntryMenuActions['delayFromHere']) =>
-      getMenu(entryId, false, { delayFromHere }).find((option) => option.label === 'Delay from here');
-    expect(getDelayItem('event', vi.fn())).toMatchObject({ disabled: false, description: undefined });
-    expect(getDelayItem('skipped', vi.fn())).toMatchObject({ disabled: true });
-    expect(getDelayItem('event', null)).toMatchObject({
+    const getDelayItem = (...args: Parameters<typeof getMenu>) =>
+      getMenu(...args).find((option) => option.label === 'Delay from here');
+    const list = { ...actions.list!, delayFromHere: vi.fn() };
+    expect(getDelayItem('event', false, { list })).toMatchObject({ disabled: false, description: undefined });
+    expect(getDelayItem('skipped', false, { list })).toMatchObject({ disabled: true });
+    expect(getDelayItem('event', false, { list: { ...list, delayFromHere: null } })).toMatchObject({
       disabled: true,
       description: 'Show the rundown list to type a delay',
     });
   });
 
-  it('does not group a selection with an event of another group, whichever was clicked', () => {
-    const menu = getEntryMenu({
+  it('does not group a selection with an event of another group', () => {
+    const menu = getSelectionMenu({
       entries,
-      flatOrder: Object.keys(entries),
-      entryId: 'skipped',
       selectedEvents: new Set(['skipped', 'event']),
       isEditing: true,
-      actions,
+      actions: { paste: null } as SelectionMenuActions,
     });
     expect(menu).toContainEqual(expect.objectContaining({ label: 'Group', disabled: true }));
   });

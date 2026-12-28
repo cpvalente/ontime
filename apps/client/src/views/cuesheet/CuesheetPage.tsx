@@ -8,6 +8,7 @@ import { PresetContext } from '../../common/context/PresetContext';
 import { RundownScopeProvider, useRundownScope } from '../../common/context/RundownScopeContext';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { getIsNavigationLocked } from '../../externals';
+import { RundownContextMenu } from '../../features/rundown/rundown-context-menu/RundownContextMenu';
 import EntryEditModal from './cuesheet-edit-modal/EntryEditModal';
 import CuesheetOverview from './cuesheet-overview/CuesheetOverview';
 import CuesheetTableWrapper from './CuesheetTableWrapper';
@@ -25,6 +26,7 @@ export default function CuesheetPage() {
 
   return (
     <RundownScopeProvider rundownId={selectedRundownId === FOLLOW_LOADED_RUNDOWN_ID ? null : selectedRundownId}>
+      <RundownContextMenu />
       <EntryEditModal />
       <Cuesheet rundownSelection={rundownSelection} />
     </RundownScopeProvider>

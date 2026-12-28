@@ -40,4 +40,6 @@
     outline-offset: -1px;
     background: color-mix(in srgb, transparent 80%, var(--user-bg, $gray-500) 20%);
   }
+
+  @include rows.copy-target;
 }

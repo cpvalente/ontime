@@ -39,7 +39,6 @@ import DelayRow from './cuesheet-table-elements/DelayRow';
 import EventRow from './cuesheet-table-elements/EventRow';
 import GroupRow from './cuesheet-table-elements/GroupRow';
 import MilestoneRow from './cuesheet-table-elements/MilestoneRow';
-import TableMenu from './cuesheet-table-menu/TableMenu';
 import CuesheetTableHeaderToolbar from './cuesheet-table-settings/CuesheetTableHeaderToolbar';
 import {
   CuesheetColumnDef,
@@ -216,8 +215,6 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
           fixedHeaderContent={fixedHeaderContent}
         />
       )}
-
-      <TableMenu />
     </>
   );
 }
@@ -307,7 +304,6 @@ const CuesheetTableRow = memo(function CuesheetTableRow({
    */
   const rowProps = {
     rowId: row.id,
-    rowIndex,
     table: row.table,
     options: context.options,
     visibleColumns: context.visibleColumns,
@@ -323,6 +319,7 @@ const CuesheetTableRow = memo(function CuesheetTableRow({
     return (
       <DelayRow
         key={key}
+        entryId={entry.id}
         duration={entry.duration}
         options={context.options}
         visibleColumns={context.visibleColumns}
