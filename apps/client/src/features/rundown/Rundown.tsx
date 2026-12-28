@@ -83,7 +83,7 @@ export default function Rundown({
   flatOrder,
   entries,
   id,
-  rundownMetadata,
+  rundownMetadata: metadata,
   featureData,
   summary,
 }: RundownProps) {
@@ -92,7 +92,6 @@ export default function Rundown({
   const { data: automationSettings, status: automationStatus } = useAutomationSettings();
   const automationsEnabled = automationStatus === 'pending' ? undefined : automationSettings.enabledAutomations;
   const [sortableData, setSortableData] = useState<EntryId[]>(() => makeSortableList(order, entries));
-  const [metadata, setMetadata] = useState<RundownMetadataObject>(rundownMetadata);
 
   /**
    * We need to keep a copy of the events we receive to
@@ -100,8 +99,7 @@ export default function Rundown({
    */
   useEffect(() => {
     setSortableData(makeSortableList(order, entries));
-    setMetadata(rundownMetadata);
-  }, [order, entries, rundownMetadata]);
+  }, [order, entries]);
 
   const { getIsCollapsed, collapseGroup, expandGroup } = useCollapsedGroups(id);
 
