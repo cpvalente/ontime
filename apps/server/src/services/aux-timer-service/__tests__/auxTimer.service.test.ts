@@ -31,8 +31,9 @@ describe('auxTimerService', () => {
   });
 
   it('stops broadcasting ticks when disposed', () => {
+    service = createAuxTimerService(emit, Date.now, save);
     service.start(1);
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(1100);
     expect(emit).toHaveBeenCalledTimes(2);
 
     service.dispose();
@@ -75,6 +76,21 @@ describe('auxTimerService', () => {
       service.setTime(10_000, 1);
     });
 
+    /** the timer is sent within a tick of showing another second */
+    const lastShown = () => Math.ceil((lastPatch().auxtimer1?.current ?? 0) / 1000);
+
+    it('is sent once a second, when it shows another one', () => {
+      service.start(1);
+      vi.advanceTimersByTime(300);
+      emit.mockClear();
+
+      vi.advanceTimersByTime(650);
+      expect(emit).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(100);
+      expect(emit).toHaveBeenCalledTimes(1);
+      expect(lastShown()).toBe(9);
+    });
+
     it('holds its value while paused, and counts on from it', () => {
       service.start(1);
       vi.advanceTimersByTime(3000);
@@ -82,8 +98,8 @@ describe('auxTimerService', () => {
 
       vi.advanceTimersByTime(5000);
       expect(service.start(1).current).toBe(7000);
-      vi.advanceTimersByTime(1000);
-      expect(lastPatch().auxtimer1?.current).toBe(6000);
+      vi.advanceTimersByTime(1100);
+      expect(lastShown()).toBe(6);
     });
 
     it('adds time to the current value, a stop still returns to the time set', () => {
@@ -99,22 +115,20 @@ describe('auxTimerService', () => {
       vi.advanceTimersByTime(4000);
 
       expect(service.setDirection(SimpleDirection.CountUp, 1)).toMatchObject({ current: 6000 });
-      vi.advanceTimersByTime(1000);
-      expect(lastPatch().auxtimer1).toMatchObject({ current: 7000, direction: SimpleDirection.CountUp });
+      vi.advanceTimersByTime(1100);
+      expect(lastPatch().auxtimer1?.direction).toBe(SimpleDirection.CountUp);
+      expect(lastShown()).toBe(8);
     });
 
     it('ticks only the running timers, until the last one stops running', () => {
       service.start(1);
       service.start(3);
-      emit.mockClear();
 
-      vi.advanceTimersByTime(500);
-      expect(emit).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1100);
       expect(Object.keys(lastPatch())).toEqual(['auxtimer1', 'auxtimer3']);
 
       service.pause(1);
-      emit.mockClear();
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(1100);
       expect(Object.keys(lastPatch())).toEqual(['auxtimer3']);
 
       service.stop(3);
