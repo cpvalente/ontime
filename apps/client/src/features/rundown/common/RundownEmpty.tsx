@@ -2,19 +2,21 @@ import { SupportedEntry } from 'ontime-types';
 import { IoAdd } from 'react-icons/io5';
 
 import Button from '../../../common/components/buttons/Button';
+import { cx } from '../../../common/utils/styleUtils';
 import { useAddEntry } from '../rundown-context-menu/useAddEntry';
 
 import style from './RundownEmpty.module.scss';
 
 interface RundownEmptyProps {
   isEditMode: boolean;
+  isDropTarget: boolean;
 }
 
-export default function RundownEmpty({ isEditMode }: RundownEmptyProps) {
+export default function RundownEmpty({ isEditMode, isDropTarget }: RundownEmptyProps) {
   const addEntry = useAddEntry();
 
   return (
-    <div className={style.empty}>
+    <div className={cx([style.empty, isDropTarget && style.dropTarget])}>
       <div className={style.title}>This rundown is empty</div>
       <div className={style.guidance}>
         {isEditMode

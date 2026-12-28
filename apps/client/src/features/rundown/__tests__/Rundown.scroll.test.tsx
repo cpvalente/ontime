@@ -10,6 +10,7 @@ import * as rundownScope from '../../../common/context/RundownScopeContext';
 import type { EntryActions } from '../../../common/hooks/useEntryAction';
 import { createEventSelectionStore } from '../../../common/stores/eventSelectionStore';
 import { AppMode } from '../../../ontimeConfig';
+import RundownDndArea from '../dnd/RundownDndArea';
 import Rundown from '../Rundown';
 import * as addEntryHook from '../rundown-context-menu/useAddEntry';
 import * as entryMenuHook from '../rundown-context-menu/useEntryMenu';
@@ -62,7 +63,9 @@ function Harness() {
   return (
     <>
       <button onClick={() => reveal('inside')}>Reveal</button>
-      <Rundown {...props} />
+      <RundownDndArea>
+        <Rundown {...props} />
+      </RundownDndArea>
     </>
   );
 }
