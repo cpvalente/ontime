@@ -1,5 +1,5 @@
 import { EntryId, Rundown } from 'ontime-types';
-import { FocusEvent, KeyboardEvent, RefObject, useCallback, useRef } from 'react';
+import { KeyboardEvent, RefObject, useCallback } from 'react';
 
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { RowField, applyFieldFocus, getFieldOf, getTypingFields, requestFieldFocus } from '../common/fieldFocus';
@@ -17,7 +17,6 @@ interface UseFieldNavigationOptions {
  */
 export function useFieldNavigation({ containerRef, entries, flatOrder }: UseFieldNavigationOptions) {
   const { selectionStore } = useRundownScope();
-  const lastField = useRef<RowField>('title');
 
   const focusField = useCallback(
     (id: EntryId, field: RowField) => {
@@ -37,24 +36,19 @@ export function useFieldNavigation({ containerRef, entries, flatOrder }: UseFiel
   );
 
   /**
-   * Starts typing in an entry, in the field which was used last
+   * Starts typing in the title of an entry, or in the time of a delay
    * @returns whether it can, the rows of several selected entries have no fields
    */
   const typeInEntry = useCallback(
-    (id: EntryId, field: RowField = lastField.current) => {
+    (id: EntryId) => {
       const entry = entries[id];
       if (!entry || selectionStore.getState().selectedEvents.size > 1) return false;
       const fields = getTypingFields(entry);
-      focusField(id, fields.includes(field) ? field : fields[0]);
+      focusField(id, fields.includes('title') ? 'title' : fields[0]);
       return true;
     },
     [entries, focusField, selectionStore],
   );
-
-  const onFocusCapture = useCallback((event: FocusEvent<HTMLElement>) => {
-    if (!(event.target instanceof HTMLInputElement)) return;
-    lastField.current = getFieldOf(event.target) ?? lastField.current;
-  }, []);
 
   /** Has to run before the handlers of the fields, which keep the arrows for themselves */
   const onKeyDownCapture = useCallback(
@@ -85,7 +79,7 @@ export function useFieldNavigation({ containerRef, entries, flatOrder }: UseFiel
     [entries, flatOrder, focusField],
   );
 
-  return { typeInEntry, onFocusCapture, onKeyDownCapture };
+  return { typeInEntry, onKeyDownCapture };
 }
 
 interface FieldTarget {
