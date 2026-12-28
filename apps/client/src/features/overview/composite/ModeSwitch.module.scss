@@ -17,6 +17,10 @@
   font-weight: 600;
   cursor: pointer;
 
+  @media (max-width: $min-tablet) {
+    width: 3.25rem;
+  }
+
   &:hover:not([data-disabled]) {
     background-color: $gray-1000;
   }

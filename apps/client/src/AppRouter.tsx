@@ -229,14 +229,18 @@ function PresetView() {
    * We inject the preset to the context value for the view to consume
    */
   const Component = PresetViewMap[preset.target as OntimeViewPresettable];
+  const isCuesheet = preset.target === OntimeView.Cuesheet;
   const isNavigationLocked = getIsNavigationLocked();
   const view = (
     <>
-      <ViewNavigationMenu
-        isNavigationLocked={isNavigationLocked}
-        suppressSettings
-        suppressSpaceHotkey={preset.target === OntimeView.Teleprompter}
-      />
+      {/* the cuesheet has the menu in its header */}
+      {!isCuesheet && (
+        <ViewNavigationMenu
+          isNavigationLocked={isNavigationLocked}
+          suppressSettings
+          suppressSpaceHotkey={preset.target === OntimeView.Teleprompter}
+        />
+      )}
       {isCustomViewTarget(preset.target) ? (
         <CustomView
           slug={getCustomViewSlug(preset.target)}
@@ -252,9 +256,7 @@ function PresetView() {
   );
   return (
     <PresetContext value={preset}>
-      <TranslationProvider>
-        {preset.target === OntimeView.Cuesheet ? view : <ViewLoader>{view}</ViewLoader>}
-      </TranslationProvider>
+      <TranslationProvider>{isCuesheet ? view : <ViewLoader>{view}</ViewLoader>}</TranslationProvider>
     </PresetContext>
   );
 }

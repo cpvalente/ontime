@@ -36,7 +36,7 @@ test('flag and unflag an event while playing', async ({ context }) => {
   const page = await context.newPage();
   const cuesheet = await context.newPage();
   await page.goto('editor/');
-  // the times to the next flag show in the cuesheet, the editor marks its title
+  // the time of the next flag shows in the cuesheet, the editor marks its title
   await cuesheet.goto('cuesheet');
   const flaggedTitle = page.getByRole('list', { name: 'Titles' }).getByLabel('Flagged');
   await page.getByRole('button', { name: 'Edit' }).click();
@@ -50,9 +50,7 @@ test('flag and unflag an event while playing', async ({ context }) => {
   //start the the first event
   await page.getByTestId('entry-1').getByRole('button', { name: 'Start event' }).click();
 
-  // there should be no flag times
-  await expect(cuesheet.getByTestId('flag-plannedStart')).toContainText('––:––:––');
-  await expect(cuesheet.getByTestId('flag-expectedStart')).toContainText('––:––:––');
+  await expect(cuesheet.getByTestId('next-flag')).toContainText('––:––:––');
 
   // set the flag
   await page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('2', { exact: true }).click({
@@ -60,10 +58,8 @@ test('flag and unflag an event while playing', async ({ context }) => {
   });
   await page.getByRole('menuitem', { name: 'Add flag' }).click();
 
-  // the title is marked and there should be flag times
   await expect(flaggedTitle).toBeVisible();
-  await expect(cuesheet.getByTestId('flag-plannedStart')).not.toContainText('––:––:––');
-  await expect(cuesheet.getByTestId('flag-expectedStart')).not.toContainText('––:––:––');
+  await expect(cuesheet.getByTestId('next-flag')).not.toContainText('––:––:––');
 
   // remove the flag again
   await page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('2', { exact: true }).click({
@@ -71,8 +67,6 @@ test('flag and unflag an event while playing', async ({ context }) => {
   });
   await page.getByRole('menuitem', { name: 'Remove flag' }).click();
 
-  // there should be no flag times
   await expect(flaggedTitle).toHaveCount(0);
-  await expect(cuesheet.getByTestId('flag-plannedStart')).toContainText('––:––:––');
-  await expect(cuesheet.getByTestId('flag-expectedStart')).toContainText('––:––:––');
+  await expect(cuesheet.getByTestId('next-flag')).toContainText('––:––:––');
 });
