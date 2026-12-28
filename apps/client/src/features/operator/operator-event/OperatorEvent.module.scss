@@ -31,6 +31,8 @@
 
   &::after {
     content: '';
+    /* the last row the cue covers, also when the event has no note */
+    grid-row: 4;
     grid-column: 2 / -1;
     height: 0.25rem;
   }
@@ -59,6 +61,9 @@
   display: grid;
   place-content: center;
   text-align: center;
+  /* without a colour from the user, which is set inline */
+  color: $ui-white;
+  background-color: $gray-1050;
   font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.1;

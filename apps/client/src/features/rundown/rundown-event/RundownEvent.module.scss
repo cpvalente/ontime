@@ -53,6 +53,8 @@ $row-padding: calc(($row-height - $lines-height) / 2);
   &.loaded {
     background-color: $gray-1050;
     --row-field: #{$black-60};
+    // a cue without a colour stands out from the row, the colour of the user is set inline
+    --cue-bg: #{$gray-900};
   }
 
   &.play {
@@ -91,24 +93,23 @@ $row-padding: calc(($row-height - $lines-height) / 2);
 }
 
 .cue {
-  @include cue-chip;
-  margin-top: calc(($lines-height - 1.5rem) / 2);
+  @include cue-cell;
+  // stays beside the title when the row grows
+  line-height: $lines-height;
+  padding-block: $row-padding;
+  // leaves the line below the row visible
+  margin-block: calc(-1 * $row-padding) calc(1px - $row-padding);
 }
 
 .titles {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 0.75rem;
-  // a title on its own has the height of both lines
-  align-content: stretch;
-  min-height: $lines-height;
   min-width: 0;
 }
 
 .titleLine {
   position: relative;
-  // in line with the cue when there is no note
-  align-self: center;
   min-width: 0;
   line-height: 1.25rem;
 }
@@ -134,7 +135,6 @@ $row-padding: calc(($row-height - $lines-height) / 2);
 
 // icons at the end of the title, in line with the times
 .settings {
-  align-self: start;
   height: 1.25rem;
   display: flex;
   align-items: center;
@@ -170,7 +170,6 @@ $row-padding: calc(($row-height - $lines-height) / 2);
 
 .overtime {
   padding-inline: 0.375rem;
-  border-radius: $component-border-radius-md;
   background-color: $red-800;
 }
 
