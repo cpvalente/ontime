@@ -1,6 +1,7 @@
 import { runtimeStorePlaceholder } from 'ontime-types';
 
 import * as messageService from '../../../services/message-service/message.service.js';
+import { runtimeService } from '../../../services/runtime-service/runtime.service.js';
 import { toOntimeAction } from '../clients/ontime.client.js';
 import { toAutomationState } from '../utils/automation.utils.js';
 
@@ -8,9 +9,19 @@ vi.mock('../../../services/message-service/message.service.js', () => ({
   patch: vi.fn(),
 }));
 
+vi.mock('../../../services/runtime-service/runtime.service.js', () => ({
+  runtimeService: { startNext: vi.fn() },
+}));
+
 describe('toOntimeAction()', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('starts the next event', () => {
+    toOntimeAction({ type: 'ontime', action: 'playback-next' }, toAutomationState(runtimeStorePlaceholder));
+
+    expect(runtimeService.startNext).toHaveBeenCalledOnce();
   });
 
   it('parses templates in primary message text', () => {

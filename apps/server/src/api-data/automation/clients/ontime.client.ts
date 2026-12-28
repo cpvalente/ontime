@@ -47,6 +47,8 @@ export function toOntimeAction(action: OntimeAction, store: DeepReadonly<Automat
     // Playback actions
     case 'playback-start':
       return runtimeService.start();
+    case 'playback-next':
+      return runtimeService.startNext();
     case 'playback-stop':
       return runtimeService.stop();
     case 'playback-pause':
