@@ -83,6 +83,20 @@ $table-header-font-size: $text-caption-size;
   .indexColumn {
     width: 3.5em;
   }
+
+  // the field colour is an edge over a tint which stays dark enough for white text, whichever the colour
+  .customField {
+    background-color: color-mix(in srgb, var(--field-colour) 26%, $gray-1300);
+    box-shadow: inset 0 -4px 0 var(--field-colour);
+  }
+
+  .lock {
+    float: right; // the label wraps beside it when the column is narrow
+    height: 2rem;
+    margin-inline: 0.125rem -0.125rem;
+    font-size: 0.625rem;
+    color: $secondary-text-gray;
+  }
 }
 
 .resizer {
