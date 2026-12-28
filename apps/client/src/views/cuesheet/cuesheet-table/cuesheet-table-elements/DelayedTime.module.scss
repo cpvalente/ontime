@@ -10,8 +10,9 @@
   letter-spacing: 0.5px;
   white-space: nowrap;
   color: var(--delayed-time, $ontime-delay-text);
-
-  &[data-ahead='true'] {
-    color: var(--ahead-time, $playback-under);
-  }
+  // the label of a loaded row starts outside of the text, which stays in line with the planned time
+  margin-inline: -0.25rem;
+  padding-inline: 0.25rem;
+  border-radius: $component-border-radius-sm;
+  background-color: var(--delayed-label, transparent);
 }
