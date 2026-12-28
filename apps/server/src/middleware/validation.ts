@@ -86,6 +86,3 @@ export function requestValidationFunctionWithFile(req: Request, res: Response, n
 }
 
 // #endregion operations on project rundowns ======================
-// #region operations on rundown entries ==========================
-
-// #endregion operations on rundown entries =======================

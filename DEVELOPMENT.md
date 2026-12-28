@@ -55,9 +55,8 @@ Alternatively you can navigate to an app or project and run `pnpm test` to run t
 
 ### E2E tests
 
-E2E tests are in a separate package. On running, [playwright](https://playwright.dev/) will spin up an instance of the
-webserver to test against
-These tests also run against a separate version of the DB (test-db)
+E2E tests are in the `e2e` folder. On running, [playwright](https://playwright.dev/) will spin up an instance of the
+webserver to test against, with its data in a temporary folder
 
 You can run playwright tests from project root with `pnpm e2e`
 

@@ -196,7 +196,6 @@ describe('starting roll', () => {
   });
 });
 
-// `.fails` keeps known bugs executable; remove it with the corresponding fix.
 describe('roll across midnight (edge cases for overnight shows)', () => {
   test('rolling into an event after midnight adds no runtime delay and rolls on into the next', () => {
     const { rundown, metadata } = prepare([

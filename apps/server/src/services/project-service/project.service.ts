@@ -142,10 +142,6 @@ async function loadDemoUnlocked(): Promise<ProjectRef> {
   return addAndLoad(() => addNewProject(demo, { name: config.demoProject, assetFiles, files }));
 }
 
-/**
- * Private function loads a new, empty project
- * to be composed in the loading functions
- */
 async function loadNewProject(): Promise<ProjectRef> {
   const { data: emptyProject } = parseStoredProject(toStoredProject(makeNewProject()));
   return addAndLoad(() => addNewProject(emptyProject, { name: config.newProject }));
@@ -579,9 +575,6 @@ export async function deleteProject(id: string): Promise<void> {
   });
 }
 
-/**
- * applies a partial database model
- */
 export function patchCurrentProject(data: Partial<DatabaseModel>) {
   // queued, so a patch never lands on half of a project switch
   return exclusive(() => patchCurrentProjectUnlocked(data));

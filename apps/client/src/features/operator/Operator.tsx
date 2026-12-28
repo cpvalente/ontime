@@ -104,7 +104,6 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
   const renderEvent = (event: OntimeEvent) => {
     const { isPast, isLoaded, isLinkedToLoaded, totalGap, overlapPush } = rundownMetadata[event.id];
 
-    // hide past events (if setting) and skipped events
     if ((hidePast && isPast) || event.skip) {
       return null;
     }
