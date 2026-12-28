@@ -1,8 +1,7 @@
 import {
   CustomField,
   CustomFieldKey,
-  MaybeString,
-  OntimeEvent,
+  EntryCustomFields,
   OntimeGroup,
   PlayableEvent,
   RundownEntries,
@@ -11,7 +10,6 @@ import {
 } from 'ontime-types';
 import { dayInMs, getDelayedEnd, getDelayedStart } from 'ontime-utils';
 
-import { getMainText, getPropertyValue } from '../../views/common/viewUtils';
 import type { Subscribed } from './operator.types';
 
 /**
@@ -24,25 +22,15 @@ export function getSubscribedFields(
   return subscriptions.flatMap((key) => fieldsByKey.get(key) ?? []);
 }
 
-export function getEventData(
-  event: OntimeEvent,
-  main: MaybeString,
-  secondary: MaybeString,
-  subscribedFields: CustomField[],
-  entries: RundownEntries,
-) {
-  const mainField = getMainText(event, main) ?? '';
-  const secondaryField = getPropertyValue(event, secondary, entries) ?? '';
-
-  const subscribedData: Subscribed = subscribedFields.map((field) => ({
+/** The subscribed fields with their values in an event */
+export function getSubscribedData(custom: EntryCustomFields, subscribedFields: CustomField[]): Subscribed {
+  return subscribedFields.map((field) => ({
     id: field.key,
     label: field.label,
     colour: field.colour,
-    value: event.custom[field.key],
+    value: custom[field.key],
     field,
   }));
-
-  return { mainField, secondaryField, subscribedData };
 }
 
 /**
