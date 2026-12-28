@@ -11,17 +11,18 @@ import style from './RundownDragPreview.module.scss';
 interface RundownDragPreviewProps {
   entry: OntimeEntry;
   eventIndex?: number;
-  isValidDrop: boolean;
+  /** why the entry cannot be dropped here */
+  problem: string | null;
   isCloning: boolean;
 }
 
-export default function RundownDragPreview({ entry, eventIndex, isValidDrop, isCloning }: RundownDragPreviewProps) {
+export default function RundownDragPreview({ entry, eventIndex, problem, isCloning }: RundownDragPreviewProps) {
   const colour = isOntimeDelay(entry) ? '' : entry.colour;
   const cueColours = colour ? getAccessibleColour(colour) : undefined;
 
   return (
     <div
-      className={cx([style.preview, isOntimeGroup(entry) && style.group, !isValidDrop && style.notAllowed])}
+      className={cx([style.preview, isOntimeGroup(entry) && style.group, problem && style.notAllowed])}
       style={{
         '--group-colour': colour || '#9d9d9d',
         ...(cueColours && { '--cue-bg': cueColours.backgroundColor, '--cue-text': cueColours.color }),
@@ -34,9 +35,9 @@ export default function RundownDragPreview({ entry, eventIndex, isValidDrop, isC
           {eventIndex !== undefined && <span className={style.index}>{eventIndex}</span>}
           {getTitle(entry)}
         </div>
-        <div className={style.meta}>{isValidDrop ? getMeta(entry) : 'Groups cannot be nested'}</div>
+        <div className={style.meta}>{problem ?? getMeta(entry)}</div>
       </div>
-      {isCloning && isValidDrop && (
+      {isCloning && problem === null && (
         <div className={style.clone} role='img' aria-label='Clone'>
           <IoAdd />
         </div>

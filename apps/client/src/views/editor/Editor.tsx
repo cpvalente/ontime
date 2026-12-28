@@ -3,6 +3,7 @@ import { lazy } from 'react';
 import { RundownScopeProvider, useActivateRundownScopeProps } from '../../common/context/RundownScopeContext';
 import AppSettings from '../../features/app-settings/AppSettings';
 import useAppSettingsNavigation from '../../features/app-settings/useAppSettingsNavigation';
+import RundownDndArea from '../../features/rundown/dnd/RundownDndArea';
 import RundownEntryEditor from '../../features/rundown/entry-editor/RundownEntryEditor';
 import RundownOverlays from '../../features/rundown/RundownOverlays';
 import { useEditorFollowMode } from '../../features/rundown/useEditorFollowMode';
@@ -47,8 +48,9 @@ function RundownPanels() {
   const { isOpen: isSideOpen } = useSidePanel();
   const activateProps = useActivateRundownScopeProps();
 
+  // around both sides, so that entries can be dragged from one to the other
   return (
-    <>
+    <RundownDndArea>
       <div className={styles.rundown}>
         <Rundown isSplit={splitRundownId !== null} />
       </div>
@@ -65,6 +67,6 @@ function RundownPanels() {
           {editorMode === AppMode.Edit ? <RundownEntryEditor /> : <MessageControl />}
         </div>
       )}
-    </>
+    </RundownDndArea>
   );
 }

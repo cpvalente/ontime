@@ -1,4 +1,3 @@
-import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable';
 import { useLongPress } from '@mantine/hooks';
 import {
@@ -21,7 +20,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 
 import FollowButton from '../../common/components/follow-button/FollowButton';
@@ -36,20 +34,19 @@ import { getFormatFromSettings } from '../../common/utils/time';
 import { AppMode } from '../../ontimeConfig';
 import { useEditModal } from '../../views/cuesheet/cuesheet-edit-modal/useEditModal';
 import RundownEmpty from './common/RundownEmpty';
+import { getRowDragId } from './dnd/rundownDnd.utils';
+import { useRundownDnd } from './dnd/useRundownDnd';
 import QuickAddButtons from './entry-editor/quick-add-buttons/QuickAddButtons';
 import QuickAddInline from './entry-editor/quick-add-cursor/QuickAddInline';
 import { useFieldNavigation } from './hooks/useFieldNavigation';
 import { useListFollow } from './hooks/useListFollow';
 import { useRundownCommands } from './hooks/useRundownCommands';
-import { useRundownDnd } from './hooks/useRundownDnd';
 import { useRundownKeyboard } from './hooks/useRundownKeyboard';
 import { useContextMenuStore } from './rundown-context-menu/RundownContextMenu';
 import { useAddEntry } from './rundown-context-menu/useAddEntry';
 import { useEntryMenu } from './rundown-context-menu/useEntryMenu';
 import { getDelayReach } from './rundown-delay/delay.utils';
 import { useDelayDialog } from './rundown-delay/DelayDialog';
-import { previewModifiers } from './rundown-drag-preview/dragPreview.utils';
-import RundownDragPreview from './rundown-drag-preview/RundownDragPreview';
 import RundownGroup from './rundown-group/RundownGroup';
 import RundownGroupEnd from './rundown-group/RundownGroupEnd';
 import { filterVisibleEntries, makeSortableList } from './rundown.utils';
@@ -135,6 +132,8 @@ export default function Rundown({
     [collapseGroup, expandGroup],
   );
 
+  const { scopeId } = useRundownScope();
+
   // Commands layer - business logic
   const commands = useRundownCommands({
     entries,
@@ -145,8 +144,8 @@ export default function Rundown({
 
   // DND handlers
   const dnd = useRundownDnd({
-    rundownId: id,
     entries,
+    metadata,
     sortableData,
     setSortableData,
     getIsCollapsed,
@@ -221,7 +220,6 @@ export default function Rundown({
     [isEditMode, editEntry, entries, typeInEntry],
   );
 
-  const { scopeId } = useRundownScope();
   const addEntry = useAddEntry();
   const insertEntry = (type: SupportedEntry, besideId: EntryId | null, above = false) =>
     void addEntry(type, besideId ? { [above ? 'before' : 'after']: besideId } : undefined, null, false);
@@ -266,8 +264,7 @@ export default function Rundown({
 
   const showFollow = isRunMode && Boolean(featureData.selectedEventId) && userScrolled;
 
-  const draggedEntry = dnd.activeId ? entries[dnd.activeId] : undefined;
-  const dropTarget = dnd.dropTarget;
+  const { dropTarget } = dnd;
 
   // Extract primitive values from featureData to avoid unnecessary callback recreations
   const playback = featureData?.playback;
@@ -298,8 +295,10 @@ export default function Rundown({
   // Virtuoso item renderer
   const itemContent = useCallback(
     (_index: number, entryId: EntryId) => {
-      const dropLineBefore = dropTarget?.id === entryId && dropTarget.placement === 'before';
-      const dropLineAfter = dropTarget?.id === entryId && dropTarget.placement === 'after';
+      const dropLineBefore =
+        dropTarget?.kind === 'row' && dropTarget.row.rowId === entryId && dropTarget.placement === 'before';
+      const dropLineAfter =
+        dropTarget?.kind === 'row' && dropTarget.row.rowId === entryId && dropTarget.placement === 'after';
 
       // Handle end-group pseudo entries
       const isEndGroup = entryId.startsWith('end-');
@@ -412,8 +411,10 @@ export default function Rundown({
     ],
   );
 
+  const dragIds = useMemo(() => sortableData.map((rowId) => getRowDragId(scopeId, rowId)), [sortableData, scopeId]);
+
   if (sortableData.length < 1) {
-    return <RundownEmpty isEditMode={isEditMode} />;
+    return <RundownEmpty isEditMode={isEditMode} isDropTarget={dropTarget !== null} />;
   }
 
   return (
@@ -436,56 +437,33 @@ export default function Rundown({
           ])}
         >
           {summary && <div className={style.heading}>{summary}</div>}
-          <DndContext
-            onDragEnd={dnd.handleOnDragEnd}
-            onDragStart={dnd.handleOnDragStart}
-            onDragCancel={dnd.handleOnDragCancel}
-            onDragOver={dnd.handleOnDragOver}
-            sensors={dnd.sensors}
-            collisionDetection={closestCenter}
-          >
-            <SortableContext items={sortableData} strategy={noSortingStrategy}>
-              <Virtuoso
-                ref={virtuosoRef}
-                scrollerRef={scrollerRef}
-                data={visibleData}
-                initialTopMostItemIndex={initialTopMostItemIndex}
-                computeItemKey={(_index, entryId) => entryId}
-                itemContent={itemContent}
-                increaseViewportBy={{ top: 200, bottom: 400 }}
-                className={style.scroller}
-                components={{
-                  Header: VirtuosoHeader,
-                  Footer: () => (
-                    <>
-                      <div className={cx([style.lastButtons, !isEditMode && style.hidden])}>
-                        <QuickAddButtons
-                          previousEventId={metadata[lastMetadataKey]?.groupId ?? metadata[lastMetadataKey]?.thisId}
-                          parentGroup={null}
-                        />
-                      </div>
-                      <div className={style.spacer} />
-                    </>
-                  ),
-                  List: VirtuosoListComponent,
-                }}
-              />
-            </SortableContext>
-            {/* Portal the overlay so it survives virtualization and layout clipping. */}
-            {createPortal(
-              <DragOverlay dropAnimation={null} modifiers={previewModifiers}>
-                {draggedEntry && (
-                  <RundownDragPreview
-                    entry={draggedEntry}
-                    eventIndex={isOntimeEvent(draggedEntry) ? metadata[draggedEntry.id]?.eventIndex : undefined}
-                    isValidDrop={dnd.isValidDrop}
-                    isCloning={dnd.isCloning}
-                  />
-                )}
-              </DragOverlay>,
-              document.body,
-            )}
-          </DndContext>
+          <SortableContext items={dragIds} strategy={noSortingStrategy}>
+            <Virtuoso
+              ref={virtuosoRef}
+              scrollerRef={scrollerRef}
+              data={visibleData}
+              initialTopMostItemIndex={initialTopMostItemIndex}
+              computeItemKey={(_index, entryId) => entryId}
+              itemContent={itemContent}
+              increaseViewportBy={{ top: 200, bottom: 400 }}
+              className={style.scroller}
+              components={{
+                Header: VirtuosoHeader,
+                Footer: () => (
+                  <>
+                    <div className={cx([style.lastButtons, !isEditMode && style.hidden])}>
+                      <QuickAddButtons
+                        previousEventId={metadata[lastMetadataKey]?.groupId ?? metadata[lastMetadataKey]?.thisId}
+                        parentGroup={null}
+                      />
+                    </div>
+                    <div className={style.spacer} />
+                  </>
+                ),
+                List: VirtuosoListComponent,
+              }}
+            />
+          </SortableContext>
         </div>
       </div>
       <FollowButton
