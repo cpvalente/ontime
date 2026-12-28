@@ -107,6 +107,32 @@ export function canDrop(
   return targetParent === null;
 }
 
+export type DropDestination = { destinationId: EntryId; order: 'before' | 'after' | 'insert' };
+
+/**
+ * Where an entry lands when dropped on a row of the list
+ * - the end marker of a group is a way into the group from above, and out of it from below
+ * - below the header of a group is inside the group, unless a group is dropped, groups do not nest
+ */
+export function getDropDestination(
+  rowId: EntryId,
+  placement: 'before' | 'after',
+  entries: RundownEntries,
+  isDroppingGroup: boolean,
+): DropDestination {
+  if (rowId.startsWith('end-')) {
+    return { destinationId: rowId.slice('end-'.length), order: placement === 'before' ? 'insert' : 'after' };
+  }
+
+  const row = entries[rowId];
+  if (row && isOntimeGroup(row) && placement === 'after' && !isDroppingGroup) {
+    const [firstId] = row.entries;
+    return firstId ? { destinationId: firstId, order: 'before' } : { destinationId: rowId, order: 'insert' };
+  }
+
+  return { destinationId: rowId, order: placement };
+}
+
 /**
  * calculates destinations for an entry moving one position up in the rundown
  * @returns An object describing how to move the entry:

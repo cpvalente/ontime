@@ -40,6 +40,7 @@ function EventEditorEmpty() {
           <Shortcut label='Paste below' hold={[deviceMod]} keys={['V']} />
           <Shortcut label='Paste above' hold={[deviceMod, 'Shift']} keys={['V']} />
           <Shortcut label='Clone' hold={[deviceMod]} keys={['D']} />
+          <Shortcut label='Clone while dragging' keys={[deviceAlt]} />
           <Shortcut label='Delete' hold={[deviceAlt]} keys={['Backspace']} />
         </ShortcutGroup>
 

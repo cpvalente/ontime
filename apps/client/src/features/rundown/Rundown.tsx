@@ -48,6 +48,7 @@ import { useAddEntry } from './rundown-context-menu/useAddEntry';
 import { useEntryMenu } from './rundown-context-menu/useEntryMenu';
 import { getDelayReach } from './rundown-delay/delay.utils';
 import { useDelayDialog } from './rundown-delay/DelayDialog';
+import { previewModifiers } from './rundown-drag-preview/dragPreview.utils';
 import RundownDragPreview from './rundown-drag-preview/RundownDragPreview';
 import RundownGroup from './rundown-group/RundownGroup';
 import RundownGroupEnd from './rundown-group/RundownGroupEnd';
@@ -144,6 +145,7 @@ export default function Rundown({
 
   // DND handlers
   const dnd = useRundownDnd({
+    rundownId: id,
     entries,
     sortableData,
     setSortableData,
@@ -430,6 +432,7 @@ export default function Rundown({
             style.table,
             getFormatFromSettings() === '12' && style.twelveHour,
             isExtracted && style.timeUntil,
+            dnd.isCloning && style.cloning,
           ])}
         >
           {summary && <div className={style.heading}>{summary}</div>}
@@ -470,12 +473,13 @@ export default function Rundown({
             </SortableContext>
             {/* Portal the overlay so it survives virtualization and layout clipping. */}
             {createPortal(
-              <DragOverlay dropAnimation={null}>
+              <DragOverlay dropAnimation={null} modifiers={previewModifiers}>
                 {draggedEntry && (
                   <RundownDragPreview
                     entry={draggedEntry}
                     eventIndex={isOntimeEvent(draggedEntry) ? metadata[draggedEntry.id]?.eventIndex : undefined}
                     isValidDrop={dnd.isValidDrop}
+                    isCloning={dnd.isCloning}
                   />
                 )}
               </DragOverlay>,

@@ -9,12 +9,13 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { type EntryId, type Rundown, SupportedEntry, isOntimeGroup } from 'ontime-types';
+import { type EntryId, type Rundown, SupportedEntry } from 'ontime-types';
 import { reorderArray } from 'ontime-utils';
 import { Dispatch, SetStateAction, useCallback, useMemo, useRef, useState } from 'react';
 
 import type { EntryActions } from '../../../common/hooks/useEntryAction';
-import { canDrop } from '../rundown.utils';
+import { canDrop, getDropDestination } from '../rundown.utils';
+import { useIsAltPressed } from './useIsAltPressed';
 
 type Placement = 'before' | 'after';
 
@@ -28,6 +29,7 @@ function getPlacement(fromIndex: number, toIndex: number): Placement {
 }
 
 interface UseRundownDndOptions {
+  rundownId: string;
   entries: Rundown['entries'];
   sortableData: EntryId[];
   setSortableData: Dispatch<SetStateAction<EntryId[]>>;
@@ -37,6 +39,7 @@ interface UseRundownDndOptions {
 }
 
 export function useRundownDnd({
+  rundownId,
   entries,
   sortableData,
   setSortableData,
@@ -44,7 +47,7 @@ export function useRundownDnd({
   handleCollapseGroup,
   entryActions,
 }: UseRundownDndOptions) {
-  const { reorderEntry } = entryActions;
+  const { reorderEntry, pasteEntries } = entryActions;
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));
   const isDraggingRef = useRef(false);
 
@@ -53,6 +56,8 @@ export function useRundownDnd({
   const [activeId, setActiveId] = useState<EntryId | null>(null);
   const [isValidDrop, setIsValidDrop] = useState(true);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  // holding Alt clones the entry instead of moving it, what counts is the key when it is dropped
+  const { isAltPressed, isAltPressedRef } = useIsAltPressed(activeId !== null);
 
   // Restore the source group's original expanded state after the drag.
   const forceCollapsedGroupRef = useRef<EntryId | null>(null);
@@ -100,9 +105,11 @@ export function useRundownDnd({
     (event: DragEndEvent) => {
       const { active, over } = event;
       const activeData = getActiveData(active);
+      const isCloning = isAltPressedRef.current;
       endDrag();
 
-      if (!over?.id || active.id === over.id) {
+      // an entry cannot move beside itself, but its clone goes there
+      if (!over?.id || (active.id === over.id && !isCloning)) {
         return;
       }
 
@@ -112,35 +119,24 @@ export function useRundownDnd({
 
       const fromIndex: number = activeData.sortable.index;
       const toIndex: number = over.data.current.sortable.index;
-      let placement: Placement | 'insert' = getPlacement(fromIndex, toIndex);
-
-      let destinationId = over.id as EntryId;
-      const isDraggingGroup = activeData.type === SupportedEntry.Group;
+      const placement = active.id === over.id ? 'after' : getPlacement(fromIndex, toIndex);
 
       // prevent dropping a group inside another
       if (!canDropOver(active, activeData, over)) {
         return;
       }
 
-      // An end marker distinguishes insertion inside its group from placement after it.
-      if (destinationId.startsWith('end-')) {
-        destinationId = destinationId.replace('end-', '');
-        if (placement === 'before') {
-          placement = 'insert';
-        }
-      } else {
-        const group = entries[destinationId];
-        if (isOntimeGroup(group) && placement === 'after') {
-          if (isDraggingGroup) {
-            destinationId = group.id;
-          } else if (group.entries.length === 0) {
-            destinationId = group.id;
-            placement = 'insert';
-          } else {
-            destinationId = group.entries[0];
-            placement = 'before';
-          }
-        }
+      const { destinationId, order } = getDropDestination(
+        over.id as EntryId,
+        placement,
+        entries,
+        activeData.type === SupportedEntry.Group,
+      );
+
+      if (isCloning) {
+        const anchor = order === 'insert' ? 'into' : order;
+        void pasteEntries({ fromRundownId: rundownId, ids: [active.id as EntryId], [anchor]: destinationId });
+        return;
       }
 
       const previousSortableData = [...sortableData];
@@ -148,11 +144,22 @@ export function useRundownDnd({
         return reorderArray(currentSortableData, fromIndex, toIndex);
       });
       // Restore the previous list order if the mutation fails.
-      reorderEntry(active.id as EntryId, destinationId, placement).catch((_) => {
+      reorderEntry(active.id as EntryId, destinationId, order).catch((_) => {
         setSortableData(previousSortableData);
       });
     },
-    [entries, sortableData, setSortableData, reorderEntry, getActiveData, canDropOver, endDrag],
+    [
+      rundownId,
+      entries,
+      sortableData,
+      setSortableData,
+      reorderEntry,
+      pasteEntries,
+      getActiveData,
+      canDropOver,
+      endDrag,
+      isAltPressedRef,
+    ],
   );
 
   const handleOnDragStart = useCallback(
@@ -179,10 +186,13 @@ export function useRundownDnd({
 
       setIsValidDrop(isValid);
       const nextDropTarget =
-        isValid && activeData?.sortable && over?.data.current && over.id !== active.id
+        isValid && activeData?.sortable && over?.data.current
           ? {
               id: over.id as EntryId,
-              placement: getPlacement(activeData.sortable.index, over.data.current.sortable.index),
+              placement:
+                over.id === active.id
+                  ? 'after'
+                  : getPlacement(activeData.sortable.index, over.data.current.sortable.index),
             }
           : null;
       setDropTarget((currentDropTarget) =>
@@ -210,12 +220,24 @@ export function useRundownDnd({
       isDraggingRef,
       activeId,
       isValidDrop,
-      dropTarget,
+      isCloning: isAltPressed,
+      // only a clone can go beside the entry itself
+      dropTarget: dropTarget?.id === activeId && !isAltPressed ? null : dropTarget,
       handleOnDragEnd,
       handleOnDragStart,
       handleOnDragCancel: endDrag,
       handleOnDragOver,
     }),
-    [sensors, activeId, isValidDrop, dropTarget, handleOnDragEnd, handleOnDragStart, endDrag, handleOnDragOver],
+    [
+      sensors,
+      activeId,
+      isValidDrop,
+      isAltPressed,
+      dropTarget,
+      handleOnDragEnd,
+      handleOnDragStart,
+      endDrag,
+      handleOnDragOver,
+    ],
   );
 }

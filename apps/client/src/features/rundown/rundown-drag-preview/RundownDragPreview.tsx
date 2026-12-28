@@ -1,5 +1,5 @@
 import { type OntimeEntry, isOntimeDelay, isOntimeEvent, isOntimeGroup, isOntimeMilestone } from 'ontime-types';
-import { IoReorderTwo } from 'react-icons/io5';
+import { IoAdd, IoReorderTwo } from 'react-icons/io5';
 
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { formatDuration } from '../../../common/utils/time';
@@ -12,9 +12,10 @@ interface RundownDragPreviewProps {
   entry: OntimeEntry;
   eventIndex?: number;
   isValidDrop: boolean;
+  isCloning: boolean;
 }
 
-export default function RundownDragPreview({ entry, eventIndex, isValidDrop }: RundownDragPreviewProps) {
+export default function RundownDragPreview({ entry, eventIndex, isValidDrop, isCloning }: RundownDragPreviewProps) {
   const colour = isOntimeDelay(entry) ? '' : entry.colour;
   const cueColours = colour ? getAccessibleColour(colour) : undefined;
 
@@ -28,13 +29,18 @@ export default function RundownDragPreview({ entry, eventIndex, isValidDrop }: R
     >
       <IoReorderTwo className={style.grip} />
       {(isOntimeEvent(entry) || isOntimeMilestone(entry)) && <div className={style.cue}>{entry.cue}</div>}
-      <div>
+      <div className={style.text}>
         <div className={style.title}>
           {eventIndex !== undefined && <span className={style.index}>{eventIndex}</span>}
           {getTitle(entry)}
         </div>
         <div className={style.meta}>{isValidDrop ? getMeta(entry) : 'Groups cannot be nested'}</div>
       </div>
+      {isCloning && isValidDrop && (
+        <div className={style.clone} role='img' aria-label='Clone'>
+          <IoAdd />
+        </div>
+      )}
     </div>
   );
 }
