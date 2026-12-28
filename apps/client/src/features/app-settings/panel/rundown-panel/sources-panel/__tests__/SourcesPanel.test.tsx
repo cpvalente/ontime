@@ -11,7 +11,11 @@ vi.mock('../../../../../../common/hooks-query/useLoadedRundown', () => ({
   useLoadedRundown: () => ({ data: undefined }),
 }));
 vi.mock('../useSpreadsheetImport', () => ({ default: () => ({ applyImport: vi.fn() }) }));
-vi.mock('react-router', () => ({ useNavigate: () => vi.fn() }));
+// the modules are shared with the other test files, which need the rest of it
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
+  useNavigate: () => vi.fn(),
+}));
 vi.mock('../sheet-import/SheetImportEditor', () => ({ default: () => null }));
 
 it('shows the server explanation when an Excel upload is rejected', async () => {
