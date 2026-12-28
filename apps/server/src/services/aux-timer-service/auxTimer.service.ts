@@ -4,7 +4,9 @@ import { sanitiseAuxTimerNames } from 'ontime-utils';
 import * as timeCore from '../../lib/time-core/timeCore.js';
 import { timerConfig } from '../../setup/config.js';
 import { eventStore } from '../../stores/EventStore.js';
+import { isEmptyObject } from '../../utils/parserUtils.js';
 import { restoreService } from '../restore-service/restore.service.js';
+import { isNewSecond } from '../runtime-service/runtime.utils.js';
 import * as auxTimer from './auxTimer.utils.js';
 import type { AuxTimer, AuxTimers } from './auxTimer.utils.js';
 
@@ -21,6 +23,7 @@ export function createAuxTimerService(emit: EmitFn, getTime: GetTimeFn, save: Sa
   ];
   let names = ['', '', ''];
   let interval: NodeJS.Timeout | null = null;
+  let lastUpdate = 0;
 
   /**
    * The aux timers are runtime singletons which outlive a project,
@@ -94,24 +97,26 @@ export function createAuxTimerService(emit: EmitFn, getTime: GetTimeFn, save: Sa
   function updateInterval() {
     const isRunning = timers.some((timer) => timer.playback === SimplePlayback.Start);
     if (isRunning && !interval) {
-      interval = setInterval(update, 500);
+      lastUpdate = getTime();
+      interval = setInterval(update, timerConfig.updateRate);
     } else if (!isRunning) {
       dispose();
     }
   }
 
   /**
-   * Emits the running timers in one patch
+   * Emits the running timers which show another second
    */
   function update() {
     const now = getTime();
     const patch: AuxTimerStateUpdate = {};
     timers.forEach((timer, slot) => {
-      if (timer.playback === SimplePlayback.Start) {
+      if (isNewSecond(auxTimer.getCurrent(timer, lastUpdate), auxTimer.getCurrent(timer, now))) {
         patch[`auxtimer${slot + 1}` as keyof AuxTimerStateUpdate] = auxTimer.toTimerState(timer, names[slot], now);
       }
     });
-    emit(patch);
+    lastUpdate = now;
+    if (!isEmptyObject(patch)) emit(patch);
   }
 
   function dispose() {
@@ -125,9 +130,11 @@ export function createAuxTimerService(emit: EmitFn, getTime: GetTimeFn, save: Sa
 }
 
 const emit = (state: AuxTimerStateUpdate) => {
+  const batch = eventStore.createBatch();
   for (const [key, value] of Object.entries(state)) {
-    eventStore.set(key as keyof RuntimeStore, value);
+    batch.add(key as keyof RuntimeStore, value);
   }
+  batch.send();
 };
 // the restore service handles its errors
 const save = (timers: AuxTimers) => void restoreService.saveAuxTimers(timers);
