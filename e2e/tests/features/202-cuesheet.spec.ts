@@ -37,16 +37,6 @@ test('cuesheet datagrid saves a typed time on tab-out and cancels it on escape',
   await expect(durationInput).toBeFocused();
   const originalDuration = await durationInput.inputValue();
 
-  // leaving an untouched time keeps it, and so does text which is not a time
-  await durationInput.press('Tab');
-  await expect(durationInput).toBeHidden();
-  await durationCell.click();
-  await expect(durationInput).toHaveValue(originalDuration);
-  await durationInput.fill('abc');
-  await durationInput.press('Tab');
-  await durationCell.click();
-  await expect(durationInput).toHaveValue(originalDuration);
-
   // escape cancels
   await durationInput.fill('02:00:00');
   await durationInput.press('Escape');

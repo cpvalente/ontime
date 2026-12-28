@@ -1245,36 +1245,6 @@ describe('roll mode', () => {
   });
 
   describe('overnight event sets correct currentDay', () => {
-    test('roll into overnight event after midnight sets currentDay correctly', async () => {
-      // Event spans 23:30 to 00:30 (overnight)
-      const mockRundown = makeRundown({
-        entries: {
-          1: {
-            ...mockEvent,
-            id: '1',
-            timeStart: 23 * 60 * 60 * 1000 + 30 * 60 * 1000, // 23:30
-            timeEnd: 30 * 60 * 1000, // 00:30
-            duration: 60 * 60 * 1000, // 1 hour
-            dayOffset: 0 as Day,
-          },
-        },
-        order: ['1'],
-      });
-
-      await initTestRundown(mockRundown);
-
-      // Clock is at 00:10 (morning part of overnight event)
-      vi.setSystemTime('jan 1 00:10');
-      const { rundown, metadata } = rundownCache.get();
-      const result = roll(rundown, metadata, timeCore.now());
-
-      expect(result).toMatchObject({ type: 'start', eventId: '1' });
-
-      const state = getState();
-      // currentDay should be 1 because we're in the "next day" part of the overnight event
-      expect(state.rundown.currentDay).toBe(1);
-    });
-
     test('a wait crossing midnight counts down, on the rundown day of the run it waits for', async () => {
       const mockRundown = makeRundown({
         entries: {

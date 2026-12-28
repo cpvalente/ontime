@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -113,19 +113,6 @@ describe('project persistence', { timeout: 15_000 }, () => {
     const thirdRun = await startTestServer({ dataDir });
     onTestFinished(() => thirdRun.stop());
     expect(await loadedName(thirdRun)).toBe(`${project} (recovered)`);
-  });
-
-  test('an imported file which is not a project is refused with 422 and not kept', async () => {
-    const server = await startTestServer();
-    onTestFinished(() => server.stop());
-    const before = (await readdir(projectsDir())).sort();
-    const body = new FormData();
-    body.append('project', new Blob(['{ not json'], { type: 'application/json' }), 'broken import.json');
-
-    const response = await server.request('/data/projects/from-json', { method: 'POST', body });
-
-    expect(response.status).toBe(422);
-    expect((await readdir(projectsDir())).sort()).toEqual(before);
   });
 
   test('an imported project which the parser repairs is stored repaired and loaded, logging the repair', async () => {

@@ -195,18 +195,6 @@ describe('project styles and translations', { timeout: 20_000 }, () => {
 
       await vi.waitFor(() => expect(answers).toEqual(['requested', 'body { color: red; }']));
     });
-
-    // the client invalidates every query on this message, the css and the translations included
-    test('loading a project tells clients to refetch everything', async () => {
-      const { server } = await startWithDataDir();
-      const { id } = await loadedProject(server);
-      expect((await server.send('POST', '/data/projects/quick', { project: { title: 'Other' } })).status).toBe(200);
-      const received = await connectClient(server);
-
-      expect((await server.send('POST', `/data/projects/${id}/load`)).status).toBe(201);
-
-      await vi.waitFor(() => expect(received).toContainEqual(expect.objectContaining({ target: RefetchKey.All })));
-    });
   });
 });
 

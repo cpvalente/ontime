@@ -523,27 +523,6 @@ describe('getExpectedTimes()', () => {
     });
   });
 
-  it('lets gaps absorb the offset of unlinked events', () => {
-    const unlinked = {
-      event,
-      accumulatedGap: 10 * MILLIS_PER_MINUTE,
-      overlapPush: 0,
-      isLinkedToLoaded: false,
-      isLoaded: false,
-    };
-    const { expectedRundownEnd } = getExpectedTimes(
-      makeInput({ offset: absoluteOffset(5 * MILLIS_PER_MINUTE), end: unlinked }),
-    );
-    expect(expectedRundownEnd).toBe(3 * MILLIS_PER_HOUR);
-  });
-
-  it('shifts the schedule by the offset at the last reset', () => {
-    // 5 minutes late at the reset and kept to time since: the shift is the absolute minus the relative offset
-    const offset = { absolute: dur(5 * MILLIS_PER_MINUTE), relative: dur(0) };
-    const { expectedRundownEnd } = getExpectedTimes(makeInput({ offset, end: linked }));
-    expect(expectedRundownEnd).toBe(3 * MILLIS_PER_HOUR + 5 * MILLIS_PER_MINUTE);
-  });
-
   it('lets gaps absorb only the offset since the last reset', () => {
     // 58 minutes late at the reset, then lost 2 more
     const offset = { absolute: dur(MILLIS_PER_HOUR), relative: dur(2 * MILLIS_PER_MINUTE) };

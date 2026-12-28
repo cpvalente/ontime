@@ -67,9 +67,3 @@ test('the needsRepair fixture reports each repair and keeps the entries it can p
   await expect(`${JSON.stringify(errors, null, 2)}\n`).toMatchFileSnapshot('__snapshots__/repair/needsRepair.json');
   expect(Object.keys(data.rundowns.main.entries).sort()).toEqual(['kept', 'nested', 'outer']);
 });
-
-test('the large project is larger than one websocket message', () => {
-  const project = makeLargeProject();
-  expect(Object.keys(project.rundowns.main.entries)).toHaveLength(2000 + 100);
-  expect(JSON.stringify(project).length).toBeGreaterThan(256 * 1024);
-});

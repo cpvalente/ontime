@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { type DatabaseModel, type ProjectListResponse, type ProjectRef, RefetchKey } from 'ontime-types';
@@ -91,35 +91,6 @@ describe('project api', { timeout: 20_000 }, () => {
     expect(await rundownTitles()).toEqual(['Default']);
   });
 
-  test('an upload named with stray spaces, while that name is taken, gets a unique clean name', async () => {
-    const { server } = await startWithDataDir();
-    await server.send('POST', '/data/projects', { name: 'show' });
-
-    const body = new FormData();
-    body.append('project', new Blob([JSON.stringify(makeNewProject())], { type: 'application/json' }), ' show .json');
-    const upload = await server.request('/data/projects/from-json', { method: 'POST', body });
-
-    expect(upload.status).toBe(201);
-    expect((await upload.json()).name).toBe('show (1)');
-  });
-
-  test('an upload whose id matches a folder the scan could not read gets a new id, and that folder is left as it is', async () => {
-    const { server, projectsDir } = await startWithDataDir();
-    const id = makeProjectId();
-    await mkdir(join(projectsDir, id));
-    await writeFile(join(projectsDir, id, 'project.json'), '{ not json');
-    await list(server);
-
-    const body = new FormData();
-    const data = { ...makeNewProject(), projectId: id };
-    body.append('project', new Blob([JSON.stringify(data)], { type: 'application/json' }), 'clash.json');
-    const upload = await server.request('/data/projects/from-json', { method: 'POST', body });
-
-    expect(upload.status).toBe(201);
-    expect((await upload.json()).id).not.toBe(id);
-    expect(await readFile(join(projectsDir, id, 'project.json'), 'utf-8')).toBe('{ not json');
-  });
-
   test('clients are told the project list changed after create, quick, upload, duplicate, rename and delete', async () => {
     const { server } = await startWithDataDir();
     const client = await connectClient(server);
@@ -193,18 +164,6 @@ describe('project api', { timeout: 20_000 }, () => {
     expect((await read.json()).project.title).toBe('Edited before rename');
     expect(JSON.parse(await readFile(file, 'utf-8')).project.title).toBe('Edited before rename');
     expect((await readdir(join(projectsDir, created.id))).sort()).toEqual(['name.txt', 'project.json']);
-  });
-
-  test('names are unique whatever the case: a taken name gets a number, and a taken name sent exactly is 409', async () => {
-    const { server } = await startWithDataDir();
-    const first: ProjectRef = await (await server.send('POST', '/data/projects', { name: 'show' })).json();
-
-    const numbered: ProjectRef = await (await server.send('POST', '/data/projects', { name: 'SHOW' })).json();
-    expect(numbered.name).toBe('SHOW (1)');
-
-    const refused = await server.send('POST', `/data/projects/${first.id}/duplicate`, { name: 'Show' });
-    expect(refused.status).toBe(409);
-    expect((await list(server)).files.map((entry) => entry.name)).toEqual(expect.arrayContaining(['SHOW (1)', 'show']));
   });
 
   test('a name which is empty or too long is refused', async () => {

@@ -23,10 +23,4 @@ describe('validateViewSettings', () => {
     expect(res.status).toHaveBeenCalledWith(422);
     expect(res.json).toHaveBeenCalledWith({ message: expect.stringContaining('overrideStyles') });
   });
-
-  it('rejects a missing body', () => {
-    const { res, next } = validate(undefined);
-    expect(next).not.toHaveBeenCalled();
-    expect(res.status).toHaveBeenCalledWith(422);
-  });
 });

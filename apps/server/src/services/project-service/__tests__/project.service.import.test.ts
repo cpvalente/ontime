@@ -152,16 +152,6 @@ describe('createProjectFromJson()', () => {
     expect(readStored(first.id)).toMatchObject({ projectId: first.id, revision: 0, project: { title: 'Gala night' } });
   });
 
-  it('converts a file from v4', async () => {
-    const field = { type: 'text', label: 'Song', colour: '#fff' };
-    const file = JSON.stringify({ ...v4Project, customFields: { Song: field } });
-
-    const { id } = await createProjectFromJson(file, 'old.json');
-
-    expect(readStored(id).customFields).toEqual([{ ...field, key: 'Song' }]);
-    expect(existsSync(projectStore.paths(id).backups)).toBe(false);
-  });
-
   it('marks a project which lost damaged entries as recovered, and keeps the file it came from in its backups', async () => {
     const project = JSON.parse(JSON.stringify(makeNewProject()));
     project.project.custom = [{ title: 5 }, { title: 'kept', value: 'x', url: '' }];

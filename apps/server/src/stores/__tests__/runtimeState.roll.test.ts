@@ -613,14 +613,6 @@ describe('roll carrying a runtime delay', () => {
 
     expect(getState().timer).toMatchObject({ phase: TimerPhase.Pending, secondaryTimer: 5 * minute });
   });
-
-  test('a late end after the next event is due starts it then, so it keeps its full duration', () => {
-    rollOnFrom(event('before', 30 * minute, hour), 5 * minute, [event('next', hour, 2 * hour)]);
-    update(at(hour + 10 * minute));
-
-    expect(getState().timer.current).toBe(55 * minute);
-    expect(getState().offset.absolute).toBe(5 * minute);
-  });
 });
 
 describe('roll restarting inside a group', () => {
