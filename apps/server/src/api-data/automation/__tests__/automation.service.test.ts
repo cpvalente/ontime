@@ -158,11 +158,9 @@ describe('triggerAction()', () => {
 
   describe('logging', () => {
     const infoSpy = vi.mocked(logger.info);
-    const warningSpy = vi.mocked(logger.warning);
 
     beforeEach(() => {
       infoSpy.mockClear();
-      warningSpy.mockClear();
     });
 
     it('says which automation was sent on an event', () => {
@@ -188,21 +186,6 @@ describe('triggerAction()', () => {
         title: 'test-filtered',
         trigger: 'onStart',
       });
-    });
-
-    it('logs nothing for automations which fire every second', async () => {
-      await addAutomation(
-        makeAutomation({
-          title: 'test-every-second',
-          triggers: [TimerLifeCycle.onUpdate],
-          outputs: [makeOSCAction()],
-        }),
-      );
-
-      triggerAutomations(TimerLifeCycle.onUpdate);
-
-      expect(infoSpy).not.toBeCalled();
-      expect(warningSpy).not.toBeCalled();
     });
   });
 });

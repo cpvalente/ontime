@@ -31,9 +31,6 @@ import {
   toAutomationState,
 } from './utils/automation.utils.js';
 
-/** cycles which fire every second, logging each of their sends would bury every other entry */
-const periodicCycles = new Set<TimerLifeCycle>([TimerLifeCycle.onUpdate, TimerLifeCycle.onClock]);
-
 let stopListening: (() => void) | undefined;
 
 /**
@@ -68,7 +65,6 @@ export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<Runti
 
   const automations = automationDao.getAutomations();
 
-  const shouldLog = !periodicCycles.has(cycle);
   for (const automationId of automationIds) {
     const automation = automations[automationId];
     if (!automation) continue;
@@ -77,11 +73,9 @@ export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<Runti
     if (availableOutputs.length === 0) continue;
 
     if (testConditions(automation.filter.conditions, automation.filter.rule, store)) {
-      if (shouldLog) {
-        logger.info(LogOrigin.Automation, 'Automation sent', { title: automation.title, trigger: cycle });
-      }
+      logger.info(LogOrigin.Automation, 'Automation sent', { title: automation.title, trigger: cycle });
       send(availableOutputs, store);
-    } else if (shouldLog) {
+    } else {
       logger.info(LogOrigin.Automation, 'Automation skipped', {
         reason: 'filters',
         title: automation.title,
