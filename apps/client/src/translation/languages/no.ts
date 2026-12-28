@@ -16,6 +16,9 @@ export const langNo: TranslationObject = {
   'common.no_data': 'Ingen data',
   'common.data_error': 'Kunne ikke laste visningen',
   'common.data_error_hint': 'Prøv å laste siden på nytt',
+  'connection.reconnecting': 'Kobler til igjen',
+  'connection.disconnected': 'Ingen forbindelse',
+  'connection.recovered': 'Tilkoblet',
   'countdown.skipped': 'Hoppet over',
   'countdown.choose_events': 'Velg hva som vises',
   'countdown.choose_hint':

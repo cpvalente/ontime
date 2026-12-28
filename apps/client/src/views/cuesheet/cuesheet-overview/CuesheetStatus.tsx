@@ -6,7 +6,6 @@ import TimerProgress from '../../../common/components/timer-progress/TimerProgre
 import { useLoadedRundownAuxData } from '../../../common/hooks-query/useLoadedRundown';
 import {
   useGroupTimerOverView,
-  useIsOnline,
   useNextFlag,
   useOffsetOverview,
   useTimerEvent,
@@ -30,13 +29,7 @@ interface CuesheetStatusProps {
 
 /** What is running, or the plan of a rundown which cannot run. Its height is the same in both */
 export default function CuesheetStatus({ isBackground }: CuesheetStatusProps) {
-  const isOnline = useIsOnline();
-
-  return (
-    <div className={style.status} data-offline={!isOnline || undefined}>
-      {isBackground ? <PlannedStatus /> : <RunningStatus />}
-    </div>
-  );
+  return <div className={style.status}>{isBackground ? <PlannedStatus /> : <RunningStatus />}</div>;
 }
 
 function RunningStatus() {

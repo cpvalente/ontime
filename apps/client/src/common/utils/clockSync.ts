@@ -28,8 +28,7 @@ export function measurePong(
     return null;
   }
 
-  // A zero-delay reply still means online: non-positive ping values are status sentinels.
-  const ping = Math.max(1, (receivedAt - sentAt) / 2);
+  const ping = (receivedAt - sentAt) / 2;
   return { ping, ...sampleClockOffset(samples, pong.clock, sentAt, receivedAt) };
 }
 

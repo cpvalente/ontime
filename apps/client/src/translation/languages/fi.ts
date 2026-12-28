@@ -16,6 +16,9 @@ export const langFi: TranslationObject = {
   'common.no_data': 'Ei tietoja',
   'common.data_error': 'Näkymää ei voitu ladata',
   'common.data_error_hint': 'Yritä päivittää sivu',
+  'connection.reconnecting': 'Yhdistetään uudelleen',
+  'connection.disconnected': 'Ei yhteyttä',
+  'connection.recovered': 'Yhdistetty',
   'countdown.skipped': 'Ohitettu',
   'countdown.choose_events': 'Valitse näytettävät',
   'countdown.choose_hint':

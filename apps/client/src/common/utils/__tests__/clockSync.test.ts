@@ -23,10 +23,6 @@ describe('measurePong()', () => {
   it('ignores a reply without a valid server clock', () => {
     expect(measurePong({ ...pong, clock: Number.NaN }, sentAt, [], 300)).toBeNull();
   });
-
-  it('keeps zero-delay replies positive, since a non-positive ping means offline', () => {
-    expect(measurePong(pong, sentAt, [], 100)?.ping).toBe(1);
-  });
 });
 
 describe('sampleClockOffset()', () => {

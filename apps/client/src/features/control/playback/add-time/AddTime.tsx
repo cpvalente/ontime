@@ -6,6 +6,7 @@ import { IoAdd, IoRemove } from 'react-icons/io5';
 import IconButton from '../../../../common/components/buttons/IconButton';
 import TimeInput from '../../../../common/components/input/time-input/TimeInput';
 import { setPlayback } from '../../../../common/hooks/useSocket';
+import { useIsConnected } from '../../../../common/stores/connectionStore';
 
 import style from './AddTime.module.scss';
 
@@ -15,6 +16,7 @@ interface AddTimeProps {
 
 export default function AddTime(props: AddTimeProps) {
   const { playback } = props;
+  const isConnected = useIsConnected();
   const [timeInMs, setTime] = useLocalStorage({ key: 'add-time', defaultValue: 300_000 }); // 5 minutes
 
   const handleTimeChange = (_field: string, value: number) => {
@@ -32,7 +34,7 @@ export default function AddTime(props: AddTimeProps) {
   };
 
   const canAddTime = playback === Playback.Play || playback === Playback.Pause;
-  const doDisableButtons = !canAddTime || timeInMs === 0;
+  const doDisableButtons = !isConnected || !canAddTime || timeInMs === 0;
 
   return (
     <div className={style.addTime}>

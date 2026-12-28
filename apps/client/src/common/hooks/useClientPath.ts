@@ -4,8 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useShallow } from 'zustand/shallow';
 
 import { useClientStore } from '../stores/clientStore';
-import { sendSocket } from '../utils/socket';
-import { useIsOnline } from './useSocket';
+import { sendPacket } from '../utils/socket';
 
 export const useClientPath = () => {
   const navigate = useNavigate();
@@ -16,14 +15,11 @@ export const useClientPath = () => {
       setRedirect: store.setRedirect,
     })),
   );
-  const isOnline = useIsOnline();
 
   // notify of client path changes
   useEffect(() => {
-    if (!isOnline) return;
-
-    sendSocket(MessageTag.ClientSetPath, pathname + search);
-  }, [pathname, search, isOnline]);
+    sendPacket(MessageTag.ClientSetPath, pathname + search);
+  }, [pathname, search]);
 
   // navigate to new path when received from server
   useEffect(() => {

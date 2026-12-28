@@ -16,6 +16,9 @@ export const langNl: TranslationObject = {
   'common.no_data': 'Geen gegevens',
   'common.data_error': 'Weergave kan niet worden geladen',
   'common.data_error_hint': 'Probeer de pagina te vernieuwen',
+  'connection.reconnecting': 'Opnieuw verbinden',
+  'connection.disconnected': 'Geen verbinding',
+  'connection.recovered': 'Verbonden',
   'countdown.skipped': 'Overgeslagen',
   'countdown.choose_events': 'Kies wat je wilt tonen',
   'countdown.choose_hint':

@@ -5,6 +5,7 @@ import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setMessage } from '../../../../common/hooks/useSocket';
+import { setConnectionEstablished } from '../../../../common/stores/connectionStore';
 import { patchRuntimeProperty, runtimeStore } from '../../../../common/stores/runtime';
 import { SecondaryInput, TimerMessageInput } from '../MessageControl';
 
@@ -25,7 +26,8 @@ describe('message control', () => {
     vi.spyOn(setMessage, 'timerSecondarySource').mockImplementation((secondarySource: SecondarySource) =>
       publish({ secondarySource }),
     );
-    vi.spyOn(setMessage, 'showSecondary').mockImplementation(() => {});
+    vi.spyOn(setMessage, 'showSecondary').mockReturnValue(true);
+    setConnectionEstablished();
     container = document.createElement('div');
     document.body.append(container);
     root = createRoot(container);

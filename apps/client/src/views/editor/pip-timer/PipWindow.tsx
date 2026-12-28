@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 
+import ConnectionIndicator from '../../../common/components/connection-indicator/ConnectionIndicator';
 import ErrorBoundary from '../../../common/components/error-boundary/ErrorBoundary';
 import { isPipSupported } from './pip.utils';
 import { PipTimer } from './PipTimer';
@@ -32,6 +33,7 @@ export default function PipWindow() {
   return createPortal(
     <ErrorBoundary>
       <PipTimer />
+      <ConnectionIndicator />
     </ErrorBoundary>,
     container,
   );

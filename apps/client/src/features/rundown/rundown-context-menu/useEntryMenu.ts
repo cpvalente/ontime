@@ -7,6 +7,7 @@ import { useEntryActionsContext } from '../../../common/context/EntryActionsCont
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { getMenuPosition } from '../../../common/hooks/useContextMenu';
 import { setEventPlayback } from '../../../common/hooks/useSocket';
+import { ConnectionStatus, useConnectionStore } from '../../../common/stores/connectionStore';
 import { useEntryCopy } from '../../../common/stores/entryCopyStore';
 import { runtimeStore } from '../../../common/stores/runtime';
 import { AppMode } from '../../../ontimeConfig';
@@ -96,6 +97,7 @@ export function useEntryMenu() {
                       start: () => setEventPlayback.startEvent(entryId),
                       load: () => setEventPlayback.loadEvent(entryId),
                       isRolling: runtimeStore.getState().timer.playback === Playback.Roll,
+                      isConnected: useConnectionStore.getState().status === ConnectionStatus.Connected,
                     }
                   : null,
               // a closing menu gives the focus back, which the field takes after it
