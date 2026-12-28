@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { MessageTag } from 'ontime-types';
+import { MessageTag, Playback, runtimeStorePlaceholder } from 'ontime-types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getRundownMutationKey, getRundownQueryKey } from '../../api/constants';
@@ -138,6 +138,34 @@ describe('socket connection watchdog', () => {
     socket.receive(MessageTag.RuntimeData, { clock: performance.now() + 10000 + 5000 });
     expect(pings()).toHaveLength(2);
   });
+
+  it('counts a timer from when the server sent it', async () => {
+    const { runtimeStore } = await import('../../stores/runtime');
+    const socket = openConnection();
+    const ping = socket.sent.map((packet) => JSON.parse(packet)).find(({ tag }) => tag === MessageTag.Ping);
+    socket.receive(MessageTag.Pong, ping.payload, performance.now() + 10000);
+
+    const timer = { ...runtimeStorePlaceholder.timer, playback: Playback.Play, current: 60000, elapsed: 0 };
+    socket.receive(MessageTag.RuntimeData, { timer, clock: performance.now() + 10000 - 1500 });
+
+    expect(runtimeStore.getState().timer.current).toBe(58500);
+  });
+
+  // far ahead looks like behind in the next timezone
+  it.each([3, 8])(
+    'takes a timer as sent when the client slept for %d min, as its clock stood still',
+    async (minutes) => {
+      const { runtimeStore } = await import('../../stores/runtime');
+      const socket = openConnection();
+      const ping = socket.sent.map((packet) => JSON.parse(packet)).find(({ tag }) => tag === MessageTag.Ping);
+      socket.receive(MessageTag.Pong, ping.payload, performance.now() + 10000);
+
+      const timer = { ...runtimeStorePlaceholder.timer, playback: Playback.Play, current: 60000, elapsed: 0 };
+      socket.receive(MessageTag.RuntimeData, { timer, clock: performance.now() + 10000 + minutes * 60000 });
+
+      expect(runtimeStore.getState().timer.current).toBe(60000);
+    },
+  );
 
   it('seeds local ticking from a published clock before the first Pong', async () => {
     const { useAutoTickingClock } = await import('../../stores/clockStore');

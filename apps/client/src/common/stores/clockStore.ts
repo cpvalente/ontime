@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { getDisplayedClock, getLocalUtcOffset, hasPublishedClockJumped } from '../utils/clockSync';
+import { getDisplayedClock, getLocalUtcOffset, getPublishedAge } from '../utils/clockSync';
 
 /** The clock in whole seconds, in the browser's timezone once measured, the published server time of day until then, ticked locally once for every reader, also while the server is unreachable. */
 export const useAutoTickingClock = create<number>(() => 0);
@@ -10,24 +10,21 @@ let offset = 0;
 let hasMeasurement = false;
 let tickTimeout: ReturnType<typeof setTimeout> | null = null;
 
-// a published clock arrives after its network and publishing delay
-const publishedClockUncertaintyMs = 1000;
-
 /**
  * Published clocks seed local ticking until Ping/Pong provides the measured offset.
- * Afterwards, returns whether the published clock disagrees with the measurement, eg: the server clock jumped or the client slept.
+ * Afterwards, returns how long ago the clock was published.
  */
-export function setPublishedClock(clock: number): boolean {
+export function setPublishedClock(clock: number): number {
   if (!Number.isFinite(clock)) {
-    return false;
+    return 0;
   }
   const publishedOffset = clock - performance.now();
   if (hasMeasurement) {
-    return hasPublishedClockJumped(publishedOffset, getShownOffset(), publishedClockUncertaintyMs);
+    return getPublishedAge(publishedOffset, getShownOffset());
   }
   offset = publishedOffset;
   tick();
-  return false;
+  return 0;
 }
 
 /** The measured offset is to the server epoch, shown in the browser's timezone. */

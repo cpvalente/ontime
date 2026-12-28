@@ -73,7 +73,6 @@ function Timeline({ rundown }: TimelineProps) {
   const neighbourIndex = statuses.findIndex((status) => status !== 'done');
   const followedIndex = neighbourIndex === -1 ? timelineEvents.length - 1 : neighbourIndex;
   const followedLeft = positions[followedIndex]?.left ?? 0;
-  const followedEvent = timelineEvents[followedIndex]?.event;
   const isProgressShown = statuses[followedIndex] === 'live';
 
   // without progress to follow, we stay at the start of the event
@@ -120,7 +119,6 @@ function Timeline({ rundown }: TimelineProps) {
         ))}
         {isProgressShown && (
           <TimelineProgress
-            eventId={followedEvent.id}
             position={positions[followedIndex]}
             lane={lanes[followedIndex]}
             totalWidth={totalWidth}
