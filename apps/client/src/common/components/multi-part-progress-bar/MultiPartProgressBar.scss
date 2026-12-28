@@ -1,7 +1,6 @@
 @use '@/theme/viewerDefs' as *;
 
 $progress-bar-size: 1.5rem;
-$progress-bar-br: 3px;
 
 .multiprogress-bar {
   position: relative;
@@ -26,7 +25,6 @@ $progress-bar-br: 3px;
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: var(--progress-bar-br, $progress-bar-br);
 
   display: flex;
   flex-direction: row;

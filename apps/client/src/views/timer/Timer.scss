@@ -47,7 +47,6 @@
   .event {
     background-color: var(--card-background-color-override, $viewer-card-bg-color);
     padding: $view-card-padding;
-    border-radius: $element-border-radius;
 
     &.now {
       grid-area: now;
@@ -219,7 +218,6 @@
     bottom: calc($view-block-padding + var(--pwa-safe-area-bottom));
     left: calc($view-inline-padding + var(--pwa-safe-area-left));
     padding: 0.5em 0.75em;
-    border-radius: $element-border-radius;
     background-color: $viewer-card-bg-color;
     color: $viewer-secondary-color;
     font-size: $timer-label-size;
