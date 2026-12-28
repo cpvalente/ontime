@@ -431,6 +431,7 @@ export default function Rundown({
             style.table,
             getFormatFromSettings() === '12' && style.twelveHour,
             isExtracted && style.timeUntil,
+            dnd.isCloning && style.cloning,
           ])}
         >
           {summary && <div className={style.heading}>{summary}</div>}

@@ -17,6 +17,7 @@ interface RundownDragPreviewProps {
 
 export default function RundownDragPreview({ entry, eventIndex, isValidDrop, isCloning }: RundownDragPreviewProps) {
   const colour = isOntimeDelay(entry) ? '' : entry.colour;
+  const isClone = isCloning && isValidDrop;
   const cueColours = colour ? getAccessibleColour(colour) : undefined;
 
   return (
@@ -24,7 +25,7 @@ export default function RundownDragPreview({ entry, eventIndex, isValidDrop, isC
       className={cx([
         style.preview,
         isOntimeGroup(entry) && style.group,
-        isCloning && style.cloning,
+        isClone && style.cloning,
         !isValidDrop && style.notAllowed,
       ])}
       style={{
@@ -32,14 +33,21 @@ export default function RundownDragPreview({ entry, eventIndex, isValidDrop, isC
         ...(cueColours && { '--cue-bg': cueColours.backgroundColor, '--cue-text': cueColours.color }),
       }}
     >
-      {isCloning ? <IoCopyOutline className={style.grip} /> : <IoReorderTwo className={style.grip} />}
+      {isClone ? (
+        <div className={style.clone}>
+          <IoCopyOutline />
+          Clone
+        </div>
+      ) : (
+        <IoReorderTwo className={style.grip} />
+      )}
       {(isOntimeEvent(entry) || isOntimeMilestone(entry)) && <div className={style.cue}>{entry.cue}</div>}
       <div>
         <div className={style.title}>
           {eventIndex !== undefined && <span className={style.index}>{eventIndex}</span>}
           {getTitle(entry)}
         </div>
-        <div className={style.meta}>{getMessage(entry, isValidDrop, isCloning)}</div>
+        <div className={style.meta}>{isValidDrop ? getMeta(entry) : 'Groups cannot be nested'}</div>
       </div>
     </div>
   );
@@ -55,11 +63,6 @@ function getTitle(entry: OntimeEntry): string {
   }
 
   return 'Delay';
-}
-
-function getMessage(entry: OntimeEntry, isValidDrop: boolean, isCloning: boolean): string {
-  if (!isValidDrop) return 'Groups cannot be nested';
-  return isCloning ? 'Clone' : getMeta(entry);
 }
 
 function getMeta(entry: OntimeEntry): string {
