@@ -5,6 +5,7 @@ interface ListHighlight<Row extends HTMLElement> {
   highlightedId: MaybeString;
   /** goes on the highlighted row, which is kept in view */
   highlightedRef: RefObject<Row | null>;
+  /** called when the pointer moves. A list which scrolls under it also sends enter and over */
   highlight: (id: string) => void;
   /** arrows move the highlight, Enter chooses it */
   handleKeyDown: (event: KeyboardEvent) => void;
