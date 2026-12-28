@@ -51,3 +51,40 @@ test('dragging moves an entry, and clones it while Alt is held', async ({ page }
 
   await page.request.delete(`data/rundowns/${id}`);
 });
+
+test('dragging between the sides of a split moves an entry, or clones it with Alt', async ({ page }) => {
+  // the left side shows the loaded rundown, so the test brings its own and restores it after
+  const { loaded } = await (await page.request.get('data/rundowns')).json();
+  const left = await createRundown(page.request, `Left ${Date.now()}`, ['one', 'two']);
+  const right = await createRundown(page.request, `Right ${Date.now()}`, []);
+  await page.request.post(`data/rundowns/${left}/load`);
+  await page.goto(`editor?layout=planning&split=${right}`);
+  const leftPanel = page.getByTestId('panel-rundown').first();
+  const rightPanel = page.getByTestId('panel-rundown').last();
+  await expect(titlesOf(leftPanel)).toHaveText(['one', 'two']);
+
+  // into an empty rundown
+  await dragOver(page, rowOf(leftPanel, 'one'), rightPanel.getByText('This rundown is empty'), 'lower');
+  await page.mouse.up();
+  await expect(titlesOf(rightPanel)).toHaveText(['one']);
+  await expect(titlesOf(leftPanel)).toHaveText(['two']);
+
+  await dragOver(page, rowOf(leftPanel, 'two'), rowOf(rightPanel, 'one'), 'upper');
+  await page.keyboard.down('Alt');
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  await expect(titlesOf(rightPanel)).toHaveText(['two', 'one']);
+  await expect(titlesOf(leftPanel)).toHaveText(['two']);
+
+  // taking away the loaded event would stop the timer
+  await page.request.get('api/load/index/1');
+  await dragOver(page, rowOf(leftPanel, 'two'), rowOf(rightPanel, 'one'), 'lower');
+  await expect(page.getByText('The loaded event stays in its rundown')).toBeVisible();
+  await page.mouse.up();
+  await expect(titlesOf(leftPanel)).toHaveText(['two']);
+
+  await page.request.get('api/stop');
+  await page.request.post(`data/rundowns/${loaded}/load`);
+  await page.request.delete(`data/rundowns/${left}`);
+  await page.request.delete(`data/rundowns/${right}`);
+});
