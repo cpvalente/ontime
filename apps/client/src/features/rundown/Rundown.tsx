@@ -9,17 +9,7 @@ import {
   isOntimeEvent,
   isOntimeGroup,
 } from 'ontime-types';
-import {
-  Fragment,
-  type HTMLProps,
-  type ReactNode,
-  forwardRef,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { Fragment, type HTMLProps, forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 
 import FollowButton from '../../common/components/follow-button/FollowButton';
@@ -30,7 +20,6 @@ import { useSetEntryCopy } from '../../common/stores/entryCopyStore';
 import { deviceAlt } from '../../common/utils/deviceUtils';
 import { RundownMetadataObject, lastMetadataKey } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
-import { getFormatFromSettings } from '../../common/utils/time';
 import { AppMode } from '../../ontimeConfig';
 import { useEditModal } from '../../views/cuesheet/cuesheet-edit-modal/useEditModal';
 import RundownEmpty from './common/RundownEmpty';
@@ -50,6 +39,7 @@ import { useDelayDialog } from './rundown-delay/DelayDialog';
 import RundownGroup from './rundown-group/RundownGroup';
 import RundownGroupEnd from './rundown-group/RundownGroupEnd';
 import { filterVisibleEntries, makeSortableList } from './rundown.utils';
+import RundownColumns from './RundownColumns';
 import RundownEntry from './RundownEntry';
 import { useCollapsedGroups } from './useCollapsedGroups';
 import { useEditEntry } from './useEditEntry';
@@ -75,7 +65,7 @@ interface RundownProps {
     selectedEventId: EntryId | null;
   };
   /** values about all of the rundown, shown over the columns of the list */
-  summary?: ReactNode;
+  showSummary?: boolean;
 }
 
 export default function Rundown({
@@ -85,7 +75,7 @@ export default function Rundown({
   id,
   rundownMetadata: metadata,
   featureData,
-  summary,
+  showSummary,
 }: RundownProps) {
   'use memo';
 
@@ -425,47 +415,37 @@ export default function Rundown({
       onKeyDownCapture={isEditMode ? onKeyDownCapture : undefined}
       {...longPress}
     >
-      <div className={style.scrollX}>
-        <div
-          className={cx([
-            style.table,
-            getFormatFromSettings() === '12' && style.twelveHour,
-            isExtracted && style.timeUntil,
-            dnd.isCloning && style.cloning,
-          ])}
-        >
-          {summary && <div className={style.heading}>{summary}</div>}
-          <SortableContext items={dragIds} strategy={noSortingStrategy}>
-            <Virtuoso
-              ref={virtuosoRef}
-              scrollerRef={scrollerRef}
-              data={visibleData}
-              initialTopMostItemIndex={initialTopMostItemIndex}
-              computeItemKey={(_index, entryId) => entryId}
-              itemContent={itemContent}
-              increaseViewportBy={{ top: 200, bottom: 400 }}
-              // else scrolling up over rows not yet measured shows them jump back for a frame
-              skipAnimationFrameInResizeObserver
-              className={style.scroller}
-              components={{
-                Header: VirtuosoHeader,
-                Footer: () => (
-                  <>
-                    <div className={cx([style.lastButtons, !isEditMode && style.hidden])}>
-                      <QuickAddButtons
-                        previousEventId={metadata[lastMetadataKey]?.groupId ?? metadata[lastMetadataKey]?.thisId}
-                        parentGroup={null}
-                      />
-                    </div>
-                    <div className={style.spacer} />
-                  </>
-                ),
-                List: VirtuosoListComponent,
-              }}
-            />
-          </SortableContext>
-        </div>
-      </div>
+      <RundownColumns showSummary={showSummary} className={dnd.isCloning ? style.cloning : undefined}>
+        <SortableContext items={dragIds} strategy={noSortingStrategy}>
+          <Virtuoso
+            ref={virtuosoRef}
+            scrollerRef={scrollerRef}
+            data={visibleData}
+            initialTopMostItemIndex={initialTopMostItemIndex}
+            computeItemKey={(_index, entryId) => entryId}
+            itemContent={itemContent}
+            increaseViewportBy={{ top: 200, bottom: 400 }}
+            // else scrolling up over rows not yet measured shows them jump back for a frame
+            skipAnimationFrameInResizeObserver
+            className={style.scroller}
+            components={{
+              Header: VirtuosoHeader,
+              Footer: () => (
+                <>
+                  <div className={cx([style.lastButtons, !isEditMode && style.hidden])}>
+                    <QuickAddButtons
+                      previousEventId={metadata[lastMetadataKey]?.groupId ?? metadata[lastMetadataKey]?.thisId}
+                      parentGroup={null}
+                    />
+                  </div>
+                  <div className={style.spacer} />
+                </>
+              ),
+              List: VirtuosoListComponent,
+            }}
+          />
+        </SortableContext>
+      </RundownColumns>
       <FollowButton
         isVisible={showFollow}
         onClickHandler={jumpToCurrent}
