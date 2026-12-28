@@ -12,3 +12,19 @@ export function getTimerState(playback: Playback, phase: TimerPhase): TimerState
   if (playback === Playback.Pause) return 'paused';
   return playback === Playback.Roll ? 'roll' : 'playing';
 }
+
+const stateLabels: Record<TimerState, string> = {
+  playing: 'Playing',
+  paused: 'Paused',
+  overtime: 'Overtime',
+  roll: 'Roll',
+  waiting: 'Roll, starts in',
+  loaded: 'Loaded',
+  stopped: 'Stopped',
+};
+
+/** The state in words, overtime also says when its timer is paused */
+export function getStateLabel(playback: Playback, phase: TimerPhase): string {
+  const state = getTimerState(playback, phase);
+  return state === 'overtime' && playback === Playback.Pause ? 'Overtime, paused' : stateLabels[state];
+}

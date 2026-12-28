@@ -1,0 +1,24 @@
+@use './ontimeColours' as *;
+@use './ontimeStyles' as *;
+
+/// The colour of each state of the running timer in --state, see getTimerState()
+@mixin timer-state-colours {
+  --state: #{$gray-700};
+
+  &[data-state='playing'] {
+    --state: #{$playback-start};
+  }
+
+  &[data-state='paused'] {
+    --state: #{$ontime-paused};
+  }
+
+  &[data-state='roll'],
+  &[data-state='waiting'] {
+    --state: #{$ontime-roll};
+  }
+
+  &[data-state='overtime'] {
+    --state: #{$red-600};
+  }
+}
