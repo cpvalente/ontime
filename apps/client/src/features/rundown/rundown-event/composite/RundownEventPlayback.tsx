@@ -74,7 +74,7 @@ function RundownEventPlayback({ eventId, skip, isPlaying, isPaused, disablePlayb
 
       <Tooltip
         text={skip ? 'Unskip event' : 'Skip event'}
-        render={<IconButton variant='ghosted-white' />}
+        render={<IconButton variant='ghosted-white' className={style.toggleSkip} />}
         onClick={toggleSkip}
         tabIndex={-1}
         aria-label={skip ? 'Unskip event' : 'Skip event'}
