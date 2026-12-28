@@ -87,10 +87,11 @@ const pasteEntriesSchema = z
     ids: z.array(idSchema).min(1),
     after: idSchema.optional(),
     before: idSchema.optional(),
+    into: idSchema.optional(),
   })
   .strict()
-  .refine(({ after, before }) => after === undefined || before === undefined, {
-    message: 'Use only one insertion anchor: after or before',
+  .refine(({ after, before, into }) => [after, before, into].filter((anchor) => anchor !== undefined).length <= 1, {
+    message: 'Use only one insertion anchor: after, before or into',
   }) satisfies z.ZodType<PasteEntries>;
 
 export const validatePasteEntries = validateBody(pasteEntriesSchema);

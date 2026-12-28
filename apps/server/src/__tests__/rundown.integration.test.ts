@@ -237,6 +237,21 @@ describe('rundown editing', { timeout: 15_000 }, () => {
     expect(titles(await rundown.read())).toStrictEqual(['a', 'x', 'y', 'b']);
   });
 
+  test('pastes into a group, also when it is empty', async () => {
+    const { rundown, ids } = await rundownWithEvents(['a']);
+    const { body: group } = await rundown.add({ type: 'group', after: ids[0] });
+    const payload = { fromRundownId: rundown.id, ids, into: group.id };
+
+    const { body: first } = await rundown.send('POST', '/paste', payload);
+    const { body: second } = await rundown.send('POST', '/paste', payload);
+    expect(second.rundown.order).toStrictEqual([ids[0], group.id]);
+    expect(second.rundown.entries[group.id].entries).toStrictEqual([...first.pastedIds, ...second.pastedIds]);
+    expect(second.rundown.entries[second.pastedIds[0]].parent).toBe(group.id);
+
+    const notAGroup = await rundown.send('POST', '/paste', { ...payload, into: ids[0] });
+    expect(notAGroup.status).toBeGreaterThanOrEqual(400);
+  });
+
   test('swaps the contents of two events but not their position', async () => {
     const { rundown, ids } = await rundownWithEvents(['a', 'b']);
     await rundown.edit({ id: ids[1], title: 'b', note: 'only on b', duration: HOUR / 2 });

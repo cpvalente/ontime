@@ -50,6 +50,7 @@ import { parseCustomFields } from '../custom-fields/customFields.parser.js';
 import { mergeCustomFieldList } from '../custom-fields/customFields.utils.js';
 import * as logger from '../logs/logs.service.js';
 import {
+  type CloneOptions,
   createTransaction,
   customFieldMutation,
   getCurrentRundownId,
@@ -428,7 +429,7 @@ export async function cloneEntry(rundownId: string, entryId: EntryId, options: I
  */
 export async function pasteEntries(
   rundownId: string,
-  { fromRundownId, ids, after, before }: PasteEntries,
+  { fromRundownId, ids, after, before, into }: PasteEntries,
 ): Promise<PasteResult> {
   const { rundown, commit } = createTransaction({ rundownId, mutableRundown: true });
   assertInsertAnchorExists(rundown, { after, before });
@@ -437,8 +438,10 @@ export async function pasteEntries(
       ? rundown
       : (createTransaction({ rundownId: fromRundownId }).rundown as Readonly<Rundown>);
 
-  let anchor: InsertOptions = { after, before };
-  if (after === undefined && before === undefined) {
+  let anchor: CloneOptions = { after, before };
+  if (into !== undefined) {
+    anchor = { into: getGroup(rundown, into) };
+  } else if (after === undefined && before === undefined) {
     // at the end, an entry on top could push the events after it, and a running show, to the next day
     const lastId = rundown.order.at(-1);
     anchor = lastId === undefined ? { before: true } : { after: lastId };
@@ -461,13 +464,18 @@ export async function pasteEntries(
   return { rundown: rundownResult, pastedIds };
 }
 
+function getGroup(rundown: Rundown, groupId: EntryId): OntimeGroup {
+  const group = rundown.entries[groupId];
+  if (!group || !isOntimeGroup(group)) {
+    throw new InvalidEntryOperationError(`Entry with ID ${groupId} is not a group`);
+  }
+  return group;
+}
+
 /** Groups do not nest, a group anchored on a nested entry lands beside that entry's group */
-export function resolveCloneAnchor(
-  rundown: Readonly<Rundown>,
-  entry: OntimeEntry,
-  anchor: InsertOptions,
-): InsertOptions {
+export function resolveCloneAnchor(rundown: Readonly<Rundown>, entry: OntimeEntry, anchor: CloneOptions): CloneOptions {
   if (!isOntimeGroup(entry)) return anchor;
+  if (anchor.into) return { after: anchor.into.id };
 
   const key = typeof anchor.after === 'string' ? 'after' : 'before';
   const anchorEntry = rundown.entries[anchor[key] as EntryId];
