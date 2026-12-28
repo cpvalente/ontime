@@ -42,26 +42,6 @@ export function getFirstEvent(rundown: OntimeEntry[]): {
 }
 
 /**
- * Gets first scheduled event in a normalised rundown, if it exists
- */
-export function getFirstEventNormal(
-  rundown: RundownEntries,
-  order: EntryId[],
-): {
-  firstEvent: PlayableEvent | null;
-  firstIndex: number | null;
-} {
-  for (let i = 0; i < order.length; i++) {
-    const firstId = order[i];
-    const firstEvent = rundown[firstId];
-    if (isOntimeEvent(firstEvent) && isPlayableEvent(firstEvent)) {
-      return { firstEvent, firstIndex: i };
-    }
-  }
-  return { firstEvent: null, firstIndex: null };
-}
-
-/**
  * Gets last event in a normalised rundown, if it exists
  */
 export function getLastNormal(entries: RundownEntries, order: EntryId[]): OntimeEntry | null {

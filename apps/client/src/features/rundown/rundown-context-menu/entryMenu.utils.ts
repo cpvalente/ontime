@@ -8,6 +8,7 @@ import { getGroupDurationFit } from '../rundown-event/rundownEvent.utils';
 const groupDurationFitDescription = {
   increase: 'Increase event duration to fit the group target',
   decrease: 'Decrease event duration to fit the group target',
+  impossible: 'Changing this event alone cannot meet the target',
 };
 
 export interface EntryMenuActions {
@@ -37,6 +38,7 @@ export interface EntryMenuActions {
 
 interface EntryMenuContext {
   entries: Rundown['entries'];
+  flatOrder: EntryId[];
   entryId: EntryId;
   selectedEvents: Set<EntryId>;
   /** arranging the rundown happens in Edit only */
@@ -48,6 +50,7 @@ const divider: DropdownMenuOption = { type: 'divider' };
 
 export function getEntryMenu({
   entries,
+  flatOrder,
   entryId,
   selectedEvents,
   isEditing,
@@ -186,8 +189,7 @@ export function getEntryMenu({
 
   if (!isEditing) return [header, editItem, divider, ...showItems];
 
-  const parent = entry.parent ? entries[entry.parent] : null;
-  const fit = parent && isOntimeGroup(parent) ? getGroupDurationFit(parent) : null;
+  const fit = getGroupDurationFit(entry, entries, flatOrder);
 
   return [
     header,
@@ -195,7 +197,7 @@ export function getEntryMenu({
     divider,
     ...showItems,
     {
-      ...item('Match group target', actions.matchGroupDuration, { disabled: fit === null }),
+      ...item('Match group target', actions.matchGroupDuration, { disabled: fit === null || fit === 'impossible' }),
       description: fit ? groupDurationFitDescription[fit] : undefined,
     },
     item('Add to swap', actions.markForSwap),

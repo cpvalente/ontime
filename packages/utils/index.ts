@@ -10,7 +10,6 @@ export {
   addToRundown,
   getEventWithId,
   getFirstEvent,
-  getFirstEventNormal,
   getFirstNormal,
   getFirstGroupNormal,
   getInsertAfterId,
@@ -110,6 +109,9 @@ export { checkIsNextDay } from './src/date-utils/checkIsNextDay.js';
 export { getTimeFrom } from './src/date-utils/getTimeFrom.js';
 export { isNewLatest } from './src/date-utils/isNewLatest.js';
 export { placeEvent, startPosition, type RundownPosition } from './src/rundown-utils/placeEvent.js';
+export { getGroupSpan } from './src/rundown-utils/getGroupSpan.js';
+export { placeWithChange } from './src/rundown-utils/placeWithChange.js';
+export { getGroupFitDuration } from './src/rundown-utils/getGroupFitDuration.js';
 
 // feature business logic - custom views
 export { getCustomViewSlug, isCustomViewTarget, isValidCustomViewSlug } from './src/custom-views/customViews.js';

@@ -26,12 +26,14 @@ import {
   OntimeMilestone,
   OntimeGroup,
   PatchWithId,
+  PlayableEvent,
   Rundown,
 } from 'ontime-types';
 import {
   addToRundown,
   createGroup,
   customFieldLabelToKey,
+  getGroupSpan,
   getInsertAfterId,
   insertAtIndex,
   sortCustomFields,
@@ -784,11 +786,8 @@ export function processRundown(
     if (!isOntimeGroup(processedEntry)) continue;
 
     // process nested entries and recompute aggregate group fields
-    let groupStartTime: number | null = null;
-    let groupEndTime: number | null = null;
-    let isFirstLinked = false;
+    const playableEvents: PlayableEvent[] = [];
     const groupEvents: EntryId[] = [];
-    processedEntry.duration = 0;
 
     for (let j = 0; j < processedEntry.entries.length; j++) {
       const nestedEntry = initialRundown.entries[processedEntry.entries[j]];
@@ -800,20 +799,14 @@ export function processRundown(
       // skip metadata aggregation for non-playable nested entries
       if (!isOntimeEvent(processedNestedEntry) || !isPlayableEvent(processedNestedEntry)) continue;
 
-      if (groupStartTime === null) {
-        groupStartTime = processedNestedEntry.timeStart;
-        isFirstLinked = Boolean(processedNestedEntry.linkStart);
-      } else {
-        // the first playable event's gap is to an event before the group, so it is not part of the group
-        processedEntry.duration += processedNestedEntry.gap;
-      }
-      groupEndTime = processedNestedEntry.timeEnd;
-      processedEntry.duration += processedNestedEntry.duration;
+      playableEvents.push(processedNestedEntry);
     }
 
-    processedEntry.timeStart = groupStartTime;
-    processedEntry.timeEnd = groupEndTime;
-    processedEntry.isFirstLinked = isFirstLinked;
+    const { firstEvent, latestEvent, duration } = getGroupSpan(playableEvents);
+    processedEntry.timeStart = firstEvent?.timeStart ?? null;
+    processedEntry.timeEnd = latestEvent?.timeEnd ?? null;
+    processedEntry.isFirstLinked = Boolean(firstEvent?.linkStart);
+    processedEntry.duration = duration;
     processedEntry.entries = groupEvents;
   }
 

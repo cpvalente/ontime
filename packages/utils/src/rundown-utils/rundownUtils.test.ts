@@ -5,7 +5,6 @@ import { createDelay, createEvent, createGroup } from './entryUtils.js';
 import {
   addToRundown,
   getFirstEvent,
-  getFirstEventNormal,
   getFirstGroupNormal,
   getInsertAfterId,
   getLastEvent,
@@ -447,20 +446,15 @@ describe('finding playable events', () => {
   const order = ['g', 'd', 'skipped', 'a', 'b'];
   const list = order.map((id) => entries[id as keyof typeof entries]);
 
-  describe('getFirstEvent() / getFirstEventNormal()', () => {
+  describe('getFirstEvent()', () => {
     it('finds the first event that will play, ignoring groups, delays and skipped events', () => {
       expect(getFirstEvent(list)).toMatchObject({ firstEvent: { id: 'a' }, firstIndex: 3 });
-      expect(getFirstEventNormal(entries, order)).toMatchObject({ firstEvent: { id: 'a' }, firstIndex: 3 });
     });
 
     it('returns nothing when no event can play', () => {
       const noPlayable = [group('g'), delay('d'), event('skipped', true)];
       expect(getFirstEvent(noPlayable)).toStrictEqual({ firstEvent: null, firstIndex: null });
       expect(getFirstEvent([])).toStrictEqual({ firstEvent: null, firstIndex: null });
-      expect(getFirstEventNormal({ skipped: entries.skipped }, ['skipped'])).toStrictEqual({
-        firstEvent: null,
-        firstIndex: null,
-      });
     });
   });
 
