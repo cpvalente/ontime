@@ -3,6 +3,8 @@ import { CSS } from '@dnd-kit/utilities';
 import { EntryId, SupportedEntry } from 'ontime-types';
 import { MouseEvent, useEffect } from 'react';
 
+import { useRundownScope } from '../../../common/context/RundownScopeContext';
+import { type RowDragData, getRowDragId } from '../dnd/rundownDnd.utils';
 import { useEventSelection } from '../useEventSelection';
 import { applyFieldFocus, getFieldOf, requestFieldFocus } from './fieldFocus';
 
@@ -21,10 +23,12 @@ interface RundownRowOptions {
 export function useRundownRow({ id, type, parent, isEditMode, canType, isOnlySelected }: RundownRowOptions) {
   'use memo';
 
+  const { scopeId } = useRundownScope();
+  const data: RowDragData = { scopeId, rowId: id, type, parent: parent ?? null };
   const { attributes, listeners, node, setNodeRef, setActivatorNodeRef, isDragging, transform, transition } =
     useSortable({
-      id,
-      data: { type, parent },
+      id: getRowDragId(scopeId, id),
+      data,
       animateLayoutChanges: () => false,
       disabled: { draggable: !isEditMode },
     });
