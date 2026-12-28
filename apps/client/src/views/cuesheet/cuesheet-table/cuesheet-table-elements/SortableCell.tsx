@@ -10,25 +10,34 @@ interface SortableCellProps {
   columnId: string;
   colSpan: number;
   injectedStyles: CSSProperties;
+  fieldColour?: string;
   children: ReactNode;
   draggable: ReactNode;
 }
 
-export function SortableCell({ columnId, colSpan, injectedStyles, children, draggable }: SortableCellProps) {
+export function SortableCell({
+  columnId,
+  colSpan,
+  injectedStyles,
+  fieldColour,
+  children,
+  draggable,
+}: SortableCellProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: columnId,
   });
 
   // build drag styles
-  const dragStyle = {
+  const dragStyle: CSSProperties = {
     ...injectedStyles,
+    '--field-colour': fieldColour ?? '',
     zIndex: isDragging ? 2 : 'inherit',
     transform: CSS.Translate.toString(transform),
     transition,
   };
 
   return (
-    <th ref={setNodeRef} style={dragStyle} colSpan={colSpan} tabIndex={-1}>
+    <th ref={setNodeRef} className={fieldColour && style.customField} style={dragStyle} colSpan={colSpan} tabIndex={-1}>
       <div {...attributes} {...listeners}>
         {children}
       </div>
@@ -37,9 +46,14 @@ export function SortableCell({ columnId, colSpan, injectedStyles, children, drag
   );
 }
 
-export function TableCell({ colSpan, injectedStyles, children, draggable }: SortableCellProps) {
+export function TableCell({ colSpan, injectedStyles, fieldColour, children, draggable }: SortableCellProps) {
   return (
-    <th style={injectedStyles} colSpan={colSpan} tabIndex={-1}>
+    <th
+      className={fieldColour && style.customField}
+      style={{ ...injectedStyles, '--field-colour': fieldColour ?? '' }}
+      colSpan={colSpan}
+      tabIndex={-1}
+    >
       <div>{children}</div>
       {draggable}
     </th>
