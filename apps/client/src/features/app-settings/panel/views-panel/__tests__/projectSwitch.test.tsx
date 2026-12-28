@@ -26,6 +26,9 @@ const { settings, viewSettings } = vi.hoisted(() => ({
   viewSettings: { overrideStyles: true },
 }));
 
+// other test files may have loaded these modules with or without mocks, see isolate in the vite config
+vi.hoisted(() => vi.resetModules());
+
 vi.mock('../../../../../common/api/assets', () => ({
   getCSSContents: vi.fn(),
   getCSSExample: vi.fn(),

@@ -3,12 +3,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { OntimeView, type URLPreset } from 'ontime-types';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { APP_SETTINGS, TRANSLATION } from '../common/api/constants';
 import { PresetContext } from '../common/context/PresetContext';
 import { ontimePlaceholderSettings } from '../common/models/OntimeSettings';
 import { TranslationProvider, useTranslation } from './TranslationProvider';
+
+// other test files may have loaded these modules with or without mocks, see isolate in the vite config
+vi.hoisted(() => vi.resetModules());
 
 const Now = () => useTranslation().getLocalizedString('common.now');
 
