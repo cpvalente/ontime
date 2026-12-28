@@ -141,7 +141,7 @@ export function getElapsed(input: ElapsedInput): Maybe<Duration> {
 }
 
 export type RuntimeOffsetInput = {
-  /** the delay the offset is measured from, see docs/agent-guides/domain-invariants.md#delays */
+  /** the offset is measured from its delay */
   event: Maybe<{ countToEnd: boolean; timeStart: TimeOfDay; dayOffset: Day; delay: Duration }>;
   startedAt: Maybe<TimeOfDay>;
   current: Maybe<Duration>;
