@@ -114,7 +114,7 @@ function GroupEnd() {
 
   return (
     <span className={style.info} title='Expected end of the group'>
-      ends {formatTime(normaliseWallClock(expectedEnd), { format12: 'hh:mm a', format24: 'HH:mm' })}
+      ends {formatTime(normaliseWallClock(expectedEnd), { format12: 'h:mm a', format24: 'HH:mm' })}
     </span>
   );
 }

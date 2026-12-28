@@ -3,6 +3,7 @@ import {
   CustomFields,
   MaybeNumber,
   OntimeEntry,
+  TimeFormat,
   TimeStrategy,
   URLPreset,
   isOntimeDelay,
@@ -30,7 +31,13 @@ function getColumnLabel(column: CuesheetCellContext['column']): string {
   return typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id;
 }
 
-const hiddenSeconds = { format12: 'h:mm a', format24: 'HH:mm' };
+const figureSpace = '\u2007';
+
+/** A time of day, an hour with one digit takes the space of two so that the times of a column line up */
+function formatCellTime(time: number, options: CuesheetTableMeta['options']): string {
+  const formatted = formatTime(time, options.hideTableSeconds ? { format12: 'h:mm a', format24: 'HH:mm' } : undefined);
+  return /^\d:/.test(formatted) ? `${figureSpace}${formatted}` : formatted;
+}
 
 interface EventTimeProps {
   plannedTime: number;
@@ -46,10 +53,9 @@ interface EventTimeProps {
 
 /** The planned time stays in place, the delayed time goes under it */
 function EventTime({ plannedTime, delayedTime, isSet, canWrite, options, onSubmit, getNote }: EventTimeProps) {
-  const formatOpts = options.hideTableSeconds ? hiddenSeconds : undefined;
   const delay = delayedTime - plannedTime;
 
-  const planned = formatTime(plannedTime, formatOpts);
+  const planned = formatCellTime(plannedTime, options);
 
   return (
     <>
@@ -63,7 +69,7 @@ function EventTime({ plannedTime, delayedTime, isSet, canWrite, options, onSubmi
         </MutedText>
       )}
       {delay !== 0 && (
-        <DelayedTime delay={delay}>{formatTime(normaliseWallClock(delayedTime), formatOpts)}</DelayedTime>
+        <DelayedTime delay={delay}>{formatCellTime(normaliseWallClock(delayedTime), options)}</DelayedTime>
       )}
     </>
   );
@@ -77,11 +83,7 @@ function MakeStart({ getValue, row, table, column }: CuesheetCellContext) {
   const { options } = table.options.meta;
   const event = row.original;
   if (!isOntimeEvent(event)) {
-    return (
-      <MutedText numeric>
-        {formatTime(getValue() as number, options.hideTableSeconds ? hiddenSeconds : undefined)}
-      </MutedText>
-    );
+    return <MutedText numeric>{formatCellTime(getValue() as number, options)}</MutedText>;
   }
 
   return (
@@ -104,11 +106,7 @@ function MakeEnd({ getValue, row, table, column }: CuesheetCellContext) {
   const { options } = table.options.meta;
   const event = row.original;
   if (!isOntimeEvent(event)) {
-    return (
-      <MutedText numeric>
-        {formatTime(getValue() as number, options.hideTableSeconds ? hiddenSeconds : undefined)}
-      </MutedText>
-    );
+    return <MutedText numeric>{formatCellTime(getValue() as number, options)}</MutedText>;
   }
 
   return (
@@ -326,8 +324,11 @@ export function makeCuesheetColumns(
   customFields: CustomFields,
   cuesheetMode: AppMode,
   preset: URLPreset | undefined,
+  timeFormat: TimeFormat,
 ): CuesheetColumnDef[] {
   const columnsDef: CuesheetColumnDef[] = [];
+  // AM and PM need the room, also in a column which was saved with less
+  const timeOfDaySize = timeFormat === '12' ? 100 : 75;
   const { canRead, canWrite } = getCuesheetColumnAccessPolicy(preset, cuesheetMode);
 
   if (canRead('flag')) {
@@ -360,8 +361,8 @@ export function makeCuesheetColumns(
       id: 'timeStart',
       header: 'Start',
       cell: MakeStart,
-      size: 75,
-      minSize: 75,
+      size: timeOfDaySize,
+      minSize: timeOfDaySize,
       meta: { canWrite: canWrite('timeStart') },
     });
   }
@@ -372,8 +373,8 @@ export function makeCuesheetColumns(
       id: 'timeEnd',
       header: 'End',
       cell: MakeEnd,
-      size: 75,
-      minSize: 75,
+      size: timeOfDaySize,
+      minSize: timeOfDaySize,
       meta: { canWrite: canWrite('timeEnd') },
     });
   }
