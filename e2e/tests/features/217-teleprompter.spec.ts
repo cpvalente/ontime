@@ -115,6 +115,12 @@ test('a following screen has no control bar and answers only to ?', async ({ pag
 
   await page.keyboard.press('?');
   await expect(page.getByTestId('teleprompter-help')).toBeVisible();
+
+  // a click beside the list closes it, a click in it does not
+  await page.getByTestId('teleprompter-help').click();
+  await expect(page.getByTestId('teleprompter-help')).toBeVisible();
+  await page.mouse.click(10, 500);
+  await expect(page.getByTestId('teleprompter-help')).toBeHidden();
 });
 
 test('a screen which connects late, or reloads, lands on the line the others show', async ({
