@@ -1,0 +1,59 @@
+.scrollX {
+  height: 100%;
+  container-type: inline-size;
+  // where the columns do not fit, eg: a split in a small window
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/** Number, cue, title, start, end, duration and playback: the columns of the summary and of every row */
+.columns {
+  --row-gap: 0.75rem;
+  --row-cue: 3.5rem;
+  --row-title: 7.875rem;
+  --cue-column: 3.625rem;
+  --playback-column: 5.875rem;
+  --time-column: 4.5rem;
+  --time-field: 5.25rem;
+  // more room before the end and duration, so that the times stand under the ones of the overview
+  --time-space: 1rem;
+  --until-column: ;
+  --row-columns: 2.25rem var(--cue-column) minmax(0, 1fr) var(--time-column)
+    calc(var(--time-column) + var(--time-space)) calc(4rem + var(--time-space)) var(--until-column)
+    var(--playback-column);
+
+  // the other columns, with room for some words of the title
+  min-width: calc(29.5rem + 2 * (var(--time-column) + var(--time-space)) + var(--until-room, 0rem));
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+
+  &.twelveHour {
+    --time-column: 6.25rem;
+    --time-field: 6.75rem;
+  }
+
+  // the window of the rundown has no titles at the left, its rows say when they start
+  &.timeUntil {
+    --until-column: 4rem;
+    --until-room: 4.5rem;
+  }
+
+  // side by side with another rundown
+  @container (max-width: 42rem) {
+    --row-gap: 0.5rem;
+    --time-space: 0.5rem;
+    --row-cue: 3.25rem;
+    --row-title: 7.25rem;
+    --cue-column: 3.5rem;
+  }
+}
+
+.heading {
+  // takes the same room for a scrollbar as the list
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  flex: none;
+  padding-inline: calc(1rem + 4px) 1rem;
+}

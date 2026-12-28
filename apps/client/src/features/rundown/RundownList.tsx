@@ -7,7 +7,6 @@ import { useRundownWithMetadata } from '../../common/hooks-query/useRundown';
 import { useRundownEditor } from '../../common/hooks/useSocket';
 import { useTranslation } from '../../translation/TranslationProvider';
 import Rundown from './Rundown';
-import RundownSummary from './rundown-header/RundownSummary';
 
 /** a rundown which is not loaded has no playback to follow */
 const idleFeatureData = { playback: Playback.Stop, selectedEventId: null };
@@ -41,7 +40,7 @@ function RundownList({ showSummary }: RundownListProps) {
       id={data.id}
       rundownMetadata={rundownMetadata}
       featureData={featureData}
-      summary={showSummary && <RundownSummary inColumns />}
+      showSummary={showSummary}
     />
   );
 }
