@@ -56,6 +56,8 @@
   &.loaded {
     --quiet-text: #{rgba($ui-white, 0.8)};
     --flag-colour: #{$ui-white};
+    --delayed-time: #{$orange-300};
+    --ahead-time: #{$green-100};
 
     td[data-column-id] {
       background-color: $active-green;
