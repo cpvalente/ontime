@@ -9,7 +9,7 @@ cloud:  https://cloud.example/client-hash/timer
 
 ## Client
 
-- `apps/client/src/externals.ts` derives `baseURI`, `serverURL` and `websocketUrl`.
+- `apps/client/src/externals.ts` derives `baseURI`, `serverURL` and `getWebsocketUrl()`.
 - Navigate with React Router, and get API and asset paths from `common/api/constants.ts`. Never add or strip the prefix by hand.
 - Keep the query, the token and the navigation lock when you build a link.
 - Browser storage which must not be shared between stages uses the existing scoped helpers.

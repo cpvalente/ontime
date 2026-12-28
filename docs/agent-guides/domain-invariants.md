@@ -40,4 +40,4 @@ How the code keeps the data and the show right. What Ontime promises its users i
 
 ## Translations
 
-`langEn` is the only complete language. A new text only needs English to ship, as missing texts show in English.
+Add a new text to every language Ontime ships. A missing one shows in English, which is a fallback and not a reason to leave it out.
