@@ -1,4 +1,4 @@
-import { RuntimeStore, runtimeStorePlaceholder } from 'ontime-types';
+import { EntryId, RuntimeStore, runtimeStorePlaceholder } from 'ontime-types';
 import isEqual from 'react-fast-compare';
 import { createWithEqualityFn, useStoreWithEqualityFn } from 'zustand/traditional';
 
@@ -27,4 +27,10 @@ export function patchRuntimeProperty<K extends keyof RuntimeStore>(key: K, value
 export function patchRuntime(patch: Partial<RuntimeStore>) {
   const state = runtimeStore.getState();
   runtimeStore.setState({ ...state, ...patch });
+}
+
+/** Whether this is the loaded event or its group, ids can repeat so the caller checks that its rundown is loaded */
+export function isLoadedEntry(entryId: EntryId): boolean {
+  const { eventNow, groupNow } = runtimeStore.getState();
+  return entryId === eventNow?.id || entryId === groupNow?.id;
 }

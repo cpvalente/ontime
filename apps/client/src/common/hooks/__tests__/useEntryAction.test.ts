@@ -6,7 +6,8 @@ import { act, createElement, useEffect } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getRundownQueryKey } from '../../api/constants';
+import { PROJECT_RUNDOWNS, getRundownQueryKey } from '../../api/constants';
+import { runtimeStore } from '../../stores/runtime';
 import { type EntryActions, useEntryActions } from '../useEntryAction';
 
 function makeEvent(revision: number, title: string): OntimeEvent {
@@ -313,5 +314,58 @@ describe('useEntryActions()', () => {
 
     await expect(actions?.matchGroupDuration('event')).resolves.toBeUndefined();
     expect(post).not.toHaveBeenCalled();
+  });
+
+  describe('moveEntries()', () => {
+    const payload = { fromRundownId: 'from', ids: ['event'] };
+    let queryClient: QueryClient;
+    let actions: EntryActions | undefined;
+
+    beforeEach(async () => {
+      queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      queryClient.setQueryData(PROJECT_RUNDOWNS, { loaded: 'from', rundowns: [] });
+      queryClient.setQueryData(getRundownQueryKey('from'), makeRundown(makeEvent(1, 'moved'), 'from'));
+      queryClient.setQueryData(getRundownQueryKey('to'), { ...makeRundown(makeEvent(1, 'other'), 'to') });
+      root = createRoot(document.createElement('div'));
+      await act(async () => {
+        root?.render(
+          createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            createElement(EntryActionsReader, { rundownId: 'to', onActions: (value) => (actions = value) }),
+          ),
+        );
+      });
+    });
+
+    it('shows the entry in one rundown and takes it from the other at once', async () => {
+      const rundown = { ...makeRundown(makeEvent(0, 'moved'), 'to'), revision: 2 };
+      const source = { ...makeRundown(makeEvent(1, 'moved'), 'from'), revision: 2, entries: {}, order: [] };
+      vi.spyOn(axios, 'post').mockResolvedValue({ data: { rundown, pastedIds: ['event'], source } });
+
+      await act(async () => {
+        await expect(actions?.moveEntries(payload)).resolves.toStrictEqual(['event']);
+      });
+
+      expect(queryClient.getQueryData<Rundown>(getRundownQueryKey('to'))?.entries.event).toMatchObject({
+        title: 'moved',
+      });
+      expect(queryClient.getQueryData<Rundown>(getRundownQueryKey('from'))?.entries).toStrictEqual({});
+    });
+
+    it('copies the loaded event, taking it away would stop the timer', async () => {
+      const post = vi.spyOn(axios, 'post').mockResolvedValue({
+        data: { rundown: makeRundown(makeEvent(0, 'moved'), 'to'), pastedIds: ['event'] },
+      });
+      const { eventNow } = runtimeStore.getState();
+      runtimeStore.setState({ eventNow: makeEvent(1, 'moved') });
+
+      await act(async () => {
+        await actions?.moveEntries(payload);
+      });
+      runtimeStore.setState({ eventNow });
+
+      expect(post).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/rundowns\/to\/paste$/), payload);
+    });
   });
 });

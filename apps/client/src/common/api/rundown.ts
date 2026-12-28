@@ -5,6 +5,7 @@ import {
   OntimeEvent,
   PasteEntries,
   PasteResult,
+  MoveResult,
   ProjectRundownsList,
   RenumberCues,
   Rundown,
@@ -186,6 +187,13 @@ export async function postPasteEntries(
   payload: PasteEntries,
 ): Promise<AxiosResponse<PasteResult>> {
   return axios.post(`${rundownPath}/${rundownId}/paste`, payload);
+}
+
+/**
+ * HTTP request to move entries from a rundown into another
+ */
+export async function postMoveEntries(rundownId: RundownId, payload: PasteEntries): Promise<AxiosResponse<MoveResult>> {
+  return axios.post(`${rundownPath}/${rundownId}/move`, payload);
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   OntimeMilestone,
   PasteEntries,
   PatchWithId,
+  ProjectRundownsList,
   Rundown,
   SupportedEntry,
   TimeField,
@@ -30,13 +31,14 @@ import {
 import { useCallback, useMemo, useRef } from 'react';
 
 import { moveDown, moveUp, orderEntries } from '../../features/rundown/rundown.utils';
-import { getRundownCacheKey, getRundownMutationKey } from '../api/constants';
+import { PROJECT_RUNDOWNS, getRundownCacheKey, getRundownMutationKey } from '../api/constants';
 import {
   ReorderEntry,
   deleteEntries,
   patchReorderEntry,
   postAddEntry,
   postCloneEntry,
+  postMoveEntries,
   postPasteEntries,
   patchRenumberCues,
   putBatchEditEvents,
@@ -49,6 +51,7 @@ import {
   requestFitGroupTarget,
 } from '../api/rundown';
 import { logAxiosError } from '../api/utils';
+import { isLoadedEntry } from '../stores/runtime';
 import {
   AnnouncedChange,
   getAnnouncedChanges,
@@ -86,6 +89,10 @@ export function useEntryActions(scopedRundownId: string) {
     () => queryClient.isMutating({ mutationKey: getRundownMutationKey(scopedRundownId) }) > 1,
     [queryClient, scopedRundownId],
   );
+
+  /** Whether a change to another rundown is on its way, which will refetch it */
+  const isChanging = (rundownId: string) =>
+    queryClient.isMutating({ mutationKey: getRundownMutationKey(rundownId) }) > 0;
 
   /** Fetches the rundown after a change, the last of the waiting changes does it for all */
   const refetchRundown = async (rundownId: string) => {
@@ -289,6 +296,56 @@ export function useEntryActions(scopedRundownId: string) {
       }
     },
     [pasteEntriesMutation, getCurrentRundownData],
+  );
+
+  /**
+   * Calls mutation to move entries from another rundown
+   * @private
+   */
+  const { mutateAsync: moveEntriesMutation } = useMutation({
+    ...inOrder,
+    mutationFn: ([rundownId, payload]: Parameters<typeof postMoveEntries>) => postMoveEntries(rundownId, payload),
+    onMutate: ([rundownId, { fromRundownId }]) =>
+      Promise.all([
+        queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
+        queryClient.cancelQueries({ queryKey: getRundownCacheKey(fromRundownId) }),
+      ]),
+    onSuccess: ({ data }, [rundownId, { fromRundownId }]) => {
+      applyRundownResponse(getRundownCacheKey(rundownId), data.rundown);
+      if (!isChanging(fromRundownId)) applyRundownResponse(getRundownCacheKey(fromRundownId), data.source);
+    },
+    onSettled: (_data, _error, [rundownId, { fromRundownId }]) => {
+      if (!isChanging(fromRundownId)) void refetchRundown(fromRundownId);
+      return refetchRundown(rundownId);
+    },
+  });
+
+  /**
+   * Moves entries of another rundown into this one, they get new ids
+   * Taking away the loaded event would stop the timer, so it stays and a copy is added
+   * Resolves to the new ids, or to none if the move failed
+   */
+  const moveEntries = useCallback(
+    async (payload: PasteEntries): Promise<EntryId[]> => {
+      const loaded = queryClient.getQueryData<ProjectRundownsList>(PROJECT_RUNDOWNS)?.loaded;
+      if (payload.fromRundownId === loaded && payload.ids.some(isLoadedEntry)) {
+        return pasteEntries(payload);
+      }
+
+      try {
+        const rundownId = getCurrentRundownData()?.id;
+        if (!rundownId) {
+          throw new Error('Rundown not initialised');
+        }
+
+        const { data } = await moveEntriesMutation([rundownId, payload]);
+        return data.pastedIds;
+      } catch (error) {
+        logAxiosError('Error moving entries', error);
+        return [];
+      }
+    },
+    [moveEntriesMutation, pasteEntries, getCurrentRundownData, queryClient],
   );
 
   /**
@@ -972,6 +1029,7 @@ export function useEntryActions(scopedRundownId: string) {
       getEntryById,
       groupEntries,
       move,
+      moveEntries,
       pasteEntries,
       reorderEntry,
       renumberCues,
@@ -991,6 +1049,7 @@ export function useEntryActions(scopedRundownId: string) {
       getEntryById,
       groupEntries,
       move,
+      moveEntries,
       pasteEntries,
       reorderEntry,
       renumberCues,

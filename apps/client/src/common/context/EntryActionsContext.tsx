@@ -6,7 +6,7 @@ import Button from '../components/buttons/Button';
 import Dialog from '../components/dialog/Dialog';
 import type { AnnouncedChange } from '../hooks/entryAction.utils';
 import type { EntryActions } from '../hooks/useEntryAction';
-import { runtimeStore } from '../stores/runtime';
+import { isLoadedEntry, runtimeStore } from '../stores/runtime';
 
 type EntryActionsContextValue = EntryActions;
 const EntryActionsContext = createContext<EntryActionsContextValue | null>(null);
@@ -44,8 +44,7 @@ export function EntryActionsProvider({ children, actions, isLoaded }: EntryActio
   // the running entry is read on call, so playback changes do not re-render consumers
   const deleteOrConfirm = useCallback(
     async (entryIds: EntryId[]) => {
-      const { eventNow, groupNow } = runtimeStore.getState();
-      if (isLoaded && entryIds.some((id) => id === eventNow?.id || id === groupNow?.id)) {
+      if (isLoaded && entryIds.some(isLoadedEntry)) {
         // a request made while the dialog is open is ignored
         setPending((current) => current ?? { kind: 'delete', entryIds, deleteEntry });
         return;

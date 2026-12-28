@@ -11,6 +11,7 @@ import { createEventSelectionStore } from '../../../../common/stores/eventSelect
 import { useRundownCommands } from '../useRundownCommands';
 
 const pasteEntries = vi.fn(() => Promise.resolve(['pasted-1', 'pasted-2']));
+const moveEntries = vi.fn(() => Promise.resolve(['pasted-1']));
 const reorderEntry = vi.fn(() => Promise.resolve());
 
 // the rundown already has the entries the paste answers with
@@ -31,6 +32,7 @@ async function run(command: (commands: ReturnType<typeof useRundownCommands>) =>
       flatOrder: ['a', 'b'],
       entryActions: {
         getEntryById: (id: string) => rundown.entries[id],
+        moveEntries,
         pasteEntries,
         reorderEntry,
       } as unknown as EntryActions,
@@ -63,16 +65,29 @@ afterEach(() => {
 });
 
 describe('insertCopyAtId()', () => {
-  it.each(['copy', 'cut'] as const)('pastes a %s from another rundown as a copy, read from there', async (mode) => {
+  it.each([
+    ['copies', 'copy', pasteEntries, moveEntries, ['copied']],
+    ['moves a cut', 'cut', moveEntries, pasteEntries, []],
+  ] as const)('%s from another rundown, read from there', async (_case, mode, used, unused, clipboard) => {
     useEntryCopy.getState().setEntryCopyIds(['copied'], 'source', mode);
     await run(({ insertCopyAtId }) => insertCopyAtId('a'));
-    expect(pasteEntries).toHaveBeenCalledWith({
+    expect(used).toHaveBeenCalledWith({
       fromRundownId: 'source',
       ids: ['copied'],
       after: 'a',
       before: undefined,
     });
+    expect(unused).not.toHaveBeenCalled();
     expect(reorderEntry).not.toHaveBeenCalled();
+    // what was moved is no longer there to paste again
+    expect(useEntryCopy.getState().entryCopyIds).toStrictEqual(clipboard);
+  });
+
+  it('keeps a cut on the clipboard when the move fails', async () => {
+    moveEntries.mockResolvedValueOnce([]);
+    useEntryCopy.getState().setEntryCopyIds(['cut'], 'source', 'cut');
+    await run(({ insertCopyAtId }) => insertCopyAtId('a'));
+    expect(useEntryCopy.getState().entryCopyIds).toStrictEqual(['cut']);
   });
 
   it.each([
