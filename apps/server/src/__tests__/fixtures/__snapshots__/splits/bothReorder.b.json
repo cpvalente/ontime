@@ -1,0 +1,32 @@
+{
+  "entries": {
+    "workshop-d": {
+      "at": 720000,
+      "added": {
+        "type": "event",
+        "title": "Workshop D"
+      }
+    },
+    "workshop-wrap": {
+      "at": 720000,
+      "changed": {
+        "timeStart": 47100000,
+        "timeEnd": 47400000
+      }
+    }
+  },
+  "layouts": {
+    "main": {
+      "at": 720000,
+      "data": {
+        "order": ["welcome", "doors", "late-start", "opening", "standby", "coffee", "workshops", "lunch", "awards", "curtain", "closing"],
+        "groups": {
+          "opening": ["keynote", "keynote-done", "stage-reset", "panel", "panel-qa"],
+          "standby": [],
+          "workshops": ["workshop-a", "workshop-b", "workshop-c", "workshop-d", "workshop-wrap"]
+        }
+      }
+    }
+  },
+  "sections": {}
+}

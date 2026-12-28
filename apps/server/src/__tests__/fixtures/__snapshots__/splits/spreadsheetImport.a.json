@@ -1,0 +1,24 @@
+{
+  "entries": {
+    "keynote": {
+      "at": 1800000,
+      "changed": {
+        "title": "Keynote: the year ahead"
+      }
+    },
+    "panel": {
+      "at": 1800000,
+      "changed": {
+        "cue": "P1"
+      }
+    },
+    "awards": {
+      "at": 1800000,
+      "changed": {
+        "timeStrategy": "lock-duration"
+      }
+    }
+  },
+  "layouts": {},
+  "sections": {}
+}
