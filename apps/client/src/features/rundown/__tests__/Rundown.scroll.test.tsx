@@ -14,6 +14,7 @@ import RundownDndArea from '../dnd/RundownDndArea';
 import Rundown from '../Rundown';
 import * as addEntryHook from '../rundown-context-menu/useAddEntry';
 import * as entryMenuHook from '../rundown-context-menu/useEntryMenu';
+import * as delayFromHereHook from '../rundown-delay/useDelayFromHere';
 import * as editEntryHook from '../useEditEntry';
 import * as followMode from '../useEditorFollowMode';
 import { useEventSelection } from '../useEventSelection';
@@ -100,6 +101,7 @@ beforeEach(() => {
   );
   vi.spyOn(entryMenuHook, 'useEntryMenu').mockReturnValue(vi.fn());
   vi.spyOn(addEntryHook, 'useAddEntry').mockReturnValue(vi.fn());
+  vi.spyOn(delayFromHereHook, 'useDelayFromHere').mockReturnValue(vi.fn());
   vi.spyOn(editEntryHook, 'useEditEntry').mockReturnValue(vi.fn());
   scope = {
     scopeId: 'scope',

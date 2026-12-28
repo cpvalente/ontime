@@ -1,5 +1,5 @@
 import { EntryId, OntimeDelay, SupportedEntry } from 'ontime-types';
-import { MouseEvent, ReactNode, useEffect, useRef } from 'react';
+import { MouseEvent, ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { IoReorderTwo } from 'react-icons/io5';
 
 import Button from '../../../common/components/buttons/Button';
@@ -10,6 +10,7 @@ import { cx } from '../../../common/utils/styleUtils';
 import { useSingleSelectRow } from '../common/useRundownRow';
 import { formatDelay } from './delay.utils';
 import DelayInput from './DelayInput';
+import DelayPreview from './DelayPreview';
 
 import fieldStyle from '../common/RowField.module.scss';
 import style from './RundownDelay.module.scss';
@@ -28,6 +29,8 @@ export default function RundownDelay({ data, reach, hasCursor, isEditMode, quick
 
   const { applyDelay, deleteEntry } = useEntryActionsContext();
   const handleRef = useRef<HTMLDivElement | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const reachId = useId();
   const isCopyTarget = useIsEntryCopyTarget(data.id);
   const readIsActiveScope = useReadIsActiveRundownScope();
   const { setNodeRef, handleProps, dragStyle, handleClick, handleContextMenu } = useSingleSelectRow({
@@ -61,14 +64,16 @@ export default function RundownDelay({ data, reach, hasCursor, isEditMode, quick
         <IoReorderTwo className={style.grip} />
       </div>
       <span className={style.label}>Delay</span>
-      <span className={style.reach}>{reach}</span>
+      <span className={style.reach} id={reachId}>
+        {typed === null ? reach : <DelayPreview delay={data} typed={typed} />}
+      </span>
       <span
         className={cx([fieldStyle.time, hasCursor && fieldStyle.editingTime, style.value])}
         data-field='duration'
         data-testid='delay-value'
       >
         <span className={fieldStyle.value}>{formatDelay(data.duration)}</span>
-        {hasCursor && <DelayInput delayId={data.id} duration={data.duration} />}
+        {hasCursor && <DelayInput delay={data} typed={typed} setTyped={setTyped} descriptionId={reachId} />}
       </span>
       <div className={style.actions}>
         {isEditMode && (
