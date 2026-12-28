@@ -16,8 +16,6 @@ describe('PipTimer', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    // the browser is on UTC
-    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(0);
     container = document.createElement('div');
     root = createRoot(container);
   });

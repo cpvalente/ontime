@@ -1,12 +1,12 @@
 import { MessageTag } from 'ontime-types';
-import { dayInMs, MILLIS_PER_HOUR } from 'ontime-utils';
+import { dayInMs } from 'ontime-utils';
 import { describe, expect, it } from 'vitest';
 
-import { getDisplayedClock, getPublishedAge, measurePong, sampleClockOffset } from '../clockSync';
+import { getDisplayedClock, measurePong, sampleClockOffset } from '../clockSync';
 
 describe('measurePong()', () => {
   const sentAt = 100;
-  const pong = { tag: MessageTag.Pong, payload: sentAt, epoch: 10000 } as const;
+  const pong = { tag: MessageTag.Pong, payload: sentAt, clock: 10000 } as const;
 
   it('anchors the server clock to the midpoint of the round trip', () => {
     expect(measurePong(pong, sentAt, [], 300)).toEqual({
@@ -20,8 +20,8 @@ describe('measurePong()', () => {
     expect(measurePong({ ...pong, payload: 50 }, sentAt, [], 300)).toBeNull();
   });
 
-  it('ignores a reply without a valid server time', () => {
-    expect(measurePong({ ...pong, epoch: Number.NaN }, sentAt, [], 300)).toBeNull();
+  it('ignores a reply without a valid server clock', () => {
+    expect(measurePong({ ...pong, clock: Number.NaN }, sentAt, [], 300)).toBeNull();
   });
 
   it('keeps zero-delay replies positive, since a non-positive ping means offline', () => {
@@ -55,18 +55,6 @@ describe('sampleClockOffset()', () => {
 
   it('does not treat midnight as a clock jump', () => {
     expect(sampleClockOffset(previous, 10900 - dayInMs, 1000, 1200).samples).toHaveLength(2);
-  });
-});
-
-describe('getPublishedAge()', () => {
-  it('is how long ago the clock was published', () => {
-    expect(getPublishedAge(9800 - 1500, 9800)).toBe(1500);
-    expect(getPublishedAge(9800 + 5000, 9800)).toBe(-5000);
-  });
-
-  it('ignores a difference of whole timezones, eg: the server publishes in another timezone', () => {
-    expect(getPublishedAge(9800 + MILLIS_PER_HOUR - 400, 9800)).toBe(400);
-    expect(getPublishedAge(9800 - 5.75 * MILLIS_PER_HOUR, 9800)).toBe(0);
   });
 });
 

@@ -51,8 +51,8 @@ class MockWebSocket {
     this.onopen?.();
   }
 
-  receive(tag: MessageTag, payload: unknown, epoch?: number) {
-    this.onmessage?.({ data: JSON.stringify({ tag, payload, epoch }) });
+  receive(tag: MessageTag, payload: unknown, clock?: number) {
+    this.onmessage?.({ data: JSON.stringify({ tag, payload, clock }) });
   }
 }
 
@@ -71,8 +71,6 @@ describe('socket connection watchdog', () => {
     MockWebSocket.instances = [];
     vi.mocked(addLog).mockClear();
     vi.stubGlobal('WebSocket', MockWebSocket);
-    // the browser is on UTC
-    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(0);
     // the module keeps connection state in module scope, we need a clean one for each test
     vi.resetModules();
     const socketModule = await import('../socket');
@@ -151,21 +149,17 @@ describe('socket connection watchdog', () => {
     expect(runtimeStore.getState().timer.current).toBe(58500);
   });
 
-  // far ahead looks like behind in the next timezone
-  it.each([3, 8])(
-    'takes a timer as sent when the client slept for %d min, as its clock stood still',
-    async (minutes) => {
-      const { runtimeStore } = await import('../../stores/runtime');
-      const socket = openConnection();
-      const ping = socket.sent.map((packet) => JSON.parse(packet)).find(({ tag }) => tag === MessageTag.Ping);
-      socket.receive(MessageTag.Pong, ping.payload, performance.now() + 10000);
+  it('takes a timer as sent when the client slept, as its clock stood still', async () => {
+    const { runtimeStore } = await import('../../stores/runtime');
+    const socket = openConnection();
+    const ping = socket.sent.map((packet) => JSON.parse(packet)).find(({ tag }) => tag === MessageTag.Ping);
+    socket.receive(MessageTag.Pong, ping.payload, performance.now() + 10000);
 
-      const timer = { ...runtimeStorePlaceholder.timer, playback: Playback.Play, current: 60000, elapsed: 0 };
-      socket.receive(MessageTag.RuntimeData, { timer, clock: performance.now() + 10000 + minutes * 60000 });
+    const timer = { ...runtimeStorePlaceholder.timer, playback: Playback.Play, current: 60000, elapsed: 0 };
+    socket.receive(MessageTag.RuntimeData, { timer, clock: performance.now() + 10000 + 180000 });
 
-      expect(runtimeStore.getState().timer.current).toBe(60000);
-    },
-  );
+    expect(runtimeStore.getState().timer.current).toBe(60000);
+  });
 
   it('seeds local ticking from a published clock before the first Pong', async () => {
     const { useAutoTickingClock } = await import('../../stores/clockStore');
