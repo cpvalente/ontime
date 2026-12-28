@@ -48,6 +48,9 @@ vi.mock('react-virtuoso', () => ({
     );
   },
 }));
+vi.mock('../../../common/hooks-query/useSettings', () => ({
+  default: () => ({ data: { timeFormat: '24' }, status: 'success' }),
+}));
 vi.mock('../../../common/hooks-query/useAutomationSettings', () => ({
   default: () => ({ data: { enabledAutomations: false }, status: 'success' }),
 }));

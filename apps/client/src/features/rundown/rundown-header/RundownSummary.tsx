@@ -14,7 +14,7 @@ import { getPlannedTimes } from './rundownSummary.utils';
 import style from './RundownSummary.module.scss';
 
 interface RundownSummaryProps {
-  /** in the heading of the list, the times stand over their columns */
+  /** the times stand over the columns of the list */
   inColumns?: boolean;
 }
 
