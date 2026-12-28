@@ -29,7 +29,7 @@ beforeEach(() => {
 describe('recordCrash()', () => {
   it('writes a report which holds the crash line naming it, and the system it ran in', () => {
     const sessionLog = { append: vi.fn() };
-    // the electron dialog blocks until dismissed, by then the report must exist
+    // the message names the report, which must exist by then
     const escalate = vi.fn(() => readdirSync(publicDir.crashDir));
     logger.init(sessionLog, escalate);
 

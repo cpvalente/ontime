@@ -203,7 +203,7 @@ let showLegacyHint = false;
 
 export const initAssets = async (escalateErrorFn?: (error: string, unrecoverable: boolean) => void) => {
   checkStart(OntimeStartOrder.InitAssets);
-  // initialise logging service, escalateErrorFn only exists in electron
+  // initialise logging service, escalateErrorFn only exists in the desktop app
   ensureDirectory(publicDir.logsDir);
   const sessionLog = createSessionLog(publicFiles.logFile, publicFiles.previousLogFile);
   logger.init(sessionLog, escalateErrorFn);

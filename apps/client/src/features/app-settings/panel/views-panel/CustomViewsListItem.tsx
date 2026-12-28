@@ -7,9 +7,8 @@ import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
 import Dialog from '../../../../common/components/dialog/Dialog';
 import { useCopiedFlag } from '../../../../common/hooks/useCopiedFlag';
-import { useElectronEvent } from '../../../../common/hooks/useElectronEvent';
 import { safeCopyPendingToClipboard } from '../../../../common/utils/copyToClipboard';
-import { isLoopbackAddress, openLink } from '../../../../common/utils/linkUtils';
+import { isLoopbackAddress } from '../../../../common/utils/linkUtils';
 import { cx } from '../../../../common/utils/styleUtils';
 import { serverURL } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
@@ -25,7 +24,6 @@ interface CustomViewsListItemProps {
 }
 
 export default function CustomViewsListItem({ slug, index, onDelete, onError }: CustomViewsListItemProps) {
-  const { isElectron } = useElectronEvent();
   // the link is for a screen without a login, so it carries a token
   const { copied, flagCopied } = useCopiedFlag();
   const isLoopback = isLoopbackAddress(new URL(serverURL).hostname);
@@ -33,18 +31,9 @@ export default function CustomViewsListItem({ slug, index, onDelete, onError }: 
   // browsers only copy over https or on localhost, elsewhere the link is given to copy by hand
   const [linkToCopy, setLinkToCopy] = useState<string | null>(null);
 
-  const handlePreview = async () => {
+  const handlePreview = () => {
     // the view gets the rights of this login. It is sandboxed and untrusted, and gets no handle back to this page
-    if (!isElectron) {
-      window.open(getViewUrl(slug), '_blank', 'noopener');
-      return;
-    }
-    // electron opens the desktop browser, which has no login
-    try {
-      openLink(await createViewLink(slug));
-    } catch (error) {
-      onError(maybeAxiosError(error));
-    }
+    window.open(getViewUrl(slug), '_blank', 'noopener');
   };
 
   const handleCopy = async () => {

@@ -7,6 +7,7 @@ import { portManager } from '../../classes/port-manager/PortManager.js';
 import { password, readPassword, routerPrefix } from '../../externals.js';
 import { ONTIME_VERSION } from '../../ONTIME_VERSION.js';
 import { getNodeId } from '../../services/app-state-service/appState.service.js';
+import { canShowFolders } from '../../services/host-service/host.service.js';
 import { getCurrentProject } from '../../services/project-service/project.service.js';
 import { runtimeService } from '../../services/runtime-service/runtime.service.js';
 import { cloudWarning as initialCloudWarning, isOntimeCloud } from '../../setup/environment.js';
@@ -54,6 +55,7 @@ export function getInfo(): GetInfo {
     version,
     serverPort: port,
     publicDir: publicDir.root,
+    canShowFolders: canShowFolders(),
   };
 }
 

@@ -1,7 +1,7 @@
 import { hostToBaseUrl, isLoopbackAddress, linkToOtherHost } from '../linkUtils';
 
 describe('linkToOTherHost', () => {
-  it('should handle electron links', () => {
+  it('should handle local links', () => {
     const serverUrl = 'http://localhost:4001';
     const baseUri = '';
     const destination = linkToOtherHost('192.168.10.166', 'path', serverUrl, baseUri);

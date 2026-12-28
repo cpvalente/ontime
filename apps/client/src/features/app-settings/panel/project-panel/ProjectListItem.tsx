@@ -15,6 +15,7 @@ import {
   exportProject,
   loadProject,
   renameProject,
+  showProjectFolder,
 } from '../../../../common/api/projects';
 import { invalidateAllCaches, maybeAxiosError } from '../../../../common/api/utils';
 import IconButton from '../../../../common/components/buttons/IconButton';
@@ -22,7 +23,8 @@ import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmD
 import { useStopTimerConfirm } from '../../../../common/components/confirm-dialog/useStopTimerConfirm';
 import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import { ProjectModified, ProjectName, dateCell } from '../../../../common/components/project-list/ProjectListCells';
-import { useElectronEvent } from '../../../../common/hooks/useElectronEvent';
+import useInfo from '../../../../common/hooks-query/useInfo';
+import { isLocalhost } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
 import ProjectForm, { ProjectFormValues } from './ProjectForm';
 import ProjectMergeForm from './ProjectMergeForm';
@@ -56,7 +58,6 @@ export default function ProjectListItem({
   onSubmit,
   onToggleEditMode,
 }: ProjectListItemProps) {
-  const { sendToElectron } = useElectronEvent();
   const { confirmStop, stopTimerDialog } = useStopTimerConfirm();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -108,6 +109,15 @@ export default function ProjectListItem({
       ),
       action: handleLoad,
     });
+  };
+
+  const handleShowFolder = async () => {
+    setSubmitError(null);
+    try {
+      await showProjectFolder(id);
+    } catch (error) {
+      setSubmitError(maybeAxiosError(error));
+    }
   };
 
   const handleDelete = async () => {
@@ -189,7 +199,7 @@ export default function ProjectListItem({
                 onChangeEditMode={handleToggleEditMode}
                 onDelete={() => setDeleteOpen(true)}
                 onExport={handleExport}
-                onShowFolder={() => sendToElectron('reveal-project-folder', id)}
+                onShowFolder={handleShowFolder}
                 onLoad={requestLoad}
                 isDisabled={loading || showMergeForm}
                 onMerge={() => handleToggleEditMode('merge', id)}
@@ -224,11 +234,11 @@ interface ActionMenuProps {
   onExport: () => Promise<void>;
   onLoad: () => void;
   onMerge: () => void;
-  onShowFolder: () => void;
+  onShowFolder: () => Promise<void>;
 }
 function ActionMenu(props: ActionMenuProps) {
   const { current, id, name, isDisabled, onChangeEditMode, onDelete, onExport, onLoad, onMerge, onShowFolder } = props;
-  const { isElectron } = useElectronEvent();
+  const { data: info } = useInfo();
 
   const handleRename = () => {
     onChangeEditMode('rename', id);
@@ -261,7 +271,7 @@ function ActionMenu(props: ActionMenuProps) {
         { type: 'item', icon: IoCopyOutline, label: 'Duplicate', onClick: handleDuplicate },
         { type: 'item', icon: IoShareOutline, label: 'Export project', onClick: onExport },
         // the folder is on the machine running Ontime, the desktop app can open it
-        ...(isElectron
+        ...(isLocalhost && info.canShowFolders
           ? [{ type: 'item' as const, icon: IoFolderOpenOutline, label: 'Show project folder', onClick: onShowFolder }]
           : []),
         { type: 'divider' },

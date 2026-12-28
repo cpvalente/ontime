@@ -45,7 +45,7 @@ export function recordCrash(message: string, maybeError: unknown) {
     currentRundown: getCurrentRundown(),
   });
 
-  // the electron dialog blocks until dismissed, the report is written first
+  // the message names the report, which must exist by then
   logger.escalateCrash(text);
 }
 

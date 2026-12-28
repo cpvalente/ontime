@@ -7,4 +7,5 @@ export const ontimePlaceholderInfo: GetInfo = {
   version: appVersion,
   serverPort: 4001,
   publicDir: '',
+  canShowFolders: false,
 };

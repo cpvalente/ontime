@@ -39,7 +39,7 @@ let pending: LogLine[] = [];
 /** the newest entries, whether or not the session log has opened */
 let recent: LogLine[] = [];
 let sessionLog: SessionLog | null = null;
-/** shows an error in a dialog, only exists in electron */
+/** shows an error to the user, only exists in the desktop app */
 let escalateErrorFn: EscalateErrorFn | null = null;
 
 /**
@@ -87,7 +87,7 @@ export function warning(origin: string, message: string, fields: LogFields = {})
 }
 
 /**
- * @param escalate - also shows the message in a dialog, only in electron
+ * @param escalate - also shows the message to the user, only in the desktop app
  */
 export function error(origin: string, message: string, fields: LogFields = {}, escalate = false) {
   const text = formatText(message, fields);
@@ -104,7 +104,7 @@ export function crash(origin: string, message: string, fields: LogFields = {}): 
   return text;
 }
 
-/** Shows a crash in a dialog, only in electron, where the dialog blocks until dismissed */
+/** Shows a crash in the launcher, only in the desktop app */
 export function escalateCrash(text: string) {
   escalateErrorFn?.(text, true);
 }

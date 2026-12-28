@@ -1,5 +1,6 @@
 import express, { Router } from 'express';
 
+import { onlyServerMachine } from '../../middleware/serverMachine.js';
 import {
   createProject,
   createProjectFromJson,
@@ -16,6 +17,7 @@ import {
   readCurrentProject,
   readProject,
   renameProject,
+  showProjectFolder,
 } from './projects.controller.js';
 import { uploadProjectArchive, uploadProjectJson } from './projects.middleware.js';
 import {
@@ -47,3 +49,4 @@ router.post('/:id/load', validateProjectIdParam, loadProject);
 router.post('/:id/duplicate', validateProjectIdParam, validateNameBody, duplicateProject);
 router.put('/:id/rename', validateProjectIdParam, validateNameBody, renameProject);
 router.get('/:id/export', validateProjectIdParam, exportProject);
+router.post('/:id/show-folder', onlyServerMachine, validateProjectIdParam, showProjectFolder);
