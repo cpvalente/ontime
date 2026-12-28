@@ -1,7 +1,6 @@
 import { FlexRender } from '@tanstack/react-table';
 import { OntimeMilestone, SupportedEntry } from 'ontime-types';
-import { colourToHex, cssOrHexToColour } from 'ontime-utils';
-import { CSSProperties, memo, useMemo } from 'react';
+import { CSSProperties, memo } from 'react';
 import { IoEllipsisHorizontal } from 'react-icons/io5';
 
 import IconButton from '../../../../common/components/buttons/IconButton';
@@ -46,22 +45,20 @@ function MilestoneRow({
   const { scopeId } = useRundownScope();
   const openMenu = useCuesheetTableMenu((store) => store.openMenu);
 
-  const rowBgColour = useMemo(() => {
-    if (!colour) return undefined;
-    const accessibleBg = cssOrHexToColour(getAccessibleColour(colour).backgroundColor);
-    if (accessibleBg === null) return undefined;
-    return colourToHex({ ...accessibleBg, alpha: accessibleBg.alpha * 0.25 });
-  }, [colour]);
-
   const cells = table.getRow(rowId).getAllCellsByColumnId();
 
   return (
     <tr
-      className={cx([style.milestoneRow, Boolean(parentBgColour) && style.hasParent])}
+      className={cx([
+        style.milestoneRow,
+        colour && style.coloured,
+        isPast && style.past,
+        Boolean(parentBgColour) && style.hasParent,
+      ])}
       style={{
         ...injectedStyles,
-        opacity: `${isPast ? '0.2' : '1'}`,
         '--user-bg': parentBgColour ?? 'transparent',
+        '--entry-colour': getAccessibleColour(colour).backgroundColor,
       }}
       data-testid='cuesheet-milestone'
       data-cursor={hasCursor}
@@ -94,11 +91,8 @@ function MilestoneRow({
         return (
           <td
             key={cell.id}
-            style={{
-              width: `calc(var(--col-${column.id}-size) * 1px)`,
-              backgroundColor: rowBgColour,
-              opacity: canRender ? 1 : 0.4,
-            }}
+            className={canRender ? style.content : undefined}
+            style={{ width: `calc(var(--col-${column.id}-size) * 1px)` }}
             tabIndex={-1}
           >
             {canRender && <FlexRender cell={cell} />}
