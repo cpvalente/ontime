@@ -6,7 +6,8 @@ import { auxTimerService } from '../../../services/aux-timer-service/auxTimer.se
 import * as messageService from '../../../services/message-service/message.service.js';
 import { runtimeService } from '../../../services/runtime-service/runtime.service.js';
 import * as logger from '../../logs/logs.service.js';
-import { type AutomationState, parseTemplateNested } from '../automation.utils.js';
+import { parseTemplateNested } from '../utils/automation.templates.js';
+import type { AutomationState } from '../utils/automation.utils.js';
 
 export function toOntimeAction(action: OntimeAction, store: DeepReadonly<AutomationState>) {
   const actionType = action.action;

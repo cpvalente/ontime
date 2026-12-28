@@ -8,7 +8,7 @@ export type AutomationSettings = {
   automations: NormalisedAutomation;
 };
 
-type AutomationId = string;
+export type AutomationId = string;
 export type FilterRule = 'all' | 'any';
 
 export type Automation = {
@@ -37,9 +37,6 @@ export type FilterCondition = {
   value: string; // we use string but would coerce to the field value
 };
 
-/** @deprecated a single row of a filter, use FilterCondition */
-export type AutomationFilter = FilterCondition;
-
 /** a filter without conditions lets every event through */
 export type Filter = {
   rule: FilterRule;
@@ -61,7 +58,7 @@ export type HTTPOutput = {
   url: string;
 };
 
-const ontimeAuxTriggerAction = [
+export const ontimeAuxTriggerAction = [
   'aux1-start',
   'aux1-stop',
   'aux1-pause',
@@ -73,9 +70,9 @@ const ontimeAuxTriggerAction = [
   'aux3-pause',
 ] as const;
 
-const ontimeAuxSetAction = ['aux1-set', 'aux2-set', 'aux3-set'] as const;
+export const ontimeAuxSetAction = ['aux1-set', 'aux2-set', 'aux3-set'] as const;
 
-const ontimePlaybackAction = [
+export const ontimePlaybackAction = [
   'playback-start',
   'playback-stop',
   'playback-pause',
@@ -96,14 +93,6 @@ export type OntimeActionKey =
   | OntimeAuxSetAction
   | OntimeMessageSet
   | OntimeMessageSecondary;
-
-export const ontimeActionKeyValues: string[] = [
-  ...ontimeAuxTriggerAction,
-  ...ontimePlaybackAction,
-  ...ontimeAuxSetAction,
-  'message-set',
-  'message-secondary',
-];
 
 export type OntimeAction =
   | {

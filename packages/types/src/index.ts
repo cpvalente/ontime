@@ -16,7 +16,7 @@ export {
   type TimeField,
   SupportedEntry,
 } from './definitions/core/OntimeEntry.js';
-export type { RundownEntries, Rundown, ProjectRundowns } from './definitions/core/Rundown.type.js';
+export type { RundownId, RundownEntries, Rundown, ProjectRundowns } from './definitions/core/Rundown.type.js';
 export { TimeStrategy } from './definitions/TimeStrategy.type.js';
 export { TimerType } from './definitions/TimerType.type.js';
 
@@ -27,12 +27,16 @@ export type { Day, Duration, Instant, TimeOfDay } from './definitions/core/Tempo
 export type { OntimeReport, OntimeEventReport, ReportData, ShowReport } from './definitions/core/Report.type.js';
 
 // ---> Automations
-export { ontimeActionKeyValues } from './definitions/core/Automation.type.js';
+export {
+  ontimeAuxSetAction,
+  ontimeAuxTriggerAction,
+  ontimePlaybackAction,
+} from './definitions/core/Automation.type.js';
 export type {
+  AutomationId,
   OntimeActionKey,
   Automation,
   AutomationDTO,
-  AutomationFilter,
   AutomationSettings,
   AutomationOutput,
   Filter,

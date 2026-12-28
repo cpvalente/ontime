@@ -15,10 +15,10 @@ export async function getAutomationSettings(options?: RequestOptions): Promise<A
 }
 
 /**
- * HTTP request to edit the automations settings
+ * HTTP request to edit the automations settings, without the automations
  */
 export async function editAutomationSettings(
-  automationSettings: Partial<AutomationSettings>,
+  automationSettings: Omit<AutomationSettings, 'automations'>,
 ): Promise<AutomationSettings> {
   const res = await axios.post(automationsPath, automationSettings);
   return res.data;

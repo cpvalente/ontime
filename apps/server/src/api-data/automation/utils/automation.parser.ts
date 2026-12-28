@@ -1,8 +1,8 @@
 import type { Automation, AutomationSettings, DatabaseModel, Filter, NormalisedAutomation } from 'ontime-types';
 
-import { getPartialProject } from '../../models/dataModel.js';
-import { is } from '../../utils/is.js';
-import type { ErrorEmitter } from '../../utils/parserUtils.js';
+import { getPartialProject } from '../../../models/dataModel.js';
+import { is } from '../../../utils/is.js';
+import type { ErrorEmitter } from '../../../utils/parserUtils.js';
 
 /**
  * Parses the automation settings of a project file, which the migrations already brought to the current shape

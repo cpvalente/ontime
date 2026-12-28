@@ -1,4 +1,4 @@
-import { AutomationFilter, FilterRule } from 'ontime-types';
+import { FilterCondition, FilterRule } from 'ontime-types';
 import { useMemo } from 'react';
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form';
 import { IoAdd, IoPulse, IoTrash } from 'react-icons/io5';
@@ -60,7 +60,7 @@ export default function FilterConditions({ form, conditions }: FilterConditionsP
               />
               <Select
                 value={watch(`filters.${index}.operator`)}
-                onValueChange={(value: AutomationFilter['operator'] | null) => {
+                onValueChange={(value: FilterCondition['operator'] | null) => {
                   if (value === null) return;
                   setValue(`filters.${index}.operator`, value, { shouldDirty: true });
                 }}

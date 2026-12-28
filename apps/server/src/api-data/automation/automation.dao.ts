@@ -12,7 +12,7 @@ import type { DeepReadonly } from 'ts-essentials';
 import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { notifyChange } from '../../services/change-service/change.service.js';
 import { AutomationNotFoundError, AutomationUsedByEventError } from './automation.errors.js';
-import { isAutomationUsed } from './automation.utils.js';
+import { isAutomationUsed } from './utils/automation.utils.js';
 
 export function getAutomationSettings(): DeepReadonly<AutomationSettings> {
   return getDataProvider().getAutomation();
@@ -27,10 +27,10 @@ function getAutomations(): Readonly<NormalisedAutomation> {
 }
 
 /**
- * Patches the automation settings object
+ * Changes the automation settings, the automations stay as they are
  */
 export async function editAutomationSettings(
-  settings: Partial<AutomationSettings>,
+  settings: Omit<AutomationSettings, 'automations'>,
 ): Promise<DeepReadonly<AutomationSettings>> {
   await saveChanges(settings);
   return getAutomationSettings();
@@ -95,15 +95,9 @@ export async function deleteAutomation(projectRundowns: ProjectRundowns, automat
  */
 async function saveChanges(patch: Partial<AutomationSettings>) {
   const automation = getDataProvider().getAutomation();
-  await getDataProvider().setAutomation({ ...automation, ...withoutUndefined(patch) });
+  await getDataProvider().setAutomation({ ...automation, ...patch });
 
   notifyChange({ target: RefetchKey.Automation });
-}
-
-/** a patch leaves out what it does not change, so undefined keys must not overwrite stored values */
-function withoutUndefined(patch: Partial<AutomationSettings>): Partial<AutomationSettings> {
-  const defined = Object.entries(patch).filter(([, value]) => value !== undefined);
-  return Object.fromEntries(defined) as Partial<AutomationSettings>;
 }
 
 /**

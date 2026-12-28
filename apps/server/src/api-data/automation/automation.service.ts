@@ -13,10 +13,10 @@ import { isOntimeCloud } from '../../setup/environment.js';
 import { eventStore } from '../../stores/EventStore.js';
 import * as logger from '../logs/logs.service.js';
 import { getAutomationSettings } from './automation.dao.js';
-import { type AutomationState, toAutomationState } from './automation.utils.js';
 import { emitHTTP } from './clients/http.client.js';
 import { toOntimeAction } from './clients/ontime.client.js';
 import { emitOSC } from './clients/osc.client.js';
+import { type AutomationState, toAutomationState } from './utils/automation.utils.js';
 
 /** cycles which fire every second, logging each of their sends would bury every other entry */
 const periodicCycles = new Set<TimerLifeCycle>([TimerLifeCycle.onUpdate, TimerLifeCycle.onClock]);

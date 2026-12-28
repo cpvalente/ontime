@@ -1,7 +1,6 @@
 import {
   Automation,
   AutomationDTO,
-  AutomationFilter,
   AutomationOutput,
   CustomFields,
   FilterCondition,
@@ -34,7 +33,7 @@ export const cycles: CycleLabel[] = [
 
 export type OutputErrors = Partial<Record<string, { message?: string }>>;
 
-export const operators: Array<{ value: AutomationFilter['operator']; label: string }> = [
+export const operators: Array<{ value: FilterCondition['operator']; label: string }> = [
   { value: 'equals', label: 'equals' },
   { value: 'not_equals', label: 'does not equal' },
   { value: 'contains', label: 'contains' },

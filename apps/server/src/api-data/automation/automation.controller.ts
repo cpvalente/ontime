@@ -7,8 +7,7 @@ import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { removeAutomationTriggers } from '../rundown/rundown.service.js';
 import * as automationDao from './automation.dao.js';
 import * as automationService from './automation.service.js';
-import { countAutomationUsage } from './automation.utils.js';
-import { parseOutput } from './automation.validation.js';
+import { countAutomationUsage } from './utils/automation.utils.js';
 
 /* handlers receive bodies parsed by the zod validators in automation.validation.ts */
 
@@ -17,13 +16,7 @@ export function getAutomationSettings(_req: Request, res: Response<DeepReadonly<
 }
 
 export async function postAutomationSettings(req: Request, res: Response<DeepReadonly<AutomationSettings>>) {
-  // body payload is a patch object that must contain root properties
-  const automationSettings = await automationDao.editAutomationSettings({
-    enabledAutomations: req.body.enabledAutomations,
-    enabledOscIn: req.body.enabledOscIn,
-    oscPortIn: req.body.oscPortIn,
-    automations: req.body.automations,
-  });
+  const automationSettings = await automationDao.editAutomationSettings(req.body);
   if (automationSettings.enabledOscIn) {
     oscServer.init(automationSettings.oscPortIn);
   } else {
@@ -58,8 +51,6 @@ export async function deleteAutomation(req: Request, res: Response<void>) {
 }
 
 export function testOutput(req: Request, res: Response<void>) {
-  const payload = req.body;
-  const parsed = parseOutput(payload);
-  automationService.testOutput(parsed);
+  automationService.testOutput(req.body);
   res.status(200).send();
 }

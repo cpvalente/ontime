@@ -44,7 +44,7 @@ export function evaluateCondition(filter: FilterCondition, store: object): boole
   }
 }
 
-export function isEquivalent(a: unknown, b: string): boolean {
+function isEquivalent(a: unknown, b: string): boolean {
   // handle the case where we are comparing boolean strings
   if (typeof a === 'boolean') {
     return isBooleanEquals(a, b);
@@ -61,7 +61,7 @@ export function isEquivalent(a: unknown, b: string): boolean {
   return a == b;
 }
 
-export function isContained(a: unknown, b: string): boolean {
+function isContained(a: unknown, b: string): boolean {
   // handle the case where we are comparing boolean strings
   if (typeof a === 'boolean') {
     return false;
@@ -82,7 +82,7 @@ export function isContained(a: unknown, b: string): boolean {
  * @example isGreaterThan('5', '10') // false
  * @example isGreaterThan('Ontime', 'Cool') // false
  */
-export function isGreaterThan(a: unknown, b: string): boolean {
+function isGreaterThan(a: unknown, b: string): boolean {
   // If either value is not a number, there is no logical comparison to be made
   if (typeof a !== 'number') {
     return false;
@@ -102,7 +102,7 @@ export function isGreaterThan(a: unknown, b: string): boolean {
  * @example isLessThan('5', '10') // true
  * @example isLessThan('Ontime', 'Cool') // false
  */
-export function isLessThan(a: unknown, b: string): boolean {
+function isLessThan(a: unknown, b: string): boolean {
   // If either value is not a number, there is no logical comparison to be made
   if (typeof a !== 'number') {
     return false;
@@ -122,7 +122,7 @@ export function isLessThan(a: unknown, b: string): boolean {
  * @example isBooleanEquals(true, 'false') // false
  * @example isBooleanEquals(true, 'something') // false
  */
-export function isBooleanEquals(a: boolean, b: string): boolean {
+function isBooleanEquals(a: boolean, b: string): boolean {
   if (b === 'true') {
     return a === true;
   }
