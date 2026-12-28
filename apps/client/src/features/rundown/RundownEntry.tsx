@@ -26,6 +26,7 @@ interface RundownEntryProps {
   isNextDay: boolean;
   playback?: Playback; // we only care about this if this event is playing
   isRolling: boolean; // we need to know even if not related to this event
+  canFixTiming: boolean;
   totalGap: number;
   overlapPush: number;
   isLinkedToLoaded: boolean;
@@ -49,6 +50,7 @@ export default function RundownEntry({
   isRolling,
   eventIndex,
   isNextDay,
+  canFixTiming,
   totalGap,
   overlapPush,
   isLinkedToLoaded,
@@ -87,6 +89,7 @@ export default function RundownEntry({
         playback={playback}
         isRolling={isRolling}
         gap={data.gap}
+        canFixTiming={canFixTiming}
         isNextDay={isNextDay}
         dayOffset={data.dayOffset}
         totalGap={totalGap}

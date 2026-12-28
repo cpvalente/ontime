@@ -110,3 +110,14 @@ $small-desktop: 1440px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/** Stripes mean skipped, in every view and nowhere else */
+@mixin skipped-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.03),
+    rgba(255, 255, 255, 0.03) 10px,
+    rgba(255, 255, 255, 0.08) 10px,
+    rgba(255, 255, 255, 0.08) 20px
+  );
+}
