@@ -1,4 +1,4 @@
-import { MILLIS_PER_HOUR, createGroup } from 'ontime-utils';
+import { MILLIS_PER_HOUR, createEvent, createGroup } from 'ontime-utils';
 
 import {
   formatDelayedStart,
@@ -45,19 +45,28 @@ describe('formatGap()', () => {
 });
 
 describe('getGroupDurationFit()', () => {
-  // duration is derived from the group entries, so createGroup does not accept it
-  const makeGroup = (duration: number, targetDuration: number | null) => ({
-    ...createGroup({ targetDuration }),
-    duration,
+  const event = { ...createEvent({ id: 'event', timeStart: 0, timeEnd: 20, duration: 20 }, 'event')!, parent: 'group' };
+  const makeEntries = (targetDuration: number | null) => ({
+    event,
+    // duration is derived from the group entries, so createGroup does not accept it
+    group: { ...createGroup({ id: 'group', entries: ['event'], targetDuration }), duration: 20 },
   });
 
   it.each([
-    { name: 'no group', group: null, expected: null },
-    { name: 'a group without target', group: makeGroup(10, null), expected: null },
-    { name: 'a group meeting its target', group: makeGroup(10, 10), expected: null },
-    { name: 'a group under its target', group: makeGroup(10, 20), expected: 'increase' },
-    { name: 'a group over its target', group: makeGroup(20, 10), expected: 'decrease' },
-  ])('returns $expected for $name', ({ group, expected }) => {
-    expect(getGroupDurationFit(group)).toBe(expected);
+    { name: 'a group without target', target: null, expected: null },
+    { name: 'a group meeting its target', target: 20, expected: null },
+    { name: 'a group under its target', target: 30, expected: 'increase' },
+    { name: 'a group over its target', target: 10, expected: 'decrease' },
+  ])('returns $expected for $name', ({ target, expected }) => {
+    expect(getGroupDurationFit(event, makeEntries(target), ['group', 'event'])).toBe(expected);
+  });
+
+  it('says when changing the event cannot meet the target', () => {
+    const skipped = { ...event, skip: true };
+    expect(getGroupDurationFit(skipped, { ...makeEntries(30), event: skipped }, ['group', 'event'])).toBe('impossible');
+  });
+
+  it('returns null for an event outside a group', () => {
+    expect(getGroupDurationFit({ ...event, parent: null }, makeEntries(30), ['group', 'event'])).toBeNull();
   });
 });
