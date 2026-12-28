@@ -2,10 +2,18 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/override';
 
+let created: string[] = [];
+
+test.afterEach(async ({ request }) => {
+  for (const id of created) await request.delete(`data/rundowns/${id}`);
+  created = [];
+});
+
 async function createRundown(request: APIRequestContext, title: string, titles: string[]): Promise<string> {
   const response = await request.post('data/rundowns', { data: { title } });
   const { rundowns } = await response.json();
   const { id } = rundowns.find((rundown: { title: string }) => rundown.title === title);
+  created.push(id);
   let after: string | undefined;
   for (const entryTitle of titles) {
     const entry = await request.post(`data/rundowns/${id}/entry`, {
@@ -48,6 +56,4 @@ test('dragging moves an entry, and clones it while Alt is held', async ({ page }
   await page.mouse.up();
   await page.keyboard.up('Alt');
   await expect(titlesOf(panel)).toHaveText(['two', 'one', 'three', 'two']);
-
-  await page.request.delete(`data/rundowns/${id}`);
 });

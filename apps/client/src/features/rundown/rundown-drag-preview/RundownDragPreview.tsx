@@ -12,7 +12,6 @@ interface RundownDragPreviewProps {
   entry: OntimeEntry;
   eventIndex?: number;
   isValidDrop: boolean;
-  /** whether the drop leaves the entry in place and adds a copy */
   isCloning: boolean;
 }
 
