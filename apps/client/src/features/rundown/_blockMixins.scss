@@ -76,12 +76,11 @@ $row-number-width: 1.625rem;
   }
 }
 
-@mixin cue-chip() {
+// Square and as high as the row, so that it does not look like a button
+@mixin cue-cell() {
   box-sizing: border-box;
-  height: 1.5rem;
-  line-height: 1.5rem;
+  align-self: stretch;
   padding-inline: 0.25rem;
-  border-radius: $component-border-radius-md;
   background-color: var(--cue-bg, #{$gray-1050});
   color: var(--cue-text, #{$ui-white});
   text-align: center;

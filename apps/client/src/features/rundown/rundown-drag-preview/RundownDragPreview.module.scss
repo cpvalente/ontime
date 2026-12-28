@@ -42,9 +42,10 @@
 }
 
 .cue {
-  @include cue-chip;
+  @include cue-cell;
 
   flex: none;
+  line-height: calc($row-height - 2px); // without the borders of the card
   width: 3rem;
 }
 
