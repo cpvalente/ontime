@@ -19,15 +19,23 @@ test('Rearrange while playing', async ({ page }) => {
   await expect(page.getByTestId('entry-2').getByTestId('rundown-event')).toHaveAttribute('data-running');
 
   // move event 2 up
-  await page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('2', { exact: true }).click();
   await page
     .getByTestId('entry-2')
     .getByTestId('rundown-event')
-    .getByTitle('2', { exact: true })
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^2$/ })
+    .click();
+  await page
+    .getByTestId('entry-2')
+    .getByTestId('rundown-event')
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^2$/ })
     .press('Alt+Control+ArrowUp');
 
   // event CUE1 should new be entry 2
-  await expect(page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId('entry-2').getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }),
+  ).toBeVisible();
   // but entry 1 should be the one playing (it will be unlinked as it will be the first event)
   await expect(page.getByTestId('entry-1').getByTestId('rundown-event')).toHaveAttribute('data-running');
 });
@@ -53,18 +61,28 @@ test('flag and unflag an event while playing', async ({ context }) => {
   await expect(cuesheet.getByTestId('next-flag')).toContainText('––:––:––');
 
   // set the flag
-  await page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('2', { exact: true }).click({
-    button: 'right',
-  });
+  await page
+    .getByTestId('entry-2')
+    .getByTestId('rundown-event')
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^2$/ })
+    .click({
+      button: 'right',
+    });
   await page.getByRole('menuitem', { name: 'Add flag' }).click();
 
   await expect(flaggedTitle).toBeVisible();
   await expect(cuesheet.getByTestId('next-flag')).not.toContainText('––:––:––');
 
   // remove the flag again
-  await page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('2', { exact: true }).click({
-    button: 'right',
-  });
+  await page
+    .getByTestId('entry-2')
+    .getByTestId('rundown-event')
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^2$/ })
+    .click({
+      button: 'right',
+    });
   await page.getByRole('menuitem', { name: 'Remove flag' }).click();
 
   await expect(flaggedTitle).toHaveCount(0);

@@ -12,7 +12,7 @@ test('the split pastes into the loaded rundown and keeps the reference as it is'
   await page.goto(`editor?layout=planning&split=${reference.id}`);
   const left = page.getByTestId('panel-rundown').first();
   const right = page.getByTestId('panel-rundown').last();
-  const copied = right.getByTestId('rundown-event').getByTitle('1', { exact: true });
+  const copied = right.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ });
   await expect(copied).toBeVisible();
 
   // before any click the shortcuts belong to the loaded rundown
