@@ -1,0 +1,22 @@
+.digits {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// keeps its room when the time is positive
+.sign {
+  display: inline-block;
+  width: 0.36em;
+}
+
+.digits.empty {
+  color: $gray-700;
+}
+
+.dash {
+  display: inline-block;
+  // the width of a semi bold digit
+  width: 0.571em;
+  text-align: center;
+}
