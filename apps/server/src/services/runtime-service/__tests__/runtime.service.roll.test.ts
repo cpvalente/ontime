@@ -599,14 +599,13 @@ describe('roll logs', () => {
 });
 
 describe('roll and rundown edits', () => {
-  /** every event left without a duration */
-  function editToNoDuration(events: PlayableEvent[]) {
+  /** every event left as a count to end one whose delay uses up its duration */
+  function editToNoTimeLeft(events: PlayableEvent[]) {
+    const delay = makeOntimeDelay({ id: 'delay', duration: 2 * hour });
     rundownCache.init(
       makeRundown({
-        entries: Object.fromEntries(
-          events.map((entry) => [entry.id, { ...entry, timeEnd: entry.timeStart, duration: 0 }]),
-        ),
-        order: events.map(({ id }) => id),
+        entries: Object.fromEntries([delay, ...events.map((e) => ({ ...e, countToEnd: true }))].map((e) => [e.id, e])),
+        order: ['delay', ...events.map(({ id }) => id)],
       }),
       [],
     );
@@ -614,18 +613,16 @@ describe('roll and rundown edits', () => {
   }
 
   test('roll whose wait ends with nothing left to roll to stops, logging it once', async () => {
-    // B starts earlier than A, so B and C are on the second day
-    const events = [event('A', 9 * hour, 10 * hour), event('B', 8 * hour, 12 * hour), event('C', 13 * hour, 14 * hour)];
-    prepare(events, dayInMs + 12 * hour + 30 * minute);
-    runtimeService.loadById('C');
+    const events = [event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)];
+    prepare(events, 8 * hour + 30 * minute);
     runtimeService.roll();
     const before = rollLogs().length;
     await flushLifecycle();
     vi.mocked(httpClient.emitHTTP).mockClear();
 
-    editToNoDuration(events);
-    await tickAt(dayInMs + 13 * hour);
-    await tickAt(dayInMs + 13 * hour + minute);
+    editToNoTimeLeft(events);
+    await tickAt(11 * hour);
+    await tickAt(11 * hour + minute);
 
     expect(rollLogs().slice(before)).toEqual(['Roll skipped reason=no-events']);
     expect(getState().timer.playback).toBe(Playback.Stop);
@@ -639,14 +636,32 @@ describe('roll and rundown edits', () => {
     await flushLifecycle();
     vi.mocked(httpClient.emitHTTP).mockClear();
 
-    editToNoDuration(events);
-    await tickAt(9 * hour + 31 * minute);
+    editToNoTimeLeft(events);
+    await tickAt(10 * hour);
 
     expect(getState().timer.playback).toBe(Playback.Stop);
     expect(lifecycleOutputs()).toEqual([
       { cycle: TimerLifeCycle.onFinish, eventId: 'A' },
       { cycle: TimerLifeCycle.onStop, eventId: undefined },
     ]);
+  });
+
+  test('an event without a duration moved out of order while roll waits for it does not hold the show', async () => {
+    const show = [event('A', 9 * hour, 10 * hour), event('B', 10 * hour + 30 * minute, 11 * hour)];
+    const zeroAt = (at: number) => [show[0], event('zero', at, at), show[1]];
+    prepare(zeroAt(10 * hour + 10 * minute), 10 * hour + minute);
+    runtimeService.roll();
+    expect(getState().eventNow?.id).toBe('zero');
+
+    const edited = zeroAt(15 * hour);
+    rundownCache.init(
+      makeRundown({ entries: Object.fromEntries(edited.map((e) => [e.id, e])), order: edited.map((e) => e.id) }),
+      [],
+    );
+    runtimeService.notifyOfChangedEvents();
+    await tickAt(10 * hour + 2 * minute);
+
+    expect(getState()).toMatchObject({ eventNow: { id: 'B' }, timer: { secondaryTimer: 28 * minute } });
   });
 
   test('deleting the event roll waits for stops playback, leaving no wait behind', async () => {
@@ -671,6 +686,38 @@ describe('roll and rundown edits', () => {
 });
 
 describe('roll automations', () => {
+  test('events without a duration at the same time play at once, in order, and clients only see the event after them', async () => {
+    const zeroLength = ['one', 'two'].map((id) => event(id, 2 * hour, 2 * hour));
+    prepare([event('first', hour, 2 * hour), ...zeroLength, event('next', 2 * hour, 3 * hour)], 2 * hour - 100);
+    runtimeService.roll();
+    await flushLifecycle();
+    vi.mocked(httpClient.emitHTTP).mockClear();
+
+    await tickAt(2 * hour);
+
+    expect(lifecycleOutputs().map(({ cycle, eventId }) => `${cycle} ${eventId}`)).toEqual([
+      'onFinish first',
+      ...['one', 'two'].flatMap((id) => [`onLoad ${id}`, `onStart ${id}`, `onFinish ${id}`]),
+      'onLoad next',
+      'onStart next',
+    ]);
+    expect(getState()).toMatchObject({ eventNow: { id: 'next' }, timer: { startedAt: 2 * hour } });
+    expect(eventStore.poll().eventNow?.id).toBe('next');
+  });
+
+  test('a late count to end event without a duration carries the lateness into the event after it', async () => {
+    const zeroLength = event('zero', 2 * hour, 2 * hour, { countToEnd: true });
+    prepare([event('first', hour, 2 * hour), zeroLength, event('next', 2 * hour, 3 * hour)], 2 * hour - minute);
+    runtimeService.roll();
+    runtimeService.addTime(minute);
+    vi.advanceTimersByTime(2 * minute);
+
+    expect(getState()).toMatchObject({
+      eventNow: { id: 'next' },
+      offset: { absolute: minute - timerConfig.triggerAhead },
+    });
+  });
+
   test('finish automations receive the event that finished when rolling into the next event', async () => {
     prepare([event('first', hour, 2 * hour), event('next', 2 * hour, 3 * hour)], 2 * hour - 100);
     runtimeService.roll();
