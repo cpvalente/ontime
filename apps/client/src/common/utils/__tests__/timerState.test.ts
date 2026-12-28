@@ -1,7 +1,7 @@
 import { Playback, TimerPhase } from 'ontime-types';
 import { expect, it } from 'vitest';
 
-import { getTimerState } from '../timerState';
+import { getStateLabel, getTimerState } from '../timerState';
 
 it.each([
   [Playback.Play, TimerPhase.Danger, 'playing'],
@@ -13,4 +13,12 @@ it.each([
   [Playback.Stop, TimerPhase.None, 'stopped'],
 ])('shows %s in the %s phase as %s', (playback, phase, state) => {
   expect(getTimerState(playback, phase)).toBe(state);
+});
+
+it.each([
+  [Playback.Roll, TimerPhase.Pending, 'Roll, starts in'],
+  [Playback.Play, TimerPhase.Overtime, 'Overtime'],
+  [Playback.Pause, TimerPhase.Overtime, 'Overtime, paused'],
+])('describes %s in the %s phase as %s', (playback, phase, label) => {
+  expect(getStateLabel(playback, phase)).toBe(label);
 });

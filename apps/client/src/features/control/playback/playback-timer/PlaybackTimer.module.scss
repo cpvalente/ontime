@@ -1,37 +1,23 @@
+@use '@/theme/timerState' as *;
+
 .running {
-  --state: #{$gray-700};
-  --tint: 0%;
+  @include timer-state-colours;
+  --tint: 20%;
   container-type: inline-size;
   padding: 0.75rem 1rem 0.375rem;
   background-color: color-mix(in srgb, var(--state) var(--tint), $gray-1250);
 
-  &[data-state='playing'] {
-    --state: #{$playback-start};
-    --tint: 20%;
+  &[data-state='stopped'],
+  &[data-state='loaded'] {
+    --tint: 0%;
   }
 
-  &[data-state='paused'] {
-    --state: #{$ontime-paused};
-    --tint: 20%;
-
-    .digits {
-      opacity: 0.6;
-    }
+  &[data-state='paused'] .digits {
+    opacity: 0.6;
   }
 
-  &[data-state='roll'],
-  &[data-state='waiting'] {
-    --state: #{$ontime-roll};
-    --tint: 20%;
-  }
-
-  &[data-state='overtime'] {
-    --state: #{$red-600};
-    --tint: 20%;
-
-    .digits {
-      color: $playback-negative;
-    }
+  &[data-state='overtime'] .digits {
+    color: $playback-negative;
   }
 
   &[data-state='loaded'] .digits {
@@ -66,26 +52,6 @@
   font-size: min(5.375rem, calc(100cqi / 4.4));
   line-height: 5.5rem;
   color: $ui-white;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-// keeps its room when the time is positive
-.sign {
-  display: inline-block;
-  width: 0.36em;
-}
-
-.digits.empty {
-  color: $gray-700;
-}
-
-.dash {
-  display: inline-block;
-  // the width of a semi bold digit
-  width: 0.571em;
-  text-align: center;
 }
 
 .times {

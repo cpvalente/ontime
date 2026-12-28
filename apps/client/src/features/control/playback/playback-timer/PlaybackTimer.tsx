@@ -1,5 +1,4 @@
-import { MaybeNumber, Playback, RuntimeStore } from 'ontime-types';
-import { millisToString } from 'ontime-utils';
+import { MaybeNumber, RuntimeStore } from 'ontime-types';
 
 import Button from '../../../../common/components/buttons/Button';
 import TimerProgress from '../../../../common/components/timer-progress/TimerProgress';
@@ -7,27 +6,18 @@ import useReport from '../../../../common/hooks-query/useReport';
 import { useTimerProgress } from '../../../../common/hooks/useSocket';
 import { useRuntimeStore } from '../../../../common/stores/runtime';
 import { getOffsetText } from '../../../../common/utils/offset';
-import { cx, enDash } from '../../../../common/utils/styleUtils';
+import { enDash } from '../../../../common/utils/styleUtils';
 import { formatTime, normaliseWallClock } from '../../../../common/utils/time';
-import { getTimerState, TimerState } from '../../../../common/utils/timerState';
+import { getStateLabel, getTimerState } from '../../../../common/utils/timerState';
 import SuperscriptPeriod from '../../../../views/common/superscript-time/SuperscriptPeriod';
 import useAppSettingsNavigation from '../../../app-settings/useAppSettingsNavigation';
 import ExtractButton from '../../control-section/ExtractButton';
+import TimerDigits from './TimerDigits';
 
 import style from './PlaybackTimer.module.scss';
 
 /** which run it was, the seconds are in the report */
 const shortTime = { format12: 'hh:mm a', format24: 'HH:mm' };
-
-const stateLabel: Record<TimerState, string> = {
-  playing: 'Playing',
-  paused: 'Paused',
-  overtime: 'Overtime',
-  roll: 'Roll',
-  waiting: 'Roll, starts in',
-  loaded: 'Loaded',
-  stopped: 'Stopped',
-};
 
 const selectEventNow = (state: RuntimeStore) =>
   state.eventNow && {
@@ -43,7 +33,6 @@ export default function PlaybackTimer() {
   const eventNow = useRuntimeStore(selectEventNow);
 
   const state = getTimerState(timer.playback, timer.phase);
-  const isPausedOvertime = state === 'overtime' && timer.playback === Playback.Pause;
   const isWaiting = state === 'waiting';
   const isIdle = state === 'stopped' || state === 'loaded';
   const isExtracted = window.location.pathname.includes('/timercontrol');
@@ -56,10 +45,10 @@ export default function PlaybackTimer() {
           <span className={style.title} title={title}>
             {title}
           </span>
-          <span className={style.state}>{isPausedOvertime ? 'Overtime, paused' : stateLabel[state]}</span>
+          <span className={style.state}>{getStateLabel(timer.playback, timer.phase)}</span>
           {!isExtracted && <ExtractButton subject='playback' location='timercontrol' />}
         </div>
-        <TimerDigits time={isWaiting ? timer.secondaryTimer : timer.current} />
+        <TimerDigits time={isWaiting ? timer.secondaryTimer : timer.current} className={style.digits} />
       </div>
       <TimerProgress hasZones={!isWaiting} />
       <div className={style.times}>
@@ -80,37 +69,6 @@ export default function PlaybackTimer() {
         <Field label='Added' value={isIdle ? null : timer.addedTime === 0 ? '0:00' : getOffsetText(timer.addedTime)} />
         {state === 'stopped' && <LastRun isExtracted={isExtracted} />}
       </div>
-    </>
-  );
-}
-
-function TimerDigits({ time }: { time: MaybeNumber }) {
-  if (time === null) {
-    return (
-      <div className={cx([style.digits, style.empty])} role='img' aria-label='No timer'>
-        <span className={style.sign} />
-        <Dashes />:<Dashes />:<Dashes />
-      </div>
-    );
-  }
-
-  // always hours, minutes and seconds, with room for the sign, so the digits never move or change size
-  const display = millisToString(time);
-  const isNegative = display.startsWith('-');
-  return (
-    <div className={style.digits}>
-      <span className={style.sign}>{isNegative && '-'}</span>
-      {isNegative ? display.slice(1) : display}
-    </div>
-  );
-}
-
-/** Two digits without a value, each dash is as wide as the digit it stands for */
-function Dashes() {
-  return (
-    <>
-      <span className={style.dash}>{enDash}</span>
-      <span className={style.dash}>{enDash}</span>
     </>
   );
 }
