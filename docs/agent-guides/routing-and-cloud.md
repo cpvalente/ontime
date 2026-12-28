@@ -16,9 +16,9 @@ cloud:  https://cloud.example/client-hash/timer
 
 ## Server
 
-- `updateRouterPrefix()` in `apps/server/src/externals.ts` reads `ROUTER_PREFIX`, and `app.ts` mounts the routes below it. A router's paths are relative to its mount.
+- `updateRouterPrefix()` in `apps/server/src/externals.ts` reads `ROUTER_PREFIX`, and `server.ts` mounts the routes below it. A router's paths are relative to its mount.
 - Sockets, redirects, cookie paths and share links keep the prefix. Session cookies are scoped to it, which keeps stages apart.
-- Protected routers stay behind the auth middleware in `app.ts`.
+- Protected routers stay behind the auth middleware in `server.ts`.
 - Share links use the address the client already reaches. Don't replace it with another interface of the server, which may be private.
 
 ## Cloud

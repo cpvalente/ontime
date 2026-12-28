@@ -6,7 +6,7 @@ Test a rule at the lowest level which can prove it. Every bug fix has a test whi
 
 - `*.integration.test.ts` uses `startTestServer()` from `apps/server/src/__tests__/testServer.ts`. It runs the real server on a free port. `stop()` is a clean shutdown, and starting again is an app restart.
 - Pass `{ dataDir: await createDataDir() }` to run a second server beside the first.
-- Mock only what leaves the server, never Ontime modules.
+- In integration tests, mock only what leaves the server, never Ontime modules. Many unit tests still mock Ontime modules: prefer the real ones in new tests.
 - Shared projects, restore points and snapshots are in the [fixtures](../../apps/server/src/__tests__/fixtures/README.md).
 - Each test file gets its own data folder through `ONTIME_DATA`. Never touch the user's real one.
 

@@ -11,8 +11,8 @@ How the code keeps the data and the show right. What Ontime promises its users i
 
 ## Saving and realtime
 
-- A commit happens whole or not at all, and is saved before anyone is told.
-- Report every committed write through `notifyChange()` in `services/change-service`, never `sendRefetch()`. It sends each refetch once, after the caller has replied. Routers never write to `DataProvider`.
+- A commit happens whole or not at all, and is in memory before anyone is told. The file is written a few seconds later, so read the loaded project through `getFileToRead()`, which saves it first.
+- Report every committed write through `notifyChange()` in `services/change-service`, never `sendRefetch()`. It sends each refetch once, after the caller has replied. Only the warning from Ontime Cloud calls `sendRefetch()`, as it is not stored. Routers never write to `DataProvider`.
 - Writers never call their consumers. What must stay in step with the data listens with `onChange()`, and runs in the same call as the write. This is how the runtime decides on a stop or a hot reload.
 - Runtime store keys are state: clients ignore a patch equal to what they hold, and get the whole store on connect. A command which must work when repeated has to change the state, eg: with a new timestamp.
 - Only the app state service (`startSession`) knows if the last session ended cleanly. A container stop is clean, a crash or a power loss isn't.

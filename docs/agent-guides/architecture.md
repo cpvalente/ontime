@@ -20,7 +20,7 @@ Files are named `name.role.ts`:
 
 **Data has one owner.** The rundown owns its entries, groups and custom fields. Other slices (excel, sheets, report, MCP, integrations) go through its service or DAO.
 
-**Handlers in `/data` throw.** Each slice declares its errors in `<resource>.errors.ts`, extending a category from `middleware/errors.ts`, and `errorHandler.ts` maps the category to a status. The domain never sees HTTP statuses.
+**Handlers in `/data` throw.** Each slice declares its errors in `<resource>.errors.ts` (projects in `services/project-service`, custom fields with the rundown), extending a category from `middleware/errors.ts`, and `errorHandler.ts` maps the category to a status. The domain never sees HTTP statuses.
 
 **Only the runtime service writes runtime state.** `stores/runtimeState` is the state machine, `tickingTimer` only ticks, and `runtime.service` starts it. The `broadcastResult` decorator is the only place which schedules the next boundary.
 
@@ -28,13 +28,13 @@ Some routers read `DataProvider` directly. Don't copy them.
 
 ## Client
 
-- `common/api` is HTTP transport, and `common/hooks-query` the queries and mutations. TanStack Query owns server state: no other caches.
+- `common/api` is HTTP transport, and `common/hooks-query` the queries and mutations. The mutations of a rundown are in `common/hooks/useEntryAction.ts`. TanStack Query owns server state: no other caches, except the runtime, which the socket writes to `common/stores/runtime.ts`.
 - `features` are product capabilities, `views` are routes, and `common` is what several features use.
 
 ### Rundown data
 
 - Editing surfaces mount `RundownScopeProvider`, and read data, selection and actions from it. Surfaces which only follow the show use the `useLoaded*` hooks. Playback applies only when the scope `isLoaded`.
-- With more than one scope on screen, only the one which owns the keyboard (`useIsActiveRundownScope`) handles shortcuts or moves the focus. Clicking or tabbing into a scope gives it the keyboard, moving the focus by code doesn't.
+- With more than one scope on screen, only the one which owns the keyboard (`useIsActiveRundownScope`) handles shortcuts or moves the focus. Any focus inside a scope gives it the keyboard, also when code moves it, so an effect which moves the focus first checks `useReadIsActiveRundownScope()`.
 - A mutation finds its cache key from the rundown ID it was sent with, never from the current scope.
 - Rows of virtualised lists get their entry as props. A query hook in a row refetches the rundown on each mount.
 
