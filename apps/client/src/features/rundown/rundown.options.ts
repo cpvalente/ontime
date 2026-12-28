@@ -11,7 +11,7 @@ type OptionValues = {
 const defaultOptions: OptionValues = {
   hideTableSeconds: false,
   hideIndexColumn: false,
-  showDelayedTimes: false,
+  showDelayedTimes: true,
   hideDelays: false,
 };
 
