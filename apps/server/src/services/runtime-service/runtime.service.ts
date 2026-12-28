@@ -683,6 +683,7 @@ class RuntimeService {
       if (step.type === 'start' && step.resumed !== 'started') {
         emitLifecycle({ cycle: TimerLifeCycle.onStart, state: newState });
       }
+      if (step.type === 'start' && newState.eventNow?.duration === 0) this.finishZeroLengthEvent(at);
       return true;
     } catch (error) {
       logger.error(LogOrigin.Playback, 'Roll failed', { error: getErrorMessage(error) });
@@ -692,6 +693,20 @@ class RuntimeService {
       }
       return false;
     }
+  }
+
+  /**
+   * Roll moves on in the same update: on the next tick, several at the same time would flash through the views in
+   * overtime, and those more than a second behind would be missed
+   */
+  private finishZeroLengthEvent(at: Instant) {
+    runtimeState.update(at);
+    const finishedState = runtimeState.getState();
+    emitLifecycle({ cycle: TimerLifeCycle.onFinish, state: finishedState });
+    const endedAt = finishedState._timer.startedAt ?? at;
+    this.handleRollTransition(finishedState, at, () =>
+      runtimeState.rollNext(getCurrentRundown(), getRundownMetadata(), at, endedAt),
+    );
   }
 
   /**

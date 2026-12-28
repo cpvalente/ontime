@@ -31,6 +31,7 @@ const twoEvents: Events = [
   ['A', 9 * hour, 10 * hour],
   ['B', 10 * hour, 11 * hour],
 ];
+const withZeroLength = (at: number): Events => [twoEvents[0], ['zero', at, at], twoEvents[1]];
 const threeEvents: Events = [...twoEvents, ['C', 11 * hour, 12 * hour]];
 // C was edited to no duration while roll was on it
 const editedToZero: Events = [...twoEvents, ['C', 11 * hour, 11 * hour], ['D', 12 * hour, 13 * hour]];
@@ -143,7 +144,7 @@ describe('nextRollStep()', () => {
       step: step('wait', 'next', on(1, hour)),
     },
     {
-      case: 'passes over events without a duration',
+      case: 'joins the event on now, not the one without a duration before it',
       events: [['P', 9 * hour, 9 * hour], ...twoEvents],
       from: {},
       at: on(0, 9 * hour + 30 * minute),
@@ -248,8 +249,15 @@ describe('nextRollStep()', () => {
       step: step('wait', 'B', on(87, 3 * hour + 15 * minute)),
     },
     {
-      case: 'starts nothing without an event with a duration',
-      events: [['P', 9 * hour, 9 * hour]],
+      case: 'waits for an event without a duration, also when no event has one',
+      events: [['zero', 9 * hour, 9 * hour]],
+      from: {},
+      at: on(0, 8 * hour),
+      step: step('wait', 'zero', on(0, 9 * hour)),
+    },
+    {
+      case: 'starts nothing without an event to play',
+      events: [['skipped', 9 * hour, 10 * hour, { skip: true }]],
       from: {},
       at: on(0, 9 * hour),
       step: { type: 'over', reason: 'no-events' },
@@ -465,6 +473,75 @@ describe('nextRollStep()', () => {
       at: on(0, 11 * hour + 10 * minute),
       step: step('wait', 'D', on(0, 12 * hour)),
     },
+    {
+      case: 'starts an event without a duration due at its end, a late tick after it',
+      events: withZeroLength(10 * hour),
+      from: finished('A', { endedAt: on(0, 10 * hour) }),
+      at: on(0, 10 * hour + 32),
+      step: step('start', 'zero', on(0, 10 * hour)),
+    },
+    {
+      case: 'after a late end, starts the event without a duration it passed then',
+      events: withZeroLength(10 * hour),
+      from: finished('A'),
+      at: on(0, 10 * hour + 5 * minute),
+      step: step('start', 'zero', on(0, 10 * hour), { startsAt: on(0, 10 * hour + 5 * minute) }),
+    },
+    {
+      case: 'after the clock jumped over an event without a duration, misses it',
+      events: withZeroLength(10 * hour),
+      from: finished('A', { endedAt: on(0, 10 * hour) }),
+      at: on(0, 10 * hour + 5 * minute),
+      step: step('start', 'B', on(0, 10 * hour), { missed: ['zero'] }),
+    },
+    {
+      case: 'passes over an event without a duration planned before its end',
+      events: withZeroLength(9 * hour + 30 * minute),
+      from: finished('A'),
+      at: on(0, 10 * hour),
+      step: step('start', 'B', on(0, 10 * hour)),
+    },
+    {
+      case: 'passes over an event without a duration planned after the next one starts, rather than hold that one for it',
+      events: withZeroLength(10 * hour + 30 * minute),
+      from: finished('A'),
+      at: on(0, 10 * hour),
+      step: step('start', 'B', on(0, 10 * hour)),
+    },
+    {
+      case: 'starts an event without a duration a moment ahead, when its end was found ahead',
+      events: withZeroLength(10 * hour),
+      from: finished('A'),
+      at: on(0, 10 * hour - 10),
+      step: step('start', 'zero', on(0, 10 * hour), { startsAt: on(0, 10 * hour - 10) }),
+    },
+    {
+      case: 'a placeholder out of order does not stop the ones after it which are in order',
+      events: [twoEvents[0], ['placeholder', 23 * hour, 23 * hour], ['zero', 10 * hour, 10 * hour], twoEvents[1]],
+      from: finished('A'),
+      at: on(0, 10 * hour),
+      step: step('start', 'zero', on(0, 10 * hour)),
+    },
+    {
+      case: 'a placeholder at midnight before the first event does not take over the wait for the next run',
+      events: [
+        ['placeholder', 0, 0],
+        ['show', 20 * hour, 2 * hour],
+      ],
+      from: finished('show'),
+      at: on(1, 2 * hour),
+      step: step('wait', 'show', on(1, 20 * hour)),
+    },
+    {
+      case: 'an event without a duration hours before an overnight show does not make the run longer than a day',
+      events: [
+        ['zero', hour, hour],
+        ['show', 20 * hour, 2 * hour],
+      ],
+      from: finished('show'),
+      at: on(1, 2 * hour),
+      step: step('start', 'zero', on(1, hour), { startsAt: on(1, 2 * hour) }),
+    },
   ])('when an event finishes, $case', (row) => {
     expect(decide(row)).toEqual(row.step);
   });
@@ -492,11 +569,11 @@ describe('nextRollStep()', () => {
       step: step('wait', 'A', on(2, 9 * hour), { missed: ['B'] }),
     },
     {
-      case: 'after an edit left the event it waits for without a duration, moves on to the event after it',
+      case: 'after an edit left the event it waits for without a duration, still starts it',
       events: editedToZero,
       from: { eventId: 'C', playback: 'waiting', dayZero: jan1 },
-      at: on(0, 12 * hour),
-      step: step('start', 'D', on(0, 12 * hour)),
+      at: on(0, 11 * hour),
+      step: step('start', 'C', on(0, 11 * hour), { loads: false }),
     },
   ])('while rolling, $case', (row) => {
     expect(decide(row)).toEqual(row.step);
