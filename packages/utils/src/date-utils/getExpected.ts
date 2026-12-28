@@ -4,7 +4,7 @@ import { dayInMs } from './conversionUtils.js';
 import type { LinkToLoaded } from './getLinksToLoaded.js';
 
 /**
- * Delays are an announced change to the plan, see docs/agent-guides/domain-invariants.md#delays
+ * Delays are an announced change to the plan
  * The delayed times are the ones the crew was told, and the runtime offset is measured from them
  * A negative delay may move an event to the day before, the start is then negative
  */
