@@ -40,6 +40,8 @@ $row-padding: calc(($row-height - $lines-height) / 2);
   }
 
   &.skip {
+    @include skipped-stripes;
+
     .title {
       text-decoration: line-through;
     }
@@ -202,7 +204,8 @@ $row-padding: calc(($row-height - $lines-height) / 2);
     pointer-events: auto;
   }
 
-  .word {
+  // it stays where there are no actions to take its place
+  .word:has(~ .actions) {
     visibility: hidden;
   }
 }
@@ -225,15 +228,6 @@ $row-padding: calc(($row-height - $lines-height) / 2);
   }
 }
 
-// a skipped event keeps its skip button, the other actions show as in any row
-// a loaded event says its state there
-.rundownEvent.skip:not(.loaded) {
-  .actions {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  &:not(.selected, :hover, :has(.actions :focus-visible)) .actions button:not(.toggleSkip) {
-    visibility: hidden;
-  }
+.skippedWord {
+  font-weight: 400;
 }

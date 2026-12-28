@@ -378,6 +378,7 @@ export default function Rundown({
                 isNextDay={entryMetadata.isNextDay}
                 playback={entryMetadata.isLoaded ? playback : undefined}
                 isRolling={playback === Playback.Roll}
+                canFixTiming={isEditMode && !entryMetadata.isPast && !entryMetadata.isLoaded}
                 totalGap={entryMetadata.totalGap}
                 overlapPush={entryMetadata.overlapPush}
                 isLinkedToLoaded={entryMetadata.isLinkedToLoaded}

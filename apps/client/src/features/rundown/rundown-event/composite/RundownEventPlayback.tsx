@@ -73,11 +73,11 @@ function RundownEventPlayback({ eventId, skip, isPlaying, isPaused, disablePlayb
       </Tooltip>
 
       <Tooltip
-        text={skip ? 'Include event' : 'Skip event'}
-        render={<IconButton variant={skip ? 'ghosted-destructive' : 'ghosted-white'} className={style.toggleSkip} />}
+        text={skip ? 'Unskip event' : 'Skip event'}
+        render={<IconButton variant='ghosted-white' />}
         onClick={toggleSkip}
         tabIndex={-1}
-        aria-label={skip ? 'Include event' : 'Skip event'}
+        aria-label={skip ? 'Unskip event' : 'Skip event'}
         aria-pressed={skip}
       >
         {skip ? <IoRemoveCircle /> : <IoRemoveCircleOutline />}
