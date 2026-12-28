@@ -128,9 +128,9 @@ test('a delay can be announced, changed and removed in Run', async ({ page }) =>
   // announce it from the event
   await page.getByTestId('rundown-event').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Delay from here' }).click();
-  await page.getByRole('textbox', { name: 'Delay' }).fill('10');
-  await expect(page.getByTestId('delay-preview')).toContainText('01:10');
-  await page.getByRole('button', { name: 'Announce delay' }).click();
+  await expect(page.getByTestId('delay-input')).toBeFocused();
+  await page.keyboard.type('10');
+  await page.keyboard.press('Enter');
   await expect(page.getByText('New start 01:10')).toBeVisible();
 
   // change it in its row
@@ -145,7 +145,7 @@ test('a delay can be announced, changed and removed in Run', async ({ page }) =>
   await expect(page.getByTestId('rundown-delay')).toHaveCount(0);
 });
 
-test('the delay dialog previews the new start and keeps the keyboard', async ({ page }) => {
+test('a delay shows the new start while typing, and is typed again from its event', async ({ page }) => {
   await page.goto('editor');
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Rundown menu' }).click();
@@ -162,64 +162,80 @@ test('the delay dialog previews the new start and keeps the keyboard', async ({ 
   await second.getByPlaceholder('Start').press('Enter');
   await expect(second.getByPlaceholder('Start')).toHaveValue('00:15:00');
 
-  await second.getByTestId('rundown-event').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Delay from here' }).click();
-  await expect(page.getByRole('textbox', { name: 'Delay' })).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Announce delay' })).toBeDisabled();
+  const delay = page.getByTestId('rundown-delay');
+  const delayFromSecond = async () => {
+    await second.getByTestId('rundown-event').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delay from here' }).click();
+    await expect(page.getByTestId('delay-input')).toBeFocused();
+  };
+  await delayFromSecond();
 
-  // the gap absorbs 5 minutes
-  await page.getByRole('button', { name: '5 min later' }).click();
-  await expect(page.getByTestId('delay-preview')).toContainText('the gap absorbs this delay');
-  await page.getByRole('button', { name: '5 min later' }).click();
-  await expect(page.getByTestId('delay-preview')).toContainText('00:20');
-
-  // the event behind the dialog is selected, the focus is on a button of the dialog
-  await page.keyboard.press('Alt+Backspace');
-  await page.getByRole('button', { name: 'Announce delay' }).click();
-  await expect(page.getByTestId('rundown-event')).toHaveCount(2);
-  await expect(page.getByText('New start 00:20')).toBeVisible();
-  await expect(page.getByTestId('rundown-delay')).toContainText('5m late, ');
+  // the gap absorbs 5 minutes, and nothing is announced yet
+  await page.keyboard.type('5');
+  await expect(delay).toContainText('On plan at 00:15:00');
+  await page.getByTestId('delay-input').fill('10');
+  await expect(delay).toContainText('New start 00:20:00');
+  await expect(second.getByText('New start')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(second.getByText('New start 00:20')).toBeVisible();
+  await expect(delay).toContainText('5m late, ');
 });
 
-test('an untouched delay dialog follows another client', async ({ page, request }) => {
+test('a delay without a value goes away with Enter or Escape', async ({ page }) => {
   await page.goto('editor');
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Rundown menu' }).click();
   await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
   await page.getByRole('button', { name: 'Clear rundown' }).click();
   await page.getByRole('button', { name: 'Create event' }).click();
-  await page.getByTestId('rundown').getByPlaceholder('Start').fill('1h');
-  await page.getByTestId('rundown').getByPlaceholder('Start').press('Enter');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await page.getByTestId('rundown-event').click();
 
-  const openDialog = async () => {
-    await page.getByTestId('rundown-event').click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Delay from here' }).click();
-  };
-  await openDialog();
-  await page.getByRole('textbox', { name: 'Delay' }).fill('10');
-  await page.getByRole('button', { name: 'Announce delay' }).click();
-  await expect(page.getByText('New start 01:10')).toBeVisible();
+  const delay = page.getByTestId('rundown-delay');
+  const input = page.getByTestId('delay-input');
+  await page.keyboard.press('Alt+Shift+D');
+  await expect(input).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(delay).toHaveCount(0);
 
-  await openDialog();
-  const rundown = await (await request.get('data/rundowns/current')).json();
-  const delayId = rundown.flatOrder.find((id: string) => rundown.entries[id].type === 'delay');
-  await request.put(`data/rundowns/${rundown.id}/entry`, { data: { id: delayId, duration: 20 * 60 * 1000 } });
-  await expect(page.getByRole('textbox', { name: 'Delay' })).toHaveValue('+20m');
-  await expect(page.getByTestId('delay-preview')).toContainText('01:20');
+  // the cursor is back on the event
+  await page.keyboard.press('Alt+Shift+D');
+  await expect(input).toBeFocused();
+  await page.keyboard.type('10');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('delay-value')).toContainText('+10m');
 
-  // it closes when the event is skipped, and does not come back with it
-  const eventId = rundown.flatOrder.find((id: string) => rundown.entries[id].type === 'event');
-  const setSkip = (skip: boolean) => request.put(`data/rundowns/${rundown.id}/entry`, { data: { id: eventId, skip } });
-  await setSkip(true);
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await setSkip(false);
-  await expect(page.getByText('New start 01:20')).toBeVisible();
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await openDialog();
+  // Escape keeps the value
+  await input.fill('0');
+  await input.press('Escape');
+  await expect(page.getByTestId('delay-value')).toContainText('+10m');
+  await input.fill('0');
+  await input.press('Enter');
+  await expect(delay).toHaveCount(0);
+});
 
-  await page.getByRole('button', { name: 'Announce delay' }).click();
-  await expect(page.getByTestId('delay-value')).toContainText('+20m');
-  await expect(page.getByText('New start 01:20')).toBeVisible();
+test('a delay is typed in the list, not beside the table', async ({ page }) => {
+  await page.goto('editor');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Rundown menu' }).click();
+  await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Clear rundown' }).click();
+  await page.getByRole('button', { name: 'Create event' }).click();
+  await page.getByTestId('entry__title').fill('Keynote');
+  await page.getByTestId('entry__title').press('Enter');
+  const title = page.getByRole('list', { name: 'Titles' }).getByText('Keynote');
+  const delayFromHere = page.getByRole('menuitem', { name: 'Delay from here' });
+
+  await title.click({ button: 'right' });
+  await expect(delayFromHere).toBeEnabled();
+  await page.keyboard.press('Escape');
+
+  await page.getByText('Table', { exact: true }).click();
+  await title.click({ button: 'right' });
+  await expect(delayFromHere).toBeDisabled();
+  await page.getByRole('menuitem', { name: 'Insert below' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Milestone' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Delay', exact: true })).toHaveCount(0);
 });
 
 test('making a delay permanent names the events which lose their announced start', async ({ page }) => {
@@ -238,8 +254,8 @@ test('making a delay permanent names the events which lose their announced start
   // announced before the start of the event above it, which cannot be planned
   await page.getByTestId('entry-2').getByTestId('rundown-event').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Delay from here' }).click();
-  await page.getByRole('textbox', { name: 'Delay' }).fill('-15');
-  await page.getByRole('button', { name: 'Announce delay' }).click();
+  await page.getByTestId('delay-input').fill('-15');
+  await page.getByTestId('delay-input').press('Enter');
   await expect(page.getByText('New start 00:55')).toBeVisible();
 
   await page.getByTestId('rundown-delay').click();

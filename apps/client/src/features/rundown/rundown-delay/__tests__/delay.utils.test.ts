@@ -1,7 +1,7 @@
 import { OntimeDelay, OntimeEntry, OntimeEvent, SupportedEntry } from 'ontime-types';
 import { MILLIS_PER_MINUTE, createEvent } from 'ontime-utils';
 
-import { formatDelay, getDelayBefore, getDelayReach, getDelays, parseDelay } from '../delay.utils';
+import { formatDelay, getDelayBefore, getDelayPreview, getDelayReach, getDelays, parseDelay } from '../delay.utils';
 
 describe('parseDelay()', () => {
   it.each([
@@ -54,16 +54,19 @@ describe('delays and their events', () => {
   });
 
   it('previews a changed delay from all of it, not from what is left of it', () => {
-    const [entries, order] = makeList(makeDelay('delay', 30), makeEvent('deadline', { countToEnd: true }));
+    const delay = makeDelay('delay', 30);
+    const [entries, order] = makeList(delay, makeEvent('deadline', { countToEnd: true }));
     expect(getDelays(entries, order).get('deadline')).toBe(10 * minute);
-    const change = { from: 'delay', by: -15 * minute };
-    expect(getDelays(entries, order, change).get('deadline')).toBe(10 * minute);
+    expect(getDelayPreview(delay, 15 * minute, entries, order)?.eventDelay).toBe(10 * minute);
   });
 
-  it('previews a new delay, which the gap before the event absorbs', () => {
-    const [entries, order] = makeList(makeEvent('first'), { ...makeEvent('second'), gap: 5 * minute });
-    expect(getDelays(entries, order, { from: 'second', by: 3 * minute }).get('second')).toBe(0);
-    expect(getDelays(entries, order, { from: 'second', by: 8 * minute }).get('second')).toBe(3 * minute);
+  it('previews the next event which plays, and what a gap leaves of the delay', () => {
+    const delay = makeDelay('delay', 0);
+    const second = { ...makeEvent('second'), gap: 5 * minute };
+    const [entries, order] = makeList(makeEvent('first'), delay, makeEvent('skipped', { skip: true }), second);
+    expect(getDelayPreview(delay, 3 * minute, entries, order)).toStrictEqual({ event: second, eventDelay: 0 });
+    expect(getDelayPreview(delay, 8 * minute, entries, order)?.eventDelay).toBe(3 * minute);
+    expect(getDelayPreview(delay, minute, ...makeList(delay))).toBeNull();
   });
 
   it.each([

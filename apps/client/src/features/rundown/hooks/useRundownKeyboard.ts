@@ -22,8 +22,7 @@ interface UseRundownKeyboardOptions {
   };
   /** adds an entry beside the cursor and selects it */
   insertEntry: (type: SupportedEntry, cursor: EntryId | null, above?: boolean) => void;
-  /** announces a delay before the cursor, as Run cannot add rows */
-  delayFromEntry: (cursor: EntryId | null) => void;
+  delayFromHere: (eventId: EntryId) => void;
   clearSelectedEvents: () => void;
   setEntryCopyIds: (ids: EntryId[], mode?: 'copy' | 'cut') => void;
   jumpToCurrent: () => void;
@@ -57,7 +56,7 @@ export function useRundownKeyboard({
   cursor,
   commands,
   insertEntry,
-  delayFromEntry,
+  delayFromHere,
   clearSelectedEvents,
   setEntryCopyIds,
   jumpToCurrent,
@@ -291,7 +290,7 @@ export function useRundownKeyboard({
 
   /** the same keys add a delay above the cursor in Edit */
   const runningKeys: Parameters<typeof useHotkeys>[0] = [
-    ['alt + shift + D', () => delayFromEntry(cursor), { preventDefault: true, usePhysicalKeys: true }],
+    ['alt + shift + D', () => cursor && delayFromHere(cursor), { preventDefault: true, usePhysicalKeys: true }],
   ];
 
   const hotkeys = [...followingKeys, ...(editorMode === AppMode.Edit ? arrangingKeys : runningKeys)];

@@ -38,7 +38,7 @@ describe('getEntryMenu', () => {
       'Load',
       'Skip',
       'Add flag',
-      'Delay from here…',
+      'Delay from here',
     ]);
     expect(labels('group', false)).toStrictEqual(['Edit in modal']);
     expect(labels('delay', false)).toStrictEqual(['Remove delay']);
@@ -55,8 +55,19 @@ describe('getEntryMenu', () => {
       'Edit in modal',
       'Skip',
       'Add flag',
-      'Delay from here…',
+      'Delay from here',
     ]);
+  });
+
+  it('does not delay from an event which is skipped, or without the list to type it in', () => {
+    const getDelayItem = (entryId: string, delayFromHere: EntryMenuActions['delayFromHere']) =>
+      getMenu(entryId, false, { delayFromHere }).find((option) => option.label === 'Delay from here');
+    expect(getDelayItem('event', vi.fn())).toMatchObject({ disabled: false, description: undefined });
+    expect(getDelayItem('skipped', vi.fn())).toMatchObject({ disabled: true });
+    expect(getDelayItem('event', null)).toMatchObject({
+      disabled: true,
+      description: 'Show the rundown list to type a delay',
+    });
   });
 
   it('does not group a selection with an event of another group, whichever was clicked', () => {

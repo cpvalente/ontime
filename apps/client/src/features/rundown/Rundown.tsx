@@ -6,7 +6,6 @@ import {
   type Rundown as RundownType,
   SupportedEntry,
   isOntimeDelay,
-  isOntimeEvent,
   isOntimeGroup,
 } from 'ontime-types';
 import { Fragment, type HTMLProps, forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -35,7 +34,7 @@ import { useContextMenuStore } from './rundown-context-menu/RundownContextMenu';
 import { useAddEntry } from './rundown-context-menu/useAddEntry';
 import { useEntryMenu } from './rundown-context-menu/useEntryMenu';
 import { getDelayReach } from './rundown-delay/delay.utils';
-import { useDelayDialog } from './rundown-delay/DelayDialog';
+import { useDelayFromHere } from './rundown-delay/useDelayFromHere';
 import RundownGroup from './rundown-group/RundownGroup';
 import RundownGroupEnd from './rundown-group/RundownGroupEnd';
 import { filterVisibleEntries, makeSortableList } from './rundown.utils';
@@ -103,6 +102,13 @@ export default function Rundown({
 
   const clearSelectedEvents = useEventSelection((state) => state.clearSelectedEvents);
   const cursor = useEventSelection((state) => state.cursor);
+
+  const setIsListShown = useEventSelection((state) => state.setIsListShown);
+  // the menus of the titles and of the entry editor only offer to type in a row while there are rows
+  useEffect(() => {
+    setIsListShown(true);
+    return () => setIsListShown(false);
+  }, [setIsListShown]);
 
   const virtuosoRef = useRef<VirtuosoHandle | null>(null);
 
@@ -211,10 +217,7 @@ export default function Rundown({
   const addEntry = useAddEntry();
   const insertEntry = (type: SupportedEntry, besideId: EntryId | null, above = false) =>
     void addEntry(type, besideId ? { [above ? 'before' : 'after']: besideId } : undefined, null, false);
-  const delayFromEntry = (entryId: EntryId | null) => {
-    const entry = entryId ? entries[entryId] : undefined;
-    if (entry && isOntimeEvent(entry) && !entry.skip) useDelayDialog.getState().onOpen(scopeId, entry.id);
-  };
+  const delayFromHere = useDelayFromHere();
 
   useRundownKeyboard({
     // behind the edit modal, a shortcut would change the rundown out of sight
@@ -222,7 +225,7 @@ export default function Rundown({
     cursor,
     commands,
     insertEntry,
-    delayFromEntry,
+    delayFromHere,
     clearSelectedEvents,
     setEntryCopyIds,
     jumpToCurrent,
