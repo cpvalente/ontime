@@ -76,6 +76,11 @@ export default function RundownGroup({
       >
         {collapsed ? <IoChevronForward /> : <IoChevronDown />}
       </IconButton>
+      {isEditMode && (
+        <div className={style.handle} ref={setHandleRef} {...handleProps}>
+          <IoReorderTwo className={style.grip} />
+        </div>
+      )}
       <div className={style.title}>
         <RowText
           entryId={data.id}
@@ -89,19 +94,12 @@ export default function RundownGroup({
       <div className={style.time}>{formatGroupTime(data.timeStart)}</div>
       <div className={style.time}>{formatGroupTime(data.timeEnd)}</div>
       <GroupDuration duration={data.duration} targetDuration={data.targetDuration} />
-      <div className={style.last}>
-        {isEditMode && (
-          <div className={style.handle} ref={setHandleRef} {...handleProps}>
-            <IoReorderTwo className={style.grip} />
-          </div>
-        )}
-        {/* an open group shows its entries, a collapsed one says how many it holds */}
-        {collapsed && (
-          <span className={style.entries}>
-            {data.entries.length} {data.entries.length === 1 ? 'entry' : 'entries'}
-          </span>
-        )}
-      </div>
+      {/* an open group shows its entries, a collapsed one says how many it holds */}
+      {collapsed && (
+        <div className={style.entries}>
+          {data.entries.length} {data.entries.length === 1 ? 'entry' : 'entries'}
+        </div>
+      )}
       {quickAdd}
     </div>
   );

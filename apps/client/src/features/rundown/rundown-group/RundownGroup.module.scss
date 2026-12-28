@@ -17,6 +17,7 @@
 }
 
 .collapse {
+  grid-area: 1 / 1;
   // in line with the event numbers
   width: $row-number-width;
   height: 1.75rem;
@@ -58,25 +59,28 @@
   color: $playback-over;
 }
 
-.last {
+.entries {
   grid-column: -2;
-  align-self: stretch;
-  display: grid;
-  align-items: center;
-  justify-items: end;
+  text-align: right;
   font-size: $text-caption-size;
   font-weight: 400;
   color: $gray-400;
 }
 
+// where an event has its flag, as the button to collapse takes the place of the number
 .handle {
   @include row-handle;
 
   grid-area: 1 / 1;
+  justify-self: end;
   grid-template-columns: auto;
-  width: 1.875rem;
-  margin: 0;
+  width: calc(1.125rem + var(--row-gap));
+  margin: 0 calc(-1 * var(--row-gap)) 0 0;
   opacity: 0;
+
+  &:focus-visible {
+    opacity: 1;
+  }
 
   .grip {
     display: block;
@@ -88,12 +92,4 @@
   .handle {
     opacity: 1;
   }
-
-  .handle + .entries {
-    visibility: hidden;
-  }
-}
-
-.entries {
-  grid-area: 1 / 1;
 }
