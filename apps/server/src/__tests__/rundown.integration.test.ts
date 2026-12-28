@@ -252,6 +252,25 @@ describe('rundown editing', { timeout: 15_000 }, () => {
     expect(notAGroup.status).toBeGreaterThanOrEqual(400);
   });
 
+  test('moves entries from another rundown, or changes neither rundown', async () => {
+    const { rundown: source, ids: sourceIds } = await rundownWithEvents(['x', 'y']);
+    const { rundown, ids } = await rundownWithEvents(['a', 'b']);
+    const { body: group } = await source.add({ type: 'group', title: 'group', after: sourceIds[1] });
+    await source.send('PATCH', '/reorder', { entryId: sourceIds[0], destinationId: group.id, order: 'insert' });
+
+    const refused = await rundown.send('POST', '/move', { fromRundownId: source.id, ids: [group.id, 'missing'] });
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(titles(await rundown.read())).toStrictEqual(['a', 'b']);
+    expect(titles(await source.read())).toStrictEqual(['y', 'group', 'x']);
+
+    const payload = { fromRundownId: source.id, ids: [group.id], after: ids[0] };
+    const { status, body } = await rundown.send('POST', '/move', payload);
+    expect(status).toBe(200);
+    expect(titles(body.rundown)).toStrictEqual(['a', 'group', 'x', 'b']);
+    expect(titles(body.source)).toStrictEqual(['y']);
+    expect(titles(await source.read())).toStrictEqual(['y']);
+  });
+
   test('swaps the contents of two events but not their position', async () => {
     const { rundown, ids } = await rundownWithEvents(['a', 'b']);
     await rundown.edit({ id: ids[1], title: 'b', note: 'only on b', duration: HOUR / 2 });

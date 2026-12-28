@@ -2,6 +2,7 @@ import type { Request, Response, Router } from 'express';
 import express from 'express';
 import { matchedData } from 'express-validator';
 import {
+  MoveResult,
   OntimeEntry,
   PasteResult,
   ProjectRundowns,
@@ -30,6 +31,7 @@ import {
   editEntry,
   groupEntries,
   loadRundown,
+  moveEntries,
   pasteEntries,
   renameRundown,
   renumberEntries,
@@ -240,6 +242,14 @@ router.post('/:rundownId/clone/:id', paramsWithId, clonePostValidator, async (re
  */
 router.post('/:rundownId/paste', validatePasteEntries, async (req: Request, res: Response<PasteResult>) => {
   const result = await pasteEntries(req.params.rundownId, req.body);
+  res.status(200).send(result);
+});
+
+/**
+ * Moves entries from another rundown of the project into this one
+ */
+router.post('/:rundownId/move', validatePasteEntries, async (req: Request, res: Response<MoveResult>) => {
+  const result = await moveEntries(req.params.rundownId, req.body);
   res.status(200).send(result);
 });
 

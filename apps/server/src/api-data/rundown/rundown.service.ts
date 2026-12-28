@@ -14,6 +14,7 @@ import {
   OntimeGroup,
   PasteEntries,
   PasteResult,
+  MoveResult,
   PatchWithId,
   ProjectRundowns,
   RefetchKey,
@@ -427,16 +428,56 @@ export async function cloneEntry(rundownId: string, entryId: EntryId, options: I
  * They keep the given order, a group lands beside the group of a nested anchor
  * @throws if any of the entries does not exist, and then nothing is pasted
  */
-export async function pasteEntries(
-  rundownId: string,
-  { fromRundownId, ids, after, before, into }: PasteEntries,
-): Promise<PasteResult> {
+export async function pasteEntries(rundownId: string, payload: PasteEntries): Promise<PasteResult> {
   const { rundown, commit } = createTransaction({ rundownId, mutableRundown: true });
-  assertInsertAnchorExists(rundown, { after, before });
   const source =
-    fromRundownId === rundown.id
+    payload.fromRundownId === rundown.id
       ? rundown
-      : (createTransaction({ rundownId: fromRundownId }).rundown as Readonly<Rundown>);
+      : (createTransaction({ rundownId: payload.fromRundownId }).rundown as Readonly<Rundown>);
+
+  const pastedIds = copyEntries(rundown, source, payload);
+
+  const { rundown: rundownResult, revision } = await commit();
+  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+
+  return { rundown: rundownResult, pastedIds };
+}
+
+/**
+ * Moves entries from a rundown of the project into another, where they get a new identity
+ * @throws if any of the entries does not exist, and then neither rundown changes
+ */
+export async function moveEntries(rundownId: string, payload: PasteEntries): Promise<MoveResult> {
+  if (payload.fromRundownId === rundownId) {
+    throw new InvalidEntryOperationError('Entries can only be moved from another rundown');
+  }
+  const { rundown, commit } = createTransaction({ rundownId, mutableRundown: true });
+  const { rundown: source, commit: commitSource } = createTransaction({
+    rundownId: payload.fromRundownId,
+    mutableRundown: true,
+  });
+
+  const pastedIds = copyEntries(rundown, source, payload);
+  for (const id of payload.ids) {
+    // an entry can be gone with the group it is in
+    if (source.entries[id]) rundownMutation.remove(source, source.entries[id]);
+  }
+
+  // together, so that no other change sees the entries in both rundowns
+  const [target, from] = await Promise.all([commit(), commitSource()]);
+  notifyChange(RefetchKey.Rundown, target.revision, rundown.id);
+  notifyChange(RefetchKey.Rundown, from.revision, source.id);
+
+  return { rundown: target.rundown, pastedIds, source: from.rundown };
+}
+
+/** Adds copies of entries of the source, which can be the same rundown */
+function copyEntries(
+  rundown: Rundown,
+  source: Readonly<Rundown>,
+  { ids, after, before, into }: PasteEntries,
+): EntryId[] {
+  assertInsertAnchorExists(rundown, { after, before });
 
   let anchor: CloneOptions = { after, before };
   if (into !== undefined) {
@@ -458,10 +499,7 @@ export async function pasteEntries(
     anchor = { after: pasted.id };
   }
 
-  const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
-
-  return { rundown: rundownResult, pastedIds };
+  return pastedIds;
 }
 
 function getGroup(rundown: Rundown, groupId: EntryId): OntimeGroup {

@@ -25,6 +25,9 @@ export type PasteResult = {
   pastedIds: EntryId[];
 };
 
+/** What a move between rundowns changes: the entries are new in one rundown and gone from the other */
+export type MoveResult = PasteResult & { source: Rundown };
+
 export type EventPostPayload = Partial<OntimeEntry> & InsertOptions;
 
 export type TransientEventPayload = Partial<OntimeEntry> & InsertOptions;
