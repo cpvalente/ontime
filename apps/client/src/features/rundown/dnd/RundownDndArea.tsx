@@ -5,7 +5,6 @@ import {
   type DragMoveEvent,
   DragOverlay,
   type DragStartEvent,
-  type Modifier,
   type Over,
   PointerSensor,
   useSensor,
@@ -15,6 +14,7 @@ import { SupportedEntry, isOntimeEvent } from 'ontime-types';
 import { type PropsWithChildren, useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { previewModifiers } from '../rundown-drag-preview/dragPreview.utils';
 import RundownDragPreview from '../rundown-drag-preview/RundownDragPreview';
 import { rundownCollision } from './rundownCollision';
 import {
@@ -33,13 +33,6 @@ import { useIsAltPressed } from './useIsAltPressed';
 // only up and down: on the way to the other side, a narrow list would scroll sideways
 // the edges are out of reach when negative, with 0 the speed would be infinite
 const AUTO_SCROLL = { threshold: { x: -10, y: 0.2 } };
-
-// rows are as wide as their list and are taken by either end, the preview is not and has to stay at the pointer
-const atPointer: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
-  if (!(activatorEvent instanceof MouseEvent) || !draggingNodeRect) return transform;
-  return { ...transform, x: transform.x + activatorEvent.clientX - draggingNodeRect.left - 16 };
-};
-const OVERLAY_MODIFIERS = [atPointer];
 
 type SortableRow = RowDragData & { sortable: { index: number } };
 type Dragged = RowDragData & { index: number };
@@ -178,7 +171,7 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
       <RundownDndContext.Provider value={value}>{children}</RundownDndContext.Provider>
       {/* Portal the overlay so it survives virtualization and layout clipping. */}
       {createPortal(
-        <DragOverlay dropAnimation={null} modifiers={OVERLAY_MODIFIERS}>
+        <DragOverlay dropAnimation={null} modifiers={previewModifiers}>
           {draggedEntry && (
             <RundownDragPreview
               entry={draggedEntry}

@@ -1,5 +1,5 @@
 import { type OntimeEntry, isOntimeDelay, isOntimeEvent, isOntimeGroup, isOntimeMilestone } from 'ontime-types';
-import { IoCopyOutline, IoReorderTwo } from 'react-icons/io5';
+import { IoAdd, IoReorderTwo } from 'react-icons/io5';
 
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { formatDuration } from '../../../common/utils/time';
@@ -18,30 +18,17 @@ interface RundownDragPreviewProps {
 
 export default function RundownDragPreview({ entry, eventIndex, problem, isCloning }: RundownDragPreviewProps) {
   const colour = isOntimeDelay(entry) ? '' : entry.colour;
-  const isClone = isCloning && problem === null;
   const cueColours = colour ? getAccessibleColour(colour) : undefined;
 
   return (
     <div
-      className={cx([
-        style.preview,
-        isOntimeGroup(entry) && style.group,
-        isClone && style.cloning,
-        problem && style.notAllowed,
-      ])}
+      className={cx([style.preview, isOntimeGroup(entry) && style.group, problem && style.notAllowed])}
       style={{
         '--group-colour': colour || '#9d9d9d',
         ...(cueColours && { '--cue-bg': cueColours.backgroundColor, '--cue-text': cueColours.color }),
       }}
     >
-      {isClone ? (
-        <div className={style.clone}>
-          <IoCopyOutline />
-          Clone
-        </div>
-      ) : (
-        <IoReorderTwo className={style.grip} />
-      )}
+      <IoReorderTwo className={style.grip} />
       {(isOntimeEvent(entry) || isOntimeMilestone(entry)) && <div className={style.cue}>{entry.cue}</div>}
       <div className={style.text}>
         <div className={style.title}>
@@ -50,6 +37,11 @@ export default function RundownDragPreview({ entry, eventIndex, problem, isCloni
         </div>
         <div className={style.meta}>{problem ?? getMeta(entry)}</div>
       </div>
+      {isCloning && problem === null && (
+        <div className={style.clone} role='img' aria-label='Clone'>
+          <IoAdd />
+        </div>
+      )}
     </div>
   );
 }

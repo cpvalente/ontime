@@ -58,7 +58,7 @@ test('dragging moves an entry, and clones it while Alt is held', async ({ page }
   // the key counts when the entry is dropped, not when the drag starts
   await dragOver(page, rowOf(panel, 'two'), rowOf(panel, 'three'), 'lower');
   await page.keyboard.down('Alt');
-  await expect(page.getByText('Clone', { exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Clone' })).toBeVisible();
   await page.mouse.up();
   await page.keyboard.up('Alt');
   await expect(titlesOf(panel)).toHaveText(['two', 'one', 'three', 'two']);
@@ -75,7 +75,7 @@ test('dragging into the other side of a split clones the entry', async ({ page }
 
   // into an empty rundown
   await dragOver(page, rowOf(leftPanel, 'one'), rightPanel.getByText('This rundown is empty'), 'lower');
-  await expect(page.getByText('Clone', { exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Clone' })).toBeVisible();
   await page.mouse.up();
   await expect(titlesOf(rightPanel)).toHaveText(['one']);
 

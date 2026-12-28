@@ -7,6 +7,7 @@
  */
 .preview {
   box-sizing: border-box;
+  position: relative;
   width: 20rem;
   height: $row-height;
   padding-inline: 0.5rem;
@@ -25,21 +26,10 @@
   border-radius: $component-border-radius-md;
   box-shadow: $black-60 0 0.5rem 1rem -0.25rem;
   cursor: grabbing;
-  overflow: hidden;
 
   &.group {
     border-left: 4px solid var(--group-colour);
     background-color: color-mix(in srgb, var(--group-colour) 17%, $gray-1300);
-  }
-
-  // a second card behind it, a move is a single one
-  &.cloning {
-    padding-left: 0;
-    box-shadow:
-      4px 4px 0 -1px $gray-1250,
-      4px 4px 0 0 $action-blue,
-      $black-60 0 0.5rem 1rem 0;
-    cursor: copy;
   }
 
   &.notAllowed {
@@ -48,15 +38,17 @@
   }
 }
 
+// where systems show that a drag copies, so the cursor does not show it too
 .clone {
-  flex: none;
-  align-self: stretch;
-  display: flex;
-  gap: 0.375rem;
-  align-items: center;
-  padding-inline: 0.625rem;
-  font-weight: 600;
-  background-color: $blue-700;
+  position: absolute;
+  left: 1.625rem;
+  bottom: -0.5rem;
+  display: grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: $component-border-radius-full;
+  background-color: $action-blue;
 }
 
 .grip {
