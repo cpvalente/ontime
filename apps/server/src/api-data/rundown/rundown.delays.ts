@@ -7,9 +7,14 @@ import {
   isOntimeEvent,
   isPlayableEvent,
 } from 'ontime-types';
-import { calculateDuration, dayInMs, getDelayedStart } from 'ontime-utils';
-
-import { RundownPosition, placeEvent, startPosition } from './rundown.parser.js';
+import {
+  type RundownPosition,
+  calculateDuration,
+  dayInMs,
+  getDelayedStart,
+  placeEvent,
+  startPosition,
+} from 'ontime-utils';
 
 /**
  * Makes a delay part of the planned times, as if the rundown was flat

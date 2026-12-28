@@ -109,6 +109,7 @@ export { checkIsNow } from './src/date-utils/checkIsNow.js';
 export { checkIsNextDay } from './src/date-utils/checkIsNextDay.js';
 export { getTimeFrom } from './src/date-utils/getTimeFrom.js';
 export { isNewLatest } from './src/date-utils/isNewLatest.js';
+export { placeEvent, startPosition, type RundownPosition } from './src/rundown-utils/placeEvent.js';
 
 // feature business logic - custom views
 export { getCustomViewSlug, isCustomViewTarget, isValidCustomViewSlug } from './src/custom-views/customViews.js';
