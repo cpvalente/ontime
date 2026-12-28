@@ -52,7 +52,7 @@ export function useRundownRow({ id, type, parent, isEditMode, canType, isOnlySel
     handleProps: isEditMode ? { ...attributes, ...listeners } : {},
     dragStyle: {
       zIndex: isDragging ? 2 : undefined,
-      opacity: isDragging ? 0.5 : undefined,
+      opacity: isDragging ? 'var(--dragged-opacity, 0.5)' : undefined,
       transform: CSS.Translate.toString(transform),
       transition,
     },

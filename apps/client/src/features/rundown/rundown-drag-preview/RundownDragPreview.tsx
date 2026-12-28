@@ -18,6 +18,7 @@ interface RundownDragPreviewProps {
 
 export default function RundownDragPreview({ entry, eventIndex, problem, isCloning }: RundownDragPreviewProps) {
   const colour = isOntimeDelay(entry) ? '' : entry.colour;
+  const isClone = isCloning && problem === null;
   const cueColours = colour ? getAccessibleColour(colour) : undefined;
 
   return (
@@ -25,7 +26,7 @@ export default function RundownDragPreview({ entry, eventIndex, problem, isCloni
       className={cx([
         style.preview,
         isOntimeGroup(entry) && style.group,
-        isCloning && style.cloning,
+        isClone && style.cloning,
         problem && style.notAllowed,
       ])}
       style={{
@@ -33,14 +34,21 @@ export default function RundownDragPreview({ entry, eventIndex, problem, isCloni
         ...(cueColours && { '--cue-bg': cueColours.backgroundColor, '--cue-text': cueColours.color }),
       }}
     >
-      {isCloning ? <IoCopyOutline className={style.grip} /> : <IoReorderTwo className={style.grip} />}
+      {isClone ? (
+        <div className={style.clone}>
+          <IoCopyOutline />
+          Clone
+        </div>
+      ) : (
+        <IoReorderTwo className={style.grip} />
+      )}
       {(isOntimeEvent(entry) || isOntimeMilestone(entry)) && <div className={style.cue}>{entry.cue}</div>}
       <div className={style.text}>
         <div className={style.title}>
           {eventIndex !== undefined && <span className={style.index}>{eventIndex}</span>}
           {getTitle(entry)}
         </div>
-        <div className={style.meta}>{problem ?? (isCloning ? 'Clone' : getMeta(entry))}</div>
+        <div className={style.meta}>{problem ?? getMeta(entry)}</div>
       </div>
     </div>
   );
