@@ -6,14 +6,13 @@ import { getTotalTime } from '../../../views/common/viewUtils';
 import styles from './StatusBar.module.scss';
 
 export default function StatusBarProgress() {
-  const { current, duration, eventId, timeWarning, timeDanger } = useProgressData();
+  const { current, duration, timeWarning, timeDanger } = useProgressData();
   const addedTime = useRuntimeStore((state) => state.timer.addedTime);
 
   return (
     <MultiPartProgressBar
       now={current}
       complete={getTotalTime(duration, addedTime)}
-      eventId={eventId}
       warning={timeWarning}
       danger={timeDanger}
       className={styles.progressOverride}

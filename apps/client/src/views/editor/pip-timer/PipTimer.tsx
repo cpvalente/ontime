@@ -25,7 +25,7 @@ interface PipTimerProps {
 }
 
 export function PipTimer({ inline }: PipTimerProps) {
-  const { eventNow, message, time, timerTypeNow, countToEndNow, auxTimer } = useTimerSocket();
+  const { message, time, timerTypeNow, countToEndNow, auxTimer } = useTimerSocket();
   const clock = useAutoTickingClock();
 
   // gather modifiers
@@ -122,7 +122,6 @@ export function PipTimer({ inline }: PipTimerProps) {
           className={cx(['progress-container', !isPlaying && 'progress-container--paused'])}
           now={time.current}
           complete={totalTime}
-          eventId={eventNow?.id}
           warning={hasPhases ? time.timeWarning : null}
           danger={hasPhases ? time.timeDanger : null}
           hideOvertime={!showFinished}

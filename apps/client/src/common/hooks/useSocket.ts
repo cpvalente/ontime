@@ -194,7 +194,6 @@ export const useProgressData = createSelector((state: RuntimeStore) => {
   return {
     current: state.timer.current,
     duration: state.timer.duration,
-    eventId: state.eventNow?.id ?? null,
     timeWarning: hasPhases ? state.timer.timeWarning : null,
     timeDanger: hasPhases ? state.timer.timeDanger : null,
   };

@@ -10,7 +10,7 @@ import {
   SupportedEntry,
   TimerPhase,
 } from 'ontime-types';
-import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, defaultPhaseThresholds } from 'ontime-utils';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, countTimer, defaultPhaseThresholds } from 'ontime-utils';
 
 import {
   makeOntimeDelay,
@@ -716,6 +716,40 @@ describe('mutation on runtimeState', () => {
         danger: { unit: 'time', value: MILLIS_PER_MINUTE },
       });
       expect(getState().timer.phase).toBe(TimerPhase.Warning);
+    });
+  });
+
+  describe('the count of the clients', () => {
+    test.each([
+      { name: 'play', act: () => undefined },
+      { name: 'play with added time', act: () => addTime(5 * MILLIS_PER_MINUTE, timeCore.now()) },
+      { name: 'pause', act: () => pause(timeCore.now()) },
+      { name: 'count to end', countToEnd: true, act: () => undefined },
+    ])('agrees with $name, also in overtime', async ({ act, countToEnd = false }) => {
+      vi.setSystemTime('jan 1 10:00');
+      const event = makeOntimeEvent({
+        id: 'counted',
+        timeStart: 10 * MILLIS_PER_HOUR,
+        timeEnd: 11 * MILLIS_PER_HOUR,
+        duration: MILLIS_PER_HOUR,
+        countToEnd,
+      });
+      await initTestRundown(makeRundown({ entries: { counted: event }, order: ['counted'] }));
+      const { rundown, metadata } = rundownCache.get();
+      load(rundown.entries.counted as PlayableEvent, rundown, metadata, timeCore.now());
+      start(timeCore.now());
+      vi.setSystemTime('jan 1 10:05:00.300');
+      act();
+      update(timeCore.now());
+      const { timer: sent, clock } = structuredClone(getState());
+
+      for (const time of ['jan 1 10:05:01', 'jan 1 10:51', 'jan 1 10:59', 'jan 1 11:20']) {
+        vi.setSystemTime(time);
+        update(timeCore.now());
+        const { timer, clock: now } = getState();
+        // expected finish moves while paused, which clients do not count
+        expect({ ...countTimer(sent, now - clock, false), expectedFinish: timer.expectedFinish }).toEqual(timer);
+      }
     });
   });
 

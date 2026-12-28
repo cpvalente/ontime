@@ -8,7 +8,6 @@ import { CSSPosition, Lane, getRunningPosition, laneToStyle } from './timeline.u
 import style from './Timeline.module.scss';
 
 interface TimelineProgressProps {
-  eventId: string;
   position: CSSPosition;
   lane: Lane;
   totalWidth: number;
@@ -18,17 +17,10 @@ interface TimelineProgressProps {
 }
 
 /** Fills the live event as it plays, isolated because it renders with the timer */
-export default function TimelineProgress({
-  eventId,
-  position,
-  lane,
-  totalWidth,
-  isTextUpright,
-  onMove,
-}: TimelineProgressProps) {
+export default function TimelineProgress({ position, lane, totalWidth, isTextUpright, onMove }: TimelineProgressProps) {
   const { current, duration, addedTime } = useTimer();
   const total = getTotalTime(duration, addedTime);
-  const progress = useAnimatedProgress(current, total, eventId);
+  const progress = useAnimatedProgress(current, total);
   const isOver = isOvertime(current);
 
   const end = position.left + position.width;

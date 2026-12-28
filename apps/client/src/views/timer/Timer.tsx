@@ -219,7 +219,6 @@ function Timer({ customFields, projectData, isMirrored, settings, entries }: Tim
           className={cx(['progress-container', !isPlaying && 'progress-container--paused'])}
           now={time.current}
           complete={totalTime}
-          eventId={eventNow?.id}
           warning={hasPhases ? time.timeWarning : null}
           danger={hasPhases ? time.timeDanger : null}
           hideOvertime={!showFinished}

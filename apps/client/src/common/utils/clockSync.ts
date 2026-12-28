@@ -64,14 +64,13 @@ export function getLocalUtcOffset(instant: number): number {
 }
 
 /**
- * Whether a published time of day disagrees with the shown one, eg: the server clock jumped.
- * The server publishes in its own timezone, so a difference of whole timezones is not a disagreement.
- * A jump of whole quarter hours is missed here, the next Ping/Pong sample still catches it.
+ * How long ago the server published a time of day.
+ * The server publishes in its own timezone, so whole timezones are not part of its age.
+ * A clock jump of whole quarter hours is missed here, the next Ping/Pong sample still catches it.
  */
-export function hasPublishedClockJumped(publishedOffset: number, shownOffset: number, uncertainty: number): boolean {
-  const difference = getClockDifference(publishedOffset, shownOffset);
-  const timezoneDifference = Math.round(difference / timezoneStepMs) * timezoneStepMs;
-  return Math.abs(difference - timezoneDifference) > clockJumpToleranceMs + uncertainty;
+export function getPublishedAge(publishedOffset: number, shownOffset: number): number {
+  const difference = getClockDifference(shownOffset, publishedOffset);
+  return difference - Math.round(difference / timezoneStepMs) * timezoneStepMs;
 }
 
 /**
