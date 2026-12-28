@@ -8,7 +8,7 @@ import { useRuntimeStore } from '../../../../common/stores/runtime';
 import { getOffsetText } from '../../../../common/utils/offset';
 import { enDash } from '../../../../common/utils/styleUtils';
 import { formatTime, normaliseWallClock } from '../../../../common/utils/time';
-import { getStateLabel, getTimerState } from '../../../../common/utils/timerState';
+import { getEndLabel, getStateLabel, getTimerState } from '../../../../common/utils/timerState';
 import SuperscriptPeriod from '../../../../views/common/superscript-time/SuperscriptPeriod';
 import useAppSettingsNavigation from '../../../app-settings/useAppSettingsNavigation';
 import ExtractButton from '../../control-section/ExtractButton';
@@ -60,10 +60,7 @@ export default function PlaybackTimer() {
         ) : (
           <>
             <TimeField label='Started' time={isIdle ? null : timer.startedAt} />
-            <TimeField
-              label={timer.isCountToEnd ? 'Scheduled end' : 'Expected end'}
-              time={isIdle ? null : timer.expectedFinish}
-            />
+            <TimeField label={getEndLabel(state, timer.isCountToEnd)} time={isIdle ? null : timer.expectedFinish} />
           </>
         )}
         <Field label='Added' value={isIdle ? null : timer.addedTime === 0 ? '0:00' : getOffsetText(timer.addedTime)} />

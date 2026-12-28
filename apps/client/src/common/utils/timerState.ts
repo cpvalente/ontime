@@ -28,3 +28,9 @@ export function getStateLabel(playback: Playback, phase: TimerPhase): string {
   const state = getTimerState(playback, phase);
   return state === 'overtime' && playback === Playback.Pause ? 'Overtime, paused' : stateLabels[state];
 }
+
+/** What the end time of the running event is, in overtime it has passed so it is no longer expected */
+export function getEndLabel(state: TimerState, isCountToEnd: boolean): string {
+  if (state === 'overtime') return 'Was due';
+  return isCountToEnd ? 'Scheduled end' : 'Expected end';
+}

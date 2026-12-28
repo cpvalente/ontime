@@ -1,7 +1,7 @@
 import { Playback, TimerPhase } from 'ontime-types';
 import { expect, it } from 'vitest';
 
-import { getStateLabel, getTimerState } from '../timerState';
+import { getEndLabel, getStateLabel, getTimerState } from '../timerState';
 
 it.each([
   [Playback.Play, TimerPhase.Danger, 'playing'],
@@ -21,4 +21,10 @@ it.each([
   [Playback.Pause, TimerPhase.Overtime, 'Overtime, paused'],
 ])('describes %s in the %s phase as %s', (playback, phase, label) => {
   expect(getStateLabel(playback, phase)).toBe(label);
+});
+
+it('does not expect an end which has passed', () => {
+  expect(getEndLabel('playing', false)).toBe('Expected end');
+  expect(getEndLabel('playing', true)).toBe('Scheduled end');
+  expect(getEndLabel('overtime', false)).toBe('Was due');
 });
