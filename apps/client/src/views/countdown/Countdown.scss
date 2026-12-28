@@ -103,13 +103,7 @@
 
   .sub--skipped,
   .event__title--skipped {
-    background-image: repeating-linear-gradient(
-      -45deg,
-      rgba(255, 255, 255, 0.03),
-      rgba(255, 255, 255, 0.03) 10px,
-      rgba(255, 255, 255, 0.08) 10px,
-      rgba(255, 255, 255, 0.08) 20px
-    );
+    @include skipped-stripes;
   }
 
   .sub--live {
