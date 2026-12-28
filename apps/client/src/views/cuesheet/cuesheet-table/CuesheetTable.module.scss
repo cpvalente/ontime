@@ -10,7 +10,7 @@ $table-header-font-size: $text-caption-size;
 }
 
 .cuesheet {
-  --quiet-text: #{rgba($ui-white, 0.55)}; // past and loaded rows have their own
+  --quiet-text: #{rgba($ui-white, 0.6)}; // past and loaded rows have their own
 
   font-size: $table-font-size;
   font-weight: 400;
