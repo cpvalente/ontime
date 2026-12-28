@@ -17,7 +17,7 @@
   "license": "GPL-3.0-or-later",
   "engines": {
     "node": "~24",
-    "pnpm": "~11"
+    "pnpm": "~12"
   },
   "type": "module",
   "scripts": {
@@ -54,7 +54,7 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "24.22.1"
+      "version": "24.24.0"
     }
   }
 }
