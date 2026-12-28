@@ -295,7 +295,6 @@ export async function createProjectFromJson(content: string, fileName: string): 
   const { data, errors } = parseStoredProject(project);
   const leftOut: ProjectFromJson['leftOut'] = [];
   // files next to the project, which its JSON only refers to
-  if (data.project.logo) leftOut.push('logo');
   if (data.viewSettings.overrideStyles) leftOut.push('css');
   if (data.settings.language === 'custom') leftOut.push('translations');
 

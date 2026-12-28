@@ -81,9 +81,11 @@ it('shows why a project was not imported', async () => {
 });
 
 it('says what a project from JSON started without', async () => {
-  createProjectFromJson.mockResolvedValueOnce({ ...loaded, leftOut: ['logo', 'css'] });
+  createProjectFromJson.mockResolvedValueOnce({ ...loaded, leftOut: ['css', 'translations'] });
 
   await pick(new File(['{}'], 'show.json'));
 
-  expect(document.body.textContent).toContain('"show" was started without the logo and the CSS override.');
+  expect(document.body.textContent).toContain(
+    '"show" was started without the CSS override and the custom translations.',
+  );
 });

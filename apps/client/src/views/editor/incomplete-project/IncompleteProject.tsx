@@ -7,7 +7,6 @@ import { useDialogStore } from '../../../common/stores/dialogStore';
 type LeftOut = ProjectFromJson['leftOut'][number];
 
 const leftOutLabels: Record<Exclude<LeftOut, 'endActions'>, string> = {
-  logo: 'the logo',
   css: 'the CSS override',
   translations: 'the custom translations',
   unreadable: 'some damaged data',
