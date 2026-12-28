@@ -144,6 +144,7 @@ export default function Rundown({
 
   // DND handlers
   const dnd = useRundownDnd({
+    rundownId: id,
     entries,
     sortableData,
     setSortableData,
@@ -476,6 +477,7 @@ export default function Rundown({
                     entry={draggedEntry}
                     eventIndex={isOntimeEvent(draggedEntry) ? metadata[draggedEntry.id]?.eventIndex : undefined}
                     isValidDrop={dnd.isValidDrop}
+                    isCloning={dnd.isCloning}
                   />
                 )}
               </DragOverlay>,

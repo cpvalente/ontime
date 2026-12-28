@@ -95,6 +95,9 @@ function EventEditorEmpty() {
           <Shortcut label='Clone selected entry'>
             <Combo keys={[deviceMod, 'D']} />
           </Shortcut>
+          <Shortcut label='Clone while dragging'>
+            <Combo keys={[deviceAlt]} />
+          </Shortcut>
           <Shortcut label='Delete selected entry'>
             <Combo keys={[deviceAlt, 'Backspace']} />
           </Shortcut>

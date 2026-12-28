@@ -31,6 +31,10 @@
     background-color: color-mix(in srgb, var(--group-colour) 17%, $gray-1300);
   }
 
+  &.cloning {
+    cursor: copy;
+  }
+
   &.notAllowed {
     border-color: $error-red;
     cursor: not-allowed;

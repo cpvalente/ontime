@@ -10,6 +10,7 @@ import {
 
 import {
   getAdjacentDayStarts,
+  getDropDestination,
   makeRevealLocation,
   makeSortableList,
   moveDown,
@@ -367,5 +368,25 @@ describe('getAdjacentDayStarts()', () => {
     ]);
     expect(getAdjacentDayStarts(rundown, 1)).toStrictEqual({ previous: '11', next: null });
     expect(getAdjacentDayStarts(rundown, 0)).toStrictEqual({ previous: null, next: '22' });
+  });
+});
+
+describe('getDropDestination()', () => {
+  const entries: RundownEntries = {
+    event: { type: SupportedEntry.Event, id: 'event', parent: null } as OntimeEvent,
+    group: { type: SupportedEntry.Group, id: 'group', entries: ['first', 'last'] } as OntimeGroup,
+    empty: { type: SupportedEntry.Group, id: 'empty', entries: [] as string[] } as OntimeGroup,
+  };
+
+  it.each([
+    ['beside an event', 'event', 'after', false, { destinationId: 'event', order: 'after' }],
+    ['above a group', 'group', 'before', false, { destinationId: 'group', order: 'before' }],
+    ['at the top of a group, below its header', 'group', 'after', false, { destinationId: 'first', order: 'before' }],
+    ['in an empty group, below its header', 'empty', 'after', false, { destinationId: 'empty', order: 'insert' }],
+    ['at the end of a group, above its end', 'end-group', 'before', false, { destinationId: 'group', order: 'insert' }],
+    ['out of a group, below its end', 'end-group', 'after', false, { destinationId: 'group', order: 'after' }],
+    ['a group below a group, not inside it', 'group', 'after', true, { destinationId: 'group', order: 'after' }],
+  ] as const)('drops %s', (_case, rowId, placement, isDroppingGroup, destination) => {
+    expect(getDropDestination(rowId, placement, entries, isDroppingGroup)).toStrictEqual(destination);
   });
 });
