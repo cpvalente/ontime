@@ -52,7 +52,7 @@ test('dragging moves an entry, and clones it while Alt is held', async ({ page }
   // the key counts when the entry is dropped, not when the drag starts
   await dragOver(page, rowOf(panel, 'two'), rowOf(panel, 'three'), 'lower');
   await page.keyboard.down('Alt');
-  await expect(page.getByText('Clone', { exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Clone' })).toBeVisible();
   await page.mouse.up();
   await page.keyboard.up('Alt');
   await expect(titlesOf(panel)).toHaveText(['two', 'one', 'three', 'two']);
