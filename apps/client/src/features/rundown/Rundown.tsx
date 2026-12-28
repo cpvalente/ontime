@@ -202,7 +202,7 @@ export default function Rundown({
 
   const editEntry = useEditEntry();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const { typeInEntry, onFocusCapture, onKeyDownCapture } = useFieldNavigation({ containerRef, entries, flatOrder });
+  const { typeInEntry, onKeyDownCapture } = useFieldNavigation({ containerRef, entries, flatOrder });
   // the rows are not editable in Run, so a double click opens the entry
   const handleEdit = useCallback(
     (entryId: EntryId) => {
@@ -231,7 +231,7 @@ export default function Rundown({
     jumpToCurrent,
     followMove,
     editEntry: isEditMode ? typeInEntry : handleEdit,
-    typeInTitle: (entryId) => typeInEntry(entryId, 'title'),
+    typeInTitle: typeInEntry,
   });
 
   // The selection and, in Run, the live event stay visible when they move into a collapsed group.
@@ -413,7 +413,6 @@ export default function Rundown({
       ref={containerRef}
       className={style.rundownContainer}
       data-testid='rundown'
-      onFocusCapture={onFocusCapture}
       // in Run only delays take typing, there are no fields to move to
       onKeyDownCapture={isEditMode ? onKeyDownCapture : undefined}
       {...longPress}

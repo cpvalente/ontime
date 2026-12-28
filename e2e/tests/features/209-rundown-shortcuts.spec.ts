@@ -207,8 +207,13 @@ test('Add delay', async ({ page }) => {
   await page.keyboard.type('5');
   await page.keyboard.press('Enter');
 
-  // add delay above
+  // in an event Enter types in the title
   await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('entry__title')).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  // add delay above
   await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).press('Alt+Shift+D');
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await expect(page.getByTestId('rundown-delay')).toHaveCount(2);
@@ -379,12 +384,12 @@ test('Type titles and times from the keyboard', async ({ page }) => {
   await page.keyboard.press('ArrowUp');
   await page.keyboard.type('7m');
 
-  // Enter saves, and once more goes back to the same field
+  // Enter saves, and once more types in the title
   await page.keyboard.press('Enter');
   await expect(duration(1)).not.toBeFocused();
   await expect(duration(1)).toHaveValue('00:07:00');
   await page.keyboard.press('Enter');
-  await expect(duration(1)).toBeFocused();
+  await expect(title(1)).toBeFocused();
 
   await page.keyboard.press('ArrowDown');
   await expect(title(1)).toHaveText('One');
