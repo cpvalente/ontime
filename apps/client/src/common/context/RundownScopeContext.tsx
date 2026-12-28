@@ -111,7 +111,7 @@ export function RundownScopeProvider({ children, rundownId }: RundownScopeProvid
 
   return (
     <RundownScopeContext.Provider value={value}>
-      <EntryActionsProvider actions={actions} isLoaded={value.isLoaded}>
+      <EntryActionsProvider actions={actions} isLoaded={value.isLoaded} loadedRundownId={loaded}>
         {children}
       </EntryActionsProvider>
     </RundownScopeContext.Provider>

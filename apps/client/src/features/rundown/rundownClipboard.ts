@@ -11,8 +11,8 @@ type Scope = Pick<RundownScopeValue, 'rundownId' | 'selectionStore'>;
 type ClipboardActions = Pick<EntryActions, 'getEntryById' | 'moveEntries' | 'pasteEntries' | 'reorderEntry'>;
 
 /**
- * Pastes the clipboard beside an entry of the given scope, a copy without one goes to the end
- * The first entry of the rundown is where a cut lands without an entry to go beside
+ * Pastes the clipboard beside an entry of the given scope, or without one at the end
+ * A cut within its own rundown goes to the top instead, where the first entry is
  */
 export async function pasteClipboard(
   atId: EntryId | null,
@@ -53,7 +53,7 @@ export async function pasteClipboard(
     after: above ? undefined : (atId ?? undefined),
     before: above ? (atId ?? undefined) : undefined,
   });
-  // what was moved is gone from where it was cut, a failed move can be tried again
+  // what did not move is still where it was cut, and can be pasted again
   if (isMove && pastedIds.length > 0) setEntryCopyIds([], null);
   // the next paste follows this one, unless the user moved on while it was on its way
   const lastId = pastedIds.at(-1);

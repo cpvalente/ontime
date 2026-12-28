@@ -10,7 +10,6 @@ import {
   OntimeMilestone,
   PasteEntries,
   PatchWithId,
-  ProjectRundownsList,
   Rundown,
   SupportedEntry,
   TimeField,
@@ -31,7 +30,7 @@ import {
 import { useCallback, useMemo, useRef } from 'react';
 
 import { moveDown, moveUp, orderEntries } from '../../features/rundown/rundown.utils';
-import { PROJECT_RUNDOWNS, getRundownCacheKey, getRundownMutationKey } from '../api/constants';
+import { getRundownCacheKey, getRundownMutationKey } from '../api/constants';
 import {
   ReorderEntry,
   deleteEntries,
@@ -51,7 +50,6 @@ import {
   requestFitGroupTarget,
 } from '../api/rundown';
 import { logAxiosError } from '../api/utils';
-import { isLoadedEntry } from '../stores/runtime';
 import {
   AnnouncedChange,
   getAnnouncedChanges,
@@ -298,18 +296,26 @@ export function useEntryActions(scopedRundownId: string) {
     [pasteEntriesMutation, getCurrentRundownData],
   );
 
-  /**
-   * Calls mutation to move entries from another rundown
-   * @private
-   */
   const { mutateAsync: moveEntriesMutation } = useMutation({
     ...inOrder,
     mutationFn: ([rundownId, payload]: Parameters<typeof postMoveEntries>) => postMoveEntries(rundownId, payload),
-    onMutate: ([rundownId, { fromRundownId }]) =>
-      Promise.all([
+    // the entries leave at once, so that nobody moves them again while the server is slow, and return if it fails
+    onMutate: async ([rundownId, { fromRundownId, ids }]) => {
+      const sourceKey = getRundownCacheKey(fromRundownId);
+      await Promise.all([
         queryClient.cancelQueries({ queryKey: getRundownCacheKey(rundownId) }),
-        queryClient.cancelQueries({ queryKey: getRundownCacheKey(fromRundownId) }),
-      ]),
+        queryClient.cancelQueries({ queryKey: sourceKey }),
+      ]);
+      const previousSource = queryClient.getQueryData<Rundown>(sourceKey);
+      if (previousSource) {
+        const remaining = optimisticDeleteEntries(ids, previousSource);
+        queryClient.setQueryData<Rundown>(sourceKey, { ...previousSource, ...remaining, revision: -1 });
+      }
+      return { previousSource, sourceKey };
+    },
+    onError: (_error, _variables, context) => {
+      if (context) queryClient.setQueryData<Rundown>(context.sourceKey, context.previousSource);
+    },
     onSuccess: ({ data }, [rundownId, { fromRundownId }]) => {
       applyRundownResponse(getRundownCacheKey(rundownId), data.rundown);
       if (!isChanging(fromRundownId)) applyRundownResponse(getRundownCacheKey(fromRundownId), data.source);
@@ -322,16 +328,10 @@ export function useEntryActions(scopedRundownId: string) {
 
   /**
    * Moves entries of another rundown into this one, they get new ids
-   * Taking away the loaded event would stop the timer, so it stays and a copy is added
    * Resolves to the new ids, or to none if the move failed
    */
   const moveEntries = useCallback(
     async (payload: PasteEntries): Promise<EntryId[]> => {
-      const loaded = queryClient.getQueryData<ProjectRundownsList>(PROJECT_RUNDOWNS)?.loaded;
-      if (payload.fromRundownId === loaded && payload.ids.some(isLoadedEntry)) {
-        return pasteEntries(payload);
-      }
-
       try {
         const rundownId = getCurrentRundownData()?.id;
         if (!rundownId) {
@@ -345,7 +345,7 @@ export function useEntryActions(scopedRundownId: string) {
         return [];
       }
     },
-    [moveEntriesMutation, pasteEntries, getCurrentRundownData, queryClient],
+    [moveEntriesMutation, getCurrentRundownData],
   );
 
   /**
