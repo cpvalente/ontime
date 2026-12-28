@@ -403,7 +403,6 @@ describe('getRuntimeOffset()', () => {
 });
 
 describe('getRuntimeOffset() with delays', () => {
-  // see docs/agent-guides/domain-invariants.md#delays
   it('measures from the delayed start, so an event started on its delayed time is on time', () => {
     const { absolute, relative } = getRuntimeOffset(
       makeRuntimeOffsetInput({
