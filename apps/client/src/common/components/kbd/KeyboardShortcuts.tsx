@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from 'react';
+import { Fragment, type PropsWithChildren, type ReactNode } from 'react';
 
 import Kbd from './Kbd';
 
@@ -8,34 +8,47 @@ export function ShortcutGroups({ children }: PropsWithChildren) {
   return <div className={style.groups}>{children}</div>;
 }
 
-export function ShortcutGroup({ title, children }: PropsWithChildren<{ title: string }>) {
+interface ShortcutGroupProps {
+  title: string;
+  /** what holds for every shortcut in the group */
+  hint?: ReactNode;
+}
+
+export function ShortcutGroup({ title, hint, children }: PropsWithChildren<ShortcutGroupProps>) {
   return (
-    <section className={style.group}>
-      <h3>{title}</h3>
-      <div className={style.list}>{children}</div>
+    <section>
+      <div className={style.heading}>
+        <h3>{title}</h3>
+        {hint && <span>{hint}</span>}
+      </div>
+      {children}
     </section>
   );
 }
 
-export function Shortcut({ label, children }: PropsWithChildren<{ label: string }>) {
+interface ShortcutProps {
+  label: string;
+  /** held while pressing any of the keys */
+  hold?: string[];
+  /** one key for each action in the label, eg: up / down */
+  keys: string[];
+}
+
+export function Shortcut({ label, hold = [], keys }: ShortcutProps) {
   return (
     <div className={style.row}>
-      <span className={style.label}>{label}</span>
-      <span className={style.keys}>{children}</span>
+      <span>{label}</span>
+      <span className={style.keys}>
+        {hold.map((key) => (
+          <Kbd key={key}>{key}</Kbd>
+        ))}
+        {keys.map((key, index) => (
+          <Fragment key={key}>
+            {index > 0 && <span>/</span>}
+            <Kbd>{key}</Kbd>
+          </Fragment>
+        ))}
+      </span>
     </div>
   );
-}
-
-export function Combo({ keys }: { keys: string[] }) {
-  return (
-    <span className={style.combo}>
-      {keys.map((key) => (
-        <Kbd key={key}>{key}</Kbd>
-      ))}
-    </span>
-  );
-}
-
-export function Separator() {
-  return <span className={style.separator}>/</span>;
 }

@@ -1,50 +1,37 @@
-import { Dialog } from '@base-ui/react/dialog';
 import type { PropsWithChildren } from 'react';
-import { IoClose } from 'react-icons/io5';
 
-import IconButton from '../../../common/components/buttons/IconButton';
-import * as Editor from '../../../common/components/editor-utils/EditorUtils';
-import { Combo, Shortcut, ShortcutGroup, ShortcutGroups } from '../../../common/components/kbd/KeyboardShortcuts';
+import { Shortcut, ShortcutGroup, ShortcutGroups } from '../../../common/components/kbd/KeyboardShortcuts';
+import Modal from '../../../common/components/modal/Modal';
+
+import style from './HelpOverlay.module.scss';
 
 interface HelpOverlayProps {
   isOpen: boolean;
   onClose: () => void;
-  note?: string;
+  note: string;
 }
 
 export default function HelpOverlay({ isOpen, onClose, note, children }: PropsWithChildren<HelpOverlayProps>) {
   return (
-    <Dialog.Root
-      open={isOpen}
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Backdrop className='teleprompter__help' />
-        <Dialog.Popup className='teleprompter__help-card' data-testid='teleprompter-help'>
-          <div className='teleprompter__help-header'>
-            <Dialog.Title render={<Editor.Title className='teleprompter__help-title' />}>
-              Teleprompter shortcuts
-            </Dialog.Title>
-            <IconButton variant='subtle-white' size='large' onClick={onClose} aria-label='Close'>
-              <IoClose />
-            </IconButton>
-          </div>
-
-          {note && <p className='teleprompter__help-note'>{note}</p>}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title='Teleprompter shortcuts'
+      size='compact'
+      showBackdrop
+      showCloseButton
+      closeOnClickOutside
+      bodyElements={
+        <div className={style.help} data-testid='teleprompter-help'>
+          <p className={style.note}>{note}</p>
           <ShortcutGroups>
             {children}
-            <ShortcutGroup title='Help'>
-              <Shortcut label='Show this list'>
-                <Combo keys={['?']} />
-              </Shortcut>
+            <ShortcutGroup title='General'>
+              <Shortcut label='Show this list' keys={['?']} />
             </ShortcutGroup>
           </ShortcutGroups>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </div>
+      }
+    />
   );
 }
