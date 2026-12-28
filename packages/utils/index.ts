@@ -140,6 +140,8 @@ export {
   parsePhaseThresholds,
   resolvePhaseThresholds,
 } from './src/phase-thresholds/phaseThresholds.js';
+// what a timer shows
+export { getTimerPhase } from './src/timer/getTimerPhase.js';
 
 export { defaultRundownDefaults } from './src/rundown-defaults/rundownDefaults.js';
 
