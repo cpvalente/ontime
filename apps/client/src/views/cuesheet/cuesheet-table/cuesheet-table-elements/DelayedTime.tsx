@@ -12,7 +12,7 @@ interface DelayedTimeProps {
 /** The time after the delays before the event, shown under the planned time */
 export default function DelayedTime({ delay, children }: PropsWithChildren<DelayedTimeProps>) {
   return (
-    <Tooltip text={millisToDelayString(delay)} render={<span />} className={style.delayedTime} data-ahead={delay < 0}>
+    <Tooltip text={millisToDelayString(delay)} render={<span />} className={style.delayedTime}>
       {children}
     </Tooltip>
   );

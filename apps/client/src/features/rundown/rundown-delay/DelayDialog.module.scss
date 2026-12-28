@@ -21,10 +21,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.late {
-  color: $playback-over;
-}
-
-.ahead {
-  color: $playback-under;
+.delayed {
+  color: $ontime-delay;
 }

@@ -50,12 +50,7 @@ export default function RundownDelay({ data, reach, hasCursor, isEditMode, quick
 
   return (
     <div
-      className={cx([
-        style.delay,
-        data.duration < 0 && style.ahead,
-        hasCursor && style.selected,
-        isCopyTarget && style.copyTarget,
-      ])}
+      className={cx([style.delay, hasCursor && style.selected, isCopyTarget && style.copyTarget])}
       ref={setNodeRef}
       style={dragStyle}
       onClick={handleClick}
