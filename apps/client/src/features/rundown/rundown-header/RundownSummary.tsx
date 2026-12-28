@@ -1,6 +1,6 @@
 import { MaybeNumber, isOntimeEvent } from 'ontime-types';
 import { dayInMs } from 'ontime-utils';
-import { memo, useMemo } from 'react';
+import { ReactNode, memo, useMemo } from 'react';
 
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import useRundown from '../../../common/hooks-query/useRundown';
@@ -46,7 +46,7 @@ function RunningSummary() {
 }
 
 /** A rundown which is not loaded has only its plan */
-function PlannedSummary() {
+export function PlannedSummary() {
   const { data } = useRundown();
   const { plannedStart, plannedEnd } = useMemo(() => getPlannedTimes(data), [data]);
   const numEvents = useMemo(
@@ -57,12 +57,12 @@ function PlannedSummary() {
   return (
     <>
       <div className={style.lead}>
-        <Value label='Events' value={String(numEvents)} />
+        <SummaryValue label='Events' value={String(numEvents)} />
       </div>
       <div className={style.times}>
         <TimeValue label='Planned start' time={plannedStart} />
         <TimeValue label='Planned end' time={plannedEnd} />
-        <Value label='Duration' value={getDurationText(plannedStart, plannedEnd)} />
+        <SummaryValue label='Duration' value={getDurationText(plannedStart, plannedEnd)} />
       </div>
     </>
   );
@@ -72,7 +72,7 @@ function Progress() {
   const { numEvents, selectedEventIndex } = useProgressOverview();
   const current = selectedEventIndex !== null ? selectedEventIndex + 1 : 0;
 
-  return <Value label='Progress' value={numEvents ? `${current} / ${numEvents}` : enDash} />;
+  return <SummaryValue label='Progress' value={numEvents ? `${current} / ${numEvents}` : enDash} />;
 }
 
 function StartTime() {
@@ -85,7 +85,7 @@ function StartTime() {
 }
 
 /** Its own component, the expected end ticks */
-function EndTime() {
+export function EndTime() {
   const { plannedEnd } = useStartTimesOverview();
   const expectedEnd = useRundownExpectedEnd();
 
@@ -97,7 +97,7 @@ function EndTime() {
 
 function PlannedDuration() {
   const { plannedStart, plannedEnd } = useStartTimesOverview();
-  return <Value label='Duration' value={getDurationText(plannedStart, plannedEnd)} />;
+  return <SummaryValue label='Duration' value={getDurationText(plannedStart, plannedEnd)} />;
 }
 
 function getDurationText(start: MaybeNumber, end: MaybeNumber): string {
@@ -108,11 +108,21 @@ function formatPlan(time: MaybeNumber): string {
   return time === null ? enDash : formatTime(time % dayInMs, { format12: 'h:mm a', format24: 'HH:mm' });
 }
 
-function Value({ label, value }: { label: string; value: string }) {
+interface SummaryValueProps {
+  label: ReactNode;
+  value: ReactNode;
+  title?: string;
+  testId?: string;
+}
+
+/** A value with its label over it, as in the heading of a rundown */
+export function SummaryValue({ label, value, title, testId }: SummaryValueProps) {
   return (
-    <div className={style.value}>
+    <div className={style.value} title={title}>
       <span className={style.label}>{label}</span>
-      <span className={style.number}>{value}</span>
+      <span className={style.number} data-testid={testId}>
+        {value}
+      </span>
     </div>
   );
 }
@@ -132,19 +142,25 @@ function TimeValue({ label, time, plan, testId }: TimeValueProps) {
   const planText = plan === undefined ? null : `, plan ${formatPlan(plan)}`;
 
   return (
-    <div className={style.value} title={planText ? `${label}${planText}` : undefined} data-testid={testId}>
-      <span className={style.label}>
-        {label}
-        {planText && <span className={style.plan}>{planText}</span>}
-      </span>
-      <span className={style.number}>
-        <SuperscriptPeriod time={text} />
-        {daySpan > 0 && (
-          <span className={style.daySpan} title={`Rundown spans over ${daySpan + 1} days`}>
-            +{daySpan}
-          </span>
-        )}
-      </span>
-    </div>
+    <SummaryValue
+      title={planText ? `${label}${planText}` : undefined}
+      testId={testId}
+      label={
+        <>
+          {label}
+          {planText && <span className={style.plan}>{planText}</span>}
+        </>
+      }
+      value={
+        <>
+          <SuperscriptPeriod time={text} />
+          {daySpan > 0 && (
+            <span className={style.daySpan} title={`Rundown spans over ${daySpan + 1} days`}>
+              +{daySpan}
+            </span>
+          )}
+        </>
+      }
+    />
   );
 }
