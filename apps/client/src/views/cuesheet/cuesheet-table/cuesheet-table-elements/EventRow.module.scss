@@ -22,12 +22,58 @@
     margin-top: 2rem;
   }
 
+  td {
+    background-color: $gray-1200;
+    border-radius: $component-border-radius-sm;
+  }
+
+  .actionColumn {
+    background-color: transparent;
+  }
+
+  &.coloured td[data-column-id] {
+    @include rows.entry-tint;
+  }
+
+  &.past {
+    @include rows.past-row;
+
+    td[data-column-id],
+    .indexColumn {
+      background-color: $gray-1300;
+    }
+
+    &.coloured td[data-column-id] {
+      background-color: color-mix(in srgb, var(--entry-colour) 10%, $gray-1300);
+    }
+
+    // an edge keeps the event colour, a filled cell would compete with the rows to come
+    &.coloured .indexColumn {
+      box-shadow: inset 0.5rem 0 0 color-mix(in srgb, var(--entry-colour) 55%, $gray-1300);
+    }
+  }
+
+  &.loaded {
+    --quiet-text: #{rgba($ui-white, 0.8)};
+    --flag-colour: #{$ui-white};
+
+    td[data-column-id] {
+      background-color: $active-green;
+    }
+  }
+
   &.skip {
     position: relative;
 
     .indexColumn {
       text-decoration: line-through;
       opacity: $opacity-disabled;
+    }
+
+    // the text of the event says it is skipped, not only the pattern
+    td:is([data-column-id='cue'], [data-column-id='title']) > :not(:focus) {
+      color: var(--quiet-text);
+      text-decoration: line-through;
     }
 
     &::after {
@@ -43,10 +89,5 @@
         rgba(255, 255, 255, 0.08) 20px
       );
     }
-  }
-
-  td {
-    background-color: $gray-1200;
-    border-radius: $component-border-radius-sm;
   }
 }
