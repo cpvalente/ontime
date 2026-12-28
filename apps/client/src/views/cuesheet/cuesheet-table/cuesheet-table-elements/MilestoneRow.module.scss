@@ -24,6 +24,22 @@
     border-radius: $component-border-radius-sm;
   }
 
+  .actionColumn {
+    background-color: transparent;
+  }
+
+  &.coloured .content {
+    @include rows.entry-tint;
+  }
+
+  &.past {
+    @include rows.past-row;
+
+    td:not(.actionColumn) {
+      background-color: $gray-1300;
+    }
+  }
+
   .indexColumn {
     color: $label-gray;
   }

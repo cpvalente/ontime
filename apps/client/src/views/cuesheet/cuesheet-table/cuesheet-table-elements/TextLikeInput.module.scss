@@ -24,8 +24,7 @@
   }
 
   &.muted {
-    // we use opacity instead of colour to handle delayed values
-    opacity: 0.4;
+    color: var(--quiet-text);
   }
 
   &:hover {
