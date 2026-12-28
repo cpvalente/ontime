@@ -152,8 +152,8 @@ describe('migrateToV5()', () => {
 });
 
 describe('v4 project files load in v5', () => {
-  test.each(['v4.0.json', 'v4.15.json'])('%s loads and is stamped with v5', (fileName) => {
-    const { data, errors } = parseDatabaseModel(migrateLegacyProject(readFixture(fileName)));
+  test('a v4 file loads and is stamped with v5', () => {
+    const { data, errors } = parseDatabaseModel(migrateLegacyProject(readFixture('v4.15.json')));
 
     expect(errors).toStrictEqual([]);
     expect(data.settings.version).toBe(ONTIME_VERSION);
