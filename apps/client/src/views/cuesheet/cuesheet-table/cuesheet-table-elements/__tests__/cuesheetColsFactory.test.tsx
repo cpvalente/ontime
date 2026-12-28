@@ -19,7 +19,7 @@ const event = {
   delay: 10 * MILLIS_PER_MINUTE,
 } as OntimeEvent;
 
-const columns = makeCuesheetColumns([], AppMode.Run, undefined);
+const columns = makeCuesheetColumns([], AppMode.Run, undefined, '24');
 
 function renderTime(field: 'timeStart' | 'timeEnd', patch: Partial<OntimeEvent> = {}) {
   const entry = { ...event, ...patch };

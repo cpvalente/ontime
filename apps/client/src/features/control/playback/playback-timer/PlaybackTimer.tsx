@@ -16,7 +16,7 @@ import TimerDigits from './TimerDigits';
 import style from './PlaybackTimer.module.scss';
 
 /** which run it was, the seconds are in the report */
-const shortTime = { format12: 'hh:mm a', format24: 'HH:mm' };
+const shortTime = { format12: 'h:mm a', format24: 'HH:mm' };
 
 /** The running event: what it is, its timer and its times. It keeps its size in every state */
 export default function PlaybackTimer() {

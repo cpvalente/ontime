@@ -4,7 +4,7 @@ import { formatDuration, formatTime, normaliseWallClock } from '../../../common/
 
 /** A time of day, always in full so that the times of a column line up */
 export function formatRowTime(time: number): string {
-  return formatTime(time, { format12: 'hh:mm:ss a', format24: 'HH:mm:ss' });
+  return formatTime(time);
 }
 
 /** The start of an event with its delay, which may move it to another day */

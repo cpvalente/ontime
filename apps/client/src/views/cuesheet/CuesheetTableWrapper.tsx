@@ -2,6 +2,7 @@ import { memo, use, useMemo } from 'react';
 
 import { PresetContext } from '../../common/context/PresetContext';
 import useCustomFields from '../../common/hooks-query/useCustomFields';
+import useSettings from '../../common/hooks-query/useSettings';
 import { AppMode } from '../../ontimeConfig';
 import CuesheetDnd from './cuesheet-dnd/CuesheetDnd';
 import { makeCuesheetColumns } from './cuesheet-table/cuesheet-table-elements/cuesheetColsFactory';
@@ -17,10 +18,11 @@ export default memo(CuesheetTableWrapper);
 function CuesheetTableWrapper({ cuesheetMode, optionsSlot }: CuesheetTableWrapperProps) {
   const preset = use(PresetContext);
   const { data: customFields } = useCustomFields();
+  const { timeFormat } = useSettings().data;
 
   const columns = useMemo(
-    () => makeCuesheetColumns(customFields, cuesheetMode, preset),
-    [customFields, cuesheetMode, preset],
+    () => makeCuesheetColumns(customFields, cuesheetMode, preset, timeFormat),
+    [customFields, cuesheetMode, preset, timeFormat],
   );
 
   return (
