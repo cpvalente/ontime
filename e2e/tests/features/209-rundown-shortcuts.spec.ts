@@ -28,7 +28,9 @@ test('Copy-paste', async ({ page }) => {
   // assert
   await expect(page.getByTestId('entry-2')).toBeVisible();
   await expect(page.getByTestId('entry-2')).toContainText('test');
-  await expect(page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('4', { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId('entry-2').getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^4$/ }),
+  ).toBeVisible();
 });
 
 test('Cut-paste', async ({ page }) => {
@@ -52,17 +54,29 @@ test('Cut-paste', async ({ page }) => {
   await page.getByTestId('entry-2').getByTestId('entry__title').press('Enter');
 
   // cut first event, paste below second
-  await page.getByTestId('entry-1').getByTestId('rundown-event').getByTitle('1', { exact: true }).click();
   await page
     .getByTestId('entry-1')
     .getByTestId('rundown-event')
-    .getByTitle('1', { exact: true })
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^1$/ })
+    .click();
+  await page
+    .getByTestId('entry-1')
+    .getByTestId('rundown-event')
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^1$/ })
     .press('ControlOrMeta+x');
-  await page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('2', { exact: true }).click();
   await page
     .getByTestId('entry-2')
     .getByTestId('rundown-event')
-    .getByTitle('2', { exact: true })
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^2$/ })
+    .click();
+  await page
+    .getByTestId('entry-2')
+    .getByTestId('rundown-event')
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^2$/ })
     .press('ControlOrMeta+v');
 
   // we can verify that the entries have swapped places
@@ -88,20 +102,37 @@ test('Move', async ({ page }) => {
   await expect(page.getByTestId('rundown-event')).toHaveCount(3);
 
   // copy move down
-  await page.getByTestId('entry-1').getByTestId('rundown-event').getByTitle('1', { exact: true }).click();
   await page
     .getByTestId('entry-1')
     .getByTestId('rundown-event')
-    .getByTitle('1', { exact: true })
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^1$/ })
+    .click();
+  await page
+    .getByTestId('entry-1')
+    .getByTestId('rundown-event')
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^1$/ })
     .press('Alt+Control+ArrowDown');
-  await expect(page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId('entry-2').getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }),
+  ).toBeVisible();
 
   // move entry three up twice, faster than the server replies: both moves apply
-  await page.getByTestId('entry-3').getByTestId('rundown-event').getByTitle('3', { exact: true }).click();
+  await page
+    .getByTestId('entry-3')
+    .getByTestId('rundown-event')
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^3$/ })
+    .click();
   await page.keyboard.press('Alt+ControlOrMeta+ArrowUp');
   await page.keyboard.press('Alt+ControlOrMeta+ArrowUp');
-  await expect(page.getByTestId('entry-1').getByTestId('rundown-event').getByTitle('3', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('2', { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId('entry-1').getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^3$/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByTestId('entry-2').getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^2$/ }),
+  ).toBeVisible();
 });
 
 test('Add group', async ({ page }) => {
@@ -120,18 +151,18 @@ test('Add group', async ({ page }) => {
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await expect(page.getByTestId('rundown-group')).toHaveCount(0);
   await page.getByPlaceholder(/event title/i).fill('test');
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).click();
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).click();
 
   // add group below
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).press('Alt+G');
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).press('Alt+G');
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await expect(page.getByTestId('rundown-group')).toHaveCount(1);
   await page.getByTestId('rundown-group').getByTestId('entry__title').click();
   await page.getByTestId('rundown-group').getByTestId('entry__title').fill('group below');
 
   // add group above
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).click();
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).press('Alt+Shift+G');
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).click();
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).press('Alt+Shift+G');
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await expect(page.getByTestId('rundown-group')).toHaveCount(2);
   await page.getByTestId('entry__title').first().click();
@@ -164,7 +195,7 @@ test('Add delay', async ({ page }) => {
   await page.getByTestId('entry__title').press('Escape');
 
   // add delay below
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).press('Alt+D');
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).press('Alt+D');
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await expect(page.getByTestId('rundown-delay')).toHaveCount(1);
   await expect(page.getByTestId('delay-input')).toBeVisible();
@@ -175,8 +206,8 @@ test('Add delay', async ({ page }) => {
   await page.keyboard.press('Escape');
 
   // add delay above
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).click();
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).press('Alt+Shift+D');
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).click();
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).press('Alt+Shift+D');
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await expect(page.getByTestId('rundown-delay')).toHaveCount(2);
   await expect(page.getByTestId('entry-0').getByTestId('rundown-delay')).toBeVisible();
@@ -199,14 +230,18 @@ test('Add event', async ({ page }) => {
   await page.getByTestId('entry__title').press('Escape');
 
   // add event below
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).press('Alt+E');
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).press('Alt+E');
   await expect(page.getByTestId('rundown-event')).toHaveCount(2);
-  await expect(page.getByTestId('entry-2').getByTestId('rundown-event').getByTitle('2', { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId('entry-2').getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^2$/ }),
+  ).toBeVisible();
 
   // add event above
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).press('Alt+Shift+E');
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).press('Alt+Shift+E');
   await expect(page.getByTestId('rundown-event')).toHaveCount(3);
-  await expect(page.getByTestId('entry-1').getByTestId('rundown-event').getByTitle('1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId('entry-1').getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }),
+  ).toBeVisible();
 });
 
 test('Delete event', async ({ page }) => {
@@ -224,8 +259,8 @@ test('Delete event', async ({ page }) => {
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
 
   // delete event
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).click();
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).press('Alt+Backspace');
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).click();
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).press('Alt+Backspace');
   await expect(page.getByTestId('rundown-event')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Create event' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create group' })).toBeVisible();
@@ -246,7 +281,7 @@ test('Finder searches the rundown and reveals a result', async ({ page }) => {
   await expect(page.getByTestId('rundown-event')).toHaveCount(1);
   await page.getByTestId('entry-1').click();
   await page.getByTestId('entry__title').press('Escape');
-  await page.getByTestId('rundown-event').getByTitle('1', { exact: true }).press('Alt+E');
+  await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).press('Alt+E');
   await expect(page.getByTestId('rundown-event')).toHaveCount(2);
 
   await page.getByTestId('entry-1').getByTestId('entry__title').click();
@@ -354,7 +389,12 @@ test('Type titles and times from the keyboard', async ({ page }) => {
   await expect(title(2)).toHaveValue('Two');
 
   // the first Tab after a click on a row goes to its title
-  await page.getByTestId('entry-3').getByTestId('rundown-event').getByTitle('3', { exact: true }).click();
+  await page
+    .getByTestId('entry-3')
+    .getByTestId('rundown-event')
+    .getByTestId('entry__cue')
+    .filter({ hasText: /^3$/ })
+    .click();
   await page.keyboard.press('Tab');
   await expect(title(3)).toBeFocused();
   await page.keyboard.press('Shift+Tab');
