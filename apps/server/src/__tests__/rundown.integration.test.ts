@@ -248,6 +248,10 @@ describe('rundown editing', { timeout: 15_000 }, () => {
     expect(second.rundown.entries[group.id].entries).toStrictEqual([...first.pastedIds, ...second.pastedIds]);
     expect(second.rundown.entries[second.pastedIds[0]].parent).toBe(group.id);
 
+    // groups do not nest, so a group goes beside it
+    const { body: beside } = await rundown.send('POST', '/paste', { ...payload, ids: [group.id] });
+    expect(beside.rundown.order).toStrictEqual([ids[0], group.id, ...beside.pastedIds]);
+
     const notAGroup = await rundown.send('POST', '/paste', { ...payload, into: ids[0] });
     expect(notAGroup.status).toBeGreaterThanOrEqual(400);
   });

@@ -13,7 +13,6 @@ interface RundownDragPreviewProps {
   eventIndex?: number;
   /** why the entry cannot be dropped here */
   problem: string | null;
-  /** whether the drop leaves the entry in place and adds a copy */
   isCloning: boolean;
 }
 
@@ -36,7 +35,7 @@ export default function RundownDragPreview({ entry, eventIndex, problem, isCloni
     >
       {isCloning ? <IoCopyOutline className={style.grip} /> : <IoReorderTwo className={style.grip} />}
       {(isOntimeEvent(entry) || isOntimeMilestone(entry)) && <div className={style.cue}>{entry.cue}</div>}
-      <div>
+      <div className={style.text}>
         <div className={style.title}>
           {eventIndex !== undefined && <span className={style.index}>{eventIndex}</span>}
           {getTitle(entry)}
