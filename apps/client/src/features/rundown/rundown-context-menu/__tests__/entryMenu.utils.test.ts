@@ -19,6 +19,7 @@ const actions = {
 function getMenu(entryId: string, isEditing: boolean, overrides: Partial<EntryMenuActions> = {}) {
   const menu = getEntryMenu({
     entries,
+    flatOrder: Object.keys(entries),
     entryId,
     selectedEvents: new Set([entryId]),
     isEditing,
@@ -61,6 +62,7 @@ describe('getEntryMenu', () => {
   it('does not group a selection with an event of another group, whichever was clicked', () => {
     const menu = getEntryMenu({
       entries,
+      flatOrder: Object.keys(entries),
       entryId: 'skipped',
       selectedEvents: new Set(['skipped', 'event']),
       isEditing: true,

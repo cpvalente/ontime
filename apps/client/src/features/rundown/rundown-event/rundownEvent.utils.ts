@@ -1,4 +1,5 @@
-import type { Maybe, OntimeGroup } from 'ontime-types';
+import { type EntryId, type OntimeEvent, type RundownEntries, isOntimeGroup } from 'ontime-types';
+import { getGroupFitDuration } from 'ontime-utils';
 
 import { formatDuration, formatTime, normaliseWallClock } from '../../../common/utils/time';
 
@@ -26,12 +27,19 @@ export function getAutomationsLabel(triggers: number, automationsEnabled?: boole
   return automationsEnabled === false ? `${label}, turned off` : label;
 }
 
-export type GroupDurationFit = 'increase' | 'decrease' | null;
+export type GroupDurationFit = 'increase' | 'decrease' | 'impossible' | null;
 
 /**
- * How an event should change for its group to meet the group target duration
+ * How an event should change for its group to meet the target duration, null when there is nothing to meet
  */
-export function getGroupDurationFit(group: Maybe<OntimeGroup>): GroupDurationFit {
-  if (!group || group.targetDuration === null || group.duration === group.targetDuration) return null;
-  return group.targetDuration > group.duration ? 'increase' : 'decrease';
+export function getGroupDurationFit(
+  event: OntimeEvent,
+  entries: RundownEntries,
+  flatOrder: EntryId[],
+): GroupDurationFit {
+  const group = event.parent ? entries[event.parent] : null;
+  if (!isOntimeGroup(group) || group.targetDuration === null || group.targetDuration === group.duration) return null;
+  const duration = getGroupFitDuration(event.id, group, entries, flatOrder);
+  if (duration === null) return 'impossible';
+  return duration > event.duration ? 'increase' : 'decrease';
 }

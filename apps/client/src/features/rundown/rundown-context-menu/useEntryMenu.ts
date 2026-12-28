@@ -43,7 +43,7 @@ export function useEntryMenu() {
       const rundown = queryClient.getQueryData<Rundown>(getRundownCacheKey(rundownId));
       if (!rundown) return;
 
-      const { entries } = rundown;
+      const { entries, flatOrder } = rundown;
       const { selectedEvents, getCopyIds, clearSelectedEvents, unselect } = selectionStore.getState();
       const isMulti = selectedEvents.size > 1 && selectedEvents.has(entryId);
       const selectedIds = () => Array.from(selectedEvents);
@@ -70,6 +70,7 @@ export function useEntryMenu() {
 
       const options = getEntryMenu({
         entries,
+        flatOrder,
         entryId,
         selectedEvents,
         isEditing,

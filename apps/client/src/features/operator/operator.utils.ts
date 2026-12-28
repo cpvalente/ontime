@@ -1,5 +1,15 @@
-import { CustomField, CustomFieldKey, MaybeString, OntimeEvent, OntimeGroup, RundownEntries } from 'ontime-types';
-import { getDelayedEnd, getDelayedStart, getFirstEventNormal, getLastEventNormal } from 'ontime-utils';
+import {
+  CustomField,
+  CustomFieldKey,
+  MaybeString,
+  OntimeEvent,
+  OntimeGroup,
+  PlayableEvent,
+  RundownEntries,
+  isOntimeEvent,
+  isPlayableEvent,
+} from 'ontime-types';
+import { dayInMs, getDelayedEnd, getDelayedStart } from 'ontime-utils';
 
 import { getMainText, getPropertyValue } from '../../views/common/viewUtils';
 import type { Subscribed } from './operator.types';
@@ -36,11 +46,25 @@ export function getEventData(
 }
 
 /**
- * When a group happens, from its first to its last event with any delays inside it
+ * When a group happens, from its first start to its latest end with any delays inside it
  */
 export function getGroupTimes(group: OntimeGroup, entries: RundownEntries) {
-  const { firstEvent: first } = getFirstEventNormal(entries, group.entries);
-  const { lastEvent: last } = getLastEventNormal(entries, group.entries);
+  let first: PlayableEvent | null = null;
+  let last: PlayableEvent | null = null;
+  let latestEnd = -Infinity;
+
+  for (const id of group.entries) {
+    const entry = entries[id];
+    if (!isOntimeEvent(entry) || !isPlayableEvent(entry)) continue;
+    first ??= entry;
+    // counted over days, as the end of an event is a time of day
+    const end = entry.dayOffset * dayInMs + entry.timeStart + entry.duration + (entry.countToEnd ? 0 : entry.delay);
+    if (end >= latestEnd) {
+      latestEnd = end;
+      last = entry;
+    }
+  }
+
   if (!first || !last) {
     return { timeStart: group.timeStart, timeEnd: group.timeEnd, isDelayed: false };
   }
