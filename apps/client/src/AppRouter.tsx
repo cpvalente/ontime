@@ -31,6 +31,7 @@ const Cuesheet = lazy(() => import('./views/cuesheet/ProtectedCuesheet'));
 const Operator = lazy(() => import('./features/operator/OperatorExport'));
 
 const EditorFeatureWrapper = lazy(() => import('./features/EditorFeatureWrapper'));
+const RundownDndArea = lazy(() => import('./features/rundown/dnd/RundownDndArea'));
 const RundownPanel = lazy(() => import('./features/rundown/RundownExport'));
 const TimerControl = lazy(() => import('./features/control/playback/TimerControlExport'));
 const MessageControl = lazy(() => import('./features/control/message/MessageControlExport'));
@@ -127,7 +128,9 @@ export default function AppRouter() {
           element={
             <EditorFeatureWrapper>
               <RundownScopeProvider rundownId={null}>
-                <RundownPanel />
+                <RundownDndArea>
+                  <RundownPanel />
+                </RundownDndArea>
               </RundownScopeProvider>
             </EditorFeatureWrapper>
           }

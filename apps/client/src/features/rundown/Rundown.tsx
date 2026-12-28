@@ -1,5 +1,5 @@
 import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable';
-import { useLongPress, useMergedRef } from '@mantine/hooks';
+import { useLongPress } from '@mantine/hooks';
 import {
   type EntryId,
   Playback,
@@ -264,7 +264,7 @@ export default function Rundown({
 
   const showFollow = isRunMode && Boolean(featureData.selectedEventId) && userScrolled;
 
-  const dropTarget = dnd.dropTarget;
+  const { dropTarget } = dnd;
 
   // Extract primitive values from featureData to avoid unnecessary callback recreations
   const playback = featureData?.playback;
@@ -295,8 +295,10 @@ export default function Rundown({
   // Virtuoso item renderer
   const itemContent = useCallback(
     (_index: number, entryId: EntryId) => {
-      const dropLineBefore = dropTarget?.rowId === entryId && dropTarget.placement === 'before';
-      const dropLineAfter = dropTarget?.rowId === entryId && dropTarget.placement === 'after';
+      const dropLineBefore =
+        dropTarget?.kind === 'row' && dropTarget.row.rowId === entryId && dropTarget.placement === 'before';
+      const dropLineAfter =
+        dropTarget?.kind === 'row' && dropTarget.row.rowId === entryId && dropTarget.placement === 'after';
 
       // Handle end-group pseudo entries
       const isEndGroup = entryId.startsWith('end-');
@@ -410,15 +412,14 @@ export default function Rundown({
   );
 
   const dragIds = useMemo(() => sortableData.map((rowId) => getRowDragId(scopeId, rowId)), [sortableData, scopeId]);
-  const mergedRef = useMergedRef(containerRef, dnd.setListRef);
 
   if (sortableData.length < 1) {
-    return <RundownEmpty ref={dnd.setListRef} isEditMode={isEditMode} isDropTarget={dropTarget !== null} />;
+    return <RundownEmpty isEditMode={isEditMode} isDropTarget={dropTarget !== null} />;
   }
 
   return (
     <div
-      ref={mergedRef}
+      ref={containerRef}
       className={style.rundownContainer}
       data-testid='rundown'
       onFocusCapture={onFocusCapture}

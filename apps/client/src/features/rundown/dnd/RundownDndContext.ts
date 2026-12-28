@@ -3,7 +3,7 @@ import { type RefObject, createContext, useContext } from 'react';
 
 import type { EntryActions } from '../../../common/hooks/useEntryAction';
 import type { RundownMetadataObject } from '../../../common/utils/rundownMetadata';
-import type { Placement } from './rundownDnd.utils';
+import type { DropTarget } from './rundownDnd.utils';
 
 /** A rundown list which entries are dragged from and to */
 export type DndSide = {
@@ -19,13 +19,11 @@ export type DndSide = {
   previewMove: (fromIndex: number, toIndex: number) => () => void;
 };
 
-/** Where the entry would be dropped, an empty rundown has no row */
-export type VisibleDropTarget = { scopeId: string; rowId: EntryId | null; placement: Placement };
-
 type RundownDndContextValue = {
   registerSide: (side: DndSide) => () => void;
   isDraggingRef: RefObject<boolean>;
-  dropTarget: VisibleDropTarget | null;
+  /** where the entry would go now, null when nothing would happen */
+  dropTarget: DropTarget | null;
 };
 
 export const RundownDndContext = createContext<RundownDndContextValue | null>(null);

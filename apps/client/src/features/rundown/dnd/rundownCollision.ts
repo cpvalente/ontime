@@ -1,33 +1,28 @@
 import { type CollisionDetection, closestCenter } from '@dnd-kit/core';
 
-export type ListDropData = { scopeId: string; kind: 'list' | 'table' };
+import type { DragData } from './rundownDnd.utils';
 
 /**
- * Finds the rundown at the pointer, and then its row closest to the dragged entry
- * Beside the rundowns the closest one counts, so a drag which strays to the side goes on
+ * Finds the rundown under the pointer, and then its row closest to the dragged entry
+ * Outside of the rundowns there is none: letting go there, eg: over the playback controls, must not change a rundown
  */
 export const rundownCollision: CollisionDetection = (args) => {
-  const { droppableContainers, droppableRects, pointerCoordinates, collisionRect } = args;
-  const x = pointerCoordinates?.x ?? collisionRect.left;
+  const { droppableContainers, droppableRects, pointerCoordinates } = args;
+  if (!pointerCoordinates) return [];
 
-  let closest: (typeof droppableContainers)[number] | null = null;
-  let closestDistance = Infinity;
-  for (const container of droppableContainers) {
-    const rect = droppableRects.get(container.id);
-    if (!rect || !container.data.current?.kind) continue;
-    const distance = Math.max(rect.left - x, x - rect.right, 0);
-    if (distance < closestDistance) {
-      closest = container;
-      closestDistance = distance;
-    }
-  }
-  if (!closest) return [];
+  const { x, y } = pointerCoordinates;
+  const side = droppableContainers.find(({ id, data }) => {
+    const rect = droppableRects.get(id);
+    const isSide = (data.current as DragData | undefined)?.kind !== 'row';
+    return isSide && rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+  });
+  if (!side) return [];
 
-  const { scopeId, kind } = closest.data.current as ListDropData;
-  if (kind === 'list') {
-    const rows = droppableContainers.filter(({ data }) => data.current?.scopeId === scopeId && !data.current.kind);
-    const collisions = closestCenter({ ...args, droppableContainers: rows });
-    if (collisions.length > 0) return collisions;
-  }
-  return [{ id: closest.id, data: { droppableContainer: closest, value: closestDistance } }];
+  const { scopeId } = side.data.current as DragData;
+  const rows = droppableContainers.filter(({ data }) => {
+    const dragData = data.current as DragData | undefined;
+    return dragData?.kind === 'row' && dragData.scopeId === scopeId;
+  });
+  const collisions = closestCenter({ ...args, droppableContainers: rows });
+  return collisions.length > 0 ? collisions : [{ id: side.id, data: { droppableContainer: side, value: 0 } }];
 };

@@ -5,6 +5,7 @@ import {
   type DragMoveEvent,
   DragOverlay,
   type DragStartEvent,
+  type Modifier,
   type Over,
   PointerSensor,
   useSensor,
@@ -16,26 +17,37 @@ import { createPortal } from 'react-dom';
 
 import { isLoadedEntry } from '../../../common/stores/runtime';
 import RundownDragPreview from '../rundown-drag-preview/RundownDragPreview';
-import { type ListDropData, rundownCollision } from './rundownCollision';
+import { rundownCollision } from './rundownCollision';
 import {
+  type DragData,
   type DropTarget,
   type Placement,
   type RowDragData,
+  type SideDragData,
+  getDropDestination,
   getDropProblem,
-  getTargetDestination,
+  getTargetScopeId,
 } from './rundownDnd.utils';
-import { type DndSide, RundownDndContext, type VisibleDropTarget } from './RundownDndContext';
+import { type DndSide, RundownDndContext } from './RundownDndContext';
 import { useIsAltPressed } from './useIsAltPressed';
 
 // only up and down: on the way to the other side, a narrow list would scroll sideways
 // the edges are out of reach when negative, with 0 the speed would be infinite
 const AUTO_SCROLL = { threshold: { x: -10, y: 0.2 } };
 
+// rows are as wide as their list and are taken by either end, the preview is not and has to stay at the pointer
+const atPointer: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
+  if (!(activatorEvent instanceof MouseEvent) || !draggingNodeRect) return transform;
+  return { ...transform, x: transform.x + activatorEvent.clientX - draggingNodeRect.left - 16 };
+};
+const OVERLAY_MODIFIERS = [atPointer];
+
+type SortableRow = RowDragData & { sortable: { index: number } };
 type Dragged = RowDragData & { index: number };
 
 /**
  * Drag and drop of the entries of the rundown lists inside it
- * Holds the lists by reference, so that dragging does not render them unless their drop target changes
+ * The lists register themselves, and are only read during a drag
  */
 export default function RundownDndArea({ children }: PropsWithChildren) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 10 } }));
@@ -47,7 +59,7 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
   // dnd-kit loses the data of the dragged row when its list scrolls it away, so it is kept
   const [dragged, setDragged] = useState<Dragged | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
-  // holding Alt clones the entry instead of moving it, what counts is the key when it is dropped
+  // Alt clones, what counts is the key when the entry is dropped
   const { isAltPressed, isAltPressedRef } = useIsAltPressed(dragged !== null);
 
   const registerSide = useCallback((side: DndSide) => {
@@ -61,7 +73,7 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
   const getProblem = (dropTarget: DropTarget, isCloning: boolean) => {
     const from = dragged && sidesRef.current.get(dragged.scopeId);
     if (!from) return null;
-    const to = sidesRef.current.get(dropTarget.scopeId);
+    const to = sidesRef.current.get(getTargetScopeId(dropTarget) ?? '');
     const isSameRundown = from.rundownId === to?.rundownId;
     return getDropProblem({
       dragged,
@@ -73,10 +85,8 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
   };
 
   const handleDragStart = ({ active }: DragStartEvent) => {
-    const { scopeId, rowId, type, parent, sortable } = active.data.current as RowDragData & {
-      sortable: { index: number };
-    };
-    const row = { scopeId, rowId, type, parent };
+    const { sortable, ...row } = active.data.current as SortableRow;
+    const { scopeId, rowId, type } = row;
     isDraggingRef.current = true;
     setDragged({ ...row, index: sortable.index });
 
@@ -88,15 +98,16 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
   };
 
   const handleDragMove = ({ active, over }: DragMoveEvent) => {
-    const nextTarget = dragged && getTarget(dragged, active, over);
+    if (!dragged) return;
+    const nextTarget = getTarget(dragged, active, over);
     setTarget((current) => (isSameTarget(current, nextTarget) ? current : nextTarget));
   };
 
   // hovering a closed group opens it, except for a group, which can only go after a closed one
   const handleDragOver = (event: DragMoveEvent) => {
     handleDragMove(event);
-    const row = event.over?.data.current as RowDragData | undefined;
-    if (row?.type === SupportedEntry.Group && dragged?.type !== SupportedEntry.Group) {
+    const row = event.over?.data.current as DragData | undefined;
+    if (row?.kind === 'row' && row.type === SupportedEntry.Group && dragged?.type !== SupportedEntry.Group) {
       sidesRef.current.get(row.scopeId)?.setCollapsed(false, row.rowId);
     }
   };
@@ -116,15 +127,17 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
     const dropTarget = dragged && getTarget(dragged, active, over);
     const problem = dropTarget && getProblem(dropTarget, isCloning);
     endDrag();
-    if (!dropTarget || dropTarget.kind === 'table' || problem !== null) return;
+    if (!dropTarget || problem !== null) return;
 
     const from = sidesRef.current.get(dragged.scopeId);
-    const to = sidesRef.current.get(dropTarget.scopeId);
+    const to = sidesRef.current.get(getTargetScopeId(dropTarget) ?? '');
     if (!from || !to) return;
 
-    const { rowId } = dragged;
+    const { rowId, type } = dragged;
     const { entryActions } = to;
-    const destination = getTargetDestination(dropTarget, to.entries, dragged.type);
+    const destination =
+      dropTarget.kind === 'row' &&
+      getDropDestination(dropTarget.row.rowId, dropTarget.placement, to.entries, type === SupportedEntry.Group);
 
     if (isCloning || from.rundownId !== to.rundownId) {
       const anchor = destination && {
@@ -135,27 +148,17 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
       return;
     }
 
-    // an entry cannot move beside itself
     if (!destination || destination.destinationId === rowId) return;
     const isSameList = from.scopeId === to.scopeId;
-    const undo = isSameList ? to.previewMove(dragged.index, over?.data.current?.sortable.index) : undefined;
+    const undo = isSameList ? to.previewMove(getIndex(active, dragged), over?.data.current?.sortable.index) : undefined;
     entryActions.reorderEntry(rowId, destination.destinationId, destination.order).catch(() => undo?.());
   };
 
   const problem = target && getProblem(target, isAltPressed);
-  const visibleTarget = problem === null ? getVisibleTarget(dragged, target, isAltPressed) : null;
-  const { scopeId: targetScopeId, rowId: targetRowId, placement } = visibleTarget ?? {};
-  const value = useMemo(
-    () => ({
-      registerSide,
-      isDraggingRef,
-      dropTarget:
-        targetScopeId !== undefined && targetRowId !== undefined && placement !== undefined
-          ? { scopeId: targetScopeId, rowId: targetRowId, placement }
-          : null,
-    }),
-    [registerSide, targetScopeId, targetRowId, placement],
-  );
+  // only a clone can go beside the entry itself
+  const wouldDrop = dragged && target && problem === null && (isAltPressed || !isOnItself(dragged, target));
+  const dropTarget = wouldDrop ? target : null;
+  const value = useMemo(() => ({ registerSide, isDraggingRef, dropTarget }), [registerSide, dropTarget]);
 
   const draggedSide = dragged ? sidesRef.current.get(dragged.scopeId) : undefined;
   const draggedEntry = dragged && draggedSide?.entries[dragged.rowId];
@@ -174,7 +177,7 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
       <RundownDndContext.Provider value={value}>{children}</RundownDndContext.Provider>
       {/* Portal the overlay so it survives virtualization and layout clipping. */}
       {createPortal(
-        <DragOverlay dropAnimation={null}>
+        <DragOverlay dropAnimation={null} modifiers={OVERLAY_MODIFIERS}>
           {draggedEntry && (
             <RundownDragPreview
               entry={draggedEntry}
@@ -190,49 +193,39 @@ export default function RundownDndArea({ children }: PropsWithChildren) {
   );
 }
 
-function getTarget(dragged: Dragged, active: Active, over: Over | null): DropTarget | null {
-  const data = over?.data.current;
-  if (!over || !data) return null;
+/** dnd-kit forgets a row which its list scrolled away, then the index it started at has to do */
+const getIndex = (active: Active, dragged: Dragged): number => active.data.current?.sortable?.index ?? dragged.index;
 
-  if ('kind' in data) {
-    const { scopeId, kind } = data as ListDropData;
-    return { scopeId, kind: kind === 'table' ? 'table' : 'empty' };
+function getTarget(dragged: Dragged, active: Active, over: Over | null): DropTarget {
+  const data = over?.data.current as SortableRow | SideDragData | undefined;
+  if (!over || !data) return { kind: 'outside' };
+  if (data.kind !== 'row') {
+    return data.kind === 'table' ? { kind: 'table' } : { kind: 'empty', scopeId: data.scopeId };
   }
 
-  const { scopeId, rowId, type, parent } = data as RowDragData;
-  const row = { scopeId, rowId, type, parent };
-  return { scopeId, kind: 'row', row, placement: getPlacement(dragged, row, data.sortable.index, active, over) };
+  const placement =
+    dragged.scopeId === data.scopeId
+      ? getPlacementInList(getIndex(active, dragged), data.sortable.index)
+      : getPlacementAcross(active, over);
+  return { kind: 'row', row: data, placement };
 }
 
-/**
- * In its own list an entry goes past the row it is over, whichever way it came
- * In another list there is no way it came, so the half of the row counts
- */
-function getPlacement(dragged: Dragged, row: RowDragData, rowIndex: number, active: Active, over: Over): Placement {
-  if (dragged.scopeId === row.scopeId) {
-    return dragged.index <= rowIndex ? 'after' : 'before';
-  }
+/** An entry goes past the row it is over: below it on the way down, above it on the way up */
+const getPlacementInList = (fromIndex: number, toIndex: number): Placement =>
+  fromIndex <= toIndex ? 'after' : 'before';
+
+/** Between lists there is no way up or down, so it depends on the half of the row it is over */
+function getPlacementAcross(active: Active, over: Over): Placement {
   const rect = active.rect.current.translated;
   if (!rect) return 'after';
   return rect.top + rect.height / 2 < over.rect.top + over.rect.height / 2 ? 'before' : 'after';
 }
 
-function isSameTarget(a: DropTarget | null, b: DropTarget | null): boolean {
-  if (a?.scopeId !== b?.scopeId || a?.kind !== b?.kind) return false;
-  if (a?.kind !== 'row' || b?.kind !== 'row') return true;
+function isSameTarget(a: DropTarget | null, b: DropTarget): boolean {
+  if (a?.kind !== b.kind || getTargetScopeId(a) !== getTargetScopeId(b)) return false;
+  if (a.kind !== 'row' || b.kind !== 'row') return true;
   return a.row.rowId === b.row.rowId && a.placement === b.placement;
 }
 
-function getVisibleTarget(
-  dragged: Dragged | null,
-  target: DropTarget | null,
-  isCloning: boolean,
-): VisibleDropTarget | null {
-  if (!dragged || !target || target.kind === 'table') return null;
-  if (target.kind === 'empty') return { scopeId: target.scopeId, rowId: null, placement: 'after' };
-
-  // only a clone can go beside the entry itself
-  const { rowId, scopeId } = target.row;
-  if (rowId === dragged.rowId && scopeId === dragged.scopeId && !isCloning) return null;
-  return { scopeId, rowId, placement: target.placement };
-}
+const isOnItself = (dragged: Dragged, target: DropTarget): boolean =>
+  target.kind === 'row' && target.row.rowId === dragged.rowId && target.row.scopeId === dragged.scopeId;

@@ -80,60 +80,6 @@ export function filterVisibleEntries(
 }
 
 /**
- * Checks whether a drop operation is valid
- * Currently only used for validating dropping groups
- */
-export function canDrop(
-  targetType: SupportedEntry | 'end-group',
-  targetParent: EntryId | null,
-  order?: 'after' | 'before',
-  isTargetCollapsed?: boolean,
-): boolean {
-  // inserting before would mean adding a group inside another
-  if (targetType === 'end-group') {
-    return order === 'after';
-  }
-
-  // this means swapping places with another group
-  // !!! if the user is dragging down, they could be inserting into a group depending on whether the group is collapsed
-  if (targetType === 'group') {
-    if (order !== undefined && order === 'after' && !isTargetCollapsed) {
-      return false;
-    }
-    return true;
-  }
-
-  // for all other cases, we just need to check if we are inside a group
-  return targetParent === null;
-}
-
-export type DropDestination = { destinationId: EntryId; order: 'before' | 'after' | 'insert' };
-
-/**
- * Where an entry lands when dropped on a row of the list
- * - the end marker of a group is a way into the group from above, and out of it from below
- * - below the header of a group is inside the group, unless a group is dropped, groups do not nest
- */
-export function getDropDestination(
-  rowId: EntryId,
-  placement: 'before' | 'after',
-  entries: RundownEntries,
-  isDroppingGroup: boolean,
-): DropDestination {
-  if (rowId.startsWith('end-')) {
-    return { destinationId: rowId.slice('end-'.length), order: placement === 'before' ? 'insert' : 'after' };
-  }
-
-  const row = entries[rowId];
-  if (row && isOntimeGroup(row) && placement === 'after' && !isDroppingGroup) {
-    const [firstId] = row.entries;
-    return firstId ? { destinationId: firstId, order: 'before' } : { destinationId: rowId, order: 'insert' };
-  }
-
-  return { destinationId: rowId, order: placement };
-}
-
-/**
  * calculates destinations for an entry moving one position up in the rundown
  * @returns An object describing how to move the entry:
  * - destinationId: The target entry ID (null if no movement possible)

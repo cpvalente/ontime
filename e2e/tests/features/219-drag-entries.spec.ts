@@ -3,8 +3,15 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/override';
 
 let created: string[] = [];
+let loadedBefore: string;
+
+test.beforeEach(async ({ request }) => {
+  loadedBefore = (await (await request.get('data/rundowns')).json()).loaded;
+});
 
 test.afterEach(async ({ request }) => {
+  await request.get('api/stop');
+  await request.post(`data/rundowns/${loadedBefore}/load`);
   for (const id of created) await request.delete(`data/rundowns/${id}`);
   created = [];
 });
@@ -59,8 +66,6 @@ test('dragging moves an entry, and clones it while Alt is held', async ({ page }
 });
 
 test('dragging between the sides of a split moves an entry, or clones it with Alt', async ({ page }) => {
-  // the left side shows the loaded rundown, so the test brings its own and restores it after
-  const { loaded } = await (await page.request.get('data/rundowns')).json();
   const left = await createRundown(page.request, `Left ${Date.now()}`, ['one', 'two']);
   const right = await createRundown(page.request, `Right ${Date.now()}`, []);
   await page.request.post(`data/rundowns/${left}/load`);
@@ -75,6 +80,18 @@ test('dragging between the sides of a split moves an entry, or clones it with Al
   await expect(titlesOf(rightPanel)).toHaveText(['one']);
   await expect(titlesOf(leftPanel)).toHaveText(['two']);
 
+  // letting go over the playback controls changes nothing
+  await dragOver(page, rowOf(rightPanel, 'one'), page.getByTestId('panel-timer-control'), 'lower');
+  await expect(page.getByText('Drop entries on a rundown')).toBeVisible();
+  await page.mouse.up();
+
+  // taking away the loaded event would stop the timer
+  await page.request.get('api/load/index/1');
+  await dragOver(page, rowOf(leftPanel, 'two'), rowOf(rightPanel, 'one'), 'lower');
+  await expect(page.getByText('The loaded event stays in its rundown')).toBeVisible();
+  await page.mouse.up();
+
+  // the clone is the only change since the first drop
   await dragOver(page, rowOf(leftPanel, 'two'), rowOf(rightPanel, 'one'), 'upper');
   await page.keyboard.down('Alt');
   await page.mouse.up();
@@ -82,15 +99,13 @@ test('dragging between the sides of a split moves an entry, or clones it with Al
   await expect(titlesOf(rightPanel)).toHaveText(['two', 'one']);
   await expect(titlesOf(leftPanel)).toHaveText(['two']);
 
-  // taking away the loaded event would stop the timer
-  await page.request.get('api/load/index/1');
-  await dragOver(page, rowOf(leftPanel, 'two'), rowOf(rightPanel, 'one'), 'lower');
-  await expect(page.getByText('The loaded event stays in its rundown')).toBeVisible();
-  await page.mouse.up();
+  // a cut of the loaded event does not move it either
+  const besideText = { position: { x: 5, y: 5 } };
+  await rowOf(leftPanel, 'two').click(besideText);
+  await page.keyboard.press('ControlOrMeta+x');
+  await rowOf(rightPanel, 'one').click(besideText);
+  await page.keyboard.press('ControlOrMeta+v');
+  await page.getByRole('button', { name: 'Paste a copy' }).click();
+  await expect(titlesOf(rightPanel)).toHaveText(['two', 'one', 'two']);
   await expect(titlesOf(leftPanel)).toHaveText(['two']);
-
-  await page.request.get('api/stop');
-  await page.request.post(`data/rundowns/${loaded}/load`);
-  await page.request.delete(`data/rundowns/${left}`);
-  await page.request.delete(`data/rundowns/${right}`);
 });

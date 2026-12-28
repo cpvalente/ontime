@@ -1,5 +1,4 @@
 import { SupportedEntry } from 'ontime-types';
-import type { Ref } from 'react';
 import { IoAdd } from 'react-icons/io5';
 
 import Button from '../../../common/components/buttons/Button';
@@ -9,17 +8,15 @@ import { useAddEntry } from '../rundown-context-menu/useAddEntry';
 import style from './RundownEmpty.module.scss';
 
 interface RundownEmptyProps {
-  ref: Ref<HTMLDivElement>;
   isEditMode: boolean;
-  /** whether a dragged entry would be dropped here */
   isDropTarget: boolean;
 }
 
-export default function RundownEmpty({ ref, isEditMode, isDropTarget }: RundownEmptyProps) {
+export default function RundownEmpty({ isEditMode, isDropTarget }: RundownEmptyProps) {
   const addEntry = useAddEntry();
 
   return (
-    <div ref={ref} className={cx([style.empty, isDropTarget && style.dropTarget])}>
+    <div className={cx([style.empty, isDropTarget && style.dropTarget])}>
       <div className={style.title}>This rundown is empty</div>
       <div className={style.guidance}>
         {isEditMode

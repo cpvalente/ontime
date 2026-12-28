@@ -3,10 +3,11 @@
 /**
  * The overlay is as low as a row so that it does not cover the drop line
  * or the entries the user is dragging over
+ * It is also narrow, to fit beside the pointer wherever the row was taken from
  */
 .preview {
   box-sizing: border-box;
-  width: 100%;
+  width: 20rem;
   height: $row-height;
   padding-inline: 0.5rem;
 
@@ -42,7 +43,12 @@
 }
 
 .grip {
+  flex: none;
   color: $gray-500;
+}
+
+.text {
+  min-width: 0;
 }
 
 .cue {
@@ -54,6 +60,8 @@
 }
 
 .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 600;
   line-height: 1.25rem;
 }

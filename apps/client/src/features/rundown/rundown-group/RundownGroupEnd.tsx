@@ -13,7 +13,7 @@ interface RundownGroupEndProps {
 
 export default function RundownGroupEnd({ id, colour }: RundownGroupEndProps) {
   const { scopeId } = useRundownScope();
-  const data: RowDragData = { scopeId, rowId: id, type: 'end-group', parent: null };
+  const data: RowDragData = { kind: 'row', scopeId, rowId: id, type: 'end-group', parent: null };
   const {
     attributes: dragAttributes,
     listeners: dragListeners,

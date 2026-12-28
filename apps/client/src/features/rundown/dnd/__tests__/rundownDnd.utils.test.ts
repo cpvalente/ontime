@@ -1,44 +1,69 @@
-import { SupportedEntry } from 'ontime-types';
+import { type OntimeEvent, type OntimeGroup, type RundownEntries, SupportedEntry } from 'ontime-types';
 
-import { type DropTarget, type RowDragData, getDropProblem } from '../rundownDnd.utils';
-
-const event: RowDragData = { scopeId: 'left', rowId: 'event', type: SupportedEntry.Event, parent: null };
-const group: RowDragData = { scopeId: 'left', rowId: 'group', type: SupportedEntry.Group, parent: null };
-
-const over = (row: Partial<RowDragData>): DropTarget => ({
-  scopeId: 'right',
-  kind: 'row',
-  row: { scopeId: 'right', rowId: 'other', type: SupportedEntry.Event, parent: null, ...row },
-  placement: 'after',
-});
-
-const drop = { dragged: event, target: over({}), isSameRundown: false, isTargetCollapsed: false, takesLoaded: false };
+import { type DropTarget, type RowDragData, getDropDestination, getDropProblem } from '../rundownDnd.utils';
 
 describe('getDropProblem()', () => {
+  const event = { rowId: 'event', type: SupportedEntry.Event };
+  const group = { rowId: 'group', type: SupportedEntry.Group };
+  const onRow = (row: Partial<RowDragData>, placement: 'before' | 'after' = 'after'): DropTarget => ({
+    kind: 'row',
+    row: { kind: 'row', scopeId: 'right', rowId: 'other', type: SupportedEntry.Event, parent: null, ...row },
+    placement,
+  });
+  const onEmpty: DropTarget = { kind: 'empty', scopeId: 'right' };
+  const onOwnEnd = onRow({ rowId: 'end-group', type: 'end-group' });
+  const drop = {
+    dragged: event,
+    target: onRow({}),
+    isSameRundown: false,
+    isTargetCollapsed: false,
+    takesLoaded: false,
+  };
+
   it.each([
-    ['an event into a group of another rundown', { target: over({ parent: 'other-group' }) }],
+    ['an event into a group', { target: onRow({ parent: 'other-group' }) }],
     ['a group beside an event', { dragged: group }],
-    ['a group into an empty rundown', { dragged: group, target: { scopeId: 'right', kind: 'empty' } as DropTarget }],
+    ['a group into an empty rundown', { dragged: group, target: onEmpty }],
+    ['a group above a group', { dragged: group, target: onRow({ type: SupportedEntry.Group }, 'before') }],
+    [
+      'a group below a closed group',
+      { dragged: group, target: onRow({ type: SupportedEntry.Group }), isTargetCollapsed: true },
+    ],
+    // a duplicated rundown has the same ids
+    ['a group below its double in another rundown', { dragged: group, target: onOwnEnd }],
   ])('allows %s', (_case, change) => {
     expect(getDropProblem({ ...drop, ...change })).toBeNull();
   });
 
-  it('keeps the loaded event in its rundown, also when the other one is empty', () => {
-    const problem = 'The loaded event stays in its rundown';
-    expect(getDropProblem({ ...drop, takesLoaded: true })).toBe(problem);
-    expect(getDropProblem({ ...drop, takesLoaded: true, target: { scopeId: 'right', kind: 'empty' } })).toBe(problem);
+  it.each([
+    ['a group into a group', { dragged: group, target: onRow({ parent: 'other-group' }) }],
+    ['a group below the header of an open group', { dragged: group, target: onRow({ type: SupportedEntry.Group }) }],
+    ['a group into itself', { dragged: group, target: onOwnEnd, isSameRundown: true }],
+    ['the loaded event out of its rundown', { takesLoaded: true }],
+    ['the loaded event into an empty rundown', { takesLoaded: true, target: onEmpty }],
+    ['an entry on a table', { target: { kind: 'table' } as DropTarget }],
+    ['an entry outside of the rundowns', { target: { kind: 'outside' } as DropTarget }],
+  ])('refuses %s', (_case, change) => {
+    expect(getDropProblem({ ...drop, ...change })).not.toBeNull();
   });
+});
 
-  it('does not nest a group', () => {
-    const problem = 'Groups cannot be nested';
-    expect(getDropProblem({ ...drop, dragged: group, target: over({ parent: 'other-group' }) })).toBe(problem);
-    const ownEnd = over({ rowId: 'end-group', type: 'end-group' });
-    expect(getDropProblem({ ...drop, dragged: group, target: ownEnd, isSameRundown: true })).toBe(problem);
-    // a duplicated rundown has the same ids
-    expect(getDropProblem({ ...drop, dragged: group, target: ownEnd })).toBeNull();
-  });
+describe('getDropDestination()', () => {
+  const entries: RundownEntries = {
+    event: { type: SupportedEntry.Event, id: 'event', parent: null } as OntimeEvent,
+    group: { type: SupportedEntry.Group, id: 'group', entries: ['first', 'last'] } as OntimeGroup,
+    empty: { type: SupportedEntry.Group, id: 'empty', entries: [] as string[] } as OntimeGroup,
+  };
 
-  it('does not drop on a table', () => {
-    expect(getDropProblem({ ...drop, target: { scopeId: 'right', kind: 'table' } })).toMatch('Show the list');
+  it.each([
+    ['beside an event', 'event', 'after', false, { destinationId: 'event', order: 'after' }],
+    ['above a group', 'group', 'before', false, { destinationId: 'group', order: 'before' }],
+    ['at the top of a group, below its header', 'group', 'after', false, { destinationId: 'first', order: 'before' }],
+    ['in an empty group, below its header', 'empty', 'after', false, { destinationId: 'empty', order: 'insert' }],
+    ['at the end of a group, above its end', 'end-group', 'before', false, { destinationId: 'group', order: 'insert' }],
+    ['out of a group, below its end', 'end-group', 'after', false, { destinationId: 'group', order: 'after' }],
+    ['a group below a group, not inside it', 'group', 'after', true, { destinationId: 'group', order: 'after' }],
+  ] as const)('drops %s', (_case, rowId, placement, isDroppingGroup, destination) => {
+    expect(getDropDestination(rowId, placement, entries, isDroppingGroup)).toStrictEqual(destination);
   });
 });

@@ -24,7 +24,7 @@ export function useRundownRow({ id, type, parent, isEditMode, canType, isOnlySel
   'use memo';
 
   const { scopeId } = useRundownScope();
-  const data: RowDragData = { scopeId, rowId: id, type, parent: parent ?? null };
+  const data: RowDragData = { kind: 'row', scopeId, rowId: id, type, parent: parent ?? null };
   const { attributes, listeners, node, setNodeRef, setActivatorNodeRef, isDragging, transform, transition } =
     useSortable({
       id: getRowDragId(scopeId, id),
