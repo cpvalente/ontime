@@ -1,9 +1,16 @@
 .imageInput {
   &:not(:read-only)::placeholder {
-    opacity: 0.2;
+    color: inherit;
+    opacity: 0;
+
+    // touch cannot hover, a quiet hint says the cell can be filled
+    @media (hover: none) {
+      opacity: 0.4;
+    }
   }
-  &:not(:read-only):hover::placeholder {
-    opacity: 1;
+
+  td:is(:hover, :focus, :focus-within) &:not(:read-only)::placeholder {
+    opacity: 0.8;
   }
 }
 
@@ -13,28 +20,16 @@
   gap: 0.25rem;
 }
 
-// the column width sizes the image, through the global img reset
+// the column width sizes the image. The box is there before the image loads and stays if it fails,
+// so a row never changes height while the table scrolls
 .imageCell {
   position: relative;
-  width: fit-content;
-  max-width: 100%;
-  min-height: 2rem;
+  width: 100%;
+  aspect-ratio: 16 / 9;
 
   &:hover,
   &:focus-within {
     .delete {
-      opacity: 1;
-    }
-  }
-
-  // editors see why the image is missing, with the way to clear it
-  &[data-failed='true'] {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-
-    .delete {
-      position: static;
       opacity: 1;
     }
   }
@@ -43,13 +38,36 @@
 .preview {
   all: unset;
   display: block;
-  max-width: 100%;
+  width: 100%;
+  height: 100%;
   cursor: zoom-in;
 
   &:focus-visible {
     outline: 2px solid $blue-500;
     outline-offset: 2px;
   }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: left top;
+    opacity: var(--content-opacity, 1);
+  }
+}
+
+// has a background of its own, to be readable on a row of any colour
+.failed {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0.5rem;
+  overflow: hidden;
+  border-radius: $component-border-radius-sm;
+  background-color: $gray-1300;
+  font-size: $text-caption-size;
+  line-height: 1.25rem;
+  color: $red-400;
 }
 
 // hidden with opacity, not display, so it stays reachable by keyboard

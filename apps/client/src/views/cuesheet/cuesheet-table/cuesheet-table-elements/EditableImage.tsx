@@ -33,8 +33,7 @@ function EditableImage({ initialValue, title, readOnly, updateValue }: EditableI
 
   const hasFailed = failedSrc === initialValue;
 
-  // readers cannot fix a broken link, so its image is hidden from them
-  if (readOnly && (!initialValue || hasFailed)) {
+  if (readOnly && !initialValue) {
     return null;
   }
 
@@ -59,9 +58,9 @@ function EditableImage({ initialValue, title, readOnly, updateValue }: EditableI
   }
 
   return (
-    <div className={style.imageCell} data-failed={hasFailed}>
+    <div className={style.imageCell}>
       {hasFailed ? (
-        <div className={style.error}>Image could not be loaded</div>
+        <div className={style.failed}>Image could not be loaded</div>
       ) : (
         <button
           type='button'
