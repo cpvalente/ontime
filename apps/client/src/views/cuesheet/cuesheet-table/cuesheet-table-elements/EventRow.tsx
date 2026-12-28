@@ -2,13 +2,11 @@ import { FlexRender } from '@tanstack/react-table';
 import { OntimeEvent, RGBColour, SupportedEntry } from 'ontime-types';
 import { colourToHex, cssOrHexToColour } from 'ontime-utils';
 import { CSSProperties, memo, useMemo } from 'react';
-import { IoEllipsisHorizontal } from 'react-icons/io5';
 
-import IconButton from '../../../../common/components/buttons/IconButton';
-import { useRundownScope } from '../../../../common/context/RundownScopeContext';
+import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
 import { cx, getAccessibleColour } from '../../../../common/utils/styleUtils';
 import { AppMode } from '../../../../ontimeConfig';
-import { useCuesheetTableMenu } from '../cuesheet-table-menu/useCuesheetTableMenu';
+import RowMenuButton from '../cuesheet-table-menu/RowMenuButton';
 import type { CuesheetColumn, CuesheetTable, CuesheetTableMeta } from '../cuesheetTable.features';
 
 import style from './EventRow.module.scss';
@@ -21,7 +19,6 @@ interface EventRowProps {
   isPast: boolean;
   groupColour: string | undefined;
   rowId: string;
-  rowIndex: number;
   table: CuesheetTable;
   options: CuesheetTableMeta['options'];
   visibleColumns: CuesheetColumn[];
@@ -38,7 +35,6 @@ function EventRow({
   isPast,
   groupColour,
   rowId,
-  rowIndex,
   table,
   options,
   visibleColumns,
@@ -46,11 +42,9 @@ function EventRow({
   hasCursor,
   ...virtuosoProps
 }: EventRowProps) {
-  const { id, colour, flag, skip, parent } = entry;
+  const { id, colour, skip, parent } = entry;
   const { cuesheetMode } = options;
-
-  const { scopeId } = useRundownScope();
-  const openMenu = useCuesheetTableMenu((store) => store.openMenu);
+  const isCopyTarget = useIsEntryCopyTarget(id);
 
   const { backgroundColor, mutedText } = useMemo(() => {
     const accessible = getAccessibleColour(colour);
@@ -71,6 +65,7 @@ function EventRow({
         style.eventRow,
         colour && style.coloured,
         isPast && style.past,
+        isCopyTarget && style.copyTarget,
         isLoaded && style.loaded,
         skip && style.skip,
         isFirstAfterGroup && style.firstAfterGroup,
@@ -88,18 +83,7 @@ function EventRow({
     >
       {cuesheetMode === AppMode.Edit && (
         <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <IconButton
-            aria-label='Options'
-            variant='ghosted-white'
-            size='small'
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              const yPos = 8 + rect.y + rect.height / 2;
-              openMenu({ x: rect.x, y: yPos }, id, SupportedEntry.Event, rowIndex, parent, flag, scopeId);
-            }}
-          >
-            <IoEllipsisHorizontal />
-          </IconButton>
+          <RowMenuButton entryId={id} type={SupportedEntry.Event} />
         </td>
       )}
       <td

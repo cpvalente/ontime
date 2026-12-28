@@ -1,11 +1,8 @@
 import { EntryId, SupportedEntry } from 'ontime-types';
-import { IoClipboardOutline, IoCopyOutline } from 'react-icons/io5';
 
-import type { DropdownMenuOption } from '../../common/components/dropdown-menu/DropdownMenu';
 import type { RundownScopeValue } from '../../common/context/RundownScopeContext';
 import type { EntryActions } from '../../common/hooks/useEntryAction';
 import { useEntryCopy } from '../../common/stores/entryCopyStore';
-import { deviceMod } from '../../common/utils/deviceUtils';
 
 type Scope = Pick<RundownScopeValue, 'rundownId' | 'selectionStore'>;
 type ClipboardActions = Pick<EntryActions, 'getEntryById' | 'pasteEntries' | 'reorderEntry'>;
@@ -58,31 +55,4 @@ export async function pasteClipboard(
   if (lastId && selectionStore.getState().cursor === cursor) {
     selectionStore.getState().selectAndReveal(lastId);
   }
-}
-
-/** Copy and Paste for the context menu of an entry, built when the menu opens so rows hold no subscription */
-export function clipboardOptions(
-  entryId: EntryId,
-  scope: Scope,
-  actions: ClipboardActions,
-  copyIds: EntryId[] = [entryId],
-): DropdownMenuOption[] {
-  const { entryCopyIds, setEntryCopyIds } = useEntryCopy.getState();
-  return [
-    {
-      type: 'item',
-      label: 'Copy',
-      icon: IoCopyOutline,
-      shortcut: `${deviceMod}+C`,
-      onClick: () => setEntryCopyIds(copyIds, scope.rundownId),
-    },
-    {
-      type: 'item',
-      label: 'Paste',
-      icon: IoClipboardOutline,
-      shortcut: `${deviceMod}+V`,
-      onClick: () => pasteClipboard(entryId, scope, actions),
-      disabled: entryCopyIds.length === 0,
-    },
-  ];
 }
