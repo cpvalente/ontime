@@ -211,6 +211,7 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
           style={tableRoot === 'editor' ? { paddingLeft: '1rem' } : undefined}
           computeItemKey={computeItemKey}
           increaseViewportBy={{ top: 100, bottom: 200 }}
+          skipAnimationFrameInResizeObserver
           components={virtuosoComponents}
           fixedHeaderContent={fixedHeaderContent}
         />

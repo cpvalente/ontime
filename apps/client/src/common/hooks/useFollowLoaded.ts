@@ -48,17 +48,6 @@ export function useFollowLoaded({ selectedEventId, getTopOffset }: UseFollowLoad
     scrollRef.current?.scrollBy({ top: drift, behavior: 'smooth' });
   }, [getDrift]);
 
-  // follow the loaded event, or go back to the top when nothing is loaded
-  useEffect(() => {
-    if (isPaused) return;
-    if (!selectedEventId) {
-      scrollRef.current?.scrollTo(0, 0);
-      return;
-    }
-    // after layout, so that the measured positions are up to date
-    window.requestAnimationFrame(scrollToSelected);
-  }, [selectedEventId, isPaused, scrollToSelected]);
-
   const pauseIfDrifted = () => {
     const drift = getDrift();
     if (drift === null) return;
@@ -67,14 +56,24 @@ export function useFollowLoaded({ selectedEventId, getTopOffset }: UseFollowLoad
   // once scrolling stops, a smooth scroll has not moved the view when it starts
   const driftCheck = useDebouncer(pauseIfDrifted, { wait: 1000 });
 
-  const follow = () => {
-    // a check from an earlier scroll would pause again
+  // follow the loaded event, or go back to the top when nothing is loaded
+  useEffect(() => {
+    if (isPaused) return;
+    // a check from an earlier scroll would find the list on its way to the event, and pause
     driftCheck.cancel();
-    if (selectedEventId) {
-      scrollToSelected();
+    if (!selectedEventId) {
+      scrollRef.current?.scrollTo(0, 0);
+      return;
     }
-    setIsPaused(false);
-  };
+    // after layout, so that the measured positions are up to date
+    window.requestAnimationFrame(scrollToSelected);
+  }, [selectedEventId, isPaused, scrollToSelected, driftCheck]);
 
-  return { scrollRef, selectedRef, isPaused, handleUserScroll: () => driftCheck.maybeExecute(), follow };
+  return {
+    scrollRef,
+    selectedRef,
+    isPaused,
+    handleUserScroll: () => driftCheck.maybeExecute(),
+    follow: () => setIsPaused(false),
+  };
 }

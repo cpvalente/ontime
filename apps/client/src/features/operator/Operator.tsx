@@ -15,12 +15,13 @@ import { useTranslation } from '../../translation/TranslationProvider';
 import { getGroupColours } from '../../views/common/group-colours/groupColours';
 import ViewLoadError from '../../views/common/load-error/ViewLoadError';
 import Loader from '../../views/common/loader/Loader';
+import { getMainText, getPropertyValue } from '../../views/common/viewUtils';
 import CustomFieldEditModal from './custom-field-edit-modal/CustomFieldEditModal';
 import OperatorEvent from './operator-event/OperatorEvent';
 import OperatorGroup from './operator-group/OperatorGroup';
 import { getOperatorOptions, useOperatorOptions } from './operator.options';
 import type { EditEvent } from './operator.types';
-import { getEventData, getGroupTimes, getSubscribedFields } from './operator.utils';
+import { getGroupTimes, getSubscribedFields } from './operator.utils';
 import StatusBar from './status-bar/StatusBar';
 import { OperatorData, useOperatorData } from './useOperatorData';
 
@@ -107,22 +108,14 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
       return null;
     }
 
-    const { mainField, secondaryField, subscribedData } = getEventData(
-      event,
-      mainSource,
-      secondarySource,
-      subscribedFields,
-      rundown.entries,
-    );
-
     return (
       <OperatorEvent
         key={event.id}
         id={event.id}
         colour={event.colour}
         cue={event.cue}
-        main={mainField}
-        secondary={secondaryField}
+        main={getMainText(event, mainSource) ?? ''}
+        secondary={getPropertyValue(event, secondarySource, rundown.entries) ?? ''}
         timeStart={event.timeStart}
         duration={event.duration}
         delay={event.delay}
@@ -132,7 +125,8 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
         isPast={isPast}
         selectedRef={isLoaded ? selectedRef : undefined}
         showStart={showStart}
-        subscribed={subscribedData}
+        custom={event.custom}
+        subscribedFields={subscribedFields}
         totalGap={totalGap}
         overlapPush={overlapPush}
         onLongPress={canEdit ? handleEdit : undefined}
