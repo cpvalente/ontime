@@ -141,6 +141,7 @@ export {
   resolvePhaseThresholds,
 } from './src/phase-thresholds/phaseThresholds.js';
 // what a timer shows
+export { countAuxTimer, countTimer } from './src/timer/countTimer.js';
 export { getTimerPhase } from './src/timer/getTimerPhase.js';
 
 export { defaultRundownDefaults } from './src/rundown-defaults/rundownDefaults.js';

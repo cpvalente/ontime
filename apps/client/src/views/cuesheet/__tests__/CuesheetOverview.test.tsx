@@ -84,12 +84,11 @@ beforeEach(() => {
   useCuesheetPermissions.getState().setPermissions(permissions);
   runtimeStore.setState({
     ...runtimeStorePlaceholder,
-    // offline, or the progress would animate and the render never settles
-    ping: 0,
     eventNow: live,
     timer: {
       ...runtimeStorePlaceholder.timer,
-      playback: Playback.Play,
+      // paused, or the progress would animate and the render never settles
+      playback: Playback.Pause,
       phase: TimerPhase.Default,
       current: 20 * MILLIS_PER_MINUTE,
       expectedFinish: 12 * MILLIS_PER_HOUR,

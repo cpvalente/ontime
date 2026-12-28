@@ -2,7 +2,7 @@ import { MessageTag } from 'ontime-types';
 import { dayInMs, MILLIS_PER_HOUR } from 'ontime-utils';
 import { describe, expect, it } from 'vitest';
 
-import { getDisplayedClock, hasPublishedClockJumped, measurePong, sampleClockOffset } from '../clockSync';
+import { getDisplayedClock, getPublishedAge, measurePong, sampleClockOffset } from '../clockSync';
 
 describe('measurePong()', () => {
   const sentAt = 100;
@@ -58,19 +58,15 @@ describe('sampleClockOffset()', () => {
   });
 });
 
-describe('hasPublishedClockJumped()', () => {
+describe('getPublishedAge()', () => {
+  it('is how long ago the clock was published', () => {
+    expect(getPublishedAge(9800 - 1500, 9800)).toBe(1500);
+    expect(getPublishedAge(9800 + 5000, 9800)).toBe(-5000);
+  });
+
   it('ignores a difference of whole timezones, eg: the server publishes in another timezone', () => {
-    expect(hasPublishedClockJumped(9800 + MILLIS_PER_HOUR - 400, 9800, 0)).toBe(false);
-    expect(hasPublishedClockJumped(9800 - 5.75 * MILLIS_PER_HOUR, 9800, 0)).toBe(false);
-  });
-
-  it('reports a difference which is not whole timezones, eg: the server clock jumped', () => {
-    expect(hasPublishedClockJumped(9800 + 5000, 9800, 1000)).toBe(true);
-    expect(hasPublishedClockJumped(9800 + 10 * 60_000, 9800, 1000)).toBe(true);
-  });
-
-  it('allows for the delay of a published clock', () => {
-    expect(hasPublishedClockJumped(9800 - 1500, 9800, 1000)).toBe(false);
+    expect(getPublishedAge(9800 + MILLIS_PER_HOUR - 400, 9800)).toBe(400);
+    expect(getPublishedAge(9800 - 5.75 * MILLIS_PER_HOUR, 9800)).toBe(0);
   });
 });
 

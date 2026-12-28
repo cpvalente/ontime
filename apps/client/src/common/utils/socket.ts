@@ -68,6 +68,8 @@ export const socketConfig = {
   pingInterval: 1000,
   pingIdleInterval: 30000,
   pingTimeout: 10000,
+  // later than a slow network: the server clock jumped or the client slept
+  publishedClockTolerance: 2000,
 } as const;
 
 export const getConnectionState = () => hasConnected;
@@ -211,10 +213,12 @@ export const connectSocket = () => {
         }
 
         case MessageTag.RuntimeData: {
-          if (payload.clock !== undefined && setPublishedClock(payload.clock)) {
+          const age = payload.clock === undefined ? 0 : setPublishedClock(payload.clock);
+          if (Math.abs(age) > socketConfig.publishedClockTolerance) {
             sendPing();
           }
-          patchRuntime(payload);
+          // from ahead, or longer ago than a silence lasts: the measured clock is wrong, eg: it stood still while the client slept
+          patchRuntime(payload, age > 0 && age < socketConfig.silenceTimeout ? age : 0);
           updateDevTools(payload);
           break;
         }

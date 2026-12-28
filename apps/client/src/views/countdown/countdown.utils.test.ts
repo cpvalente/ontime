@@ -432,6 +432,12 @@ describe('getSubscriptionDisplayData()', () => {
     });
   });
 
+  it('is not in overtime while the timer waits at 0, eg: for an end action when the server is lost', () => {
+    const event = { ...makeEvent({ isLoaded: true }), expectedStart: 0, endedAt: null };
+    const { timeDisplay } = getSubscriptionDisplayData(event, { isLive: true, current: 0, clock: 0 }, getText);
+    expect(timeDisplay).toBe('0:00');
+  });
+
   it('does not show a time for an event which was jumped over', () => {
     expect(getDisplay({ isPast: true }, 0)).toMatchObject({ status: 'done', timeDisplay: '' });
   });
