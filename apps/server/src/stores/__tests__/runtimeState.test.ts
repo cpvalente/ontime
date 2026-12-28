@@ -719,7 +719,7 @@ describe('mutation on runtimeState', () => {
     });
   });
 
-  describe('delays, see docs/agent-guides/domain-invariants.md#delays', () => {
+  describe('delays', () => {
     const at = (hours: number, minutes = 0) => hours * MILLIS_PER_HOUR + minutes * MILLIS_PER_MINUTE;
     const makeDelayedRundown = async () => {
       const a = makeOntimeEvent({ id: 'a', timeStart: at(9), timeEnd: at(10), duration: at(1) });
