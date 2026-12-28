@@ -1,0 +1,247 @@
+@use '@/theme/timerState' as *;
+
+.status {
+  background-color: $gray-1300;
+  color: $ui-white;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+
+  &[data-offline] .line {
+    opacity: 0.5;
+    filter: saturate(0.5);
+  }
+}
+
+.line {
+  @include timer-state-colours;
+  min-height: 3.75rem;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding-right: 1rem;
+  transition:
+    opacity $transition-time-feedback,
+    filter $transition-time-feedback;
+}
+
+.digits {
+  align-self: stretch;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding-inline: 1rem;
+  background-color: color-mix(in srgb, var(--state) 28%, $gray-1250);
+  font-size: 2.625rem;
+
+  .line[data-state='stopped'] &,
+  .line[data-state='loaded'] & {
+    background-color: $gray-1200;
+    color: $gray-400;
+  }
+
+  .line[data-state='overtime'] & {
+    color: color-mix(in srgb, $playback-negative 72%, $ui-white);
+  }
+}
+
+.event {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.title {
+  @include ellipsis-text;
+  font-size: $text-heading-size;
+  font-weight: 600;
+}
+
+.detail {
+  display: flex;
+  gap: 0.75rem;
+  overflow: hidden;
+  color: $gray-300;
+  font-size: $text-caption-size;
+}
+
+.state {
+  color: color-mix(in srgb, var(--state) 55%, $ui-white);
+  font-weight: 600;
+
+  .line[data-state='stopped'] &,
+  .line[data-state='loaded'] & {
+    color: $ui-white;
+  }
+}
+
+.detailTime {
+  display: flex;
+  gap: 0.25rem;
+
+  > :last-child {
+    color: $ui-white;
+    font-weight: 600;
+  }
+}
+
+// fixed widths, so nothing moves while the show runs
+.fields {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 5.5rem 13rem 13rem 12rem;
+  column-gap: 1.5rem;
+
+  > * {
+    grid-template-columns: minmax(0, auto);
+    justify-items: end;
+    min-width: 0;
+
+    > * {
+      max-width: 100%;
+    }
+  }
+}
+
+.over {
+  color: $playback-over;
+}
+
+.under {
+  color: $playback-under;
+}
+
+.namedLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.name {
+  @include ellipsis-text;
+}
+
+.flag {
+  flex-shrink: 0;
+  color: $green-400;
+}
+
+.plan {
+  flex: 1;
+  display: flex;
+  gap: 1.5rem;
+  padding-left: 1rem;
+}
+
+.loaded {
+  @include timer-state-colours;
+  min-width: 0;
+  padding-right: 0.75rem;
+  border-right: 4px solid var(--state);
+  line-height: 1.4;
+
+  .detail {
+    justify-content: flex-end;
+  }
+}
+
+.loadedEvent {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.loadedTime {
+  font-weight: 600;
+}
+
+// as tall as the progress, so the table stays in place
+.noProgress {
+  height: 5px;
+  background-color: $gray-1200;
+}
+
+@media (max-width: 1200px) {
+  .line {
+    gap: 1rem;
+  }
+
+  .digits {
+    padding-inline: 0.75rem;
+    font-size: 2rem;
+  }
+
+  .fields {
+    grid-template-columns: 5rem 11rem 10.5rem 12rem;
+    column-gap: 0.75rem;
+  }
+}
+
+// under this width the fields would cut the state and the end of the event
+@media (max-width: 1000px) {
+  .line {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding: 0;
+  }
+
+  .digits {
+    height: 3.5rem;
+  }
+
+  .event {
+    padding-right: 0.25rem;
+  }
+
+  .detail {
+    flex-wrap: wrap;
+    column-gap: 0.5rem;
+  }
+
+  .fields {
+    flex: 1 0 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 0.25rem 0.5rem;
+
+    > * {
+      justify-items: start;
+    }
+  }
+
+  .line .plan > * {
+    gap: 0.75rem;
+  }
+
+  .plan {
+    flex: 1 0 100%;
+    gap: 0.75rem;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .loaded {
+    flex: 1;
+    margin-bottom: 0.25rem;
+    padding: 0 0.5rem;
+    border-right: 0;
+    border-left: 4px solid var(--state);
+
+    .detail,
+    .loadedEvent {
+      justify-content: flex-start;
+    }
+  }
+}
+
+@media (max-width: $min-tablet) {
+  .line {
+    column-gap: 0.75rem;
+  }
+
+  .digits {
+    padding-inline: 0.5rem;
+  }
+
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 0.25rem;
+  }
+}

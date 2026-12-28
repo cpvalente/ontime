@@ -1,5 +1,5 @@
 import { Select as BaseSelect } from '@base-ui/react/select';
-import { CSSProperties } from 'react';
+import { CSSProperties, ReactNode } from 'react';
 import { IoCheckmark } from 'react-icons/io5';
 import { LuChevronsUpDown } from 'react-icons/lu';
 
@@ -27,6 +27,8 @@ interface SelectProps<T> extends Omit<BaseSelect.Root.Props<T>, 'items'> {
   triggerStyle?: CSSProperties;
   /** shown while no value is selected */
   placeholder?: string;
+  /** shown instead of the label of the selected option */
+  valueLabel?: ReactNode;
 }
 
 export default function Select<T>({
@@ -38,6 +40,7 @@ export default function Select<T>({
   triggerClassName,
   triggerStyle,
   placeholder,
+  valueLabel,
   ...selectRootProps
 }: SelectProps<T>) {
   return (
@@ -48,7 +51,9 @@ export default function Select<T>({
         style={triggerStyle}
       >
         <span className={styles.valueText}>
-          <BaseSelect.Value placeholder={placeholder && <span className={styles.placeholder}>{placeholder}</span>} />
+          <BaseSelect.Value placeholder={placeholder && <span className={styles.placeholder}>{placeholder}</span>}>
+            {valueLabel}
+          </BaseSelect.Value>
         </span>
         <BaseSelect.Icon className={styles.selectIcon}>
           <LuChevronsUpDown />

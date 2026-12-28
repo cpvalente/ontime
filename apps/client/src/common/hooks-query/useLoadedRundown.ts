@@ -1,4 +1,4 @@
-import { EntryId, OntimeEntry } from 'ontime-types';
+import { OntimeEntry } from 'ontime-types';
 import { useMemo } from 'react';
 
 import { useSelectedEventId } from '../hooks/useSocket';
@@ -46,15 +46,6 @@ export function useLoadedPartialRundown(cb: (event: ExtendedEntry<OntimeEntry>) 
   const { data, status } = useLoadedFlatRundownWithMetadata();
   const filteredData = useMemo(() => data.filter(cb), [data, cb]);
   return { data: filteredData, status };
-}
-
-/**
- * Runtime ids (the playing event, its group, the next flag) only exist in the loaded rundown
- */
-export function useLoadedEntry(entryId: EntryId | null): OntimeEntry | null {
-  const { data: rundown } = useLoadedRundown();
-  if (entryId === null) return null;
-  return rundown.entries[entryId] ?? null;
 }
 
 export function useLoadedRundownAuxData() {

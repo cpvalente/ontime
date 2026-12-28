@@ -1,5 +1,5 @@
 import { RuntimeStore, SimpleDirection, SimplePlayback, TimerMessage, TimerType } from 'ontime-types';
-import { getScheduleShift } from 'ontime-utils';
+import { getDelayedStart, getScheduleShift } from 'ontime-utils';
 
 import { hasTimerPhases } from '../../views/common/viewUtils';
 import { useRuntimeStore } from '../stores/runtime';
@@ -148,8 +148,6 @@ export const useSelectedEventId = createSelector((state: RuntimeStore) => state.
 
 export const useIsLive = createSelector((state: RuntimeStore) => getIsLive(state.timer.playback, state.timer.phase));
 
-export const useCurrentGroupId = createSelector((state: RuntimeStore) => state.groupNow?.id ?? null);
-
 export const setEventPlayback = {
   loadEvent: (id: string) => sendSocket('load', { id }),
   startEvent: (id: string) => sendSocket('start', { id }),
@@ -168,12 +166,25 @@ export const useTimerProgress = createSelector((state: RuntimeStore) => ({
   isCountToEnd: state.eventNow?.countToEnd ?? false,
 }));
 
+export const useTimerEvent = createSelector((state: RuntimeStore) =>
+  state.eventNow === null
+    ? null
+    : {
+        title: state.eventNow.title,
+        plannedStart: state.eventNow.timeStart,
+        scheduledStart: getDelayedStart(state.eventNow),
+        duration: state.eventNow.duration,
+      },
+);
+
 export const useTimer = createSelector((state: RuntimeStore) => ({
   ...state.timer,
 }));
 
 export const useNextFlag = createSelector((state: RuntimeStore) => ({
   id: state.eventFlag?.id ?? null,
+  title: state.eventFlag?.title ?? null,
+  plannedStart: state.eventFlag?.timeStart ?? null,
   expectedStart: state.offset.expectedFlagStart,
 }));
 
@@ -244,20 +255,8 @@ export const useOffsetOverview = createSelector((state: RuntimeStore) => ({
 }));
 
 export const useGroupTimerOverView = createSelector((state: RuntimeStore) => ({
-  clock: state.clock,
-  scheduleShift: getScheduleShift(state.offset),
-  groupExpectedEnd: state.offset.expectedGroupEnd,
-  currentDay: state.rundown.currentDay ?? 0,
-  playback: state.timer.playback,
-  phase: state.timer.phase,
-}));
-
-export const useFlagTimerOverView = createSelector((state: RuntimeStore) => ({
-  clock: state.clock,
-  scheduleShift: getScheduleShift(state.offset),
-  currentDay: state.rundown.currentDay ?? 0,
-  playback: state.timer.playback,
-  phase: state.timer.phase,
+  title: state.groupNow?.title ?? null,
+  timeToEnd: state.offset.expectedGroupEnd === null ? null : state.offset.expectedGroupEnd - state.clock,
 }));
 
 /* ======================= View specific subscriptions ======================= */

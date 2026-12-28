@@ -1,10 +1,9 @@
-import { MaybeNumber, RuntimeStore } from 'ontime-types';
+import { MaybeNumber } from 'ontime-types';
 
 import Button from '../../../../common/components/buttons/Button';
 import TimerProgress from '../../../../common/components/timer-progress/TimerProgress';
 import useReport from '../../../../common/hooks-query/useReport';
-import { useTimerProgress } from '../../../../common/hooks/useSocket';
-import { useRuntimeStore } from '../../../../common/stores/runtime';
+import { useTimerEvent, useTimerProgress } from '../../../../common/hooks/useSocket';
 import { getOffsetText } from '../../../../common/utils/offset';
 import { enDash } from '../../../../common/utils/styleUtils';
 import { formatTime, normaliseWallClock } from '../../../../common/utils/time';
@@ -19,18 +18,11 @@ import style from './PlaybackTimer.module.scss';
 /** which run it was, the seconds are in the report */
 const shortTime = { format12: 'hh:mm a', format24: 'HH:mm' };
 
-const selectEventNow = (state: RuntimeStore) =>
-  state.eventNow && {
-    title: state.eventNow.title,
-    scheduledStart: state.eventNow.timeStart + state.eventNow.delay,
-    duration: state.eventNow.duration,
-  };
-
 /** The running event: what it is, its timer and its times. It keeps its size in every state */
 export default function PlaybackTimer() {
   'use memo';
   const timer = useTimerProgress();
-  const eventNow = useRuntimeStore(selectEventNow);
+  const eventNow = useTimerEvent();
 
   const state = getTimerState(timer.playback, timer.phase);
   const isWaiting = state === 'waiting';

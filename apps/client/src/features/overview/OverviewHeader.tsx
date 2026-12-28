@@ -15,6 +15,8 @@ interface OverviewHeaderProps {
   rundownTitle: ReactNode;
   /** stays in the centre whatever the sides hold */
   modeSwitch: ReactNode;
+  /** phones show their own time */
+  hideClockOnPhones?: boolean;
   className?: string;
 }
 
@@ -23,6 +25,7 @@ export default function OverviewHeader({
   navElements,
   rundownTitle,
   modeSwitch,
+  hideClockOnPhones,
   className,
   children,
 }: PropsWithChildren<OverviewHeaderProps>) {
@@ -48,7 +51,7 @@ export default function OverviewHeader({
         {modeSwitch}
         <div className={style.right}>
           {children}
-          <ClockOverview shouldFormat className={style.clock} />
+          <ClockOverview className={cx([style.clock, hideClockOnPhones && style.notOnPhones])} />
         </div>
       </ErrorBoundary>
     </div>
