@@ -7,7 +7,6 @@
   display: flex;
   align-items: start;
   font-size: $text-body-size;
-  border-radius: 2px 0 0 0;
   background-color: $gray-1300;
   border-left: 4px solid var(--user-bg, $gray-500);
   background: color-mix(in srgb, transparent 90%, var(--user-bg, $gray-500) 10%);
