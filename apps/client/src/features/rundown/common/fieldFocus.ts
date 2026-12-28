@@ -33,6 +33,10 @@ export function getFieldOf(target: EventTarget): RowField | undefined {
   return target.closest<HTMLElement>('[data-field]')?.dataset.field as RowField | undefined;
 }
 
+export function isTypingInRow(): boolean {
+  return document.activeElement instanceof HTMLInputElement && getFieldOf(document.activeElement) !== undefined;
+}
+
 /** The fields of an entry which take typing, in the order they show */
 export function getTypingFields(entry: OntimeEntry): RowField[] {
   if (isOntimeEvent(entry)) return ['title', 'timeStart', 'timeEnd', 'duration'];
