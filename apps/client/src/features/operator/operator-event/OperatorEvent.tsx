@@ -1,4 +1,4 @@
-import { CustomField, Day } from 'ontime-types';
+import { CustomField, Day, EntryCustomFields } from 'ontime-types';
 import { MILLIS_PER_MINUTE, findCustomFieldOption } from 'ontime-utils';
 import { CSSProperties, RefObject, SyntheticEvent, memo } from 'react';
 
@@ -12,7 +12,8 @@ import { useTranslation } from '../../../translation/TranslationProvider';
 import EventTimes from '../../../views/common/event-times/EventTimes';
 import { getPlannedTimes } from '../../../views/common/event-times/eventTimes.utils';
 import TimeUntil from '../../../views/common/time-until/TimeUntil';
-import type { EditEvent, Subscribed } from '../operator.types';
+import type { EditEvent } from '../operator.types';
+import { getSubscribedData } from '../operator.utils';
 
 import style from './OperatorEvent.module.scss';
 
@@ -31,7 +32,9 @@ interface OperatorEventProps {
   isPast: boolean;
   selectedRef?: RefObject<HTMLDivElement | null>;
   showStart: boolean;
-  subscribed: Subscribed;
+  custom: EntryCustomFields;
+  /** needs a stable reference, like the custom values, so that only the events which change render */
+  subscribedFields: CustomField[];
   totalGap: number;
   overlapPush: number;
   onLongPress?: (event: EditEvent) => void;
@@ -53,11 +56,14 @@ function OperatorEvent({
   isPast,
   selectedRef,
   showStart,
-  subscribed,
+  custom,
+  subscribedFields,
   totalGap,
   overlapPush,
   onLongPress,
 }: OperatorEventProps) {
+  const subscribed = getSubscribedData(custom, subscribedFields);
+
   /**
    * gather behaviour for long press and context menu
    */

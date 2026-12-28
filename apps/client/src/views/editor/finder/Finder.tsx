@@ -104,7 +104,7 @@ export default function Finder({ isOpen, onClose }: FinderProps) {
                   data-testid='finder-result'
                   data-selected={isSelected}
                   onClick={() => submit(entry)}
-                  onPointerEnter={() => highlight(entry.id)}
+                  onPointerMove={() => highlight(entry.id)}
                 >
                   <div className={style.data}>
                     <div className={style.index} style={getAccessibleColour(entry.colour)}>
