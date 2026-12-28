@@ -17,7 +17,6 @@ import {
   isPlayableEvent,
 } from 'ontime-types';
 import {
-  absorbDelay,
   createDelay,
   createEvent,
   createGroup,
@@ -25,15 +24,15 @@ import {
   getCustomFieldsByKey,
   generateId,
   getLinkedTimes,
-  getTimeFrom,
-  isNewLatest,
   isObjectEmpty,
+  placeEvent,
+  startPosition,
 } from 'ontime-utils';
 
 import { makeNewRundown } from '../../models/dataModel.js';
 import type { ErrorEmitter } from '../../utils/parserUtils.js';
 import { RundownMetadata } from './rundown.types.js';
-import { calculateDayOffset, cleanupCustomFields, cloneEntryData, isCueAfterMidnight } from './rundown.utils.js';
+import { cleanupCustomFields, cloneEntryData } from './rundown.utils.js';
 
 /**
  * Parse a rundowns object along with the project custom fields
@@ -281,45 +280,6 @@ export function makeRundownMetadata(customFields: Readonly<CustomFields>, option
   }
 
   return { process, getMetadata };
-}
-
-/** What the events before an event decide about its day, gap and delay */
-export type RundownPosition = Pick<
-  ProcessedRundownMetadata,
-  'totalDays' | 'totalDelay' | 'previousEvent' | 'previousTimedEvent' | 'latestEvent'
->;
-
-export const startPosition: Readonly<RundownPosition> = {
-  totalDays: 0,
-  totalDelay: 0,
-  previousEvent: null,
-  previousTimedEvent: null,
-  latestEvent: null,
-};
-
-/**
- * Works out the day, gap and delay of an event from its planned times, and writes them to the event
- * @returns the position for the event after it
- */
-export function placeEvent(position: RundownPosition, event: PlayableEvent): RundownPosition {
-  const { previousTimedEvent, latestEvent } = position;
-
-  // events without a duration never move the day, so days are counted from the last event with one
-  const totalDays = position.totalDays + calculateDayOffset(event, previousTimedEvent);
-  const isAfterMidnight = isCueAfterMidnight(event, position.totalDays, previousTimedEvent, latestEvent);
-  event.dayOffset = (totalDays + (isAfterMidnight ? 1 : 0)) as Day;
-  event.gap = getTimeFrom(event, latestEvent);
-
-  const { delay, remaining } = absorbDelay(position.totalDelay, event);
-  event.delay = delay;
-
-  return {
-    totalDays,
-    totalDelay: remaining,
-    previousEvent: event,
-    previousTimedEvent: event.duration !== 0 ? event : previousTimedEvent,
-    latestEvent: isNewLatest(event, latestEvent) ? event : latestEvent,
-  };
 }
 
 /**
