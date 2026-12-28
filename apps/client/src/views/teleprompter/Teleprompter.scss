@@ -160,7 +160,6 @@
 
   /* An opaque surface avoids repainting the moving script beneath it. */
   background: $gray-1250;
-  border-radius: $element-border-radius;
   opacity: 1;
   transition: opacity $viewer-transition-time;
 
@@ -272,7 +271,6 @@
 .teleprompter__badge {
   padding: 0.25em 0.75em;
   border: 1px solid $gray-700;
-  border-radius: $component-border-radius-sm;
   background: rgba(black, 60%);
   color: $gray-400;
   font-weight: 600;
@@ -307,7 +305,6 @@
   /* the badge's padding and border, so the chips are the same height */
   padding: 0.25em 0.75em;
   border: 1px solid $gray-700;
-  border-radius: $component-border-radius-sm;
   background: $ui-black;
   color: $ui-white;
   font-weight: 600;
@@ -336,7 +333,6 @@
 
   background: $viewer-background-color;
   color: $label-gray;
-  border-radius: $element-border-radius;
 }
 
 .teleprompter__help-header {

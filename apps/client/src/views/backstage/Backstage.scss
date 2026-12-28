@@ -62,7 +62,6 @@
     --event-background: var(--card-background-color-override, #{$viewer-card-bg-color});
     background-color: var(--event-background);
     padding: $view-card-padding;
-    border-radius: $element-border-radius;
 
     &.blink {
       animation-name: blink;
@@ -73,7 +72,6 @@
   }
 
   .event--coloured {
-    border-radius: 0;
     border-left: clamp(8px, 0.7vw, 12px) solid var(--user-color, transparent);
   }
 
@@ -170,7 +168,6 @@
 
     &__img {
       padding: 0.5rem;
-      border-radius: $component-border-radius-sm;
     }
   }
 }
