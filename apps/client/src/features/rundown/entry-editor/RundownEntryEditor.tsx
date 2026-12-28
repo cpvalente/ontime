@@ -1,5 +1,5 @@
 import { isOntimeDelay } from 'ontime-types';
-import { useMemo } from 'react';
+import { useDeferredValue } from 'react';
 
 import useRundown from '../../../common/hooks-query/useRundown';
 import { useEventSelection } from '../useEventSelection';
@@ -9,15 +9,16 @@ import { getEditTarget, getSelectedEvents } from './entryEditor.utils';
 import EventEditorEmpty from './EventEditorEmpty';
 
 export default function RundownEntryEditor() {
-  const selectedEvents = useEventSelection((state) => state.selectedEvents);
-  const cursor = useEventSelection((state) => state.cursor);
+  // compiled, so that the fields wait for the deferred values instead of rendering twice
+  'use memo';
+
+  // the fields are costly to render, moving through the rundown does not wait for them
+  const selectedEvents = useDeferredValue(useEventSelection((state) => state.selectedEvents));
+  const cursor = useDeferredValue(useEventSelection((state) => state.cursor));
   const { data } = useRundown();
 
-  const entry = useMemo(
-    () => getEditTarget(selectedEvents, cursor, data.entries),
-    [data.entries, selectedEvents, cursor],
-  );
-  const events = useMemo(() => getSelectedEvents(selectedEvents, data.entries), [selectedEvents, data.entries]);
+  const entry = getEditTarget(selectedEvents, cursor, data.entries);
+  const events = getSelectedEvents(selectedEvents, data.entries);
 
   // a delay is edited in its row
   if (!entry || isOntimeDelay(entry)) {

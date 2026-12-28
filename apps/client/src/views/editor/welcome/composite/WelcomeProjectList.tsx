@@ -44,7 +44,7 @@ export default function WelcomeProjectList({
             data-selected={isSelected}
             className={style.row}
             onClick={() => onChoose(project)}
-            onPointerEnter={() => onHighlight(project.id)}
+            onPointerMove={() => onHighlight(project.id)}
           >
             <td>
               <button

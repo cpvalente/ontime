@@ -27,14 +27,10 @@ test('time until follows the plan', async ({ context }) => {
   await editor.getByTestId('quick-add-buttons').first().getByRole('button', { name: 'Event' }).click();
   await expect(editor.getByTestId('rundown-event')).toHaveCount(4);
 
-  await editor.getByTestId('entry-1').getByTestId('rundown-event').click();
-  const entry1Id = await editor.getByTestId('editor-container').getByRole('textbox', { name: 'Event ID' }).inputValue();
-  await editor.getByTestId('entry-2').getByTestId('rundown-event').click();
-  const entry2Id = await editor.getByTestId('editor-container').getByRole('textbox', { name: 'Event ID' }).inputValue();
-  await editor.getByTestId('entry-3').getByTestId('rundown-event').click();
-  const entry3Id = await editor.getByTestId('editor-container').getByRole('textbox', { name: 'Event ID' }).inputValue();
-  await editor.getByTestId('entry-4').getByTestId('rundown-event').click();
-  const entry4Id = await editor.getByTestId('editor-container').getByRole('textbox', { name: 'Event ID' }).inputValue();
+  const entry1Id = await editor.getByTestId('entry-1').getAttribute('data-entry-id');
+  const entry2Id = await editor.getByTestId('entry-2').getAttribute('data-entry-id');
+  const entry3Id = await editor.getByTestId('entry-3').getAttribute('data-entry-id');
+  const entry4Id = await editor.getByTestId('entry-4').getAttribute('data-entry-id');
 
   await countdown.goto(`countdown?${entry1Id}&sub=${entry2Id}&sub=${entry3Id}&sub=${entry4Id}`);
 
