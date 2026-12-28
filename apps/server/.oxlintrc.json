@@ -6,7 +6,19 @@
     "no-restricted-imports": [
       "error",
       {
-        "patterns": ["ontime-types/src/*", "ontime-utils/src/*"],
+        "patterns": [
+          { "group": ["ontime-types/src/*", "ontime-utils/src/*"] },
+          {
+            "group": ["**/stores/runtimeState.js"],
+            "allowImportNames": ["getState", "getOffsetWithEvent", "startedAtDay", "RuntimeState"],
+            "message": "Only the runtime service writes runtime state, see architecture.md"
+          },
+          {
+            "group": ["**/adapters/WebsocketAdapter.js"],
+            "importNames": ["sendRefetch"],
+            "message": "Report a committed write through notifyChange(), see domain-invariants.md"
+          }
+        ],
         "paths": [
           {
             "name": "express-validator",
@@ -18,6 +30,29 @@
   },
   "overrides": [
     {
+      // the owners of the runtime state and of refetches, the cloud warning is not stored data, and tests
+      "files": [
+        "src/services/runtime-service/runtime.service.ts",
+        "src/services/change-service/change.service.ts",
+        "src/api-data/session/session.service.ts",
+        "**/__tests__/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": ["ontime-types/src/*", "ontime-utils/src/*"],
+            "paths": [
+              {
+                "name": "express-validator",
+                "message": "Validate requests with zod through validateBody in middleware/validation.ts"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // still to migrate to zod: remove a file once it is migrated, never add one
       "files": [
         "src/api-data/assets/__tests__/assets.validation.test.ts",
@@ -25,10 +60,7 @@
         "src/api-data/automation/automation.validation.ts",
         "src/api-data/custom-fields/customFields.validation.ts",
         "src/api-data/custom-views/customViews.validation.ts",
-        "src/api-data/projects/__tests__/projects.validation.test.ts",
-        "src/api-data/projects/projects.validation.ts",
         "src/api-data/excel/excel.validation.ts",
-        "src/api-data/project-data/projectData.validation.ts",
         "src/api-data/rundown/rundown.router.ts",
         "src/api-data/rundown/rundown.validation.ts",
         "src/api-data/sheets/sheets.validation.ts",
