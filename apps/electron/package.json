@@ -36,6 +36,7 @@
       "ext": "ontime",
       "name": "Ontime Project",
       "description": "Ontime Project",
+      "icon": "ontime-project",
       "mimeType": "application/x-ontime",
       "role": "Editor",
       "rank": "Owner"
