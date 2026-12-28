@@ -75,6 +75,18 @@ export function getDelayReach({ id, duration }: OntimeDelay, entries: Rundown['e
   return `${formatDuration(Math.abs(total), false)} ${total < 0 ? 'early' : 'late'}, ${from}`;
 }
 
+export function getDelayPreview(
+  delay: OntimeDelay,
+  duration: number,
+  entries: Rundown['entries'],
+  flatOrder: EntryId[],
+): { event: OntimeEvent; eventDelay: number } | null {
+  const delays = getDelays(entries, flatOrder, { from: delay.id, by: duration - delay.duration });
+  const eventId = flatOrder.slice(flatOrder.indexOf(delay.id) + 1).find((id) => delays.has(id));
+  if (eventId === undefined) return null;
+  return { event: entries[eventId] as OntimeEvent, eventDelay: delays.get(eventId) ?? 0 };
+}
+
 /** The closest delay which starts at this event, with no event which plays between them */
 export function getDelayBefore(
   eventId: EntryId,

@@ -32,7 +32,8 @@ export interface EntryMenuActions {
   paste: (() => void) | null;
   ungroup: () => void;
   makePermanent: () => void;
-  delayFromHere: () => void;
+  /** null without the list on screen, which has the field to type it in */
+  delayFromHere: (() => void) | null;
   remove: () => void;
 }
 
@@ -179,12 +180,15 @@ export function getEntryMenu({
     item(entry.skip ? 'Unskip' : 'Skip', () => actions.update({ skip: !entry.skip })),
     divider,
     item(entry.flag ? 'Remove flag' : 'Add flag', () => actions.update({ flag: !entry.flag })),
-    // a skipped event has no time to move
-    item('Delay from here…', actions.delayFromHere, {
-      disabled: entry.skip,
-      // in Edit the shortcut adds the row to type in
-      shortcut: isEditing ? undefined : `${deviceAlt}+Shift+D`,
-    }),
+    {
+      // a skipped event has no time to move
+      ...item('Delay from here', () => actions.delayFromHere?.(), {
+        disabled: entry.skip || actions.delayFromHere === null,
+        // in Edit the shortcut only adds the row
+        shortcut: isEditing ? undefined : `${deviceAlt}+Shift+D`,
+      }),
+      description: actions.delayFromHere === null ? 'Show the rundown list to type a delay' : undefined,
+    },
   ];
 
   if (!isEditing) return [header, editItem, divider, ...showItems];
