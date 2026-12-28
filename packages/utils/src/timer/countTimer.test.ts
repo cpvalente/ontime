@@ -34,8 +34,7 @@ describe('countTimer()', () => {
     ['enters warning', {}, 20_000, { current: 30_000, phase: TimerPhase.Warning }],
     ['enters danger', {}, 40_000, { current: 10_000, phase: TimerPhase.Danger }],
     ['runs into overtime', {}, 65_000, { current: -15_000, elapsed: 75_000, phase: TimerPhase.Overtime }],
-    ['waits at 0 just after the end', {}, 50_999, { current: 0, elapsed: 60_000, phase: TimerPhase.Danger }],
-    ['is in overtime a second after the end', {}, 51_000, { current: -1000, phase: TimerPhase.Overtime }],
+    ['is in overtime right after the end', {}, 50_001, { current: -1, phase: TimerPhase.Overtime }],
     ['waits at 0 in roll', { playback: Playback.Roll }, 65_000, { current: 0, phase: TimerPhase.Danger }],
     ['waits in roll on an event without a duration', { playback: Playback.Roll, current: 0 }, 5000, { current: 0 }],
     ['goes on in overtime', { current: -100 }, 500, { current: -600 }],
@@ -51,7 +50,7 @@ describe('countTimer()', () => {
 
   it.each([Playback.Pause, Playback.Armed, Playback.Stop])('stands still in %s', (playback) => {
     const timer = makeTimer({ playback });
-    expect(countTimer(timer, 5000, false)).toBe(timer);
+    expect(countTimer(timer, 5000)).toBe(timer);
   });
 });
 

@@ -67,8 +67,7 @@ function countOn(key: CountedKey, sent: TimerState | SimpleTimerState, trueAt: n
   runtimeStore.setState({ [key]: counted });
   countTimeouts[key] = setTimeout(countOn, untilNextCount(ms), key, sent, trueAt);
   if (key === 'timer') {
-    // a timer which waits at its end was true when it got there
-    timerCountedAt = trueAt + (sent.current ?? 0) - (counted.current ?? -ms);
+    timerCountedAt = now;
     countClock();
   }
 }
@@ -82,9 +81,9 @@ function countClock() {
   const { playback, current } = runtimeStore.getState().timer;
   if (playback === Playback.Pause) return;
 
-  const isOver = playback === Playback.Play && current !== null && current <= 0;
+  const isOvertime = playback === Playback.Play && current !== null && current < 0;
   // just past 0, or rounding shows a second left
-  const countedUntil = isOver ? timerCountedAt + current + 1 : performance.now();
+  const countedUntil = isOvertime ? timerCountedAt + current + 1 : performance.now();
   const ms = Math.max(0, countedUntil - publishedClock.trueAt);
   runtimeStore.setState({ clock: publishedClock.clock + ms });
   // the times change together with a timer which counts

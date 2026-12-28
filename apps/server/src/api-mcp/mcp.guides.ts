@@ -284,9 +284,8 @@ function timeLeft({ timer }, receivedAt) {
   if (timer.phase === 'pending') return Math.max(timer.secondaryTimer - (performance.now() - receivedAt), 0);
   if (timer.current === null || (timer.playback !== 'play' && timer.playback !== 'roll')) return timer.current;
   const left = timer.current - (performance.now() - receivedAt);
-  // roll waits at 0 for what comes next, other events for a second, since an automation may start the next one
-  const waits = timer.playback === 'roll' || left > -1000;
-  return waits && timer.current >= 0 ? Math.max(left, 0) : left;
+  // roll waits at 0 for what comes next, other events go into overtime
+  return timer.playback === 'roll' && timer.current >= 0 ? Math.max(left, 0) : left;
 }
 \`\`\`
 
