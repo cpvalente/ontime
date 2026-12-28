@@ -6,6 +6,8 @@
   box-sizing: border-box;
   min-width: 8rem;
   padding-block: 0.25rem;
+  max-height: var(--available-height);
+  overflow-y: auto;
 
   color: $ui-white;
   background-color: $gray-1250;
