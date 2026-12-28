@@ -3,11 +3,12 @@ import { MessageTag, Playback, runtimeStorePlaceholder } from 'ontime-types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getRundownMutationKey, getRundownQueryKey } from '../../api/constants';
+import { invalidateAllCaches } from '../../api/utils';
 import { ontimeQueryClient } from '../../queryClient';
 import { addLog } from '../../stores/logger';
 import { maybeInvalidateRundownCache, socketConfig } from '../socket';
 
-const { watchdogInterval, silenceTimeout, connectTimeout } = socketConfig;
+const { watchdogInterval, commandTimeout, silenceTimeout, staleTimeout, connectTimeout } = socketConfig;
 
 /** The clock is the server's regular sign of life. */
 const PUBLISH_INTERVAL = 1000;
@@ -49,6 +50,14 @@ class MockWebSocket {
   open() {
     this.readyState = MockWebSocket.OPEN;
     this.onopen?.();
+    this.receive(MessageTag.ClientInit, { clientId: 'id', clientName: 'name' });
+  }
+
+  /** The server opens a socket before it refuses it */
+  refuse() {
+    this.readyState = MockWebSocket.OPEN;
+    this.onopen?.();
+    this.close();
   }
 
   receive(tag: MessageTag, payload: unknown, clock?: number) {
@@ -257,6 +266,7 @@ describe('socket connection watchdog', () => {
 
 describe('what the client tells the user about the connection', () => {
   let connectSocket: () => void;
+  let sendSocket: typeof import('../socket').sendSocket;
   let ConnectionStatus: typeof import('../../stores/connectionStore').ConnectionStatus;
   let getNotice: () => ReturnType<typeof import('../../stores/connectionStore').useConnectionStore.getState>;
 
@@ -268,6 +278,7 @@ describe('what the client tells the user about the connection', () => {
     const socketModule = await import('../socket');
     const connectionModule = await import('../../stores/connectionStore');
     connectSocket = socketModule.connectSocket;
+    sendSocket = socketModule.sendSocket;
     ConnectionStatus = connectionModule.ConnectionStatus;
     getNotice = () => connectionModule.useConnectionStore.getState();
   });
@@ -285,60 +296,80 @@ describe('what the client tells the user about the connection', () => {
     return socket;
   }
 
-  /** Runs the clock until the pending backoff produces a new connection attempt. */
-  function awaitNextAttempt() {
-    const attemptsSoFar = MockWebSocket.instances.length;
-    while (MockWebSocket.instances.length === attemptsSoFar) {
-      vi.advanceTimersByTime(watchdogInterval);
-    }
-    return MockWebSocket.instances.at(-1) as MockWebSocket;
-  }
-
-  /** Refuses the given amount of connection attempts, the way a server which is down would. */
-  function refuseAttempts(amount: number) {
-    for (let attempt = 0; attempt < amount; attempt += 1) {
-      awaitNextAttempt().close();
+  /** Runs the clock, a refused attempt leads to the next one */
+  function refuseFor(time: number) {
+    for (let elapsed = 0; elapsed < time; elapsed += 500) {
+      vi.advanceTimersByTime(500);
+      const socket = MockWebSocket.instances.at(-1) as MockWebSocket;
+      if (socket.readyState === MockWebSocket.CONNECTING) socket.refuse();
     }
   }
 
-  it('says nothing about an interruption which recovers within the quiet retries', () => {
+  it('says nothing about a short drop', () => {
     const socket = openConnection();
 
     socket.close();
-    awaitNextAttempt().open();
+    refuseFor(silenceTimeout - watchdogInterval);
+    openConnection();
 
     expect(getNotice()).toEqual({ status: ConnectionStatus.Connected, recoveredAt: null });
   });
 
-  it('reports an interruption which outlasts the quiet retries', () => {
-    const socket = openConnection();
+  it.each([
+    ['is lost', (socket: MockWebSocket) => socket.close()],
+    ['goes silent', () => undefined],
+  ])('tells when the connection %s, and when it is back', (_name, drop) => {
+    drop(openConnection());
 
-    socket.close();
-    refuseAttempts(socketConfig.attemptsBeforeNotice);
-
+    refuseFor(silenceTimeout + watchdogInterval);
     expect(getNotice().status).toBe(ConnectionStatus.Reconnecting);
-  });
 
-  it('gives up on the retries at the moment the data is flagged stale', async () => {
-    const { runtimeStore } = await import('../../stores/runtime');
-    const socket = openConnection();
-
-    socket.close();
-    refuseAttempts(socketConfig.offlineAttemptsThreshold + 2);
-
+    refuseFor(staleTimeout - silenceTimeout);
     expect(getNotice().status).toBe(ConnectionStatus.Disconnected);
-    expect(runtimeStore.getState().ping).toBeLessThan(0);
+
+    // it is back within moments, however long the drop was
+    vi.mocked(invalidateAllCaches).mockClear();
+    refuseFor(5 * 60_000);
+    const attempts = MockWebSocket.instances.length;
+    vi.advanceTimersByTime(2500);
+    expect(MockWebSocket.instances.length).toBeGreaterThan(attempts);
+    MockWebSocket.instances.at(-1)?.open();
+    expect(invalidateAllCaches).toHaveBeenCalledOnce();
+    expect(getNotice()).toEqual({ status: ConnectionStatus.Connected, recoveredAt: expect.any(Number) });
   });
 
-  it('confirms a recovery the user was told about', () => {
-    const socket = openConnection();
-
-    socket.close();
-    refuseAttempts(socketConfig.attemptsBeforeNotice);
-    awaitNextAttempt().open();
+  it('says nothing when the device slept, and reconnects at once', () => {
+    openConnection();
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    vi.advanceTimersByTime(watchdogInterval);
 
     expect(getNotice().status).toBe(ConnectionStatus.Connected);
-    expect(getNotice().recoveredAt).not.toBeNull();
+    expect(MockWebSocket.instances).toHaveLength(2);
+  });
+
+  it('tells when the connection is lost in a hidden tab, where checks run once a minute', () => {
+    openConnection();
+    for (let minutes = 0; minutes < 2; minutes++) {
+      vi.setSystemTime(Date.now() + 60_000);
+      vi.advanceTimersByTime(watchdogInterval);
+    }
+
+    expect(getNotice().status).toBe(ConnectionStatus.Disconnected);
+  });
+
+  it('does not send a command on a silent connection, which would arrive late', () => {
+    const socket = openConnection();
+    const sent = socket.sent.length;
+
+    expect(sendSocket('start', 'next')).toBe(true);
+    vi.advanceTimersByTime(commandTimeout + 1);
+    expect(sendSocket('start', 'next')).toBe(false);
+
+    expect(socket.sent.slice(sent).filter((packet) => packet.includes('start'))).toHaveLength(1);
+    expect(getNotice().status).toBe(ConnectionStatus.Reconnecting);
+
+    socket.close();
+    expect(sendSocket('start', 'next')).toBe(false);
   });
 });
 

@@ -5,11 +5,6 @@
   color: $ui-white;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-
-  &[data-offline] .line {
-    opacity: 0.5;
-    filter: saturate(0.5);
-  }
 }
 
 .line {

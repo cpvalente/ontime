@@ -1,6 +1,7 @@
 import { IoSettingsOutline } from 'react-icons/io5';
 
 import IconButton from '../../../../common/components/buttons/IconButton';
+import ConnectedControls from '../../../../common/components/connected-controls/ConnectedControls';
 import useAppSettingsNavigation from '../../../app-settings/useAppSettingsNavigation';
 import ControlSection from '../../control-section/ControlSection';
 import { AuxTimer } from './AuxTimer';
@@ -27,9 +28,11 @@ export default function AuxTimers() {
         )
       }
     >
-      <AuxTimer index={1} />
-      <AuxTimer index={2} />
-      <AuxTimer index={3} />
+      <ConnectedControls>
+        <AuxTimer index={1} />
+        <AuxTimer index={2} />
+        <AuxTimer index={3} />
+      </ConnectedControls>
     </ControlSection>
   );
 }

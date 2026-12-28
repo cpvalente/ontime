@@ -11,7 +11,7 @@ const entries = {
 
 const actions = {
   edit: vi.fn(),
-  list: { playback: { start: vi.fn(), load: vi.fn(), isRolling: false }, swap: null },
+  list: { playback: { start: vi.fn(), load: vi.fn(), isRolling: false, isConnected: true }, swap: null },
   paste: null,
   move: null,
 } as unknown as EntryMenuActions;

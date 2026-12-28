@@ -6,6 +6,7 @@ import Tooltip from '../../../../common/components/tooltip/Tooltip';
 import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
 import { useRundownScope } from '../../../../common/context/RundownScopeContext';
 import { setEventPlayback } from '../../../../common/hooks/useSocket';
+import { useIsConnected } from '../../../../common/stores/connectionStore';
 
 import style from '../RundownEvent.module.scss';
 
@@ -19,6 +20,7 @@ interface RundownEventPlaybackProps {
 
 export default memo(RundownEventPlayback);
 function RundownEventPlayback({ eventId, skip, isPlaying, isPaused, disablePlayback }: RundownEventPlaybackProps) {
+  const isDisabled = !useIsConnected() || disablePlayback;
   const { updateEntry } = useEntryActionsContext();
   const { isLoaded: isRundownLoaded, followsLoaded } = useRundownScope();
 
@@ -63,10 +65,9 @@ function RundownEventPlayback({ eventId, skip, isPlaying, isPaused, disablePlayb
     <div className={style.actions} onDoubleClick={(event) => event.stopPropagation()}>
       <Tooltip
         text='Load event'
-        render={<IconButton variant='ghosted-white' />}
+        render={<IconButton variant='ghosted-white' disabled={isDisabled} />}
         onClick={load}
         tabIndex={-1}
-        disabled={disablePlayback}
         aria-label='Load event'
       >
         <IoReload className={style.flip} />
@@ -85,10 +86,9 @@ function RundownEventPlayback({ eventId, skip, isPlaying, isPaused, disablePlayb
 
       <Tooltip
         text={playLabel}
-        render={<IconButton variant='ghosted-white' className={style.play} />}
+        render={<IconButton variant='ghosted-white' className={style.play} disabled={isDisabled} />}
         onClick={actionHandler}
         tabIndex={-1}
-        disabled={disablePlayback}
         aria-label={isPlaying ? 'Pause event' : 'Start event'}
       >
         {isPlaying ? <IoPause /> : <IoPlay />}

@@ -1,5 +1,6 @@
 import { PropsWithChildren, Suspense } from 'react';
 
+import ConnectionIndicator from '../common/components/connection-indicator/ConnectionIndicator';
 import useCssOverride from '../common/hooks-query/useCssOverride';
 import useViewSettings from '../common/hooks-query/useViewSettings';
 import Loader from './common/loader/Loader';
@@ -28,6 +29,7 @@ export default function ViewLoader({ children }: PropsWithChildren) {
   return (
     <>
       <style>{`body { background: var(--background-color-override, ${colourFromParams}); }`}</style>
+      <ConnectionIndicator />
       <Suspense
         fallback={
           <>

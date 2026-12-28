@@ -1,7 +1,6 @@
 import { OntimeEvent, OntimeView, isOntimeEvent, isOntimeGroup } from 'ontime-types';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import ConnectionIndicator from '../../common/components/connection-indicator/ConnectionIndicator';
 import FollowButton from '../../common/components/follow-button/FollowButton';
 import EmptyFill from '../../common/components/state/EmptyFill';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
@@ -140,7 +139,6 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
       {editEvent && <CustomFieldEditModal event={editEvent} onClose={() => setEditEvent(null)} />}
 
       <StatusBar />
-      <ConnectionIndicator />
 
       {canEdit && (
         <div className={style.editPromptAnchor}>

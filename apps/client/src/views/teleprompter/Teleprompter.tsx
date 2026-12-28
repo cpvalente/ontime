@@ -8,6 +8,7 @@ import {
 import { makeTeleprompterLayout, type TeleprompterLayout } from 'ontime-utils';
 import { type PropsWithChildren, useEffect, useMemo, useRef, useState } from 'react';
 
+import ConnectedControls from '../../common/components/connected-controls/ConnectedControls';
 import EmptyPage from '../../common/components/state/EmptyPage';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
 import { useViewParamsEditorStore } from '../../common/components/view-params-editor/viewParamsEditor.store';
@@ -240,7 +241,7 @@ function ScriptContent({
     return <Loader />;
   }
 
-  const controls = onCommand ? (
+  const overlay = onCommand ? (
     <ControlOverlay
       state={state}
       loadedEvent={getLoadedEvent(script, loadedEventId)}
@@ -249,6 +250,8 @@ function ScriptContent({
       onToggleHelp={onToggleHelp}
     />
   ) : null;
+  // a local view runs its own transport
+  const controls = isController ? <ConnectedControls>{overlay}</ConnectedControls> : overlay;
 
   if ('waiting' in shown) {
     return (

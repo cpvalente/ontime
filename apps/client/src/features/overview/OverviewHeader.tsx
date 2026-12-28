@@ -3,7 +3,6 @@ import { PropsWithChildren, ReactNode } from 'react';
 
 import ConnectionIndicator from '../../common/components/connection-indicator/ConnectionIndicator';
 import useProjectData from '../../common/hooks-query/useProjectData';
-import { useIsOnline } from '../../common/hooks/useSocket';
 import { cx } from '../../common/utils/styleUtils';
 import { ClockOverview } from './composite/TimeElements';
 
@@ -29,15 +28,14 @@ export default function OverviewHeader({
   className,
   children,
 }: PropsWithChildren<OverviewHeaderProps>) {
-  const isOnline = useIsOnline();
   const { data: projectData } = useProjectData();
   const projectTitle = projectData.title.trim();
 
   return (
-    <div className={cx([style.overview, className])} data-offline={!isOnline || undefined}>
+    <div className={cx([style.overview, className])}>
       <ErrorBoundary>
+        <ConnectionIndicator />
         <div className={style.left}>
-          <ConnectionIndicator />
           <div className={style.nav}>{navElements}</div>
           <div className={style.titles}>
             {projectTitle && (

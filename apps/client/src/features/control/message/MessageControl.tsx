@@ -34,8 +34,7 @@ export function TimerMessageInput() {
   const isPending = visible && draft.isChanged;
 
   const apply = () => {
-    setMessage.showTimerMessage(draft.value);
-    draft.discard();
+    if (setMessage.showTimerMessage(draft.value)) draft.discard();
   };
 
   const handleButton = () => {
@@ -88,8 +87,7 @@ export function SecondaryInput() {
   };
 
   const apply = () => {
-    setMessage.showSecondary(sourceDraft.value, textDraft.value);
-    discard();
+    if (setMessage.showSecondary(sourceDraft.value, textDraft.value)) discard();
   };
 
   const handleButton = () => {

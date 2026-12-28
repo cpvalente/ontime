@@ -16,6 +16,9 @@ export const langDa: TranslationObject = {
   'common.no_data': 'Ingen data',
   'common.data_error': 'Visningen kunne ikke indlæses',
   'common.data_error_hint': 'Prøv at genindlæse siden',
+  'connection.reconnecting': 'Forbinder igen',
+  'connection.disconnected': 'Ingen forbindelse',
+  'connection.recovered': 'Forbundet',
   'countdown.skipped': 'Sprunget over',
   'countdown.choose_events': 'Vælg hvad der vises',
   'countdown.choose_hint':

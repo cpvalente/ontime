@@ -13,7 +13,8 @@ import style from './TimeInput.module.scss';
 interface TimeInputProps<T extends string> {
   id?: T;
   name: T;
-  submitHandler: (field: T, value: number) => void;
+  /** returns false when the time was not sent */
+  submitHandler: (field: T, value: number) => boolean | void;
   /** for a time which can be cleared, others ignore an empty field */
   onClear?: (field: T) => void;
   /** null leaves the input empty, with its placeholder */
@@ -79,7 +80,7 @@ export default function TimeInput<T extends string>({
 
     // the text can say less than the time, eg: without its milliseconds, so we compare what they show
     if (typedTime === null || typedTime === parseTimeInput(saved)) return;
-    submitHandler(name, typedTime);
+    if (submitHandler(name, typedTime) === false) return;
     // show it until the new time arrives
     setSaved(formatFieldTime(typedTime, shouldFormat));
   };

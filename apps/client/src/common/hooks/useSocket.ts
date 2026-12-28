@@ -13,9 +13,7 @@ const createSelector =
 
 export const setClientRemote = {
   setIdentify: (payload: { target: string; identify: boolean }) => sendSocket('client', payload),
-  setRedirect: (payload: { target: string; redirect: string }) => {
-    sendSocket('client', payload);
-  },
+  setRedirect: (payload: { target: string; redirect: string }) => sendSocket('client', payload),
   setClientName: (payload: { target: string; rename: string }) => sendSocket('client', payload),
 };
 
@@ -219,9 +217,6 @@ export const useTeleprompterState = createSelector((state: RuntimeStore) => stat
 export const useTeleprompterSync = createSelector((state: RuntimeStore) => state.teleprompterSync);
 
 export const usePing = createSelector((state: RuntimeStore) => state.ping);
-
-/** convert ping into a derived value which changes less often */
-export const useIsOnline = createSelector((state: RuntimeStore) => state.ping > 0);
 
 /** measures the offset from now */
 export const resetOffset = () => sendSocket('offset', 'reset');

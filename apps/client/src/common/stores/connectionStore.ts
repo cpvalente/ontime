@@ -1,14 +1,11 @@
 import { create } from 'zustand';
 
-/**
- * What the client should tell the user about its connection.
- * The runtime ping remains the source of truth for data staleness.
- */
+/** What the client should tell the user about its connection */
 export enum ConnectionStatus {
   /** connected, or interrupted too briefly to be worth reporting */
   Connected = 'connected',
   Reconnecting = 'reconnecting',
-  /** the retries are not paying off and the data on screen is stale */
+  /** the data on screen may be out of date */
   Disconnected = 'disconnected',
 }
 
@@ -22,12 +19,12 @@ export const useConnectionStore = create<ConnectionStore>(() => ({
   recoveredAt: null,
 }));
 
+export const useIsConnected = () => useConnectionStore((state) => state.status === ConnectionStatus.Connected);
+
 export function setConnectionEstablished(): void {
-  useConnectionStore.setState((state) => ({
-    status: ConnectionStatus.Connected,
-    // we only confirm a recovery from an interruption the user was told about
-    recoveredAt: state.status === ConnectionStatus.Connected ? null : Date.now(),
-  }));
+  // we only confirm a recovery from an interruption the user was told about
+  if (useConnectionStore.getState().status === ConnectionStatus.Connected) return;
+  useConnectionStore.setState({ status: ConnectionStatus.Connected, recoveredAt: Date.now() });
 }
 
 export function setConnectionLost(): void {

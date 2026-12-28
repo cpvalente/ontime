@@ -2,6 +2,7 @@ import { PropsWithChildren } from 'react';
 import { IoCheckmark, IoEye, IoEyeOffOutline } from 'react-icons/io5';
 
 import IconButton from '../../../common/components/buttons/IconButton';
+import { useIsConnected } from '../../../common/stores/connectionStore';
 import { cx } from '../../../common/utils/styleUtils';
 
 import style from './InputRow.module.scss';
@@ -18,6 +19,7 @@ interface InputRowProps {
 export default function InputRow(props: PropsWithChildren<InputRowProps>) {
   const { label, isLive, isPending, onButtonClick, children, 'data-testid': testId } = props;
 
+  const isConnected = useIsConnected();
   const subject = label.toLowerCase();
   const buttonLabel = isPending ? `Apply ${subject}` : `Toggle ${subject} visibility`;
 
@@ -38,6 +40,7 @@ export default function InputRow(props: PropsWithChildren<InputRowProps>) {
           aria-label={buttonLabel}
           title={buttonLabel}
           onClick={onButtonClick}
+          disabled={!isConnected}
           variant={isLive ? 'primary' : 'subtle'}
           className={cx([isPending && style.pending])}
           data-testid={testId}

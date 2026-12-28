@@ -29,7 +29,8 @@
 
 .viewport {
   position: fixed;
-  bottom: calc(1.5rem + var(--pwa-safe-area-bottom));
+  // above the connection sign
+  bottom: calc(2rem + var(--pwa-safe-area-bottom));
   // transition in
   transition: bottom 0.3s;
 

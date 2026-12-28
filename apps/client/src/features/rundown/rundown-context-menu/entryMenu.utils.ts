@@ -22,7 +22,7 @@ const groupDurationFitDescription = {
 
 interface EventListActions {
   /** null where this rundown takes no playback */
-  playback: { start: () => void; load: () => void; isRolling: boolean } | null;
+  playback: { start: () => void; load: () => void; isRolling: boolean; isConnected: boolean } | null;
   /** null without the list on screen, which has the field to type it in */
   delayFromHere: (() => void) | null;
   markForSwap: () => void;
@@ -219,7 +219,7 @@ export function getEntryMenu({
 
   const { list } = actions;
   // Ontime refuses to start or load a skipped event, and while rolling
-  const playbackDisabled = entry.skip || list?.playback?.isRolling;
+  const playbackDisabled = entry.skip || list?.playback?.isRolling || !list?.playback?.isConnected;
   const flagItem = getFlagItem(entry, actions.update);
   const showItems: DropdownMenuOption[] = list
     ? [

@@ -57,14 +57,15 @@ let pendingPingSentAt: number | null = null;
 let clockSamples: ClockSample[] = [];
 export const socketConfig = {
   reconnectBaseInterval: 1000,
-  reconnectMaxInterval: 30000,
+  reconnectMaxInterval: 2000,
   reconnectMinInterval: 500,
   reconnectJitter: 0.25,
-  attemptsBeforeNotice: 2,
-  offlineAttemptsThreshold: 2,
-  watchdogInterval: 2000,
-  silenceTimeout: 10000,
-  connectTimeout: 10000,
+  watchdogInterval: 1000,
+  // how long without a message until: commands are held back, the user is told and the socket replaced, the data is called stale
+  commandTimeout: 3000,
+  silenceTimeout: 5000,
+  staleTimeout: 15000,
+  connectTimeout: 5000,
   pingInterval: 1000,
   pingIdleInterval: 30000,
   pingTimeout: 10000,
@@ -77,6 +78,9 @@ export const getReconnectAttempts = () => reconnectAttempts;
 let hasConnected = false;
 let reconnectAttempts = 0;
 let lastContact = 0;
+let lastAttempt = 0;
+let lastCheck = 0;
+let isWaking = false;
 let hasLoggedConnectionIssue = false;
 
 export const connectSocket = () => {
@@ -91,7 +95,7 @@ export const connectSocket = () => {
 
   const socket = new WebSocket(getWebsocketUrl());
   websocket = socket;
-  registerConnectionAttempt();
+  lastAttempt = Date.now();
   startWatchdog();
 
   const preferredClientName = getClientName();
@@ -103,27 +107,18 @@ export const connectSocket = () => {
     if (!isCurrent()) {
       return;
     }
-    const isReconnect = hasConnected;
     if (reconnectTimeout) {
       clearTimeout(reconnectTimeout);
       reconnectTimeout = null;
     }
-    hasConnected = true;
-    reconnectAttempts = 0;
-    registerContact();
 
-    sendSocket(MessageTag.ClientSet, {
+    sendPacket(MessageTag.ClientSet, {
       type: 'ontime',
       origin: window.location.origin,
       path: window.location.pathname + window.location.search,
       name: preferredClientName,
     });
 
-    if (isReconnect) {
-      invalidateAllCaches();
-    }
-    setOnlineStatus(true);
-    setConnectionEstablished();
     startPinging();
   };
 
@@ -173,6 +168,12 @@ export const connectSocket = () => {
           break;
         }
         case MessageTag.ClientInit: {
+          // the server opens a socket before it refuses it, eg: a new password, so only this says we are in
+          if (hasConnected) {
+            invalidateAllCaches();
+          }
+          hasConnected = true;
+          reconnectAttempts = 0;
           setClientId(payload.clientId);
           if (!preferredClientName) {
             setClientName(payload.clientName);
@@ -308,16 +309,8 @@ function scheduleReconnect() {
   const jitterOffset = exponentialDelay * socketConfig.reconnectJitter * (Math.random() * 2 - 1);
   const delay = Math.max(socketConfig.reconnectMinInterval, Math.round(exponentialDelay + jitterOffset));
 
-  if (reconnectAttempts >= socketConfig.attemptsBeforeNotice) {
-    setConnectionLost();
-  }
-
   reconnectTimeout = setTimeout(() => {
     reconnectTimeout = null;
-    if (reconnectAttempts > socketConfig.offlineAttemptsThreshold) {
-      setOnlineStatus(false);
-      setConnectionStale();
-    }
     console.warn(`WebSocket: reconnecting now (#${reconnectAttempts + 1}, waited ${delay}ms)`);
     reconnectAttempts += 1;
     connectSocket();
@@ -361,7 +354,7 @@ function sendPing() {
     return;
   }
   pendingPingSentAt = now;
-  sendSocket(MessageTag.Ping, now);
+  sendPacket(MessageTag.Ping, now);
 }
 
 function stopPinging() {
@@ -391,11 +384,9 @@ function scheduleNextPing() {
 
 function registerContact() {
   lastContact = Date.now();
+  isWaking = false;
   hasLoggedConnectionIssue = false;
-}
-
-function registerConnectionAttempt() {
-  lastContact = Date.now();
+  setConnectionEstablished();
 }
 
 /**
@@ -403,18 +394,38 @@ function registerConnectionAttempt() {
  * while paused, so extended silence is evidence of a dropped connection.
  */
 function checkConnection() {
-  const silentFor = Date.now() - lastContact;
+  const now = Date.now();
+  const hasSlept = now - lastCheck > socketConfig.silenceTimeout;
+  lastCheck = now;
+
+  if (hasSlept && !isWaking && now - lastContact > socketConfig.silenceTimeout) {
+    // nothing arrives while the device sleeps, which says nothing about the server
+    // forgiven once, as the checks of a hidden tab are always this late
+    isWaking = true;
+    lastContact = now;
+    reconnectAttempts = 0;
+    detachSocket();
+    connectSocket();
+    return;
+  }
+
+  const silentFor = now - lastContact;
+  if (silentFor > socketConfig.staleTimeout) {
+    setConnectionStale();
+  } else if (silentFor > socketConfig.silenceTimeout) {
+    setConnectionLost();
+  }
 
   if (websocket?.readyState === WebSocket.CONNECTING) {
     // A connection attempt can otherwise hang indefinitely.
-    if (silentFor > socketConfig.connectTimeout) {
+    if (now - lastAttempt > socketConfig.connectTimeout) {
       reconnectWithBackoff('WebSocket: connection attempt timed out');
     }
     return;
   }
 
   if (websocket?.readyState === WebSocket.OPEN) {
-    if (silentFor > socketConfig.silenceTimeout) {
+    if (Math.min(silentFor, now - lastAttempt) > socketConfig.silenceTimeout) {
       reconnectWithBackoff('WebSocket: no data from server, reconnecting');
     }
     return;
@@ -430,6 +441,8 @@ function startWatchdog() {
   if (watchdogInterval) {
     return;
   }
+  lastContact = Date.now();
+  lastCheck = lastContact;
   watchdogInterval = setInterval(checkConnection, socketConfig.watchdogInterval);
 }
 
@@ -505,13 +518,28 @@ export function maybeInvalidateRundownCache(revision: MaybeNumber, rundownId?: s
   }
 }
 
-export function sendSocket<T extends MessageTag | ApiActionTag>(
+/** Tells the server about this client */
+export function sendPacket<T extends MessageTag>(
   tag: T,
-  payload: T extends MessageTag ? Pick<WsPacketToServer & { tag: T }, 'payload'>['payload'] : unknown,
+  payload: Pick<WsPacketToServer & { tag: T }, 'payload'>['payload'],
 ): void {
-  if (websocket && websocket.readyState === WebSocket.OPEN) {
+  if (websocket?.readyState === WebSocket.OPEN) {
     websocket.send(JSON.stringify({ tag, payload }));
   }
+}
+
+/**
+ * Sends a command, returns whether it was sent.
+ * The network keeps what is sent on a silent connection and delivers it once it is back, when it would change the show by surprise.
+ */
+export function sendSocket(tag: ApiActionTag, payload: unknown): boolean {
+  const isSilent = Date.now() - lastContact > socketConfig.commandTimeout;
+  if (websocket?.readyState !== WebSocket.OPEN || isSilent) {
+    setConnectionLost();
+    return false;
+  }
+  websocket.send(JSON.stringify({ tag, payload }));
+  return true;
 }
 
 function updateDevTools(newData: Partial<RuntimeStore>) {
@@ -521,16 +549,4 @@ function updateDevTools(newData: Partial<RuntimeStore>) {
       ...newData,
     }));
   }
-}
-
-/**
- * Allows setting the status of the client
- * We leverage the ping as an indication of the client's online status
- * @example ping < 0 - client is offline
- * @example ping > 0 -> client is online
- */
-function setOnlineStatus(status: boolean) {
-  const derivedPing = status ? 1 : -1;
-  patchRuntimeProperty('ping', derivedPing);
-  updateDevTools({ ping: derivedPing });
 }

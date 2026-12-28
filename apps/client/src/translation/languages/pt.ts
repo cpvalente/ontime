@@ -15,6 +15,9 @@ export const langPt: TranslationObject = {
   'common.no_data': 'Sem dados',
   'common.data_error': 'Não foi possível carregar esta vista',
   'common.data_error_hint': 'Experimente atualizar a página.',
+  'connection.reconnecting': 'A restabelecer ligação',
+  'connection.disconnected': 'Sem ligação',
+  'connection.recovered': 'Ligado',
   'countdown.skipped': 'Ignorado',
   'countdown.choose_events': 'Escolher o que mostrar',
   'countdown.choose_hint':

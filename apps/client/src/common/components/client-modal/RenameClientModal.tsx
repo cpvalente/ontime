@@ -26,8 +26,7 @@ export function RenameClientModal({ id, name: currentName = '', isOpen, onClose 
   const handleRename = (event: FormEvent) => {
     event.preventDefault();
     if (!canSubmit) return;
-    setClientName({ target: id, rename: name });
-    onClose();
+    if (setClientName({ target: id, rename: name })) onClose();
   };
 
   return (

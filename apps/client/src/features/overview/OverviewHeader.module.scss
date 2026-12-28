@@ -7,11 +7,6 @@
   gap: 1.25rem;
   padding-inline: 1rem;
   white-space: nowrap;
-
-  &[data-offline] :is(.titles, .clock) {
-    opacity: 0.5;
-    filter: saturate(0.5);
-  }
 }
 
 .left,

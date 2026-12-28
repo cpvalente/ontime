@@ -35,13 +35,8 @@ export function RedirectClientModal({ id, isOpen, name, currentPath, origin, onC
       return;
     }
 
-    if (newPath.startsWith('preset-')) {
-      setRedirect({ target: id, redirect: newPath.slice(7) });
-    } else {
-      setRedirect({ target: id, redirect: newPath });
-    }
-
-    onClose();
+    const redirect = newPath.startsWith('preset-') ? newPath.slice(7) : newPath;
+    if (setRedirect({ target: id, redirect })) onClose();
   };
 
   const enabledPresets = data.filter((preset) => preset.enabled);

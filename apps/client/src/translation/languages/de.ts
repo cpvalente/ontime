@@ -15,6 +15,9 @@ export const langDe: TranslationObject = {
   'common.no_data': 'Keine Daten',
   'common.data_error': 'Diese Ansicht konnte nicht geladen werden',
   'common.data_error_hint': 'Versuchen Sie, die Seite neu zu laden.',
+  'connection.reconnecting': 'Verbindung wird hergestellt',
+  'connection.disconnected': 'Nicht verbunden',
+  'connection.recovered': 'Verbunden',
   'countdown.skipped': 'Übersprungen',
   'countdown.choose_events': 'Inhalt auswählen',
   'countdown.choose_hint':
