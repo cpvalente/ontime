@@ -203,7 +203,9 @@ test('Add delay', async ({ page }) => {
   // the new delay is selected, so Enter types in it
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('delay-input')).toBeFocused();
-  await page.keyboard.press('Escape');
+  // left at 0m it would go away
+  await page.keyboard.type('5');
+  await page.keyboard.press('Enter');
 
   // add delay above
   await page.getByTestId('rundown-event').getByTestId('entry__cue').filter({ hasText: /^1$/ }).click();

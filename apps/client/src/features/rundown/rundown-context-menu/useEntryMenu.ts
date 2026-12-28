@@ -12,7 +12,7 @@ import { runtimeStore } from '../../../common/stores/runtime';
 import { AppMode } from '../../../ontimeConfig';
 import { useSidePanel } from '../../../views/editor/useSidePanel';
 import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
-import { useDelayDialog } from '../rundown-delay/DelayDialog';
+import { useDelayFromHere } from '../rundown-delay/useDelayFromHere';
 import { pasteClipboard } from '../rundownClipboard';
 import { useEditInModal } from '../useEditEntry';
 import { useEditorFollowMode } from '../useEditorFollowMode';
@@ -33,6 +33,7 @@ export function useEntryMenu() {
   const { editorMode, setEditorMode } = useEditorFollowMode();
   const { open: openSide } = useSidePanel(AppMode.Edit);
   const addEntry = useAddEntry();
+  const delayFromHere = useDelayFromHere();
   const setContextMenu = useContextMenuStore((state) => state.setContextMenu);
 
   return useCallback(
@@ -44,7 +45,7 @@ export function useEntryMenu() {
       if (!rundown) return;
 
       const { entries, flatOrder } = rundown;
-      const { selectedEvents, getCopyIds, clearSelectedEvents, unselect } = selectionStore.getState();
+      const { selectedEvents, getCopyIds, clearSelectedEvents, unselect, isListShown } = selectionStore.getState();
       const isMulti = selectedEvents.size > 1 && selectedEvents.has(entryId);
       const selectedIds = () => Array.from(selectedEvents);
       const isEditing = editorMode === AppMode.Edit;
@@ -108,8 +109,8 @@ export function useEntryMenu() {
               ? () => pasteClipboard(entryId, { rundownId, selectionStore }, entryActions)
               : null,
           ungroup: () => entryActions.ungroup(entryId),
-          // a closing menu gives the focus back, which the dialog takes after it
-          delayFromHere: () => requestAnimationFrame(() => useDelayDialog.getState().onOpen(scopeId, entryId)),
+          // a closing menu gives the focus back, which the field takes after it
+          delayFromHere: isListShown ? () => requestAnimationFrame(() => delayFromHere(entryId)) : null,
           makePermanent: () => entryActions.applyDelay(entryId),
           remove: () => {
             if (isMulti) {
@@ -127,6 +128,17 @@ export function useEntryMenu() {
       if (options.length === 0) return;
       setContextMenu(getMenuPosition(event), options, scopeId);
     },
-    [addEntry, editInModal, editorMode, entryActions, openSide, queryClient, scope, setContextMenu, setEditorMode],
+    [
+      addEntry,
+      delayFromHere,
+      editInModal,
+      editorMode,
+      entryActions,
+      openSide,
+      queryClient,
+      scope,
+      setContextMenu,
+      setEditorMode,
+    ],
   );
 }

@@ -14,11 +14,14 @@ export interface EventSelectionStore {
   cursor: EntryId | null;
   entryMode: 'event' | 'single' | null;
   scrollHandler: ((id: EntryId) => void) | null;
+  /** whether the rows of the list are on screen: the table and the settings take their place */
+  isListShown: boolean;
   setSingleEntrySelection: (selectionArgs: { id: EntryId }) => void;
   setSelectedEvents: (selectionArgs: { id: EntryId; index: number; selectMode: SelectionMode }) => void;
   clearSelectedEvents: () => void;
   clearMultiSelect: () => void;
   unselect: (id: EntryId) => void;
+  setIsListShown: (isListShown: boolean) => void;
   setScrollHandler: (handler: ((id: EntryId) => void) | null) => void;
   scrollToEntry: (id: EntryId) => void;
   select: (id: EntryId) => void;
@@ -43,6 +46,7 @@ export function createEventSelectionStore(getRundown: () => Rundown | undefined)
     cursor: null,
     entryMode: null,
     scrollHandler: null,
+    isListShown: false,
     setSingleEntrySelection: ({ id }) => {
       set({ selectedEvents: new Set([id]), anchoredIndex: null, cursor: id, entryMode: 'single' });
     },
@@ -132,6 +136,7 @@ export function createEventSelectionStore(getRundown: () => Rundown | undefined)
         entryMode: remaining.size === 0 ? null : entryMode,
       });
     },
+    setIsListShown: (isListShown) => set({ isListShown }),
     // Sets the scroll handler for programmatic scrolling to entries
     setScrollHandler: (handler) => set({ scrollHandler: handler }),
     // Scrolls to the specified entry using the registered scroll handler
