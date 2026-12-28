@@ -1,12 +1,11 @@
 import { FlexRender } from '@tanstack/react-table';
 import { OntimeGroup, SupportedEntry } from 'ontime-types';
 import { CSSProperties, memo } from 'react';
-import { IoEllipsisHorizontal } from 'react-icons/io5';
 
-import IconButton from '../../../../common/components/buttons/IconButton';
-import { useRundownScope } from '../../../../common/context/RundownScopeContext';
+import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
+import { cx } from '../../../../common/utils/styleUtils';
 import { AppMode } from '../../../../ontimeConfig';
-import { useCuesheetTableMenu } from '../cuesheet-table-menu/useCuesheetTableMenu';
+import RowMenuButton from '../cuesheet-table-menu/RowMenuButton';
 import type { CuesheetColumn, CuesheetTable, CuesheetTableMeta } from '../cuesheetTable.features';
 
 import style from './GroupRow.module.scss';
@@ -14,7 +13,6 @@ import style from './GroupRow.module.scss';
 interface GroupRowProps {
   entry: OntimeGroup;
   rowId: string;
-  rowIndex: number;
   table: CuesheetTable;
   options: CuesheetTableMeta['options'];
   visibleColumns: CuesheetColumn[];
@@ -26,7 +24,6 @@ export default memo(GroupRow);
 function GroupRow({
   entry,
   rowId,
-  rowIndex,
   table,
   options,
   visibleColumns,
@@ -36,14 +33,13 @@ function GroupRow({
 }: GroupRowProps) {
   const { id: groupId, colour } = entry;
   const { cuesheetMode } = options;
+  const isCopyTarget = useIsEntryCopyTarget(groupId);
 
-  const { scopeId } = useRundownScope();
-  const openMenu = useCuesheetTableMenu((store) => store.openMenu);
   const cells = table.getRow(rowId).getAllCellsByColumnId();
 
   return (
     <tr
-      className={style.groupRow}
+      className={cx([style.groupRow, isCopyTarget && style.copyTarget])}
       style={{ ...injectedStyles, '--user-bg': colour }}
       data-testid='cuesheet-group'
       data-cursor={hasCursor}
@@ -51,18 +47,7 @@ function GroupRow({
     >
       {cuesheetMode === AppMode.Edit && (
         <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <IconButton
-            aria-label='Options'
-            variant='ghosted-white'
-            size='small'
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              const yPos = 8 + rect.y + rect.height / 2;
-              openMenu({ x: rect.x, y: yPos }, groupId, SupportedEntry.Group, rowIndex, null, null, scopeId);
-            }}
-          >
-            <IoEllipsisHorizontal />
-          </IconButton>
+          <RowMenuButton entryId={groupId} type={SupportedEntry.Group} />
         </td>
       )}
       <td className={style.indexColumn} tabIndex={-1} role='cell' />

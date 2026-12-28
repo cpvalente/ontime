@@ -13,13 +13,12 @@ import { AppMode } from '../../../ontimeConfig';
 import { useSidePanel } from '../../../views/editor/useSidePanel';
 import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
 import { useDelayFromHere } from '../rundown-delay/useDelayFromHere';
-import { pasteClipboard } from '../rundownClipboard';
-import { useEditInModal } from '../useEditEntry';
 import { useEditorFollowMode } from '../useEditorFollowMode';
 import { selectSwapEventId, useEventIdSwapping } from '../useEventIdSwapping';
-import { getEntryMenu } from './entryMenu.utils';
+import { getEntryMenu, getSelectionMenu } from './entryMenu.utils';
 import { useContextMenuStore } from './RundownContextMenu';
 import { useAddEntry } from './useAddEntry';
+import { useEntryMenuActions } from './useEntryMenuActions';
 
 /**
  * Opens the context menu of an entry, the same menu from its row and from its title.
@@ -29,7 +28,7 @@ export function useEntryMenu() {
   const queryClient = useQueryClient();
   const scope = useRundownScope();
   const entryActions = useEntryActionsContext();
-  const editInModal = useEditInModal();
+  const getActions = useEntryMenuActions();
   const { editorMode, setEditorMode } = useEditorFollowMode();
   const { open: openSide } = useSidePanel(AppMode.Edit);
   const addEntry = useAddEntry();
@@ -45,95 +44,90 @@ export function useEntryMenu() {
       if (!rundown) return;
 
       const { entries, flatOrder } = rundown;
-      const { selectedEvents, getCopyIds, clearSelectedEvents, unselect, isListShown } = selectionStore.getState();
-      const isMulti = selectedEvents.size > 1 && selectedEvents.has(entryId);
-      const selectedIds = () => Array.from(selectedEvents);
+      const { selectedEvents, getCopyIds, clearSelectedEvents, isListShown } = selectionStore.getState();
       const isEditing = editorMode === AppMode.Edit;
+      const actions = getActions(entryId);
 
-      const { swap, markForSwap } = (() => {
-        const store = useEventIdSwapping.getState();
-        const markedId = selectSwapEventId(store, rundownId);
+      const getOptions = () => {
+        if (isOntimeEvent(entries[entryId]) && selectedEvents.size > 1 && selectedEvents.has(entryId)) {
+          const selectedIds = () => Array.from(selectedEvents);
+          return getSelectionMenu({
+            entries,
+            selectedEvents,
+            isEditing,
+            actions: {
+              edit: () => {
+                // only the side edits several, a split would take its place
+                setEditorMode(AppMode.Edit, { closeSplit: true });
+                openSide();
+              },
+              link: (linkStart) => entryActions.batchUpdateEvents({ linkStart }, selectedIds()),
+              group: () => {
+                entryActions.groupEntries(selectedIds());
+                clearSelectedEvents();
+              },
+              renumber: () => useRenumberCuesDialogStore.getState().onOpen(scopeId),
+              copy: () => useEntryCopy.getState().setEntryCopyIds(getCopyIds(), rundownId),
+              paste: actions.paste,
+              remove: () => {
+                const ids = selectedIds();
+                clearSelectedEvents();
+                entryActions.deleteEntry(ids);
+              },
+            },
+          });
+        }
+
+        const swapStore = useEventIdSwapping.getState();
+        const markedId = selectSwapEventId(swapStore, rundownId);
         const marked = markedId ? entries[markedId] : undefined;
-        return {
-          markForSwap: () => store.setSelectedEventId(entryId, rundownId),
-          swap:
-            marked && isOntimeEvent(marked) && marked.id !== entryId
-              ? {
-                  cue: marked.cue,
-                  run: () => {
-                    entryActions.swapEvents(marked.id, entryId);
-                    store.clearSelectedEventId();
-                  },
-                }
-              : null,
-        };
-      })();
 
-      const options = getEntryMenu({
-        entries,
-        flatOrder,
-        entryId,
-        selectedEvents,
-        isEditing,
-        actions: {
-          edit: () => editInModal(entryId),
-          editSelection: () => {
-            // only the side edits several, a split would take its place
-            setEditorMode(AppMode.Edit, { closeSplit: true });
-            openSide();
+        return getEntryMenu({
+          entries,
+          flatOrder,
+          entryId,
+          isEditing,
+          actions: {
+            ...actions,
+            list: {
+              playback:
+                isLoaded && followsLoaded
+                  ? {
+                      start: () => setEventPlayback.startEvent(entryId),
+                      load: () => setEventPlayback.loadEvent(entryId),
+                      isRolling: runtimeStore.getState().timer.playback === Playback.Roll,
+                    }
+                  : null,
+              // a closing menu gives the focus back, which the field takes after it
+              delayFromHere: isListShown ? () => requestAnimationFrame(() => delayFromHere(entryId)) : null,
+              markForSwap: () => swapStore.setSelectedEventId(entryId, rundownId),
+              swap:
+                marked && isOntimeEvent(marked) && marked.id !== entryId
+                  ? {
+                      cue: marked.cue,
+                      run: () => {
+                        entryActions.swapEvents(marked.id, entryId);
+                        swapStore.clearSelectedEventId();
+                      },
+                    }
+                  : null,
+            },
+            insert: (type, position) => addEntry(type, position === 'above' ? { before: entryId } : { after: entryId }),
+            move: null,
           },
-          playback:
-            isLoaded && followsLoaded
-              ? {
-                  start: () => setEventPlayback.startEvent(entryId),
-                  load: () => setEventPlayback.loadEvent(entryId),
-                  isRolling: runtimeStore.getState().timer.playback === Playback.Roll,
-                }
-              : null,
-          update: (patch) => entryActions.updateEntry({ id: entryId, ...patch }),
-          linkSelection: (linkStart) => entryActions.batchUpdateEvents({ linkStart }, selectedIds()),
-          groupSelection: () => {
-            entryActions.groupEntries(selectedIds());
-            clearSelectedEvents();
-          },
-          renumberSelection: () => useRenumberCuesDialogStore.getState().onOpen(scopeId),
-          matchGroupDuration: () => entryActions.matchGroupDuration(entryId),
-          markForSwap,
-          swap,
-          insert: (type, position) => addEntry(type, position === 'above' ? { before: entryId } : { after: entryId }),
-          clone: () => entryActions.clone(entryId, { after: entryId }),
-          copy: () => useEntryCopy.getState().setEntryCopyIds(isMulti ? getCopyIds() : [entryId], rundownId),
-          cut: () => useEntryCopy.getState().setEntryCopyIds([entryId], rundownId, 'cut'),
-          paste:
-            useEntryCopy.getState().entryCopyIds.length > 0
-              ? () => pasteClipboard(entryId, { rundownId, selectionStore }, entryActions)
-              : null,
-          ungroup: () => entryActions.ungroup(entryId),
-          // a closing menu gives the focus back, which the field takes after it
-          delayFromHere: isListShown ? () => requestAnimationFrame(() => delayFromHere(entryId)) : null,
-          makePermanent: () => entryActions.applyDelay(entryId),
-          remove: () => {
-            if (isMulti) {
-              const ids = selectedIds();
-              clearSelectedEvents();
-              entryActions.deleteEntry(ids);
-              return;
-            }
-            entryActions.deleteEntry([entryId]);
-            unselect(entryId);
-          },
-        },
-      });
+        });
+      };
 
+      const options = getOptions();
       if (options.length === 0) return;
       setContextMenu(getMenuPosition(event), options, scopeId);
     },
     [
       addEntry,
       delayFromHere,
-      editInModal,
       editorMode,
       entryActions,
+      getActions,
       openSide,
       queryClient,
       scope,

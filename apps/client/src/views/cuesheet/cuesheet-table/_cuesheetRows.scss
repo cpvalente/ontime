@@ -44,3 +44,11 @@
     color: inherit;
   }
 }
+
+/** An entry on the clipboard, as in the rundown list */
+@mixin copy-target {
+  &.copyTarget {
+    outline: 2px dashed $blue-500;
+    outline-offset: -2px;
+  }
+}

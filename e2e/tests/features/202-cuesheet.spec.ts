@@ -187,3 +187,43 @@ test('cuesheet background edit from empty state', async ({ page }) => {
   // and expect to find it
   await expect(page.getByTestId('cuesheet-event')).toBeVisible();
 });
+
+test('the menu of a cuesheet row changes the rundown on screen, also when it is not the loaded one', async ({
+  page,
+  request,
+}) => {
+  const getLoadedOrder = async () => (await (await request.get('data/rundowns/current')).json()).flatOrder;
+  const loadedOrder = await getLoadedOrder();
+
+  await page.goto('editor');
+  await page.getByRole('button', { name: 'Toggle settings' }).click();
+  await page.getByRole('button', { name: 'Rundowns', exact: true }).click();
+  await page.getByRole('heading', { name: 'Rundowns' }).getByRole('button', { name: 'New' }).click();
+  const title = `menu-${Date.now()}`;
+  await page.getByRole('textbox', { name: 'Rundown title' }).fill(title);
+  await page.getByRole('button', { name: 'Create rundown' }).click();
+  await page.getByRole('row', { name: title }).getByTestId('rundown_menu').click();
+  await page.getByText('Edit in cuesheet').click();
+  await page.getByRole('button', { name: 'Create event' }).click();
+
+  const events = page.getByTestId('cuesheet-event');
+  const openMenu = (row: typeof events) => row.getByRole('button', { name: 'Entry menu' }).click();
+
+  await openMenu(events);
+  await page.getByRole('menuitem', { name: 'Insert below' }).click();
+  await page.getByRole('menuitem', { name: 'Event', exact: true }).click();
+  await expect(events).toHaveCount(2);
+
+  const ids = () => events.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-entry-id')));
+  const [first, second] = await ids();
+  await openMenu(events.first());
+  await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
+  await page.getByRole('menuitem', { name: 'Move down' }).click();
+  await expect.poll(ids).toStrictEqual([second, first]);
+
+  await openMenu(events.last());
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(events).toHaveCount(1);
+
+  expect(await getLoadedOrder()).toStrictEqual(loadedOrder);
+});
