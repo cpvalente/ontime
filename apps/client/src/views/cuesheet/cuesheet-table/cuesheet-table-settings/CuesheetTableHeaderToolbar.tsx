@@ -8,6 +8,7 @@ import Checkbox from '../../../../common/components/checkbox/Checkbox';
 import * as Editor from '../../../../common/components/editor-utils/EditorUtils';
 import PopoverContents from '../../../../common/components/popover/Popover';
 import SegmentedControl from '../../../../common/components/segmented-control/SegmentedControl';
+import { cx } from '../../../../common/utils/styleUtils';
 import { AppMode } from '../../../../ontimeConfig';
 import { useCuesheetPermissions } from '../../useTablePermissions';
 import type { CuesheetColumn } from '../cuesheetTable.features';
@@ -22,16 +23,10 @@ const modeOptions = [
 
 type TableHeaderOptionsStore = {
   hideTableSeconds: boolean;
-  hideIndexColumn: boolean;
-  showDelayedTimes: boolean;
-  hideDelays: boolean;
   setOption: <K extends keyof TableHeaderOptionValues>(key: K, value: TableHeaderOptionValues[K]) => void;
 };
 
-type TableHeaderOptionValues = Pick<
-  TableHeaderOptionsStore,
-  'hideTableSeconds' | 'hideIndexColumn' | 'showDelayedTimes' | 'hideDelays'
->;
+type TableHeaderOptionValues = Pick<TableHeaderOptionsStore, 'hideTableSeconds'>;
 
 type TableModeControls = {
   cuesheetMode: AppMode;
@@ -42,9 +37,8 @@ type TableModeControls = {
 interface CuesheetTableHeaderToolbarProps {
   columns: CuesheetColumn[];
   optionsStore: TableHeaderOptionsStore;
-  handleResetResizing: () => void;
-  handleResetReordering: () => void;
-  handleClearToggles: () => void;
+  handleShowAllColumns: () => void;
+  handleResetLayout: () => void;
   insertElement?: ReactNode;
   modeControls?: TableModeControls;
   showShare?: boolean;
@@ -53,9 +47,8 @@ interface CuesheetTableHeaderToolbarProps {
 export default function CuesheetTableHeaderToolbar({
   columns,
   optionsStore,
-  handleResetResizing,
-  handleResetReordering,
-  handleClearToggles,
+  handleShowAllColumns,
+  handleResetLayout,
   insertElement,
   modeControls,
   showShare = false,
@@ -70,9 +63,8 @@ export default function CuesheetTableHeaderToolbar({
       <TableSettings
         columns={columns}
         optionsStore={optionsStore}
-        handleResetResizing={handleResetResizing}
-        handleResetReordering={handleResetReordering}
-        handleClearToggles={handleClearToggles}
+        handleShowAllColumns={handleShowAllColumns}
+        handleResetLayout={handleResetLayout}
         showShare={showShare && canShare}
       />
       {modeControls && canChangeMode && (
@@ -99,9 +91,8 @@ export default function CuesheetTableHeaderToolbar({
 interface TableSettingsProps {
   columns: CuesheetColumn[];
   optionsStore: TableHeaderOptionsStore;
-  handleResetResizing: () => void;
-  handleResetReordering: () => void;
-  handleClearToggles: () => void;
+  handleShowAllColumns: () => void;
+  handleResetLayout: () => void;
   showShare: boolean;
 }
 
@@ -109,9 +100,8 @@ interface TableSettingsProps {
 function TableSettings({
   columns,
   optionsStore,
-  handleResetResizing,
-  handleResetReordering,
-  handleClearToggles,
+  handleShowAllColumns,
+  handleResetLayout,
   showShare,
 }: TableSettingsProps) {
   return (
@@ -132,43 +122,7 @@ function TableSettings({
 
       <PopoverContents align='start' className={style.inline}>
         <div className={style.column}>
-          <Editor.Label className={style.sectionTitle}>Element visibility</Editor.Label>
-          <Editor.Label className={style.option}>
-            <Checkbox
-              defaultChecked={optionsStore.hideTableSeconds}
-              onCheckedChange={(checked) => optionsStore.setOption('hideTableSeconds', checked)}
-            />
-            Hide seconds in table
-          </Editor.Label>
-          <Editor.Label className={style.option}>
-            <Checkbox
-              defaultChecked={optionsStore.hideIndexColumn}
-              onCheckedChange={(checked) => optionsStore.setOption('hideIndexColumn', checked)}
-            />
-            Hide index column
-          </Editor.Label>
-        </div>
-
-        <div className={style.column}>
-          <Editor.Label className={style.sectionTitle}>Table behaviour</Editor.Label>
-          <Editor.Label className={style.option}>
-            <Checkbox
-              defaultChecked={optionsStore.showDelayedTimes}
-              onCheckedChange={(checked) => optionsStore.setOption('showDelayedTimes', checked)}
-            />
-            Show delayed times
-          </Editor.Label>
-          <Editor.Label className={style.option}>
-            <Checkbox
-              defaultChecked={optionsStore.hideDelays}
-              onCheckedChange={(checked) => optionsStore.setOption('hideDelays', checked)}
-            />
-            Hide delay entries
-          </Editor.Label>
-        </div>
-
-        <div className={style.column}>
-          <Editor.Label className={style.sectionTitle}>Column visibility</Editor.Label>
+          <Editor.Label className={style.sectionTitle}>Columns</Editor.Label>
           {columns.map((column) => {
             const columnHeader = column.columnDef.header;
             const visible = column.getIsVisible();
@@ -182,16 +136,20 @@ function TableSettings({
           })}
         </div>
 
-        <div className={style.column}>
-          <Editor.Label className={style.sectionTitle}>Reset options</Editor.Label>
-          <Button size='small' fluid onClick={handleClearToggles}>
-            Show all
+        <div className={cx([style.column, style.actions])}>
+          <Editor.Label className={style.sectionTitle}>Table</Editor.Label>
+          <Editor.Label className={style.option}>
+            <Checkbox
+              defaultChecked={optionsStore.hideTableSeconds}
+              onCheckedChange={(checked) => optionsStore.setOption('hideTableSeconds', checked)}
+            />
+            Hide seconds
+          </Editor.Label>
+          <Button size='small' fluid onClick={handleShowAllColumns}>
+            Show all columns
           </Button>
-          <Button size='small' fluid onClick={handleResetResizing}>
-            Reset resizing
-          </Button>
-          <Button size='small' fluid onClick={handleResetReordering}>
-            Reset reordering
+          <Button size='small' fluid onClick={handleResetLayout}>
+            Reset layout
           </Button>
           {showShare && (
             <div className={style.shareMenu}>

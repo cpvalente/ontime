@@ -277,9 +277,6 @@ try {
       }
     }
     if (delayed) {
-      await page.getByRole('button', { name: 'Table options' }).click();
-      await page.getByRole('checkbox', { name: 'Show delayed times', exact: true }).check();
-      await page.keyboard.press('Escape');
       await expect(page.getByTestId('panel-timer-control')).toContainText('+5:00');
     }
     if (path.startsWith('/editor')) {

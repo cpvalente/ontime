@@ -8,10 +8,9 @@ import {
   isOntimeDelay,
   isOntimeEvent,
 } from 'ontime-types';
-import { getDelayedEnd, getDelayedStart, millisToString } from 'ontime-utils';
+import { getDelayedEnd, getDelayedStart } from 'ontime-utils';
 import { useCallback } from 'react';
 
-import DelayIndicator from '../../../../common/components/delay-indicator/DelayIndicator';
 import { getStrategyNote } from '../../../../common/components/input/time-input/timeInput.utils';
 import { formatDuration, formatTime, normaliseWallClock } from '../../../../common/utils/time';
 import { AppMode } from '../../../../ontimeConfig';
@@ -45,17 +44,12 @@ interface EventTimeProps {
   getNote?: (value: MaybeNumber) => string | null;
 }
 
-/** The planned time stays in place. The delayed time goes under it, or an arrow beside it if the user hides those */
+/** The planned time stays in place, the delayed time goes under it */
 function EventTime({ plannedTime, delayedTime, isSet, canWrite, options, onSubmit, getNote }: EventTimeProps) {
   const formatOpts = options.hideTableSeconds ? hiddenSeconds : undefined;
   const delay = delayedTime - plannedTime;
 
-  const planned = (
-    <>
-      {formatTime(plannedTime, formatOpts)}
-      {!options.showDelayedTimes && <DelayIndicator delayValue={delay} tooltipPrefix={millisToString(plannedTime)} />}
-    </>
-  );
+  const planned = formatTime(plannedTime, formatOpts);
 
   return (
     <>
@@ -68,7 +62,7 @@ function EventTime({ plannedTime, delayedTime, isSet, canWrite, options, onSubmi
           {planned}
         </MutedText>
       )}
-      {options.showDelayedTimes && delay !== 0 && (
+      {delay !== 0 && (
         <DelayedTime delay={delay}>{formatTime(normaliseWallClock(delayedTime), formatOpts)}</DelayedTime>
       )}
     </>
