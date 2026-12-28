@@ -7,11 +7,6 @@
 }
 
 .prompt {
+  margin-bottom: 0.875rem;
   font-size: $text-caption-size;
-}
-
-// the shortcut rows are laid out for a dialog, this column is narrower
-.entryEditor section > div > div {
-  grid-template-columns: minmax(5rem, 1fr) auto;
-  gap: 0.5rem;
 }

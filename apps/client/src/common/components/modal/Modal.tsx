@@ -12,6 +12,8 @@ interface ModalProps {
   title?: string;
   showCloseButton?: boolean;
   showBackdrop?: boolean;
+  /** for dialogs with nothing to lose, eg: a list to read */
+  closeOnClickOutside?: boolean;
   size?: 'small' | 'compact' | 'default' | 'wide';
   bodyElements: ReactNode;
   footerElements?: ReactNode;
@@ -25,6 +27,7 @@ export default function Modal({
   title,
   showCloseButton,
   showBackdrop,
+  closeOnClickOutside = false,
   size = 'default',
   bodyElements,
   footerElements,
@@ -37,7 +40,7 @@ export default function Modal({
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}
-      disablePointerDismissal
+      disablePointerDismissal={!closeOnClickOutside}
     >
       <BaseDialog.Portal>
         {showBackdrop && <BaseDialog.Backdrop className={style.backdrop} />}
