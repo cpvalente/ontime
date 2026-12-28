@@ -110,7 +110,7 @@ async function applyProject(projectData: DatabaseModel, entry: ProjectEntry, run
     await initRundown(rundown, projectData.customFields, true);
   } catch (error) {
     // the switch happened whether or not the rundown started, clients must follow the server
-    notifyChange(RefetchKey.All);
+    notifyChange({ target: RefetchKey.All });
     throw error;
   }
 
@@ -483,7 +483,7 @@ export async function duplicateProject(id: string, name: string): Promise<Projec
     { ...projectFile, projectId: makeProjectId(), revision: 0 },
     { name, exact: true, folderFrom: store.paths(id).folder },
   );
-  notifyChange(RefetchKey.ProjectList);
+  notifyChange({ target: RefetchKey.ProjectList });
   return { id: entry.id, name: entry.name };
 }
 
@@ -497,7 +497,7 @@ export function renameProject(id: string, newName: string): Promise<string> {
     requireEntry(id);
     const renamed = await store.rename(id, newName);
 
-    notifyChange(RefetchKey.ProjectList);
+    notifyChange({ target: RefetchKey.ProjectList });
     return renamed.name;
   });
 }
@@ -510,7 +510,7 @@ async function addAndLoad(add: () => Promise<ProjectEntry>): Promise<ProjectRef>
   const entry = await add();
   try {
     const loaded = await loadProjectUnlocked(entry.id);
-    notifyChange(RefetchKey.ProjectList);
+    notifyChange({ target: RefetchKey.ProjectList });
     return loaded;
   } catch (error) {
     // after the switch the data provider points at the file, removing it would leave an orphan
@@ -571,7 +571,7 @@ export async function deleteProject(id: string): Promise<void> {
     }
 
     await store.remove(id);
-    notifyChange(RefetchKey.ProjectList);
+    notifyChange({ target: RefetchKey.ProjectList });
   });
 }
 
@@ -642,7 +642,7 @@ async function patchCurrentProjectUnlocked(data: Partial<DatabaseModel>) {
 
   // a patch can touch any section, including background rundowns which may now carry a lower revision
   // unlike loadProject, patching does not reload the project, so we tell clients to refetch everything
-  notifyChange(RefetchKey.All);
+  notifyChange({ target: RefetchKey.All });
 
   const updatedData = await getDataProvider().getData();
   return updatedData;

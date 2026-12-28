@@ -48,7 +48,7 @@ it('records lifecycle times while keeping the schedule captured at start', () =>
     scheduledDuration: eventA.duration,
   });
   expect(notifyChange).toHaveBeenCalledTimes(2);
-  expect(notifyChange).toHaveBeenLastCalledWith(RefetchKey.Report);
+  expect(notifyChange).toHaveBeenLastCalledWith({ target: RefetchKey.Report });
 });
 
 it('records the day an event started on, when roll joins it after midnight', () => {
@@ -156,7 +156,7 @@ it('clears the retained report and rundown snapshot together', () => {
 
   expect(generateReport()).toMatchObject({ eventReports: {}, rundown: null });
   expect(notifyChange).toHaveBeenCalledOnce();
-  expect(notifyChange).toHaveBeenCalledWith(RefetchKey.Report);
+  expect(notifyChange).toHaveBeenCalledWith({ target: RefetchKey.Report });
 });
 
 it('captures a new plan after removing the final event by id', () => {

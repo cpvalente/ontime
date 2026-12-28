@@ -25,7 +25,7 @@ export async function editSettings(patch: SettingsPatch): Promise<Readonly<Setti
   if (!deepEqual(data.auxTimerNames, settings.auxTimerNames)) {
     auxTimerService.loadNames(data.auxTimerNames);
   }
-  notifyChange(RefetchKey.Settings);
+  notifyChange({ target: RefetchKey.Settings });
 
   return data;
 }

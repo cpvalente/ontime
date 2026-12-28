@@ -58,7 +58,7 @@ export function clear(id?: string) {
     resetReportPlan();
   }
 
-  notifyChange(RefetchKey.Report);
+  notifyChange({ target: RefetchKey.Report });
 }
 
 /**
@@ -90,7 +90,7 @@ export function triggerReportEntry(
       endedAtDay: null,
     });
     formattedReport = null;
-    notifyChange(RefetchKey.Report);
+    notifyChange({ target: RefetchKey.Report });
     return;
   }
 
@@ -108,7 +108,7 @@ export function triggerReportEntry(
       scheduledDuration: schedule.scheduledDuration,
     });
     formattedReport = null;
-    notifyChange(RefetchKey.Report);
+    notifyChange({ target: RefetchKey.Report });
   }
 }
 
@@ -127,7 +127,7 @@ export function moveReportDays(days: Day) {
     });
   }
   formattedReport = null;
-  notifyChange(RefetchKey.Report);
+  notifyChange({ target: RefetchKey.Report });
 }
 
 function getScheduleSnapshot(

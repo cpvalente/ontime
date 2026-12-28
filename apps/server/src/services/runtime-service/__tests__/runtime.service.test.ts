@@ -185,14 +185,14 @@ describe('init()', () => {
     expect(restoreService.save).not.toHaveBeenCalled();
 
     vi.mocked(runtimeState.updateRundownData).mockClear();
-    notifyChange(RefetchKey.Rundown, 1, 'background');
+    notifyChange({ target: RefetchKey.Rundown, revision: 1, rundownId: 'background' });
     expect(runtimeState.updateRundownData).not.toHaveBeenCalled();
 
-    notifyChange(RefetchKey.Rundown, 1, 'rundown');
+    notifyChange({ target: RefetchKey.Rundown, revision: 1, rundownId: 'rundown' });
     expect(runtimeState.updateRundownData).toHaveBeenCalledTimes(1);
 
     runtimeService.shutdown();
-    notifyChange(RefetchKey.Rundown, 2, 'rundown');
+    notifyChange({ target: RefetchKey.Rundown, revision: 2, rundownId: 'rundown' });
     expect(runtimeState.updateRundownData).toHaveBeenCalledTimes(1);
   });
 
@@ -204,7 +204,7 @@ describe('init()', () => {
     expect(runtimeState.setPhaseThresholds).toHaveBeenCalledWith(defaultPhaseThresholds);
 
     vi.mocked(runtimeState.setPhaseThresholds).mockClear();
-    notifyChange(RefetchKey.Settings);
+    notifyChange({ target: RefetchKey.Settings });
     expect(runtimeState.setPhaseThresholds).toHaveBeenCalledTimes(1);
 
     runtimeService.shutdown();

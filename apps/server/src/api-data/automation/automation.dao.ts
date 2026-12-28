@@ -97,7 +97,7 @@ async function saveChanges(patch: Partial<AutomationSettings>) {
   const automation = getDataProvider().getAutomation();
   await getDataProvider().setAutomation({ ...automation, ...withoutUndefined(patch) });
 
-  notifyChange(RefetchKey.Automation);
+  notifyChange({ target: RefetchKey.Automation });
 }
 
 /** a patch leaves out what it does not change, so undefined keys must not overwrite stored values */

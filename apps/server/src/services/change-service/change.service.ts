@@ -1,12 +1,13 @@
-import { type MaybeNumber, RefetchKey } from 'ontime-types';
+import { type Maybe, RefetchKey } from 'ontime-types';
 
 import { sendRefetch } from '../../adapters/WebsocketAdapter.js';
 
 /**
  * A change to stored data, described by the refetch it requires
  * A rundown change without a rundownId affects every rundown
+ * A change without a revision always refetches
  */
-export type Change = { target: RefetchKey; revision: MaybeNumber; rundownId?: string };
+export type Change = { target: RefetchKey; revision?: Maybe<number>; rundownId?: string };
 type ChangeListener = (change: Change) => void;
 
 /** consumers which must stay in step with the data, called in the same call as the write */
@@ -21,7 +22,7 @@ const pending = new Map<string, Change>();
  * - clients are told to refetch at the end of the event loop, after the caller has replied,
  *   so that changes made in the same cycle reach them once
  */
-export function notifyChange(target: RefetchKey, revision: MaybeNumber = null, rundownId?: string) {
+export function notifyChange({ target, revision = null, rundownId }: Change) {
   const change = { target, revision, rundownId };
   for (const listener of listeners) {
     listener(change);
@@ -64,7 +65,7 @@ function flush() {
  * Keeps the latest revision of a change queued more than once
  * A change without a revision forces the refetch, so it wins
  */
-function mergeRevisions(queued: MaybeNumber | undefined, revision: MaybeNumber): MaybeNumber {
+function mergeRevisions(queued: Maybe<number> | undefined, revision: Maybe<number>): Maybe<number> {
   if (queued === undefined) return revision;
   if (queued === null || revision === null) return null;
   return Math.max(queued, revision);

@@ -13,7 +13,7 @@ beforeEach(() => {
 
 describe('notifyChange()', () => {
   it('tells clients to refetch at the end of the event loop', async () => {
-    notifyChange(RefetchKey.Settings);
+    notifyChange({ target: RefetchKey.Settings });
     expect(sendRefetch).not.toHaveBeenCalled();
 
     await flush();
@@ -21,11 +21,11 @@ describe('notifyChange()', () => {
   });
 
   it('sends a change made several times in one cycle once, with its latest revision', async () => {
-    notifyChange(RefetchKey.Rundown, 3, 'a');
-    notifyChange(RefetchKey.Rundown, 5, 'a');
-    notifyChange(RefetchKey.Rundown, 4, 'b');
-    notifyChange(RefetchKey.CustomFields);
-    notifyChange(RefetchKey.CustomFields);
+    notifyChange({ target: RefetchKey.Rundown, revision: 3, rundownId: 'a' });
+    notifyChange({ target: RefetchKey.Rundown, revision: 5, rundownId: 'a' });
+    notifyChange({ target: RefetchKey.Rundown, revision: 4, rundownId: 'b' });
+    notifyChange({ target: RefetchKey.CustomFields });
+    notifyChange({ target: RefetchKey.CustomFields });
     await flush();
 
     expect(vi.mocked(sendRefetch).mock.calls).toEqual([
@@ -36,27 +36,27 @@ describe('notifyChange()', () => {
   });
 
   it('forces the refetch when any of the merged changes has no revision', async () => {
-    notifyChange(RefetchKey.Rundown, 3, 'a');
-    notifyChange(RefetchKey.Rundown, null, 'a');
-    notifyChange(RefetchKey.Rundown, 7, 'a');
+    notifyChange({ target: RefetchKey.Rundown, revision: 3, rundownId: 'a' });
+    notifyChange({ target: RefetchKey.Rundown, revision: null, rundownId: 'a' });
+    notifyChange({ target: RefetchKey.Rundown, revision: 7, rundownId: 'a' });
     await flush();
 
     expect(sendRefetch).toHaveBeenCalledExactlyOnceWith(RefetchKey.Rundown, null, 'a');
   });
 
   it('sends only a full refetch when one is queued', async () => {
-    notifyChange(RefetchKey.Rundown, 3, 'a');
-    notifyChange(RefetchKey.All);
-    notifyChange(RefetchKey.ProjectRundowns);
+    notifyChange({ target: RefetchKey.Rundown, revision: 3, rundownId: 'a' });
+    notifyChange({ target: RefetchKey.All });
+    notifyChange({ target: RefetchKey.ProjectRundowns });
     await flush();
 
     expect(sendRefetch).toHaveBeenCalledExactlyOnceWith(RefetchKey.All);
   });
 
   it('starts a new batch after sending', async () => {
-    notifyChange(RefetchKey.Settings);
+    notifyChange({ target: RefetchKey.Settings });
     await flush();
-    notifyChange(RefetchKey.Settings);
+    notifyChange({ target: RefetchKey.Settings });
     await flush();
 
     expect(sendRefetch).toHaveBeenCalledTimes(2);
