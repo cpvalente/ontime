@@ -1,5 +1,5 @@
 import { CustomField } from 'ontime-types';
-import { memo, useRef } from 'react';
+import { KeyboardEvent, memo, useRef } from 'react';
 
 import Select from '../../../../common/components/select/Select';
 import { getOptionTint, makeOptionSelectItems } from '../../../../common/utils/customFieldOptions';
@@ -28,8 +28,16 @@ function OptionCell({ field, value, readOnly, handleUpdate }: OptionCellProps) {
     );
   }
 
+  // a closed select takes the first option which starts with a typed letter, here the menu must be open to change a value
+  // the open menu is in a portal: its keys also come by, and are left alone
+  const ignoreClosedTyping = (event: KeyboardEvent<HTMLDivElement>) => {
+    const hasModifier = event.ctrlKey || event.metaKey || event.altKey;
+    const isTyping = event.key.length === 1 && event.key !== ' ' && !hasModifier;
+    if (isTyping && event.currentTarget.contains(event.target as Node)) event.stopPropagation();
+  };
+
   return (
-    <div ref={ref}>
+    <div ref={ref} onKeyDownCapture={ignoreClosedTyping}>
       <Select
         aria-label={`${field.label} editor`}
         options={makeOptionSelectItems(field, value)}
