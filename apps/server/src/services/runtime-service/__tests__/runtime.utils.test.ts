@@ -91,11 +91,14 @@ describe('getShouldTimerUpdate()', () => {
     expect(getShouldTimerUpdate(baseTimer, { ...baseTimer, ...patch })).toBe(true);
   });
 
-  it.each([
-    ['elapsed', { elapsed: 1 }],
-    ['expectedFinish', { expectedFinish: 1 }],
-  ])('does not update on %s alone, since it is derived', (_label, patch) => {
-    expect(getShouldTimerUpdate(baseTimer, { ...baseTimer, ...patch })).toBe(false);
+  it('does not update on elapsed alone, since it is derived', () => {
+    expect(getShouldTimerUpdate(baseTimer, { ...baseTimer, elapsed: 1 })).toBe(false);
+  });
+
+  it('updates each second a pause moves the expected finish', () => {
+    const previous = { ...baseTimer, playback: Playback.Pause };
+    expect(getShouldTimerUpdate(previous, { ...previous, expectedFinish: 10999 })).toBe(false);
+    expect(getShouldTimerUpdate(previous, { ...previous, expectedFinish: 11000 })).toBe(true);
   });
 });
 
