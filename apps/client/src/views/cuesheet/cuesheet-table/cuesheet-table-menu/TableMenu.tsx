@@ -1,6 +1,7 @@
 import { SupportedEntry } from 'ontime-types';
 import { memo } from 'react';
 import { IoAdd, IoArrowDown, IoArrowUp, IoDuplicateOutline, IoOptions, IoTrash } from 'react-icons/io5';
+import { TbFlagFilled } from 'react-icons/tb';
 
 import { PositionedDropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
@@ -50,7 +51,7 @@ function TableMenu() {
           type: 'item',
           label: flag ? 'Remove flag' : 'Add flag',
           onClick: () => updateEntry({ id: entryId, flag: !flag }),
-          icon: IoDuplicateOutline,
+          icon: TbFlagFilled,
           disabled: flag === null || !permissions.canFlag,
         },
         { type: 'divider' },
