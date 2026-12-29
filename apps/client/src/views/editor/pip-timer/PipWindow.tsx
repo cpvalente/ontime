@@ -33,7 +33,7 @@ export default function PipWindow() {
   return createPortal(
     <ErrorBoundary>
       <PipTimer />
-      <ConnectionIndicator />
+      <ConnectionIndicator container={container} />
     </ErrorBoundary>,
     container,
   );

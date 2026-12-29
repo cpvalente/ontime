@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/shallow';
 
 import { useTranslation } from '../../../translation/TranslationProvider';
@@ -10,13 +11,17 @@ import style from './ConnectionIndicator.module.scss';
 /** how long we confirm a recovery before getting out of the way */
 const recoveryNoticeDuration = 2500;
 
+interface ConnectionIndicatorProps {
+  container?: HTMLElement;
+}
+
 type ConnectionNotice = 'reconnecting' | 'disconnected' | 'recovered';
 
 /**
  * Communicates interruptions to the server connection.
  * Interruptions we expect to recover on their own never reach this point, see the connection store.
  */
-export default function ConnectionIndicator() {
+export default function ConnectionIndicator({ container = document.body }: ConnectionIndicatorProps) {
   const { getLocalizedString } = useTranslation();
   const { status, recoveredAt } = useConnectionStore(
     useShallow((state) => ({ status: state.status, recoveredAt: state.recoveredAt })),
@@ -40,11 +45,13 @@ export default function ConnectionIndicator() {
     return null;
   }
 
-  return (
+  // dialogs render in the body, and would cover a sign which stays inside the app
+  return createPortal(
     <div className={cx([style.indicator, style[notice]])} role='status' aria-live='polite'>
       <span className={style.dot} />
       {getLocalizedString(`connection.${notice}`)}
-    </div>
+    </div>,
+    container,
   );
 }
 

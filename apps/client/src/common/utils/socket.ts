@@ -9,7 +9,8 @@ import {
   WsPacketToServer,
 } from 'ontime-types';
 
-import { getWebsocketUrl, isProduction } from '../../externals';
+import { baseURI, getWebsocketUrl, isProduction } from '../../externals';
+import { resolveClientPath } from '../../externals.utils';
 import {
   APP_SETTINGS,
   AUTOMATION,
@@ -115,7 +116,7 @@ export const connectSocket = () => {
     sendPacket(MessageTag.ClientSet, {
       type: 'ontime',
       origin: window.location.origin,
-      path: window.location.pathname + window.location.search,
+      path: resolveClientPath(window.location, baseURI),
       name: preferredClientName,
     });
 

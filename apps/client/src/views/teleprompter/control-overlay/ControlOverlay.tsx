@@ -15,6 +15,7 @@ import { TbPinned, TbPinnedFilled } from 'react-icons/tb';
 
 import Button from '../../../common/components/buttons/Button';
 import IconButton from '../../../common/components/buttons/IconButton';
+import ConnectedControls from '../../../common/components/connected-controls/ConnectedControls';
 import Select from '../../../common/components/select/Select';
 import Tooltip from '../../../common/components/tooltip/Tooltip';
 import { useFadeOutOnInactivity } from '../../../common/hooks/useFadeOutOnInactivity';
@@ -101,17 +102,8 @@ export default function ControlOverlay({
   const loadedLabel = getGoToLoadedLabel(loadedEvent, canGoToLoaded);
   const loadedName = loadedEvent?.cue || loadedEvent?.title;
 
-  return (
-    <div
-      className={cx(['teleprompter__controls', !isVisible && 'teleprompter__controls--idle'])}
-      onPointerEnter={() => setIsHovered(true)}
-      onPointerLeave={() => setIsHovered(false)}
-      onFocus={() => setHasFocus(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
-      }}
-      data-testid='teleprompter-controls'
-    >
+  const commands = (
+    <>
       <div className='teleprompter__group' role='group' aria-label='Transport'>
         <Button
           className='teleprompter__play'
@@ -213,6 +205,22 @@ export default function ControlOverlay({
           <IoAdd />
         </ControlButton>
       </div>
+    </>
+  );
+
+  return (
+    <div
+      className={cx(['teleprompter__controls', !isVisible && 'teleprompter__controls--idle'])}
+      onPointerEnter={() => setIsHovered(true)}
+      onPointerLeave={() => setIsHovered(false)}
+      onFocus={() => setHasFocus(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
+      }}
+      data-testid='teleprompter-controls'
+    >
+      {/* a local view runs its own transport */}
+      {isController ? <ConnectedControls>{commands}</ConnectedControls> : commands}
       <div className='teleprompter__view-actions'>
         <Tooltip
           text={isPinned ? 'Unpin controls' : 'Pin controls'}

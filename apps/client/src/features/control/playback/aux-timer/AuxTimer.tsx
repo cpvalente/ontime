@@ -3,6 +3,7 @@ import { millisToString } from 'ontime-utils';
 import { IoArrowDown, IoArrowUp, IoPause, IoPlay, IoStop } from 'react-icons/io5';
 
 import IconButton from '../../../../common/components/buttons/IconButton';
+import ConnectedControls from '../../../../common/components/connected-controls/ConnectedControls';
 import TimeInput from '../../../../common/components/input/time-input/TimeInput';
 import { setAuxTimer, useAuxTimerControl, useAuxTimerTime } from '../../../../common/hooks/useSocket';
 import { getAuxTimerIndexedLabel } from '../../../../common/utils/auxTimerUtils';
@@ -28,50 +29,53 @@ export function AuxTimer({ index }: AuxTimerProps) {
         {label}
       </label>
       <AuxTimerInput index={index} isActive={isActive} />
-      <IconButton
-        size='small'
-        variant='ghosted-white'
-        aria-label={`${label}: counts ${isCountingDown ? 'down' : 'up'}`}
-        disabled={isActive}
-        onClick={() => setDirection(index, isCountingDown ? SimpleDirection.CountUp : SimpleDirection.CountDown)}
-      >
-        {isCountingDown ? (
-          <IoArrowDown data-testid={`aux-timer-direction-${index}`} />
+      {/* the field stays enabled, disabling it would discard what is being typed */}
+      <ConnectedControls>
+        <IconButton
+          size='small'
+          variant='ghosted-white'
+          aria-label={`${label}: counts ${isCountingDown ? 'down' : 'up'}`}
+          disabled={isActive}
+          onClick={() => setDirection(index, isCountingDown ? SimpleDirection.CountUp : SimpleDirection.CountDown)}
+        >
+          {isCountingDown ? (
+            <IoArrowDown data-testid={`aux-timer-direction-${index}`} />
+          ) : (
+            <IoArrowUp data-testid={`aux-timer-direction-${index}`} />
+          )}
+        </IconButton>
+        {playback === SimplePlayback.Start ? (
+          <IconButton
+            size='small'
+            variant='ghosted-white'
+            aria-label={`${label}: pause`}
+            className={style.pause}
+            onClick={() => pause(index)}
+          >
+            <IoPause data-testid={`aux-timer-pause-${index}`} />
+          </IconButton>
         ) : (
-          <IoArrowUp data-testid={`aux-timer-direction-${index}`} />
+          <IconButton
+            size='small'
+            variant='ghosted-white'
+            aria-label={`${label}: start`}
+            className={style.start}
+            onClick={() => start(index)}
+          >
+            <IoPlay data-testid={`aux-timer-start-${index}`} />
+          </IconButton>
         )}
-      </IconButton>
-      {playback === SimplePlayback.Start ? (
         <IconButton
           size='small'
           variant='ghosted-white'
-          aria-label={`${label}: pause`}
-          className={style.pause}
-          onClick={() => pause(index)}
+          aria-label={`${label}: stop`}
+          className={style.stop}
+          disabled={!isActive}
+          onClick={() => stop(index)}
         >
-          <IoPause data-testid={`aux-timer-pause-${index}`} />
+          <IoStop data-testid={`aux-timer-stop-${index}`} />
         </IconButton>
-      ) : (
-        <IconButton
-          size='small'
-          variant='ghosted-white'
-          aria-label={`${label}: start`}
-          className={style.start}
-          onClick={() => start(index)}
-        >
-          <IoPlay data-testid={`aux-timer-start-${index}`} />
-        </IconButton>
-      )}
-      <IconButton
-        size='small'
-        variant='ghosted-white'
-        aria-label={`${label}: stop`}
-        className={style.stop}
-        disabled={!isActive}
-        onClick={() => stop(index)}
-      >
-        <IoStop data-testid={`aux-timer-stop-${index}`} />
-      </IconButton>
+      </ConnectedControls>
     </div>
   );
 }
