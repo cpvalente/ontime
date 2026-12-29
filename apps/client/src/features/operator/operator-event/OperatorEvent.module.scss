@@ -120,16 +120,20 @@
   gap: 0.35em;
 }
 
-.planned {
-  margin-left: 0.4em;
-  font-weight: 400;
-}
-
 .delay {
   color: $orange-400;
 }
 
+.ahead {
+  color: $playback-under;
+}
+
 .running {
+  .delay,
+  .ahead {
+    color: inherit;
+  }
+
   .secondaryField,
   .duration,
   .field {

@@ -8,7 +8,7 @@ import {
   isOntimeEvent,
   isPlayableEvent,
 } from 'ontime-types';
-import { dayInMs, getDelayedEnd, getDelayedStart } from 'ontime-utils';
+import { dayInMs } from 'ontime-utils';
 
 import type { Subscribed } from './operator.types';
 
@@ -33,10 +33,11 @@ export function getSubscribedData(custom: EntryCustomFields, subscribedFields: C
   }));
 }
 
-/**
- * When a group happens, from its first start to its latest end with any delays inside it
- */
-export function getGroupTimes(group: OntimeGroup, entries: RundownEntries) {
+/** The events which say when a group happens: the first to start and the one which ends last */
+export function getGroupEdges(
+  group: OntimeGroup,
+  entries: RundownEntries,
+): { first: PlayableEvent; last: PlayableEvent } | null {
   let first: PlayableEvent | null = null;
   let last: PlayableEvent | null = null;
   let latestEnd = -Infinity;
@@ -53,13 +54,5 @@ export function getGroupTimes(group: OntimeGroup, entries: RundownEntries) {
     }
   }
 
-  if (!first || !last) {
-    return { timeStart: group.timeStart, timeEnd: group.timeEnd, isDelayed: false };
-  }
-
-  return {
-    timeStart: getDelayedStart(first),
-    timeEnd: getDelayedEnd(last),
-    isDelayed: first.delay !== 0 || last.delay !== 0,
-  };
+  return first && last ? { first, last } : null;
 }

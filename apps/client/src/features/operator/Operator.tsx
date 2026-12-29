@@ -21,7 +21,7 @@ import OperatorEvent from './operator-event/OperatorEvent';
 import OperatorGroup from './operator-group/OperatorGroup';
 import { getOperatorOptions, useOperatorOptions } from './operator.options';
 import type { EditEvent } from './operator.types';
-import { getGroupTimes, getSubscribedFields } from './operator.utils';
+import { getGroupEdges, getSubscribedFields } from './operator.utils';
 import StatusBar from './status-bar/StatusBar';
 import { OperatorData, useOperatorData } from './useOperatorData';
 
@@ -162,6 +162,7 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
 
             if (isOntimeGroup(entry)) {
               const { isPast } = rundownMetadata[entry.id];
+              const edges = getGroupEdges(entry, rundown.entries);
 
               const isCurrentParent = selectedEventId ? rundownMetadata[selectedEventId]?.groupId === entry.id : false;
 
@@ -174,7 +175,10 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
                   <OperatorGroup
                     ref={isCurrentParent ? stickyHeaderRef : undefined}
                     title={entry.title}
-                    {...getGroupTimes(entry, rundown.entries)}
+                    first={edges && { ...edges.first, ...rundownMetadata[edges.first.id] }}
+                    last={edges && { ...edges.last, ...rundownMetadata[edges.last.id] }}
+                    timeStart={entry.timeStart}
+                    timeEnd={entry.timeEnd}
                     duration={entry.duration}
                   />
                   {entry.entries.map((nestedEntryId) => {

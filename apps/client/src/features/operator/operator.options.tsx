@@ -50,8 +50,8 @@ export const getOperatorOptions = (customFields: CustomFields, timeFormat: strin
         hidePast,
         {
           id: 'showStart',
-          title: 'Show planned start',
-          description: 'Shows the start time before the title',
+          title: 'Show start',
+          description: 'Shows when an event is expected to start, before the title',
           type: 'boolean',
           defaultValue: false,
         },
