@@ -151,6 +151,28 @@ describe('getOffsetWithEvent()', () => {
     expect(foreseen.startedLate).toBe(0);
   });
 
+  test('foresees that an edit which moves the live event to the next day keeps it today', async () => {
+    clearState(timeCore.now());
+    const hour = MILLIS_PER_HOUR;
+    const above = makeOntimeEvent({ id: 'above', timeStart: 9 * hour, timeEnd: 10 * hour, duration: hour });
+    const live = makeOntimeEvent({ id: 'live', timeStart: 10 * hour, timeEnd: 11 * hour, duration: hour });
+    await initTestRundown(makeRundown({ entries: { above, live }, order: ['above', 'live'] }));
+    const { rundown, metadata } = rundownCache.get();
+    load(rundown.entries.live as PlayableEvent, rundown, metadata, timeCore.now());
+    vi.setSystemTime('jan 1 10:05');
+    start(timeCore.now());
+
+    // what the edit gives an event below one which now starts at 10:30
+    const edited = { ...rundown.entries.live, dayOffset: 1 } as PlayableEvent;
+    const late = 5 * MILLIS_PER_MINUTE;
+    const foreseen = getOffsetWithEvent(edited);
+    expect(foreseen).toEqual({ absolute: late, relative: late, startedLate: late, currentDay: 1 });
+
+    updateAll({ ...rundown, entries: { ...rundown.entries, live: edited } }, metadata);
+    expect(getState().offset.absolute).toBe(foreseen.absolute);
+    expect(getState().rundown.currentDay).toBe(foreseen.currentDay);
+  });
+
   test.each([
     ['early', '09:50', false, 0, 0],
     ['late', '10:08', false, 8, 8],
@@ -175,6 +197,7 @@ describe('getOffsetWithEvent()', () => {
       absolute: lateness,
       relative: lateness,
       startedLate: startedLate * MILLIS_PER_MINUTE,
+      currentDay: 0,
     });
 
     // the same as once it is started
