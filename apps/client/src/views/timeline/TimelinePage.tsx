@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 
 import EmptyFill from '../../common/components/state/EmptyFill';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
+import { ExpectedScheduleProvider } from '../../common/context/ExpectedScheduleContext';
 import { useSelectedEventId } from '../../common/hooks/useSocket';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { cx } from '../../common/utils/styleUtils';
@@ -33,7 +34,11 @@ export default function TimelinePageLoader() {
     return <ViewLoadError />;
   }
 
-  return <TimelinePage {...data} />;
+  return (
+    <ExpectedScheduleProvider>
+      <TimelinePage {...data} />
+    </ExpectedScheduleProvider>
+  );
 }
 
 function TimelinePage({ events, customFields, projectData, settings, isMirrored }: TimelineData) {

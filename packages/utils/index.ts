@@ -14,7 +14,6 @@ export {
   getFirstGroupNormal,
   getInsertAfterId,
   getLastEvent,
-  getLastEventNormal,
   getLastNormal,
   getLastGroupNormal,
   getNextGroupNormal,
@@ -92,16 +91,9 @@ export { validateEndAction, validateTimerType } from './src/validate-events/vali
 
 // feature business logic
 
-export {
-  getDelayedEnd,
-  getDelayedStart,
-  getExpectedStart,
-  getExpectedEnd,
-  getExpectedScheduleTimes,
-  getScheduleShift,
-} from './src/date-utils/getExpected.js';
+export { getDelayedEnd, getDelayedStart, getPlannedScheduleTimes } from './src/date-utils/delayedTimes.js';
 export { absorbDelay } from './src/date-utils/absorbDelay.js';
-export { getLinksToLoaded, type LinkToLoaded } from './src/date-utils/getLinksToLoaded.js';
+export { type ExpectedTimes, getExpectedSchedule, getUpcomingEvents } from './src/date-utils/getExpectedSchedule.js';
 
 // feature business logic - rundown
 export { checkIsNow } from './src/date-utils/checkIsNow.js';

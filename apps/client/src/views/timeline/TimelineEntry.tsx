@@ -69,7 +69,7 @@ function TimelineEntryStatus({ event, status }: Pick<TimelineEntryProps, 'event'
   const { getLocalizedString } = useTranslation();
 
   if (status === 'future') {
-    return <TimeUntil event={event} className={style.status} dueClassName={style.due} />;
+    return <TimeUntil id={event.id} className={style.status} dueClassName={style.due} />;
   }
   return (
     <span className={style.status}>{getLocalizedString(status === 'live' ? 'timeline.live' : 'countdown.loaded')}</span>

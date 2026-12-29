@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import FollowButton from '../../common/components/follow-button/FollowButton';
 import EmptyFill from '../../common/components/state/EmptyFill';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
+import { ExpectedScheduleProvider } from '../../common/context/ExpectedScheduleContext';
 import { useFollowLoaded } from '../../common/hooks/useFollowLoaded';
 import { useSelectedEventId } from '../../common/hooks/useSocket';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
@@ -43,7 +44,11 @@ export default function OperatorLoader() {
     return <ViewLoadError />;
   }
 
-  return <Operator {...data} />;
+  return (
+    <ExpectedScheduleProvider>
+      <Operator {...data} />
+    </ExpectedScheduleProvider>
+  );
 }
 
 function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, settings }: OperatorData) {
@@ -101,7 +106,7 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
   const hasEvents = rundown.order.length > 0;
 
   const renderEvent = (event: OntimeEvent) => {
-    const { isPast, isLoaded, isLinkedToLoaded, totalGap, overlapPush } = rundownMetadata[event.id];
+    const { isPast, isLoaded } = rundownMetadata[event.id];
 
     if ((hidePast && isPast) || event.skip) {
       return null;
@@ -116,18 +121,15 @@ function Operator({ rundown, rundownMetadata, customFields, customFieldsByKey, s
         main={getMainText(event, mainSource) ?? ''}
         secondary={getPropertyValue(event, secondarySource, rundown.entries) ?? ''}
         timeStart={event.timeStart}
+        dayOffset={event.dayOffset}
         duration={event.duration}
         delay={event.delay}
-        dayOffset={event.dayOffset}
-        isLinkedToLoaded={isLinkedToLoaded}
         isSelected={isLoaded}
         isPast={isPast}
         selectedRef={isLoaded ? selectedRef : undefined}
         showStart={showStart}
         custom={event.custom}
         subscribedFields={subscribedFields}
-        totalGap={totalGap}
-        overlapPush={overlapPush}
         onLongPress={canEdit ? handleEdit : undefined}
       />
     );

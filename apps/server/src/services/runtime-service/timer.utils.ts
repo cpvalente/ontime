@@ -1,14 +1,19 @@
-import { Day, Duration, Instant, Maybe, Offset, OntimeEvent, Playback, TimeOfDay } from 'ontime-types';
 import {
-  MILLIS_PER_HOUR,
-  dayInMs,
-  getDelayedStart,
-  getExpectedEnd,
-  getExpectedStart,
-  getScheduleShift,
-} from 'ontime-utils';
+  Day,
+  Duration,
+  Instant,
+  Maybe,
+  MaybeString,
+  Offset,
+  OntimeEvent,
+  PlayableEvent,
+  Playback,
+  TimeOfDay,
+} from 'ontime-types';
+import { MILLIS_PER_HOUR, dayInMs, getDelayedStart, getExpectedSchedule } from 'ontime-utils';
 
 import * as timeCore from '../../lib/time-core/timeCore.js';
+import { memoizeLast } from '../../utils/memoizeLast.js';
 
 export type TimeToBoundaryInput = {
   playback: Playback;
@@ -95,49 +100,36 @@ export function getOverdueStart(event: Pick<OntimeEvent, 'timeStart' | 'delay'>,
   return Math.max(0, clock + findDayOffset(delayedStart, clock) * dayInMs - delayedStart);
 }
 
-/** An event after the loaded one, with what is needed to calculate when it is expected */
-export type ExpectedMetadata = {
-  event: OntimeEvent;
-  accumulatedGap: number;
-  overlapPush: number;
-  isLinkedToLoaded: boolean;
-  isLoaded: boolean;
-};
-
-export type ExpectedTimesInput = {
-  offset: { absolute: Duration; relative: Duration };
-  currentDay: Day;
-  group: Maybe<ExpectedMetadata>;
-  flag: Maybe<ExpectedMetadata>;
-  end: Maybe<ExpectedMetadata>;
-};
-
 /**
- * Calculates when the current group ends, the next flag starts and the rundown ends
+ * When the current group ends, the next flag starts and the rundown ends
+ * Ticks reuse the last times for as long as the plan, the day and the offset stay the same
+ * @param upcoming - the loaded event and the playable events after it
  */
-export function getExpectedTimes(
-  input: ExpectedTimesInput,
-): Pick<Offset, 'expectedGroupEnd' | 'expectedFlagStart' | 'expectedRundownEnd'> {
-  const { offset, currentDay, group, flag, end } = input;
-
-  const getLookaheadStart = ({ event, accumulatedGap, overlapPush, isLinkedToLoaded }: ExpectedMetadata) =>
-    getExpectedStart(event, {
+export const getExpectedTimes = memoizeLast(
+  (
+    upcoming: readonly PlayableEvent[],
+    groupId: MaybeString,
+    flagId: MaybeString,
+    currentDay: number,
+    absolute: number,
+    relative: number,
+  ): Pick<Offset, 'expectedGroupEnd' | 'expectedFlagStart' | 'expectedRundownEnd'> => {
+    const schedule = getExpectedSchedule(upcoming, {
+      loadedId: upcoming[0]?.id ?? null,
       currentDay,
-      offset: offset.relative,
-      scheduleShift: getScheduleShift(offset),
-      totalGap: accumulatedGap,
-      overlapPush,
-      isLinkedToLoaded,
+      absolute,
+      relative,
     });
+    const lastInGroup = groupId === null ? undefined : upcoming.findLast((event) => event.parent === groupId);
+    const timesOf = (id: string | null | undefined) => (id ? schedule.get(id) : undefined);
 
-  return {
-    expectedGroupEnd:
-      group === null ? null : getExpectedEnd(group.event, getLookaheadStart(group), currentDay, group.isLoaded),
-    expectedFlagStart: flag === null ? null : getLookaheadStart(flag),
-    expectedRundownEnd:
-      end === null ? null : getExpectedEnd(end.event, getLookaheadStart(end), currentDay, end.isLoaded),
-  };
-}
+    return {
+      expectedGroupEnd: timesOf(lastInGroup?.id)?.end ?? null,
+      expectedFlagStart: timesOf(flagId)?.start ?? null,
+      expectedRundownEnd: timesOf(upcoming.at(-1)?.id)?.end ?? null,
+    };
+  },
+);
 
 /**
  * Finds the day offset relative to an event start

@@ -370,9 +370,6 @@ export default function Rundown({
                 playback={entryMetadata.isLoaded ? playback : undefined}
                 isRolling={playback === Playback.Roll}
                 canFixTiming={isEditMode && !entryMetadata.isPast && !entryMetadata.isLoaded}
-                totalGap={entryMetadata.totalGap}
-                overlapPush={entryMetadata.overlapPush}
-                isLinkedToLoaded={entryMetadata.isLinkedToLoaded}
                 quickAdd={quickAdd}
                 onEdit={handleEdit}
                 onMenu={openMenu}

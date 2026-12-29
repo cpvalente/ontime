@@ -3,8 +3,9 @@ import { IoPencil } from 'react-icons/io5';
 import Button from '../../common/components/buttons/Button';
 import { useLoadedRundown } from '../../common/hooks-query/useLoadedRundown';
 import useReport from '../../common/hooks-query/useReport';
+import { useExpectedSchedule } from '../../common/hooks/useExpectedSchedule';
 import { useFadeOutOnInactivity } from '../../common/hooks/useFadeOutOnInactivity';
-import { useExpectedScheduleData, useIsLive } from '../../common/hooks/useSocket';
+import { useIsLive } from '../../common/hooks/useSocket';
 import { cx } from '../../common/utils/styleUtils';
 import { useTranslation } from '../../translation/TranslationProvider';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
@@ -30,8 +31,8 @@ export default function SingleEventCountdown({ subscribedEvent, goToEditMode }: 
   const isShowLive = useIsLive();
   const isLive = isShowLive && subscribedEvent.isLoaded && !subscribedEvent.skip;
 
-  const { offset, currentDay, scheduleShift } = useExpectedScheduleData();
-  const countdownEvent = extendEventData(subscribedEvent, currentDay, scheduleShift, offset, reportData, isShowLive);
+  const schedule = useExpectedSchedule();
+  const countdownEvent = extendEventData(subscribedEvent, schedule, reportData, isShowLive);
   const titleTmp = getMainText(subscribedEvent, mainSource);
   const title = titleTmp?.length ? titleTmp : ' '; // insert utf-8 empty space to avoid the line collapsing;
   // while a group is live, surface the running event's title as the secondary line

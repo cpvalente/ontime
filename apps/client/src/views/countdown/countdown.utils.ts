@@ -1,5 +1,4 @@
 import {
-  Duration,
   EntryId,
   MaybeNumber,
   OntimeEntry,
@@ -14,6 +13,7 @@ import {
 
 import { useCountdownSocket } from '../../common/hooks/useSocket';
 import { EventStatus, getEventStatus } from '../../common/utils/eventStatus';
+import type { ExpectedSchedule } from '../../common/utils/expectedSchedule';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { formatScheduleTime, formatTimeUntil } from '../../common/utils/time';
 import { type TranslationKey, useTranslation } from '../../translation/TranslationProvider';
@@ -301,18 +301,16 @@ export function groupSubscriptionTargets(targets: CountdownTarget[]): CountdownS
 
 export function extendEventData(
   event: CountdownTarget,
-  currentDay: number,
-  scheduleShift: Duration,
-  offset: number,
+  schedule: ExpectedSchedule,
   reportData: OntimeReport,
   isLive: boolean,
 ): CountdownEvent {
-  const state = { currentDay, scheduleShift, offset };
-  const times = getExpectedTimes(event, state, getEventStatus({ ...event, isLive }));
+  const status = getEventStatus({ ...event, isLive });
+  const times = getExpectedTimes({ ...event, id: event.targetId ?? event.id }, schedule, status);
   // gaps and delays inside a group move its events apart, so it ends when its last event does
   if (event.lastEntry) {
-    const status = getEventStatus({ ...event.lastEntry, isLive });
-    const { plannedEnd, expectedEnd, endDelay } = getExpectedTimes(event.lastEntry, state, status);
+    const lastStatus = getEventStatus({ ...event.lastEntry, isLive });
+    const { plannedEnd, expectedEnd, endDelay } = getExpectedTimes(event.lastEntry, schedule, lastStatus);
     Object.assign(times, { plannedEnd, expectedEnd, endDelay });
   }
 

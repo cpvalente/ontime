@@ -4,6 +4,7 @@ import { MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'r
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 
 import ScrollArea from '../../../common/components/scroll-area/ScrollArea';
+import { ExpectedScheduleProvider } from '../../../common/context/ExpectedScheduleContext';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import useRundown, { useScopedSelectedEventId } from '../../../common/hooks-query/useRundown';
 import { useNextFlag, usePlayback } from '../../../common/hooks/useSocket';
@@ -27,7 +28,11 @@ export default function TitleList() {
     return <div className={style.empty}>Titles show here as you add events.</div>;
   }
 
-  return <TitleListContent titles={titles} liveId={liveId} />;
+  return (
+    <ExpectedScheduleProvider>
+      <TitleListContent titles={titles} liveId={liveId} />
+    </ExpectedScheduleProvider>
+  );
 }
 
 interface TitleListContentProps {

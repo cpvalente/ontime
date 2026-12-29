@@ -127,20 +127,7 @@ interface EventInfoProps {
 /** How a finished event did, or how long until the next ones */
 function EventInfo({ entry, isActive }: EventInfoProps) {
   if (entry.isLoaded) return isActive ? <LiveWord /> : <span>Loaded</span>;
-  const { id, timeStart, delay, dayOffset, isPast, totalGap, overlapPush, isLinkedToLoaded } = entry;
-  return (
-    <EventStatus
-      id={id}
-      timeStart={timeStart}
-      delay={delay}
-      dayOffset={dayOffset}
-      isPast={isPast}
-      totalGap={totalGap}
-      overlapPush={overlapPush}
-      isLinkedToLoaded={isLinkedToLoaded}
-      isActive={isActive}
-    />
-  );
+  return <EventStatus id={entry.id} isPast={entry.isPast} isActive={isActive} />;
 }
 
 const selectIsWaiting = (state: RuntimeStore) => state.timer.phase === TimerPhase.Pending;

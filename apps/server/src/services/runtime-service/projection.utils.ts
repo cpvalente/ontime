@@ -4,11 +4,16 @@ import {
   type MaybeString,
   type Offset,
   type OntimeEvent,
-  type PlayableEvent,
   type Rundown,
   isOntimeGroup,
 } from 'ontime-types';
-import { dayInMs, getExpectedScheduleTimes, getLinksToLoaded, getScheduleShift } from 'ontime-utils';
+import {
+  type ExpectedTimes,
+  dayInMs,
+  getExpectedSchedule,
+  getPlannedScheduleTimes,
+  getUpcomingEvents,
+} from 'ontime-utils';
 
 import type { RundownMetadata } from '../../api-data/rundown/rundown.types.js';
 
@@ -54,13 +59,16 @@ export function projectSchedule(
   metadata: Pick<RundownMetadata, 'timedEventOrder' | 'firstStart' | 'totalDuration'>,
   { loadedId, offset, currentDay }: ProjectionRuntime,
 ): ScheduleProjection {
-  const state = { currentDay, offset: offset.relative, scheduleShift: getScheduleShift(offset) };
+  const upcoming = getUpcomingEvents(entries, metadata.timedEventOrder, loadedId);
+  const { absolute, relative } = offset;
+  const schedule = getExpectedSchedule(upcoming, { loadedId, currentDay, absolute, relative });
   const events: EventProjection[] = [];
   const groups = new Map<EntryId, GroupProjection>();
 
-  for (const [id, link] of getLinksToLoaded(entries, metadata.timedEventOrder, loadedId)) {
-    const event = entries[id] as PlayableEvent;
-    const times = getExpectedScheduleTimes({ ...event, ...link, isLoaded: id === loadedId }, state);
+  for (const event of upcoming) {
+    const { id } = event;
+    const expected = schedule.get(id) as ExpectedTimes;
+    const delayed = getPlannedScheduleTimes(event, currentDay);
     const dayStart = (event.dayOffset - currentDay) * dayInMs;
     const plannedStart = dayStart + event.timeStart;
     const plannedEnd = plannedStart + event.duration;
@@ -75,17 +83,17 @@ export function projectSchedule(
       plannedStart,
       plannedEnd,
       // the schedule times plan with the delays
-      delayedStart: times.plannedStart,
-      delayedEnd: times.plannedEnd,
-      expectedStart: id === loadedId ? times.plannedStart + offset.startedLate : times.expectedStart,
-      expectedEnd: times.expectedEnd,
+      delayedStart: delayed.plannedStart,
+      delayedEnd: delayed.plannedEnd,
+      expectedStart: id === loadedId ? delayed.plannedStart + offset.startedLate : expected.start,
+      expectedEnd: expected.end,
       ...(event.countToEnd && { deadlineSlack: previous ? plannedEnd - previous.expectedEnd : null }),
     });
 
     const group = event.parent === null ? undefined : entries[event.parent];
     if (group && isOntimeGroup(group)) {
       // the last event of the group sets its end
-      groups.set(group.id, { id: group.id, title: group.title, plannedEnd, expectedEnd: times.expectedEnd });
+      groups.set(group.id, { id: group.id, title: group.title, plannedEnd, expectedEnd: expected.end });
     }
   }
 

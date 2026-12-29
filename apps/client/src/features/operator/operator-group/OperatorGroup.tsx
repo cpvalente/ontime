@@ -1,7 +1,8 @@
 import { MaybeNumber } from 'ontime-types';
 import { type Ref, memo } from 'react';
 
-import { useExpectedScheduleData, useIsLive } from '../../../common/hooks/useSocket';
+import { useProvidedSchedule } from '../../../common/context/ExpectedScheduleContext';
+import { useIsLive } from '../../../common/hooks/useSocket';
 import { getEventStatus } from '../../../common/utils/eventStatus';
 import { formatDuration, formatScheduleTime } from '../../../common/utils/time';
 import EventTimes from '../../../views/common/event-times/EventTimes';
@@ -10,7 +11,7 @@ import TranslatedTimeSpan from '../../../views/common/time-span/TranslatedTimeSp
 
 import style from './OperatorGroup.module.scss';
 
-type GroupEdge = ScheduledEvent & { isPast: boolean };
+type GroupEdge = ScheduledEvent & { isPast: boolean; isLoaded: boolean };
 
 interface OperatorGroupProps {
   title: string;
@@ -47,9 +48,9 @@ const timeClassNames = { delay: style.delayed, over: style.delayed, under: style
 /** Isolated because it renders with the offset */
 function GroupTimes({ first, last }: { first: GroupEdge; last: GroupEdge }) {
   const isLive = useIsLive();
-  const state = useExpectedScheduleData();
-  const { plannedEnd, expectedEnd, endDelay } = getExpectedTimes(last, state, getEventStatus({ ...last, isLive }));
-  const start = getExpectedTimes(first, state, getEventStatus({ ...first, isLive }));
+  const schedule = useProvidedSchedule();
+  const { plannedEnd, expectedEnd, endDelay } = getExpectedTimes(last, schedule, getEventStatus({ ...last, isLive }));
+  const start = getExpectedTimes(first, schedule, getEventStatus({ ...first, isLive }));
 
   return (
     <EventTimes

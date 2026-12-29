@@ -1,16 +1,8 @@
-import { MaybeNumber, MaybeString, OntimeEvent, Settings, TimeFormat, URLPreset } from 'ontime-types';
-import {
-  MILLIS_PER_HOUR,
-  MILLIS_PER_MINUTE,
-  MILLIS_PER_SECOND,
-  dayInMs,
-  formatFromMillis,
-  getExpectedStart,
-} from 'ontime-utils';
+import { MaybeNumber, MaybeString, Settings, TimeFormat, URLPreset } from 'ontime-types';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, MILLIS_PER_SECOND, dayInMs, formatFromMillis } from 'ontime-utils';
 
 import { FORMAT_12, FORMAT_24 } from '../../viewerConfig';
 import { APP_SETTINGS, URL_PRESETS } from '../api/constants';
-import { useExpectedStartData } from '../hooks/useSocket';
 import { ontimeQueryClient } from '../queryClient';
 import { getLockedPresetAlias } from './urlPresets';
 
@@ -178,30 +170,9 @@ export function formatDuration(
     .join(' ');
 }
 
-/**
- * @param totalGap accumulated gap from the current event
- * @param overlapPush how late overlaps push the event, even when the loaded event is on time
- * @param isLinkedToLoaded is this event part of a chain linking back to the current loaded event
- * @returns
- */
-export function useTimeUntilExpectedStart(
-  // typed like this to make it very clear what the data is
-  event: Pick<OntimeEvent, 'timeStart' | 'dayOffset' | 'delay'> | null,
-  state: {
-    totalGap: number;
-    overlapPush: number;
-    isLinkedToLoaded: boolean;
-  },
-): number {
-  const { offset, currentDay, scheduleShift, clock } = useExpectedStartData();
-  if (event === null) return 0;
-
-  const expectedStart = getExpectedStart({ ...event }, { ...state, currentDay, offset, scheduleShift });
-  return expectedStart - clock;
-}
-
 export const nearCountdown = 10 * MILLIS_PER_MINUTE;
 
+/** How a view counts to an event: with seconds in the last minutes */
 export function formatTimeUntil(timeToStart: number): string {
   return formatDuration(timeToStart, timeToStart >= nearCountdown, { keepZeros: true });
 }

@@ -49,7 +49,7 @@ export default function TimelineSections({
         title={getMainText(next, mainSource) || '-'}
         secondary={getPropertyValue(next, secondarySource, rundown.entries)}
       >
-        {next && <TimeUntil event={next} dueClassName='section__until--due' />}
+        {next && <TimeUntil id={next.id} dueClassName='section__until--due' />}
       </TimelineSection>
       <TimelineSection
         category='followedBy'
@@ -58,7 +58,7 @@ export default function TimelineSections({
         title={getMainText(followedBy, mainSource) || '-'}
         secondary={getPropertyValue(followedBy, secondarySource, rundown.entries)}
       >
-        {followedBy && <TimeUntil event={followedBy} dueClassName='section__until--due' />}
+        {followedBy && <TimeUntil id={followedBy.id} dueClassName='section__until--due' />}
       </TimelineSection>
     </div>
   );

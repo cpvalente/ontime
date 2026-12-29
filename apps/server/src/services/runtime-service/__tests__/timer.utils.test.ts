@@ -1,14 +1,12 @@
 import { Day, Duration, Instant, Playback, TimeOfDay } from 'ontime-types';
-import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from 'ontime-utils';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE } from 'ontime-utils';
 
 import { makeOntimeEvent } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { instantOnDay } from '../../../lib/time-core/timeCore.js';
 import {
-  type ExpectedTimesInput,
   type TimeToBoundaryInput,
   type TimingInput,
   findDayOffset,
-  getExpectedTimes,
   getTimeToBoundary,
   getTiming,
 } from '../timer.utils.js';
@@ -135,76 +133,5 @@ describe('getTimeToBoundary()', () => {
 
   it('returns the pre-roll wait when waiting to roll', () => {
     expect(getTimeToBoundary(makeInput({ playback: Playback.Roll, secondaryTimer: dur(500) }))).toBe(500);
-  });
-});
-
-describe('getExpectedTimes()', () => {
-  const event = makeOntimeEvent({
-    id: 'last',
-    timeStart: 2 * MILLIS_PER_HOUR,
-    duration: MILLIS_PER_HOUR,
-    dayOffset: 0 as Day,
-    delay: 0,
-    countToEnd: false,
-  });
-  const linked = { event, accumulatedGap: 0, overlapPush: 0, isLinkedToLoaded: true, isLoaded: false };
-  /** with no reset, the relative offset is the absolute one */
-  const absoluteOffset = (offset: number) => ({ absolute: dur(offset), relative: dur(offset) });
-
-  const makeInput = (patch: Partial<ExpectedTimesInput>): ExpectedTimesInput => ({
-    offset: absoluteOffset(0),
-    currentDay: 0 as Day,
-    group: null,
-    flag: null,
-    end: null,
-    ...patch,
-  });
-
-  it('has no expected times without events to look ahead to', () => {
-    expect(getExpectedTimes(makeInput({ offset: absoluteOffset(5 * MILLIS_PER_MINUTE) }))).toStrictEqual({
-      expectedGroupEnd: null,
-      expectedFlagStart: null,
-      expectedRundownEnd: null,
-    });
-  });
-
-  it('moves linked events by the offset', () => {
-    const offset = 5 * MILLIS_PER_MINUTE;
-    expect(
-      getExpectedTimes(makeInput({ offset: absoluteOffset(offset), group: linked, flag: linked, end: linked })),
-    ).toStrictEqual({
-      expectedGroupEnd: 3 * MILLIS_PER_HOUR + offset,
-      expectedFlagStart: 2 * MILLIS_PER_HOUR + offset,
-      expectedRundownEnd: 3 * MILLIS_PER_HOUR + offset,
-    });
-  });
-
-  it('lets gaps absorb only the offset since the last reset', () => {
-    // 58 minutes late at the reset, then lost 2 more
-    const offset = { absolute: dur(MILLIS_PER_HOUR), relative: dur(2 * MILLIS_PER_MINUTE) };
-    const unlinked = { event, accumulatedGap: MILLIS_PER_MINUTE, overlapPush: 0, isLinkedToLoaded: false };
-    const { expectedRundownEnd } = getExpectedTimes(makeInput({ offset, end: unlinked }));
-    // the shifted schedule ends at 3:58, the gap absorbs 1 of the 2 minutes lost
-    expect(expectedRundownEnd).toBe(3 * MILLIS_PER_HOUR + 59 * MILLIS_PER_MINUTE);
-  });
-
-  it('places events after midnight relative to the current day', () => {
-    const afterMidnight = makeOntimeEvent({ ...event, timeStart: 30 * MILLIS_PER_MINUTE, dayOffset: 1 as Day });
-    const end = { event: afterMidnight, accumulatedGap: 0, overlapPush: 0, isLinkedToLoaded: true, isLoaded: false };
-
-    expect(getExpectedTimes(makeInput({ end })).expectedRundownEnd).toBe(dayInMs + 90 * MILLIS_PER_MINUTE);
-    expect(getExpectedTimes(makeInput({ currentDay: 1 as Day, end })).expectedRundownEnd).toBe(90 * MILLIS_PER_MINUTE);
-  });
-
-  it('keeps the planned end of a count-to-end event unless it would start after it', () => {
-    const countToEnd = { ...linked, event: makeOntimeEvent({ ...event, countToEnd: true }) };
-
-    expect(
-      getExpectedTimes(makeInput({ offset: absoluteOffset(5 * MILLIS_PER_MINUTE), end: countToEnd }))
-        .expectedRundownEnd,
-    ).toBe(3 * MILLIS_PER_HOUR);
-    expect(
-      getExpectedTimes(makeInput({ offset: absoluteOffset(2 * MILLIS_PER_HOUR), end: countToEnd })).expectedRundownEnd,
-    ).toBe(4 * MILLIS_PER_HOUR);
   });
 });

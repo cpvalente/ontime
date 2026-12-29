@@ -73,30 +73,6 @@ export function getLastEvent(rundown: OntimeEntry[]): {
 }
 
 /**
- * Gets last scheduled event in a normalised rundown, if it exists
- */
-export function getLastEventNormal(
-  rundown: RundownEntries,
-  order: EntryId[],
-): {
-  lastEvent: OntimeEvent | null;
-  lastIndex: number | null;
-} {
-  if (order.length < 1) {
-    return { lastEvent: null, lastIndex: null };
-  }
-
-  for (let i = order.length - 1; i >= 0; i--) {
-    const lastId = order[i];
-    const lastEvent = rundown[lastId];
-    if (isOntimeEvent(lastEvent) && !lastEvent.skip) {
-      return { lastEvent, lastIndex: i };
-    }
-  }
-  return { lastEvent: null, lastIndex: null };
-}
-
-/**
  * Gets next entry in rundown, if it exists
  */
 export function getNextNormal(rundown: RundownEntries, flatOrder: EntryId[], currentId: EntryId | null): IndexAndEntry {

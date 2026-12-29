@@ -2,6 +2,7 @@ import { Playback } from 'ontime-types';
 import { memo } from 'react';
 
 import EmptyFill from '../../common/components/state/EmptyFill';
+import { ExpectedScheduleProvider } from '../../common/context/ExpectedScheduleContext';
 import { useRundownScope } from '../../common/context/RundownScopeContext';
 import { useRundownWithMetadata } from '../../common/hooks-query/useRundown';
 import { useRundownEditor } from '../../common/hooks/useSocket';
@@ -33,14 +34,16 @@ function RundownList({ showSummary }: RundownListProps) {
   }
 
   return (
-    <Rundown
-      order={data.order}
-      flatOrder={data.flatOrder}
-      entries={data.entries}
-      id={data.id}
-      rundownMetadata={rundownMetadata}
-      featureData={featureData}
-      showSummary={showSummary}
-    />
+    <ExpectedScheduleProvider>
+      <Rundown
+        order={data.order}
+        flatOrder={data.flatOrder}
+        entries={data.entries}
+        id={data.id}
+        rundownMetadata={rundownMetadata}
+        featureData={featureData}
+        showSummary={showSummary}
+      />
+    </ExpectedScheduleProvider>
   );
 }
