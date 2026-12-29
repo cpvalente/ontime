@@ -119,4 +119,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  &.wrap {
+    white-space: normal;
+  }
 }

@@ -87,7 +87,7 @@ describe('initRundownMetadata()', () => {
 
     expect(metadata).toStrictEqual({
       previousEvent: null,
-      latestEvent: null,
+      lastEvent: null,
       previousEntryId: null,
       thisId: null,
       eventIndex: 0,
@@ -105,7 +105,7 @@ describe('initRundownMetadata()', () => {
 
     expect(process(demoEvents['1'])).toStrictEqual({
       previousEvent: null,
-      latestEvent: demoEvents['1'],
+      lastEvent: demoEvents['1'],
       previousEntryId: null,
       thisId: demoEvents['1'].id,
       eventIndex: 1, // UI indexes are 1 based
@@ -123,7 +123,7 @@ describe('initRundownMetadata()', () => {
 
     expect(process(demoEvents['group'])).toMatchObject({
       previousEvent: demoEvents['1'],
-      latestEvent: demoEvents['1'],
+      lastEvent: demoEvents['1'],
       previousEntryId: demoEvents['1'].id,
       thisId: demoEvents['group'].id,
       eventIndex: 1,
@@ -140,7 +140,7 @@ describe('initRundownMetadata()', () => {
 
     expect(process(demoEvents['11'])).toMatchObject({
       previousEvent: demoEvents['1'],
-      latestEvent: demoEvents['11'],
+      lastEvent: demoEvents['11'],
       previousEntryId: demoEvents['group'].id,
       thisId: demoEvents['11'].id,
       eventIndex: 2,
@@ -157,7 +157,7 @@ describe('initRundownMetadata()', () => {
 
     expect(process(demoEvents['delay'])).toMatchObject({
       previousEvent: demoEvents['11'],
-      latestEvent: demoEvents['11'],
+      lastEvent: demoEvents['11'],
       previousEntryId: demoEvents['11'].id,
       thisId: demoEvents['delay'].id,
       eventIndex: 2,
@@ -174,7 +174,7 @@ describe('initRundownMetadata()', () => {
 
     expect(process(demoEvents['12'])).toMatchObject({
       previousEvent: demoEvents['11'],
-      latestEvent: demoEvents['12'],
+      lastEvent: demoEvents['12'],
       previousEntryId: demoEvents['delay'].id,
       thisId: demoEvents['12'].id,
       eventIndex: 3,
@@ -191,7 +191,7 @@ describe('initRundownMetadata()', () => {
 
     expect(process(demoEvents['13'])).toMatchObject({
       previousEvent: demoEvents['12'],
-      latestEvent: demoEvents['13'],
+      lastEvent: demoEvents['13'],
       previousEntryId: demoEvents['12'].id,
       thisId: demoEvents['13'].id,
       eventIndex: 4,
@@ -208,7 +208,7 @@ describe('initRundownMetadata()', () => {
 
     expect(process(demoEvents['2'])).toMatchObject({
       previousEvent: demoEvents['13'],
-      latestEvent: demoEvents['2'],
+      lastEvent: demoEvents['2'],
       previousEntryId: demoEvents['13'].id,
       thisId: demoEvents['2'].id,
       eventIndex: 5,
@@ -262,7 +262,7 @@ describe('initRundownMetadata()', () => {
 
     expect(process(rundownStartsWithGroup.group)).toStrictEqual({
       previousEvent: null,
-      latestEvent: null,
+      lastEvent: null,
       previousEntryId: null,
       thisId: rundownStartsWithGroup.group.id,
       eventIndex: 0,
@@ -280,7 +280,7 @@ describe('initRundownMetadata()', () => {
 
     expect(process(rundownStartsWithGroup['1'])).toStrictEqual({
       previousEvent: null,
-      latestEvent: rundownStartsWithGroup['1'],
+      lastEvent: rundownStartsWithGroup['1'],
       previousEntryId: rundownStartsWithGroup.group.id,
       thisId: rundownStartsWithGroup['1'].id,
       eventIndex: 1,
@@ -298,7 +298,7 @@ describe('initRundownMetadata()', () => {
 
     expect(process(rundownStartsWithGroup['2'])).toStrictEqual({
       previousEvent: rundownStartsWithGroup['1'],
-      latestEvent: rundownStartsWithGroup['2'],
+      lastEvent: rundownStartsWithGroup['2'],
       previousEntryId: rundownStartsWithGroup['1'].id,
       thisId: rundownStartsWithGroup['2'].id,
       eventIndex: 2,
@@ -384,5 +384,29 @@ describe('getRundownMetadata() gap and link to loaded', () => {
       b: { isPast: false, isLoaded: false, totalGap: 5, isLinkedToLoaded: false },
       c: { isPast: false, isLoaded: false, totalGap: 10, isLinkedToLoaded: false },
     });
+  });
+});
+
+describe('getRundownMetadata() new days', () => {
+  it('starts each day once, also when an event runs past midnight', () => {
+    const hour = 3600000;
+    const makeEvent = (id: string, start: number, hours: number, dayOffset: number) =>
+      ({
+        id,
+        type: SupportedEntry.Event,
+        parent: null,
+        timeStart: start * hour,
+        duration: hours * hour,
+        dayOffset,
+      }) as OntimeEvent;
+    const entries = {
+      party: makeEvent('party', 20, 6, 0),
+      fireworks: makeEvent('fireworks', 1, 0.5, 1),
+      cleanup: makeEvent('cleanup', 2, 1, 1),
+      keynote: makeEvent('keynote', 1, 1, 2),
+    };
+    const flatOrder = Object.keys(entries);
+    const metadata = getRundownMetadata({ entries, flatOrder }, null);
+    expect(flatOrder.filter((id) => metadata[id].isNextDay)).toEqual(['fireworks', 'keynote']);
   });
 });

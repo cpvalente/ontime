@@ -7,15 +7,9 @@ import {
   isOntimeEvent,
   isPlayableEvent,
 } from 'ontime-types';
-import {
-  calculateDuration,
-  calculateEnd,
-  checkIsNextDay,
-  dayInMs,
-  isNewLatest,
-  maxDuration,
-  placeWithChange,
-} from 'ontime-utils';
+import { calculateDuration, calculateEnd, dayInMs, isNewLatest, maxDuration, placeWithChange } from 'ontime-utils';
+
+import { formatShortTime } from './rundownEvent.utils';
 
 type TimingPatch = PatchWithId<OntimeEvent>;
 
@@ -35,7 +29,7 @@ export const noFixes: TimingFixes = { resizePrevious: null, start: null, link: n
 
 /**
  * The ways to remove the gap or overlap before an event
- * A new day is a break and not a gap, bringing its first event back would put it on the day before
+ * The first event of a day can also come back to the day before, when all events after it come along
  */
 export function getTimingFixes(
   id: EntryId,
@@ -46,15 +40,21 @@ export function getTimingFixes(
   const event = entries[id];
   if (!isOntimeEvent(event) || !isPlayableEvent(event)) return noFixes;
   const { previous, latest } = getEventsBefore(id, entries, flatOrder);
-  if (!previous || !latest || checkIsNextDay(event, latest)) return noFixes;
+  if (!previous || !latest || event.gap === 0) return noFixes;
 
+  const isNightBetween = getEnd(latest) < event.dayOffset * dayInMs;
+  const dayShift = isNightBetween ? -1 : 0;
   const check = (patch: TimingPatch | null) =>
-    patch && placeWithChange(patch, entries, flatOrder)?.[id].gap === 0 ? patch : null;
-  const start = getStartPatch(event, latest);
+    patch && placeWithChange(patch, entries, flatOrder, dayShift)?.[id].gap === 0 ? patch : null;
+  const start = getStartPatch(event, latest, event.gap + dayShift * dayInMs);
   // the length of the loaded event is the running timer, and the end of a count to end event is a deadline
   // an event which goes on after this one has ended is meant to run beside it
   const canResize =
-    previous.id === latest.id && latest.id !== loadedId && !latest.countToEnd && getEnd(latest) <= getEnd(event);
+    !isNightBetween &&
+    previous.id === latest.id &&
+    latest.id !== loadedId &&
+    !latest.countToEnd &&
+    getEnd(latest) <= getEnd(event);
   return {
     resizePrevious: canResize ? check(getResizePatch(event, latest)) : null,
     start: check(start),
@@ -77,6 +77,23 @@ function getEventsBefore(id: EntryId, entries: RundownEntries, flatOrder: EntryI
   return { previous, latest };
 }
 
+/** Why an event is on a new day, which its start alone does not show */
+export function getNewDayReason(id: EntryId, entries: RundownEntries, flatOrder: EntryId[]): string | null {
+  const event = entries[id];
+  if (!isOntimeEvent(event)) return null;
+  // an event without a duration may be passed over when the days are counted
+  const above = flatOrder
+    .slice(0, flatOrder.indexOf(id))
+    .map((entryId) => entries[entryId])
+    .filter(isOntimeEvent)
+    .filter((entry) => isPlayableEvent(entry) && entry.timeStart >= event.timeStart)
+    .pop();
+  if (!above) return null;
+  const start = formatShortTime(event.timeStart);
+  if (above.timeStart === event.timeStart) return `New day: ${start} is the same time as above`;
+  return `New day: ${start} is before ${formatShortTime(above.timeStart)} above`;
+}
+
 /** The number is the one of the row, which counts skipped events */
 function getEventName({ id, title }: OntimeEvent, entries: RundownEntries, flatOrder: EntryId[]): string {
   const eventIndex = flatOrder.slice(0, flatOrder.indexOf(id) + 1).filter((id) => isOntimeEvent(entries[id])).length;
@@ -87,10 +104,11 @@ function getEnd({ timeStart, duration, dayOffset }: OntimeEvent): number {
   return timeStart + duration + dayOffset * dayInMs;
 }
 
-function getStartPatch(event: OntimeEvent, latest: OntimeEvent): TimingPatch | null {
+/** @param distance - from the end of the latest event to the start of this one, on the day it will be on */
+function getStartPatch(event: OntimeEvent, latest: OntimeEvent, distance: number): TimingPatch | null {
   const { id, timeStrategy, countToEnd } = event;
   // the end of a count to end event is a deadline, which the overlap may cover
-  if (countToEnd && event.duration + event.gap <= 0) return null;
+  if (countToEnd && event.duration + distance <= 0) return null;
   const timeStart = latest.timeEnd;
   const duration = countToEnd ? calculateDuration(timeStart, event.timeEnd) : event.duration;
   const timeEnd = countToEnd ? event.timeEnd : calculateEnd(timeStart, duration);

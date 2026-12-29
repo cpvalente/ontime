@@ -1,12 +1,12 @@
 import { OntimeEvent, PlayableEvent, SupportedEntry, TimeStrategy } from 'ontime-types';
 import { dayInMs, MILLIS_PER_MINUTE as min, placeEvent, startPosition } from 'ontime-utils';
 
-import { getTimingFixes, noFixes } from '../timingFix.utils';
+import { getNewDayReason, getTimingFixes, noFixes } from '../timingFix.utils';
 
 type TestEvent = [id: string, start: number, end: number, patch?: Partial<OntimeEvent>];
 
-/** The fixes before an event of a rundown with the given times, in minutes */
-function getFixes(id: string, events: TestEvent[], loadedId: string | null = null) {
+/** A rundown with the given times, in minutes */
+function makeEntries(events: TestEvent[]) {
   let position = startPosition;
   const entries: Record<string, OntimeEvent> = {};
   for (const [eventId, start, end, patch] of events) {
@@ -24,6 +24,11 @@ function getFixes(id: string, events: TestEvent[], loadedId: string | null = nul
     if (!event.skip) position = placeEvent(position, event as PlayableEvent);
     entries[eventId] = event;
   }
+  return entries;
+}
+
+function getFixes(id: string, events: TestEvent[], loadedId: string | null = null) {
+  const entries = makeEntries(events);
   return getTimingFixes(id, entries, Object.keys(entries), loadedId);
 }
 
@@ -144,12 +149,45 @@ describe('getTimingFixes()', () => {
     ])('when %s', (_, events, isOffered) => {
       expect(getFixes('b', events).start !== null).toBe(isOffered);
     });
+  });
 
-    it('and has no fixes for the first event of a day', () => {
+  describe('on a new day', () => {
+    it('brings the event back to the day before with those after it, but does not extend over the night', () => {
+      const { start, link, resizePrevious } = getFixes('b', [
+        ['a', 650, 690],
+        ['b', 595, 630],
+        ['c', 780, 800],
+      ]);
+      expect(start).toMatchObject({ id: 'b', timeStart: 690 * min, duration: 35 * min });
+      expect(link).toEqual({ ...start, linkStart: true });
+      expect(resizePrevious).toBeNull();
+    });
+
+    it('leaves the event when the ones after it would still be on the new day', () => {
       expect(
         getFixes('b', [
-          ['a', 540, 600],
-          ['b', 480, 500],
+          ['a', 1320, 1380],
+          ['b', 540, 600],
+          ['c', 600, 660],
+        ]),
+      ).toMatchObject({ start: null, link: null, resizePrevious: null });
+    });
+
+    it('closes a gap after midnight as any other gap', () => {
+      const { start, resizePrevious } = getFixes('b', [
+        ['a', 1200, 1560],
+        ['b', 150, 180],
+        ['c', 180, 200],
+      ]);
+      expect(start).toMatchObject({ timeStart: 120 * min });
+      expect(resizePrevious).toMatchObject({ id: 'a', timeEnd: 150 * min, duration: 390 * min });
+    });
+
+    it('has nothing to fix when the event follows the one before without a gap', () => {
+      expect(
+        getFixes('b', [
+          ['a', 1200, 1560],
+          ['b', 120, 150],
         ]),
       ).toEqual(noFixes);
     });
@@ -215,5 +253,35 @@ describe('getTimingFixes()', () => {
     );
     expect(resizePrevious).toBeNull();
     expect(start).not.toBeNull();
+  });
+});
+
+describe('getNewDayReason()', () => {
+  it.each<[string, TestEvent[]]>([
+    [
+      'New day: 09:55 is before 10:50 above',
+      [
+        ['a', 650, 690],
+        ['b', 595, 630],
+      ],
+    ],
+    [
+      'New day: 09:55 is the same time as above',
+      [
+        ['a', 595, 690],
+        ['b', 595, 630],
+      ],
+    ],
+    [
+      'New day: 09:55 is before 10:50 above',
+      [
+        ['a', 650, 690],
+        ['z', 590, 590],
+        ['b', 595, 630],
+      ],
+    ],
+  ])('%s', (reason, events) => {
+    const entries = makeEntries(events);
+    expect(getNewDayReason('b', entries, Object.keys(entries))).toBe(reason);
   });
 });
