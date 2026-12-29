@@ -54,7 +54,7 @@ export function applyDelay(rundown: Rundown, delay: OntimeDelay) {
     const announced = { ...entry };
     withDelay = placeEvent(withDelay, announced);
     const planned = findPlannedEvent(entry, announced, withoutDelay, dayShift);
-    if (planned && entry.duration !== 0) dayShift ??= getMoved(announced, planned);
+    if (planned) dayShift ??= getMoved(announced, planned);
 
     // a link would bring the event back to the end of the one before it
     const { previousEvent } = withoutDelay;
@@ -91,9 +91,7 @@ function findPlannedEvent(
     if (getRunTime(candidate) !== getRunTime(announced)) continue;
 
     const moved = getMoved(announced, candidate);
-    // the day of an event without a duration is only a guess, see isCueAfterMidnight()
-    const isDayUnknown = dayShift === null || event.duration === 0;
-    if (isDayUnknown ? moved % dayInMs === 0 : moved === dayShift) return candidate;
+    if (dayShift === null ? moved % dayInMs === 0 : moved === dayShift) return candidate;
   }
   return null;
 }

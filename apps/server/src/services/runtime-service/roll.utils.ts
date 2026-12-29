@@ -136,30 +136,15 @@ function onRundownClock(event: PlayableEvent): number {
   return event.dayOffset * dayInMs + event.timeStart;
 }
 
-/**
- * An event without a duration only plays in schedule order, and not at midnight before the first event with one, where a
- * new event starts. Its time may be a placeholder, and roll would play it hours early or hold the next event for it
- */
+/** A count to end event which a delay left no time is passed over */
 export function getRollEvents(rundown: Rundown, metadata: RundownMetadata): PlayableEvent[] {
-  const planned = metadata.playableEventOrder.map((id) => rundown.entries[id] as PlayableEvent);
-  let previousEnd: Maybe<number> = null;
-  return planned.filter((event, index) => {
-    const start = onRundownClock(event);
-    if (isZeroLength(event)) {
-      const next = planned.slice(index + 1).find((other) => !isZeroLength(other));
-      const isPlaceholder = previousEnd === null && next !== undefined && start === 0;
-      const isInOrder = start >= (previousEnd ?? 0) && (next === undefined || start <= onRundownClock(next));
-      if (isPlaceholder || !isInOrder) return false;
-    } else if (!hasTimeToPlay(event)) {
-      return false;
-    }
-    previousEnd = Math.max(previousEnd ?? 0, start + event.duration);
-    return true;
-  });
+  return metadata.playableEventOrder
+    .map((id) => rundown.entries[id] as PlayableEvent)
+    .filter((event) => isZeroLength(event) || hasTimeToPlay(event));
 }
 
 /**
- * The events roll plays, on the rundown's days, see calculateDayOffset()
+ * The events roll plays, on the rundown's days, see placeEvent()
  * The rundown runs again once it is over, on the next day its first event's time comes after its last end:
  * a rundown which fits in a day runs every day, a longer one every runDays days
  */
@@ -214,7 +199,7 @@ function hasEnded(event: PlayableEvent, dayZero: Instant, at: Instant, startsAt 
  */
 function firstOfDay(events: PlayableEvent[], isDaily: boolean, loaded: PlayableEvent): number {
   if (isDaily) return 0;
-  // a loaded event without a duration after the last day's events starts the last day
+  // a loaded count to end event left with no time after the last day's events starts the last day
   const day = Math.min(loaded.dayOffset, events[events.length - 1].dayOffset);
   return events.findIndex((event) => event.dayOffset >= day);
 }

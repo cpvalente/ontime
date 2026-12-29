@@ -81,13 +81,7 @@ function getEventsBefore(id: EntryId, entries: RundownEntries, flatOrder: EntryI
 export function getNewDayReason(id: EntryId, entries: RundownEntries, flatOrder: EntryId[]): string | null {
   const event = entries[id];
   if (!isOntimeEvent(event)) return null;
-  // an event without a duration may be passed over when the days are counted
-  const above = flatOrder
-    .slice(0, flatOrder.indexOf(id))
-    .map((entryId) => entries[entryId])
-    .filter(isOntimeEvent)
-    .filter((entry) => isPlayableEvent(entry) && entry.timeStart >= event.timeStart)
-    .pop();
+  const { previous: above } = getEventsBefore(id, entries, flatOrder);
   if (!above) return null;
   const start = formatShortTime(event.timeStart);
   if (above.timeStart === event.timeStart) return `New day: ${start} is the same time as above`;

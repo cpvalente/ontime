@@ -495,18 +495,11 @@ describe('nextRollStep()', () => {
       step: step('start', 'B', on(0, 10 * hour), { missed: ['zero'] }),
     },
     {
-      case: 'passes over an event without a duration planned before its end',
+      case: 'starts an event without a duration planned before its end',
       events: withZeroLength(9 * hour + 30 * minute),
       from: finished('A'),
       at: on(0, 10 * hour),
-      step: step('start', 'B', on(0, 10 * hour)),
-    },
-    {
-      case: 'passes over an event without a duration planned after the next one starts, rather than hold that one for it',
-      events: withZeroLength(10 * hour + 30 * minute),
-      from: finished('A'),
-      at: on(0, 10 * hour),
-      step: step('start', 'B', on(0, 10 * hour)),
+      step: step('start', 'zero', on(0, 9 * hour + 30 * minute), { startsAt: on(0, 10 * hour) }),
     },
     {
       case: 'starts an event without a duration a moment ahead, when its end was found ahead',
@@ -514,23 +507,6 @@ describe('nextRollStep()', () => {
       from: finished('A'),
       at: on(0, 10 * hour - 10),
       step: step('start', 'zero', on(0, 10 * hour), { startsAt: on(0, 10 * hour - 10) }),
-    },
-    {
-      case: 'a placeholder out of order does not stop the ones after it which are in order',
-      events: [twoEvents[0], ['placeholder', 23 * hour, 23 * hour], ['zero', 10 * hour, 10 * hour], twoEvents[1]],
-      from: finished('A'),
-      at: on(0, 10 * hour),
-      step: step('start', 'zero', on(0, 10 * hour)),
-    },
-    {
-      case: 'a placeholder at midnight before the first event does not take over the wait for the next run',
-      events: [
-        ['placeholder', 0, 0],
-        ['show', 20 * hour, 2 * hour],
-      ],
-      from: finished('show'),
-      at: on(1, 2 * hour),
-      step: step('wait', 'show', on(1, 20 * hour)),
     },
     {
       case: 'an event without a duration hours before an overnight show does not make the run longer than a day',

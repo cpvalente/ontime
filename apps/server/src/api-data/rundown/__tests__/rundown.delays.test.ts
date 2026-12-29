@@ -254,7 +254,7 @@ describe('making a delay permanent', () => {
     expect(rundown.entries.third).toMatchObject(patch);
   });
 
-  it('counts the days from an event with a duration', () => {
+  it('keeps the start of the event after one which moves to before midnight', () => {
     const cue = { timeStart: 0, timeEnd: 0, duration: 0 };
     const entries = {
       delay: makeOntimeDelay({ id: 'delay', duration: minutes(-5) }),

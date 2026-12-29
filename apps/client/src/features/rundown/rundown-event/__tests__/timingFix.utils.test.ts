@@ -129,15 +129,6 @@ describe('getTimingFixes()', () => {
         true,
       ],
       [
-        'a cue without a duration has no day of its own',
-        [
-          ['a', 0, 20],
-          ['b', 15, 30],
-          ['c', 18, 18],
-        ],
-        true,
-      ],
-      [
         'the next day would join this one',
         [
           ['a', 360, 420],
@@ -269,14 +260,6 @@ describe('getNewDayReason()', () => {
       'New day: 09:55 is the same time as above',
       [
         ['a', 595, 690],
-        ['b', 595, 630],
-      ],
-    ],
-    [
-      'New day: 09:55 is before 10:50 above',
-      [
-        ['a', 650, 690],
-        ['z', 590, 590],
         ['b', 595, 630],
       ],
     ],
