@@ -1,4 +1,4 @@
-import { type OntimeEntry, type OntimeEvent, type Rundown } from 'ontime-types';
+import { type OntimeEntry, type OntimeEvent, Playback, type Rundown } from 'ontime-types';
 import { MILLIS_PER_HOUR as hour, MILLIS_PER_MINUTE as minute, createEvent, dayInMs } from 'ontime-utils';
 
 import { makeOntimeDelay, makeOntimeGroup, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
@@ -25,7 +25,7 @@ function project(
   });
   const metadata = processRundown(rundown, []);
   const offset = { absolute: late, relative: late, startedLate };
-  return projectSchedule(metadata, metadata, { loadedId, offset, currentDay });
+  return projectSchedule(metadata, metadata, { loadedId, playback: Playback.Play, offset, currentDay });
 }
 
 const find = ({ events }: ScheduleProjection, id: string) => events.find((event) => event.id === id);

@@ -102,7 +102,7 @@ export function getOverdueStart(event: Pick<OntimeEvent, 'timeStart' | 'delay'>,
 
 /**
  * When the current group ends, the next flag starts and the rundown ends
- * Ticks reuse the last times for as long as the plan, the day and the offset stay the same
+ * Ticks reuse the last times for as long as the plan, the day, the playback and the offset stay the same
  * @param upcoming - the loaded event and the playable events after it
  */
 export const getExpectedTimes = memoizeLast(
@@ -111,12 +111,14 @@ export const getExpectedTimes = memoizeLast(
     groupId: MaybeString,
     flagId: MaybeString,
     currentDay: number,
+    playback: Playback,
     absolute: number,
     relative: number,
   ): Pick<Offset, 'expectedGroupEnd' | 'expectedFlagStart' | 'expectedRundownEnd'> => {
     const schedule = getExpectedSchedule(upcoming, {
       loadedId: upcoming[0]?.id ?? null,
       currentDay,
+      playback,
       absolute,
       relative,
     });

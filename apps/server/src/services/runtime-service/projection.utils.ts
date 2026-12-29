@@ -4,6 +4,7 @@ import {
   type MaybeString,
   type Offset,
   type OntimeEvent,
+  type Playback,
   type Rundown,
   isOntimeGroup,
 } from 'ontime-types';
@@ -42,6 +43,7 @@ export type ScheduleProjection = {
 
 export type ProjectionRuntime = {
   loadedId: MaybeString;
+  playback: Playback;
   offset: Pick<Offset, 'absolute' | 'relative'> & {
     /** how late the loaded event started, unlike the offset it does not grow with overtime or pauses */
     startedLate: number;
@@ -57,11 +59,11 @@ export type ProjectionRuntime = {
 export function projectSchedule(
   { entries }: Pick<Rundown, 'entries'>,
   metadata: Pick<RundownMetadata, 'timedEventOrder' | 'firstStart' | 'totalDuration'>,
-  { loadedId, offset, currentDay }: ProjectionRuntime,
+  { loadedId, playback, offset, currentDay }: ProjectionRuntime,
 ): ScheduleProjection {
   const upcoming = getUpcomingEvents(entries, metadata.timedEventOrder, loadedId);
   const { absolute, relative } = offset;
-  const schedule = getExpectedSchedule(upcoming, { loadedId, currentDay, absolute, relative });
+  const schedule = getExpectedSchedule(upcoming, { loadedId, currentDay, playback, absolute, relative });
   const events: EventProjection[] = [];
   const groups = new Map<EntryId, GroupProjection>();
 

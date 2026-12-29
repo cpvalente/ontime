@@ -10,10 +10,10 @@ export function useExpectedSchedule(): ExpectedSchedule {
   const {
     data: { entries, flatOrder },
   } = useLoadedRundown();
-  const { loadedId, currentDay, absolute, relative } = useExpectedScheduleData();
+  const { loadedId, currentDay, playback, absolute, relative } = useExpectedScheduleData();
 
   return useMemo(() => {
     const upcoming = getUpcomingEvents(entries, flatOrder, loadedId);
-    return { currentDay, times: getExpectedSchedule(upcoming, { loadedId, currentDay, absolute, relative }) };
-  }, [entries, flatOrder, loadedId, currentDay, absolute, relative]);
+    return { currentDay, times: getExpectedSchedule(upcoming, { loadedId, currentDay, playback, absolute, relative }) };
+  }, [entries, flatOrder, loadedId, currentDay, playback, absolute, relative]);
 }

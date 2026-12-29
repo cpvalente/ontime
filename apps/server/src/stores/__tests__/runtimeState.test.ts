@@ -1257,7 +1257,8 @@ describe('mutation on runtimeState', () => {
       expect(getState().offset.absolute).toBe(10_000);
 
       expect(resetOffset()).toBe(true);
-      expect(getState().offset).toMatchObject({ absolute: 10_000, relative: 0 });
+      // the last event is expected when roll starts it, a reset does not move it
+      expect(getState().offset).toMatchObject({ absolute: 10_000, relative: 0, expectedRundownEnd: 240_000 });
 
       // the gap absorbs the lateness, roll starts the last event on plan, which drops the reset
       vi.setSystemTime('jan 1 00:02:10');
@@ -1307,6 +1308,29 @@ describe('roll mode', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  test('linked events are expected early in Play, and on plan in Roll which waits for them', async () => {
+    const entries = {
+      first: { ...mockEvent, id: 'first', timeStart: 0, timeEnd: 60_000, duration: 60_000 },
+      linked: { ...mockEvent, id: 'linked', timeStart: 60_000, timeEnd: 120_000, duration: 60_000, linkStart: true },
+    };
+    await initTestRundown(makeRundown({ entries, order: ['first', 'linked'] }));
+    const { rundown, metadata } = rundownCache.get();
+    load(rundown.entries.first as PlayableEvent, rundown, metadata, timeCore.now());
+    start(timeCore.now());
+    addTime(-10_000, timeCore.now());
+    update(timeCore.now());
+    expect(getState().offset).toMatchObject({ absolute: -10_000, expectedRundownEnd: 110_000 });
+
+    roll(rundown, metadata, timeCore.now());
+    update(timeCore.now());
+    expect(getState().offset).toMatchObject({ absolute: -10_000, expectedRundownEnd: 120_000 });
+
+    vi.setSystemTime('jan 1 00:00:50');
+    update(timeCore.now());
+    const startsAt = new Date('jan 1 00:01:00').getTime();
+    expect(rollNext(rundown, metadata, timeCore.now(), timeCore.now())).toMatchObject({ type: 'wait', startsAt });
   });
 
   describe('overnight event sets correct currentDay', () => {

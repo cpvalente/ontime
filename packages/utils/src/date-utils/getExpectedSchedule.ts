@@ -1,5 +1,5 @@
 import type { EntryId, MaybeString, OntimeEntry, OntimeEvent, PlayableEvent } from 'ontime-types';
-import { isOntimeEvent, isPlayableEvent } from 'ontime-types';
+import { Playback, isOntimeEvent, isPlayableEvent } from 'ontime-types';
 
 import { dayInMs } from './conversionUtils.js';
 import { getDelayedStart } from './delayedTimes.js';
@@ -10,6 +10,7 @@ export type ExpectedTimes = { start: number; end: number };
 export type ScheduleState = {
   loadedId: MaybeString;
   currentDay: number;
+  playback: Playback;
   /** offset from the plan */
   absolute: number;
   /** offset since the last reset, or from the plan when there is none */
@@ -32,7 +33,7 @@ export function getUpcomingEvents(
 
 /**
  * An event starts at its delayed start, or once the one before it ends if that is later
- * Ahead of the plan, events linked back to the loaded one move earlier with it
+ * Unlike Roll, an operator can start linked events early, and move the plan with an offset reset
  * @param events - see getUpcomingEvents()
  */
 export function getExpectedSchedule(
@@ -40,23 +41,25 @@ export function getExpectedSchedule(
     OntimeEvent,
     'id' | 'timeStart' | 'dayOffset' | 'delay' | 'duration' | 'countToEnd' | 'linkStart'
   >[],
-  { loadedId, currentDay, absolute, relative }: ScheduleState,
+  { loadedId, currentDay, playback, absolute, relative }: ScheduleState,
 ): Map<EntryId, ExpectedTimes> {
   const schedule = new Map<EntryId, ExpectedTimes>();
+  const isRolling = playback === Playback.Roll;
   // an offset reset moves the plan to where playback was, but never a deadline
-  const shift = absolute - relative;
+  const shift = isRolling ? 0 : absolute - relative;
   let previousEnd = -Infinity;
   // how far ahead of the plan the events linked to the loaded one are, a negative number
-  let lead = Math.min(0, relative);
+  let lead = 0;
 
   for (const event of events) {
     const midnight = (event.dayOffset - currentDay) * dayInMs;
     const deadline = midnight + event.timeStart + event.duration;
-    const planned = midnight + getDelayedStart(event) + shift;
+    const delayedStart = midnight + getDelayedStart(event);
+    const planned = delayedStart + shift;
     const isLoaded = event.id === loadedId;
 
-    if (!isLoaded && !event.linkStart) lead = 0;
-    const start = isLoaded ? planned + relative : Math.max(previousEnd, planned + lead);
+    if (isRolling || !event.linkStart) lead = 0;
+    const start = isLoaded ? delayedStart + absolute : Math.max(previousEnd, planned + lead);
     let end = start + event.duration;
     // the offset holds the time given to the loaded event
     if (event.countToEnd) end = isLoaded ? deadline + absolute : Math.max(start, deadline);
