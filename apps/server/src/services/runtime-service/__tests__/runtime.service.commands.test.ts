@@ -41,7 +41,7 @@ vi.mock('../../restore-service/restore.service.js', () => ({
   restoreService: { save: vi.fn(() => Promise.resolve()), load: vi.fn(), clear: vi.fn() },
 }));
 vi.mock('../../../api-data/automation/automation.service.js', () => ({ triggerAutomations: vi.fn() }));
-vi.mock('../../../api-data/report/report.service.js', () => ({ triggerReportEntry: vi.fn() }));
+vi.mock('../../../api-data/report/report.service.js', () => ({ triggerReportEntry: vi.fn(), moveReportDays: vi.fn() }));
 
 const minute = MILLIS_PER_MINUTE;
 const tenOClock = 10 * 60 * minute;

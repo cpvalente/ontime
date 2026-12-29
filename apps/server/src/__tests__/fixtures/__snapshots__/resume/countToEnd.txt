@@ -1,5 +1,5 @@
 at            playback  current        secondary  offset        relative      now         next        phase     finished  day  group start
-resume        play      00:00:01       -          00:00:00      00:00:00      workshop-a  workshop-b  none      no        0    11:05:00
+resume        play      00:00:01       -          00:00:00      00:00:00      workshop-a  workshop-b  danger    no        0    11:05:00
 11:49:59      play      00:00:01       -          00:00:00      00:00:00      workshop-a  workshop-b  danger    no        0    11:05:00
 11:49:59.250  play      00:00:00.750   -          00:00:00      00:00:00      workshop-a  workshop-b  danger    no        0    11:05:00
 11:49:59.500  play      00:00:00.500   -          00:00:00      00:00:00      workshop-a  workshop-b  danger    no        0    11:05:00

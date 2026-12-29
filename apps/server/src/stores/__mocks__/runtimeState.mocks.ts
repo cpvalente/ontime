@@ -40,7 +40,6 @@ const baseState: RuntimeState = {
     timeDanger: null,
   },
   _timer: {
-    forceFinish: null,
     startedAt: null,
     pausedAt: null,
     pausedDuration: 0 as Duration,

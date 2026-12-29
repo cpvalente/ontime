@@ -1,6 +1,7 @@
 import { type Duration, EndAction, type Instant, Playback, type PlayableEvent, TimerLifeCycle } from 'ontime-types';
 
 import { triggerAutomations } from '../../../api-data/automation/automation.service.js';
+import { moveReportDays, triggerReportEntry } from '../../../api-data/report/report.service.js';
 import { makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { getCurrentRundownId } from '../../../api-data/rundown/rundown.dao.js';
 import { initRundown } from '../../../api-data/rundown/rundown.service.js';
@@ -47,7 +48,7 @@ vi.mock('../../restore-service/restore.service.js', () => ({
   restoreService: { save: vi.fn(() => Promise.resolve()), load: vi.fn(), clear: vi.fn() },
 }));
 vi.mock('../../../api-data/automation/automation.service.js', () => ({ triggerAutomations: vi.fn() }));
-vi.mock('../../../api-data/report/report.service.js', () => ({ triggerReportEntry: vi.fn() }));
+vi.mock('../../../api-data/report/report.service.js', () => ({ triggerReportEntry: vi.fn(), moveReportDays: vi.fn() }));
 
 const interval = timerConfig.updateRate;
 // one tick short of the end, the timer still has more than triggerAhead remaining
@@ -139,6 +140,46 @@ describe('runtime service playback', () => {
       TimerLifeCycle.onPlay,
       TimerLifeCycle.onPlay,
     ]);
+  });
+
+  it('announces a phase once for each event, however the timer got into it', async () => {
+    const thresholds = { timeWarning: duration + 1, timeDanger: 100 };
+    await loadRundown({ ...makeEvent('short'), ...thresholds }, { ...makeEvent('shorter'), ...thresholds });
+    vi.mocked(triggerAutomations).mockClear();
+
+    runtimeService.startById('short');
+    vi.advanceTimersByTime(2 * interval);
+    runtimeService.startById('shorter');
+    vi.advanceTimersByTime(2 * interval);
+    runtimeService.addTime(-(duration - 4 * interval - 90));
+    vi.advanceTimersByTime(2 * interval);
+    await new Promise<void>((resolve) => process.nextTick(resolve));
+
+    const phases = vi
+      .mocked(triggerAutomations)
+      .mock.calls.filter(([cycle]) => cycle === TimerLifeCycle.onWarning || cycle === TimerLifeCycle.onDanger)
+      .map(([cycle, state]) => `${cycle} ${state.eventNow?.id}`);
+    expect(phases).toEqual(['onWarning short', 'onWarning shorter', 'onDanger shorter']);
+  });
+
+  it('moves the report to the new day zero once the event before it has its end', async () => {
+    await loadRundown(makeEvent('today'), makeEvent('tomorrow'));
+    await new Promise<void>((resolve) => process.nextTick(resolve));
+    vi.mocked(triggerReportEntry).mockClear();
+
+    runtimeService.startById('today');
+    runtimeService.startById('tomorrow');
+    await new Promise<void>((resolve) => process.nextTick(resolve));
+
+    expect(moveReportDays).toHaveBeenCalledExactlyOnceWith(1);
+    const [movedAt] = vi.mocked(moveReportDays).mock.invocationCallOrder;
+    const { calls, invocationCallOrder } = vi.mocked(triggerReportEntry).mock;
+    const reported = calls.map(([cycle, state], index) => ({
+      entry: `${cycle} ${state.eventNow?.id}`,
+      isAfterMove: invocationCallOrder[index] > movedAt,
+    }));
+    expect(reported).toContainEqual({ entry: 'onStop today', isAfterMove: false });
+    expect(reported).toContainEqual({ entry: 'onStart tomorrow', isAfterMove: true });
   });
 
   it('runs a command at the instant it is given, not at the clock', async () => {

@@ -89,7 +89,7 @@ vi.mock('../../restore-service/restore.service.js', () => ({
 }));
 
 vi.mock('../../../api-data/automation/automation.service.js', () => ({ triggerAutomations: vi.fn() }));
-vi.mock('../../../api-data/report/report.service.js', () => ({ triggerReportEntry: vi.fn() }));
+vi.mock('../../../api-data/report/report.service.js', () => ({ triggerReportEntry: vi.fn(), moveReportDays: vi.fn() }));
 vi.mock('../../../api-data/logs/logs.service.js', () => ({
   info: vi.fn(),
   warning: vi.fn(),

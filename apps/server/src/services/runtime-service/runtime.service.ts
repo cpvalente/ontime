@@ -1,5 +1,6 @@
 import { deepEqual } from 'fast-equals';
 import {
+  Day,
   EndAction,
   EntryId,
   Instant,
@@ -62,6 +63,8 @@ class RuntimeService {
   });
   private lastIntegrationClockUpdate = -1;
   private lastIntegrationTimerValue = -1;
+  /** a command can also change the phase, eg: taking time away, so ticks compare with what was announced */
+  private announcedPhase = TimerPhase.None;
   private stopListening: (() => void) | undefined;
 
   /** last known state */
@@ -98,8 +101,8 @@ class RuntimeService {
   private checkTimerUpdate(result: runtimeState.UpdateResult, at: Instant) {
     const newState = runtimeState.getState();
     // 1. find if we need to dispatch integrations related to the phase
-    const timerPhaseChanged = RuntimeService.previousState.timer?.phase !== newState.timer.phase;
-    if (timerPhaseChanged) {
+    if (this.announcedPhase !== newState.timer.phase) {
+      this.announcedPhase = newState.timer.phase;
       if (newState.timer.phase === TimerPhase.Warning) {
         emitLifecycle({ cycle: TimerLifeCycle.onWarning, state: newState });
       } else if (newState.timer.phase === TimerPhase.Danger) {
@@ -294,6 +297,7 @@ class RuntimeService {
 
     if (success) {
       logger.info(LogOrigin.Playback, 'Event loaded', eventFields(event));
+      this.announcedPhase = TimerPhase.None;
       emitLifecycle({ cycle: TimerLifeCycle.onLoad, state: runtimeState.getState(), unloaded: previousState });
     }
     return success;
@@ -519,7 +523,8 @@ class RuntimeService {
     if (didStart) {
       // onStart is once per event, onPlay is every time playback goes to play
       if (previousState._timer.startedAt === null) {
-        emitLifecycle({ cycle: TimerLifeCycle.onStart, state: newState });
+        const daysMoved = getDaysMoved(previousState, newState);
+        emitLifecycle({ cycle: TimerLifeCycle.onStart, state: newState, daysMoved });
       }
       emitLifecycle({ cycle: TimerLifeCycle.onPlay, state: newState });
     }
@@ -678,6 +683,7 @@ class RuntimeService {
       // roll picking up the event it was on, eg: after a restart, does not run its automations again
       if (step.loads && step.resumed === null) {
         logger.info(LogOrigin.Playback, 'Event loaded', eventFields(newState.eventNow));
+        this.announcedPhase = TimerPhase.None;
         emitLifecycle({ cycle: TimerLifeCycle.onLoad, state: newState, unloaded: stateBefore });
       }
       if (step.type === 'start' && step.resumed !== 'started') {
@@ -777,6 +783,8 @@ type LifecycleEvent = {
   state: Readonly<RuntimeState>;
   /** the runtime before the cycle, its event's report entry ends */
   unloaded?: Readonly<RuntimeState>;
+  /** how many rundown days later the cycle made today, what was reported before moves with it */
+  daysMoved?: Day;
 };
 
 /**
@@ -785,7 +793,7 @@ type LifecycleEvent = {
  * events are delivered once, in the order they were emitted
  * Automations read the runtime keys as they were at emit, other store keys (eg: message) as they are at delivery
  */
-function emitLifecycle({ cycle, state, unloaded }: LifecycleEvent) {
+function emitLifecycle({ cycle, state, unloaded, daysMoved }: LifecycleEvent) {
   const carried = toCarriedStore(state);
   process.nextTick(() => {
     // a failing consumer must not break playback
@@ -793,6 +801,7 @@ function emitLifecycle({ cycle, state, unloaded }: LifecycleEvent) {
       if (unloaded) {
         triggerReportEntry(TimerLifeCycle.onStop, unloaded);
       }
+      if (daysMoved) moveReportDays(daysMoved);
       if (cycle === TimerLifeCycle.onStart) {
         triggerReportEntry(TimerLifeCycle.onStart, state);
       }
@@ -827,6 +836,12 @@ function logMissed(missed: EntryId[]) {
 function eventFields(event: OntimeEvent | null) {
   if (!event) return {};
   return { cue: event.cue, title: event.title, id: event.cue || event.title ? undefined : event.id };
+}
+
+/** How many rundown days later a start made today, see runtimeState.start() */
+function getDaysMoved(before: Readonly<RuntimeState>, after: Readonly<RuntimeState>): Day {
+  if (before._startEpoch === null || before._dayZero === null || after._dayZero === null) return 0 as Day;
+  return timeCore.daysSinceStart(after._dayZero, before._dayZero);
 }
 
 type EntryUpdateKeys = keyof Pick<RuntimeState, 'eventNow' | 'eventNext' | 'eventFlag' | 'groupNow'>;
