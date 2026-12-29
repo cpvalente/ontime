@@ -16,7 +16,6 @@ import {
   runtimeStorePlaceholder,
 } from 'ontime-types';
 import {
-  calculateDuration,
   dayInMs,
   defaultPhaseThresholds,
   getDelayedStart,
@@ -314,7 +313,7 @@ export function load(event: PlayableEvent, rundown: Rundown, metadata: RundownMe
 
   // update state
   runtimeState.timer.playback = Playback.Armed;
-  runtimeState.timer.duration = calculateDuration(event.timeStart, event.timeEnd);
+  runtimeState.timer.duration = event.duration;
   refreshTimer(runtimeState);
   runtimeState.rundown.numEvents = metadata.timedEventOrder.length;
   return event.id === runtimeState.eventNow?.id;
@@ -403,7 +402,7 @@ export function updateAll(rundown: Rundown, metadata: RundownMetadata): Day {
   loadNext(rundown, metadata, eventNowIndex);
   const daysMoved = keepLoadedToday(runtimeState, previousEvent);
   const { eventNow, _dayZero } = runtimeState;
-  if (eventNow !== null) runtimeState.timer.duration = calculateDuration(eventNow.timeStart, eventNow.timeEnd);
+  if (eventNow !== null) runtimeState.timer.duration = eventNow.duration;
   if (runtimeState._timer.rollStartsAt !== null && eventNow !== null && _dayZero !== null) {
     // the wait follows the event's new time, delay and rundown day in the run roll is in
     // a wait which has now passed ends on the next update, where roll decides what starts and reports it
