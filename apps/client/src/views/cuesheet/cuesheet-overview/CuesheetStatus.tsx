@@ -68,7 +68,7 @@ function RunningStatus() {
         <div className={style.fields}>
           <Offset isRunning={isRunning} />
           <GroupEnd isRunning={isRunning} />
-          <NextFlag isRunning={isRunning} />
+          <NextFlag />
           <EndTime />
         </div>
       </div>
@@ -90,7 +90,7 @@ function WallClock({ time }: { time: MaybeNumber }) {
 }
 
 interface RunningFieldProps {
-  /** expected times and the offset only count while an event runs */
+  /** the offset and the end of the group only count while an event runs */
   isRunning: boolean;
 }
 
@@ -123,9 +123,9 @@ function GroupEnd({ isRunning }: RunningFieldProps) {
   );
 }
 
-function NextFlag({ isRunning }: RunningFieldProps) {
+function NextFlag() {
   const { id, title, plannedStart, expectedStart } = useNextFlag();
-  const isExpected = isRunning && expectedStart !== null;
+  const isExpected = expectedStart !== null;
 
   return (
     <SummaryValue
