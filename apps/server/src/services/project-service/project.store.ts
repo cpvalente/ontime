@@ -141,7 +141,7 @@ export function createProjectStore(root: string) {
     await deleteDirectory(partial);
     try {
       await fillFolder(partial, source);
-      await writeTextFile(build.file, JSON.stringify(data, null, 2));
+      await writeTextFile(build.file, JSON.stringify(data));
       await writeTextFile(build.name, name);
       await renameWithRetry(partial, folder);
     } catch (error) {
