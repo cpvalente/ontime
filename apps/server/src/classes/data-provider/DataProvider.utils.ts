@@ -8,7 +8,7 @@ import { normaliseUrlPresets } from '../../api-data/url-presets/urlPresets.utils
  * Writes a project as its file stores it: rundowns keep only the user input
  */
 export function stringifyProjectFile(data: DatabaseModel): string {
-  return JSON.stringify(toStoredProject(data), null, 2);
+  return JSON.stringify(toStoredProject(data));
 }
 
 /**
