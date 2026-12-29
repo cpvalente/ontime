@@ -162,6 +162,27 @@ describe('runtime service playback', () => {
     expect(phases).toEqual(['onWarning short', 'onWarning shorter', 'onDanger shorter']);
   });
 
+  it('a restart does not announce the phase again', async () => {
+    await loadRundown({ ...makeEvent('warned'), timeWarning: duration + 1, timeDanger: 100 });
+    runtimeService.startById('warned');
+    vi.advanceTimersByTime(interval);
+    const saved = runtimeState.snapshotPlayback(runtimeState.getState(), getCurrentRundownId());
+    runtimeService.stop();
+    // a new process has announced nothing
+    vi.advanceTimersByTime(interval);
+    runtimeService.shutdown();
+    await new Promise<void>((resolve) => process.nextTick(resolve));
+    vi.mocked(triggerAutomations).mockClear();
+
+    runtimeService.init(saved);
+    vi.advanceTimersByTime(duration);
+    await new Promise<void>((resolve) => process.nextTick(resolve));
+
+    const cycles = vi.mocked(triggerAutomations).mock.calls.map(([cycle]) => cycle);
+    expect(cycles).not.toContain(TimerLifeCycle.onWarning);
+    expect(cycles).toContain(TimerLifeCycle.onDanger);
+  });
+
   it('moves the report to the new day zero once the event before it has its end', async () => {
     await loadRundown(makeEvent('today'), makeEvent('tomorrow'));
     await new Promise<void>((resolve) => process.nextTick(resolve));

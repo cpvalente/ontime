@@ -208,6 +208,8 @@ class RuntimeService {
 
     if (resumable) {
       this.resume(resumable);
+      // the phase was announced before the restart
+      this.announcedPhase = runtimeState.getState().timer.phase;
     }
   }
 
