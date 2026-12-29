@@ -251,16 +251,21 @@ let pendingWrite: NodeJS.Timeout | null = null;
 let activeWrite: Promise<void> | null = null;
 /** whether there are changes which no save has written yet, a save which fails leaves them unsaved */
 let unsaved = false;
+/** when the changes which wait must be saved, however many follow them */
+let saveBy: number | null = null;
 const writeDelayMs = 3000; // 3 seconds
+const maxWriteDelayMs = 10_000;
 const retryDelayMs = 30_000;
 
 /**
  * Handles persisting data to file with trailing-edge debounce
- * Multiple rapid calls will be coalesced into a single write
+ * Multiple rapid calls will be coalesced into a single write, which steady calls cannot put off for longer than the maximum
  */
 async function persist() {
   unsaved = true;
-  scheduleSave(writeDelayMs);
+  const now = performance.now();
+  saveBy ??= now + maxWriteDelayMs;
+  scheduleSave(Math.min(writeDelayMs, Math.max(saveBy - now, 0)));
 }
 
 /** Saves after a quiet period, and tries again later when the save fails, eg: a full disk or a locked file */
@@ -285,6 +290,8 @@ function scheduleSave(delayMs: number) {
 async function saveChanges(): Promise<void> {
   // an edit made while the file is written marks it again
   unsaved = false;
+  // not put back when the save fails, or every edit after it would try again at once
+  saveBy = null;
   const hash = hashContent(db.data);
   if (hash !== savedHash) {
     db.data.revision += 1;

@@ -70,6 +70,24 @@ describe('saving pending changes of the loaded project', () => {
     expect(saved.project.title).toBe('edited after the folder was removed');
   });
 
+  it('saves while edits keep coming, without waiting for a pause', async () => {
+    const file = join(dir, 'loaded.json');
+    await initPersistence(file, makeNewProject());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const write = vi.spyOn(Low.prototype, 'write');
+    onTestFinished(() => write.mockRestore());
+
+    for (let second = 0; second < 10; second++) {
+      await getDataProvider().setProjectData({ title: `edited at ${second}` });
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
   it('tries a delayed save which failed again, without another edit', async () => {
     const file = join(dir, 'loaded.json');
     await initPersistence(file, makeNewProject());
