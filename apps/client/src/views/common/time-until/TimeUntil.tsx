@@ -5,6 +5,7 @@ import { ExtendedEntry } from '../../../common/utils/rundownMetadata';
 import { cx } from '../../../common/utils/styleUtils';
 import { formatTimeUntil, useTimeUntilExpectedStart } from '../../../common/utils/time';
 import { useTranslation } from '../../../translation/TranslationProvider';
+import TranslatedTimeSpan from '../time-span/TranslatedTimeSpan';
 
 interface TimeUntilProps extends Omit<ComponentProps<'span'>, 'children'> {
   event: Pick<
@@ -22,7 +23,11 @@ export default function TimeUntil({ event, className, dueClassName, ...elementPr
 
   return (
     <span {...elementProps} className={cx([className, isDue && dueClassName])}>
-      {isDue ? getLocalizedString('timeline.due') : formatTimeUntil(timeToStart)}
+      {isDue ? (
+        getLocalizedString('timeline.due')
+      ) : (
+        <TranslatedTimeSpan text={formatTimeUntil(timeToStart)} label='timeline.until' />
+      )}
     </span>
   );
 }

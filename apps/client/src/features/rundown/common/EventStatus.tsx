@@ -1,10 +1,10 @@
 import { OntimeEvent } from 'ontime-types';
-import { MILLIS_PER_MINUTE, MILLIS_PER_SECOND, getEventVariance, millisToString } from 'ontime-utils';
+import { getEventVariance } from 'ontime-utils';
 
+import TimeSpan from '../../../common/components/time-span/TimeSpan';
 import useReport from '../../../common/hooks-query/useReport';
-import { getOffsetText } from '../../../common/utils/offset';
 import { ExtendedEntry } from '../../../common/utils/rundownMetadata';
-import { formatDuration, useTimeUntilExpectedStart } from '../../../common/utils/time';
+import { formatDuration, formatTimeUntil, nearCountdown, useTimeUntilExpectedStart } from '../../../common/utils/time';
 
 import style from './EventStatus.module.scss';
 
@@ -27,11 +27,12 @@ function EventReport({ id }: { id: string }) {
   const { status, delta } = getEventVariance(data[id]);
 
   if (status === 'not-run') return null;
-  if (status === 'ontime') return <span title='Finished on time'>0:00</span>;
+  if (status === 'ontime') return <span title='Finished on time'>On time</span>;
 
+  const variance = Math.abs(delta);
   return (
-    <span className={style[status]} title={`Ran ${status} time by ${millisToString(Math.abs(delta))}`}>
-      {getOffsetText(delta)}
+    <span className={style[status]} title={`Ran ${status} time by ${formatDuration(variance, false)}`}>
+      <TimeSpan text={formatDuration(variance, variance >= nearCountdown)} template={`{time} ${status}`} />
     </span>
   );
 }
@@ -49,6 +50,10 @@ function TimeUntil({
     { totalGap, overlapPush, isLinkedToLoaded },
   );
 
-  if (timeUntil < MILLIS_PER_SECOND) return <span className={style.over}>Due</span>;
-  return <span title='Expected time until start'>{formatDuration(timeUntil, timeUntil > 2 * MILLIS_PER_MINUTE)}</span>;
+  if (timeUntil <= 0) return <span className={style.over}>Due</span>;
+  return (
+    <span title='Expected time until start'>
+      <TimeSpan text={formatTimeUntil(timeUntil)} template='in {time}' />
+    </span>
+  );
 }

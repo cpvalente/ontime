@@ -49,13 +49,13 @@ test('cuesheet datagrid saves a typed time on tab-out and cancels it on escape',
   await durationInput.fill('01:23:00');
   await durationInput.press('Tab');
   await expect(durationInput).toBeHidden();
-  await expect(durationCell).toContainText('1h23m');
+  await expect(durationCell).toContainText('1h 23m');
 
   // leave the time as it was
   await durationCell.click();
   await durationInput.fill(originalDuration);
   await durationInput.press('Enter');
-  await expect(durationCell).not.toContainText('1h23m');
+  await expect(durationCell).not.toContainText('1h 23m');
 });
 
 test('cuesheet datagrid moves between cells with tab and opens them by typing', async ({ page }) => {

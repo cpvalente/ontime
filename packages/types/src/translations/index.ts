@@ -42,6 +42,8 @@ export const langEn = {
   'timeline.done': 'Ended',
   'timeline.due': 'Due',
   'timeline.followedby': 'Then',
+  'timeline.until': 'in {time}',
+  'timeline.left': '{time} left',
   'project.info': 'Info',
   'project.url': 'Link',
   'studio.on_air': 'On air',

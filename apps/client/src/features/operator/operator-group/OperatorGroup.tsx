@@ -3,6 +3,7 @@ import { type Ref, memo } from 'react';
 
 import { cx } from '../../../common/utils/styleUtils';
 import { formatDuration, formatScheduleTime } from '../../../common/utils/time';
+import TranslatedTimeSpan from '../../../views/common/time-span/TranslatedTimeSpan';
 
 import style from './OperatorGroup.module.scss';
 
@@ -25,7 +26,8 @@ function OperatorGroup({ title, timeStart, timeEnd, duration, isDelayed, ref }: 
           <span className={cx([isDelayed && style.delayed])}>
             {`${formatScheduleTime(timeStart)} → ${formatScheduleTime(timeEnd)}`}
           </span>
-          {` · ${formatDuration(duration)}`}
+          {' · '}
+          <TranslatedTimeSpan text={formatDuration(duration)} />
         </span>
       )}
     </div>

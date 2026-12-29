@@ -62,7 +62,7 @@ export default function DelayInput({ delay, typed, setTyped, descriptionId }: De
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
       value={typed ?? formatDelay(delay.duration)}
-      maxLength={10}
+      maxLength={12}
     />
   );
 }

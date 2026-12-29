@@ -6,6 +6,7 @@ import { useIsLive, useTimer } from '../../common/hooks/useSocket';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { formatTimeUntil } from '../../common/utils/time';
 import { useTranslation } from '../../translation/TranslationProvider';
+import TranslatedTimeSpan from '../common/time-span/TranslatedTimeSpan';
 import TimeUntil from '../common/time-until/TimeUntil';
 import { getMainText, getPropertyValue, isOvertime } from '../common/viewUtils';
 import TimelineSection from './timeline-section/TimelineSection';
@@ -70,5 +71,5 @@ function RemainingTime() {
   if (isOvertime(current)) {
     return <span className='section__until--over'>{removeLeadingZero(millisToString(current))}</span>;
   }
-  return formatTimeUntil(current);
+  return <TranslatedTimeSpan text={formatTimeUntil(current)} label='timeline.left' />;
 }

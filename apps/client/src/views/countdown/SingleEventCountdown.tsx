@@ -8,6 +8,7 @@ import { useExpectedScheduleData, useIsLive } from '../../common/hooks/useSocket
 import { cx } from '../../common/utils/styleUtils';
 import { useTranslation } from '../../translation/TranslationProvider';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
+import TranslatedTimeSpan from '../common/time-span/TranslatedTimeSpan';
 import { getMainText, getPropertyValue } from '../common/viewUtils';
 import { useCountdownOptions } from './countdown.options';
 import { CountdownEvent, CountdownTarget, extendEventData, useSubscriptionDisplayData } from './countdown.utils';
@@ -67,7 +68,7 @@ interface SubscriptionStatusProps {
 }
 
 function SubscriptionStatus({ event }: SubscriptionStatusProps) {
-  const { status, statusDisplay, timeDisplay } = useSubscriptionDisplayData(event);
+  const { status, statusDisplay, timeDisplay, timeLabel } = useSubscriptionDisplayData(event);
 
   if (status === 'skipped') {
     return <div className='event__status'>{statusDisplay}</div>;
@@ -79,7 +80,9 @@ function SubscriptionStatus({ event }: SubscriptionStatusProps) {
       {status === 'done' ? (
         <SuperscriptTime className='event__timer' time={timeDisplay} />
       ) : (
-        <div className='event__timer'>{timeDisplay}</div>
+        <div className='event__timer'>
+          <TranslatedTimeSpan text={timeDisplay} label={timeLabel} />
+        </div>
       )}
     </>
   );
