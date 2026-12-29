@@ -11,13 +11,13 @@ import {
   isOntimeGroup,
   isPlayableEvent,
 } from 'ontime-types';
-import { getExpectedScheduleTimes } from 'ontime-utils';
 
 import { useCountdownSocket } from '../../common/hooks/useSocket';
 import { EventStatus, getEventStatus } from '../../common/utils/eventStatus';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { formatScheduleTime, formatTimeUntil } from '../../common/utils/time';
 import { type TranslationKey, useTranslation } from '../../translation/TranslationProvider';
+import { EventTimesData, getExpectedTimes } from '../common/event-times/eventTimes.utils';
 
 export type ProgressStatus = EventStatus | 'due' | 'skipped';
 type TimerMessage = Record<ProgressStatus, TranslationKey>;
@@ -207,7 +207,7 @@ export type CountdownTarget = ExtendedEntry<OntimeEvent> & {
   lastEntry?: ExtendedEntry<OntimeEvent>; // the last child of a group
 };
 
-export type CountdownEvent = CountdownTarget & ReturnType<typeof getExpectedScheduleTimes> & { endedAt: MaybeNumber };
+export type CountdownEvent = CountdownTarget & EventTimesData & { endedAt: MaybeNumber };
 
 /**
  * Resolves a subscription (event or group) into an event-shaped countdown target.
@@ -305,14 +305,15 @@ export function extendEventData(
   scheduleShift: Duration,
   offset: number,
   reportData: OntimeReport,
+  isLive: boolean,
 ): CountdownEvent {
   const state = { currentDay, scheduleShift, offset };
-  const times = getExpectedScheduleTimes(event, state);
+  const times = getExpectedTimes(event, state, getEventStatus({ ...event, isLive }));
   // gaps and delays inside a group move its events apart, so it ends when its last event does
   if (event.lastEntry) {
-    const { plannedEnd, expectedEnd } = getExpectedScheduleTimes(event.lastEntry, state);
-    times.plannedEnd = plannedEnd;
-    times.expectedEnd = expectedEnd;
+    const status = getEventStatus({ ...event.lastEntry, isLive });
+    const { plannedEnd, expectedEnd, endDelay } = getExpectedTimes(event.lastEntry, state, status);
+    Object.assign(times, { plannedEnd, expectedEnd, endDelay });
   }
 
   const { endedAt } = reportData[event.reportId ?? event.id] ?? { endedAt: null };

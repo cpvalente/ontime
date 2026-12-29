@@ -13,7 +13,7 @@ import { BlockSize, CSSPosition, Lane, laneToStyle } from './timeline.utils';
 
 import style from './Timeline.module.scss';
 
-const timeClassNames = { replaced: style.replaced, delay: style.delay };
+const timeClassNames = { delay: style.delay };
 
 interface TimelineEntryProps {
   event: ExtendedEntry<OntimeEvent>;
@@ -48,7 +48,12 @@ export function TimelineEntry({ event, title, status, blockSize, position, lane 
           <div className={style.row}>
             {size !== 'sideways' && (hasTimes || !isStatusShown) && (
               <span className={style.times}>
-                <EventTimes times={getPlannedTimes(event)} startOnly={size !== 'full'} classNames={timeClassNames} />
+                <EventTimes
+                  times={getPlannedTimes(event)}
+                  startOnly={size !== 'full'}
+                  hidePlanned
+                  classNames={timeClassNames}
+                />
               </span>
             )}
             {isStatusShown && <TimelineEntryStatus event={event} status={status} />}

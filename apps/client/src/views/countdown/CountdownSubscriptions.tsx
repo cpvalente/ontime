@@ -86,7 +86,7 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
               // only ever hand the ref to a single row, sharing it would null it out on the next commit
               const isAnchor = isLoaded && !isLoadedInRow;
               const rowRef = isAnchor ? selectedRef : isLoadedInRow ? stickyHeaderRef : undefined;
-              const countdownEvent = extendEventData(event, currentDay, scheduleShift, offset, reportData);
+              const countdownEvent = extendEventData(event, currentDay, scheduleShift, offset, reportData, isShowLive);
               const displayTitle = getMainText(event, mainSource);
 
               return (
@@ -156,14 +156,17 @@ type ScheduleTimeProps = {
   showExpected: boolean;
 };
 export function ScheduleTime({ event, showExpected, children }: PropsWithChildren<ScheduleTimeProps>) {
+  const isLive = useIsLive() && event.isLoaded;
+
   return (
     <div className='sub__schedule'>
       {children}
       <EventTimes
         times={event}
         showExpected={showExpected}
+        hidePlanned={isLive}
         classNames={{
-          replaced: 'sub__schedule--strike',
+          planned: 'sub__schedule--planned',
           delay: 'sub__schedule--delayed',
           over: 'sub__schedule--over',
           under: 'sub__schedule--under',

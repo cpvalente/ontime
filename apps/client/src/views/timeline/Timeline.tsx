@@ -65,7 +65,6 @@ function Timeline({ rundown }: TimelineProps) {
     getBlockSize(positions[index].width, getMainText(event, mainSource) ?? '', {
       isSmall,
       isLongTime: formatScheduleTime(event.timeStart).length > 5,
-      isDelayed: event.delay !== 0,
     }),
   );
 

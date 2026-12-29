@@ -6,7 +6,7 @@ import EventTimes from '../../common/event-times/EventTimes';
 import { getPlannedTimes } from '../../common/event-times/eventTimes.utils';
 
 const timeClassNames = {
-  replaced: 'section__times--replaced',
+  planned: 'section__times--planned',
   delay: 'section__times--delay',
 };
 
@@ -42,7 +42,7 @@ export default function TimelineSection({
       data-testid={category}
     >
       <div className='section__times'>
-        {event && <EventTimes times={getPlannedTimes(event)} classNames={timeClassNames} />}
+        {event && <EventTimes times={getPlannedTimes(event)} hidePlanned={isLive} classNames={timeClassNames} />}
       </div>
       <div className='section__label'>{label}</div>
       <div className='section__title'>{title}</div>

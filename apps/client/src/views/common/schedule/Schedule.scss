@@ -34,8 +34,8 @@ $indeterminate-width: clamp(32px, 3vw, 48px);
     align-items: center;
     gap: 0.2rem;
 
-    &--delayed {
-      text-decoration: line-through;
+    &--planned {
+      margin-left: 0.4em;
       opacity: 0.8;
     }
 

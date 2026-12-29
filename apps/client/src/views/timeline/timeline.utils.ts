@@ -243,8 +243,6 @@ interface BlockSizeOptions {
   isSmall: boolean;
   /** a 12 hour clock needs more space */
   isLongTime: boolean;
-  /** a delay shows a second time */
-  isDelayed: boolean;
 }
 
 export interface BlockSize {
@@ -259,11 +257,7 @@ const wordBreaks = /[\s-]|(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakan
 /**
  * As a block gets narrower it loses its end time, then its start time, then turns its text sideways
  */
-export function getBlockSize(
-  width: number,
-  title: string,
-  { isSmall, isLongTime, isDelayed }: BlockSizeOptions,
-): BlockSize {
+export function getBlockSize(width: number, title: string, { isSmall, isLongTime }: BlockSizeOptions): BlockSize {
   if (width < (isSmall ? 28 : 40)) return { size: 'empty', hasTimes: false };
 
   // the longest word needs to fit in a line, except for those which are so long that they break anyway
@@ -272,9 +266,8 @@ export function getBlockSize(
   if (width < Math.max(isSmall ? 92 : 150, wordWidth)) return { size: 'sideways', hasTimes: false };
 
   const timeWidth = (isSmall ? 40 : 72) * (isLongTime ? 1.6 : 1);
-  const extraWidth = isDelayed ? timeWidth : 0;
-  if (width < (isSmall ? 230 : 380) + (isLongTime ? timeWidth : 0) + extraWidth) {
-    return { size: 'medium', hasTimes: width >= (isSmall ? 110 : 195) + timeWidth + extraWidth };
+  if (width < (isSmall ? 230 : 380) + (isLongTime ? timeWidth : 0)) {
+    return { size: 'medium', hasTimes: width >= (isSmall ? 110 : 195) + timeWidth };
   }
   return { size: 'full', hasTimes: true };
 }

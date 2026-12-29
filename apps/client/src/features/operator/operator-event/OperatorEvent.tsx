@@ -151,7 +151,7 @@ function OperatorEvent({
   );
 }
 
-const timeClassNames = { replaced: style.replaced, delay: style.delay, over: '', under: '' };
+const timeClassNames = { planned: style.planned, delay: style.delay, over: '', under: '' };
 
 interface OperatorEventScheduleProps {
   status: EventStatus;
