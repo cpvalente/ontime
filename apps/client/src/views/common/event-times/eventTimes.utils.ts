@@ -1,6 +1,7 @@
 import { OntimeEvent } from 'ontime-types';
-import { MILLIS_PER_MINUTE, getDelayedEnd } from 'ontime-utils';
+import { MILLIS_PER_MINUTE, getDelayedEnd, getExpectedScheduleTimes } from 'ontime-utils';
 
+import { EventStatus } from '../../../common/utils/eventStatus';
 import { getOffsetState } from '../../../common/utils/offset';
 
 /** As given by getExpectedScheduleTimes, where the planned times hold the delay */
@@ -10,14 +11,15 @@ export interface EventTimesData {
   expectedStart: number;
   expectedEnd: number;
   delay: number;
-  countToEnd: boolean;
+  /** a deadline is not delayed, and a group ends with the delay of its last event */
+  endDelay: number;
 }
 
 export type EventTimeState = 'delay' | 'over' | 'under' | null;
 
 interface EventTimesDisplay {
-  /** the time in the plan, given when the event moved away from it */
-  replaced: number | null;
+  /** the start in the plan, given when the event moved away from it */
+  planned: number | null;
   start: number;
   startState: EventTimeState;
   end: number;
@@ -36,7 +38,26 @@ export function getPlannedTimes(
     expectedStart: plannedStart,
     expectedEnd: plannedEnd,
     delay: event.delay,
-    countToEnd: event.countToEnd,
+    endDelay: event.countToEnd ? 0 : event.delay,
+  };
+}
+
+export type ScheduledEvent = Pick<OntimeEvent, 'delay' | 'countToEnd'> &
+  NonNullable<Parameters<typeof getExpectedScheduleTimes>[0]>;
+
+/** Being late only moves what is to come: an event which ended keeps its plan, and the running one its start */
+export function getExpectedTimes(
+  event: ScheduledEvent,
+  state: Parameters<typeof getExpectedScheduleTimes>[1],
+  status: EventStatus,
+): EventTimesData {
+  const times = getExpectedScheduleTimes(event, state);
+  return {
+    ...times,
+    expectedStart: status === 'done' || status === 'live' ? times.plannedStart : times.expectedStart,
+    expectedEnd: status === 'done' ? times.plannedEnd : times.expectedEnd,
+    delay: event.delay,
+    endDelay: event.countToEnd ? 0 : event.delay,
   };
 }
 
@@ -47,32 +68,25 @@ function isOutsideRange(a: number, b: number): boolean {
 
 /** Decides which times of an event to show: the expected ones, the ones moved by a delay or the ones in the plan */
 export function getEventTimes(
-  { plannedStart, plannedEnd, expectedStart, expectedEnd, delay, countToEnd }: EventTimesData,
+  { plannedStart, plannedEnd, expectedStart, expectedEnd, delay, endDelay }: EventTimesData,
   showExpected: boolean,
 ): EventTimesDisplay {
-  const replaced = delay !== 0 ? plannedStart - delay : null;
+  const isStartMoved = showExpected && isOutsideRange(plannedStart, expectedStart);
+  const isEndMoved = showExpected && isOutsideRange(plannedEnd, expectedEnd);
+  const getState = (planned: number, expected: number) => getOffsetState(expected - planned) as 'over' | 'under';
 
-  const isExpectedShown =
-    showExpected && (isOutsideRange(plannedStart, expectedStart) || isOutsideRange(plannedEnd, expectedEnd));
-  if (!isExpectedShown) {
-    return {
-      replaced,
-      start: plannedStart,
-      startState: delay !== 0 ? 'delay' : null,
-      end: plannedEnd,
-      // a delay does not move a deadline
-      endState: delay !== 0 && !countToEnd ? 'delay' : null,
-    };
-  }
+  let startState: EventTimeState = delay !== 0 ? 'delay' : null;
+  if (isStartMoved) startState = getState(plannedStart, expectedStart);
 
-  const getState = (planned: number, expected: number): EventTimeState =>
-    isOutsideRange(planned, expected) ? (getOffsetState(expected - planned) as 'over' | 'under') : null;
+  // the colour of the start speaks for both, unless the end moved by itself
+  let endState: EventTimeState = startState === null && endDelay !== 0 ? 'delay' : null;
+  if (isEndMoved && !isStartMoved) endState = getState(plannedEnd, expectedEnd);
 
   return {
-    replaced: replaced ?? (isOutsideRange(plannedStart, expectedStart) ? plannedStart : null),
-    start: expectedStart,
-    startState: getState(plannedStart, expectedStart),
-    end: expectedEnd,
-    endState: getState(plannedEnd, expectedEnd),
+    planned: startState === null ? null : plannedStart - delay,
+    start: isStartMoved ? expectedStart : plannedStart,
+    startState,
+    end: isStartMoved || isEndMoved ? expectedEnd : plannedEnd,
+    endState,
   };
 }

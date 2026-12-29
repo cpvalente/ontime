@@ -44,6 +44,7 @@ export const langNl: TranslationObject = {
   'timeline.followedby': 'Daarna',
   'timeline.until': 'over {time}',
   'timeline.left': 'nog {time}',
+  'schedule.planned': 'gepland {time}',
   'project.info': 'Info',
   'project.url': 'Link',
   'studio.on_air': 'On air',

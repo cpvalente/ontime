@@ -43,6 +43,7 @@ export const langIt: TranslationObject = {
   'timeline.followedby': 'Poi',
   'timeline.until': 'tra {time}',
   'timeline.left': 'restano {time}',
+  'schedule.planned': 'prog. {time}',
   'project.info': 'Info',
   'project.url': 'Link',
   'studio.on_air': 'On air',

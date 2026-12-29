@@ -320,7 +320,7 @@ describe('getGroupBands()', () => {
 });
 
 describe('getBlockSize()', () => {
-  const wall = { isSmall: false, isLongTime: false, isDelayed: false };
+  const wall = { isSmall: false, isLongTime: false };
 
   it('turns sideways when the longest word does not fit', () => {
     expect(getBlockSize(150, 'Changeover', wall).size).toBe('sideways');

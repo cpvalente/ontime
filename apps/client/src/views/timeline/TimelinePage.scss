@@ -58,8 +58,9 @@
     white-space: nowrap;
   }
 
-  .section__times--replaced {
-    text-decoration: line-through;
+  .section__times--planned {
+    margin-left: 0.4em;
+    opacity: 0.7;
   }
 
   .section__times--delay {

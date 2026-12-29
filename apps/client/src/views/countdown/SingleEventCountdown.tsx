@@ -27,10 +27,11 @@ export default function SingleEventCountdown({ subscribedEvent, goToEditMode }: 
   const showFab = useFadeOutOnInactivity(true);
   const { data: rundown } = useLoadedRundown();
   const { data: reportData } = useReport();
-  const isLive = useIsLive() && subscribedEvent.isLoaded && !subscribedEvent.skip;
+  const isShowLive = useIsLive();
+  const isLive = isShowLive && subscribedEvent.isLoaded && !subscribedEvent.skip;
 
   const { offset, currentDay, scheduleShift } = useExpectedScheduleData();
-  const countdownEvent = extendEventData(subscribedEvent, currentDay, scheduleShift, offset, reportData);
+  const countdownEvent = extendEventData(subscribedEvent, currentDay, scheduleShift, offset, reportData, isShowLive);
   const titleTmp = getMainText(subscribedEvent, mainSource);
   const title = titleTmp?.length ? titleTmp : ' '; // insert utf-8 empty space to avoid the line collapsing;
   // while a group is live, surface the running event's title as the secondary line

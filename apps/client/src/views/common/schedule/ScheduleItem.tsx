@@ -1,11 +1,10 @@
 import { OntimeEvent } from 'ontime-types';
-import { getExpectedScheduleTimes } from 'ontime-utils';
 
-import { useExpectedScheduleData } from '../../../common/hooks/useSocket';
 import { ExtendedEntry } from '../../../common/utils/rundownMetadata';
 import { cx } from '../../../common/utils/styleUtils';
 import EventTimes from '../event-times/EventTimes';
 import { getPlannedTimes } from '../event-times/eventTimes.utils';
+import ExpectedEventTimes from '../event-times/ExpectedEventTimes';
 import { useScheduleOptions } from './schedule.options';
 
 import './Schedule.scss';
@@ -29,7 +28,7 @@ type ScheduleItemProps = Pick<
 >;
 
 const timeClassNames = {
-  replaced: 'entry-times--delayed',
+  planned: 'entry-times--planned',
   delay: 'entry-times--delay',
   over: 'entry-times--over',
   under: 'entry-times--under',
@@ -42,8 +41,8 @@ export default function ScheduleItem({ colour, skip, title, cue, ...event }: Sch
     <li className={cx(['entry', skip && 'entry--skip'])} data-testid={cue}>
       <div className='entry-times'>
         <span className='entry-colour' style={{ backgroundColor: colour }} />
-        {showExpected ? (
-          <ExpectedTimes event={event} />
+        {showExpected && !skip ? (
+          <ExpectedEventTimes event={event} status='future' classNames={timeClassNames} />
         ) : (
           <EventTimes times={getPlannedTimes(event)} classNames={timeClassNames} />
         )}
@@ -51,12 +50,4 @@ export default function ScheduleItem({ colour, skip, title, cue, ...event }: Sch
       <div className='entry-title'>{title}</div>
     </li>
   );
-}
-
-/** Isolated because it renders with the offset, which moves every second in overtime and while paused */
-function ExpectedTimes({ event }: { event: Omit<ScheduleItemProps, 'colour' | 'skip' | 'title' | 'cue'> }) {
-  const state = useExpectedScheduleData();
-  const times = { ...getExpectedScheduleTimes(event, state), delay: event.delay, countToEnd: event.countToEnd };
-
-  return <EventTimes times={times} showExpected classNames={timeClassNames} />;
 }

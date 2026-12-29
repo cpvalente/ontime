@@ -43,6 +43,7 @@ export const langEs: TranslationObject = {
   'timeline.followedby': 'Después',
   'timeline.until': 'en {time}',
   'timeline.left': 'quedan {time}',
+  'schedule.planned': 'plan {time}',
   'project.info': 'Información',
   'project.url': 'Enlace',
   'studio.on_air': 'On air',

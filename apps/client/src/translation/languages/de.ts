@@ -43,6 +43,7 @@ export const langDe: TranslationObject = {
   'timeline.followedby': 'Danach',
   'timeline.until': 'in {time}',
   'timeline.left': 'noch {time}',
+  'schedule.planned': 'Plan {time}',
   'project.info': 'Info',
   'project.url': 'Link',
   'studio.on_air': 'On air',

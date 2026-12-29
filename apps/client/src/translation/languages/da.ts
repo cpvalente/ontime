@@ -44,6 +44,7 @@ export const langDa: TranslationObject = {
   'timeline.followedby': 'Derefter',
   'timeline.until': 'om {time}',
   'timeline.left': '{time} tilbage',
+  'schedule.planned': 'plan {time}',
   'project.info': 'Info',
   'project.url': 'Link',
   'studio.on_air': 'On air',
