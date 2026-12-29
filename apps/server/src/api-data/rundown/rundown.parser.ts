@@ -239,7 +239,7 @@ export type ProcessedRundownMetadata = RundownMetadata & {
   entries: RundownEntries;
   order: EntryId[];
   previousEvent: PlayableEvent | null; // The playableEvent from the previous iteration
-  previousTimedEvent: PlayableEvent | null; // The last playableEvent with a duration, days are counted from it
+  previousTimedEvent: PlayableEvent | null; // The last playableEvent with a duration
   latestEvent: PlayableEvent | null; // The playableEvent most forwards in time processed so far
   assignedCustomFields: Record<CustomFieldKey, string[]>; // Custom fields assigned to events
 };

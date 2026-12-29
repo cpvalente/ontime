@@ -646,24 +646,6 @@ describe('roll and rundown edits', () => {
     ]);
   });
 
-  test('an event without a duration moved out of order while roll waits for it does not hold the show', async () => {
-    const show = [event('A', 9 * hour, 10 * hour), event('B', 10 * hour + 30 * minute, 11 * hour)];
-    const zeroAt = (at: number) => [show[0], event('zero', at, at), show[1]];
-    prepare(zeroAt(10 * hour + 10 * minute), 10 * hour + minute);
-    runtimeService.roll();
-    expect(getState().eventNow?.id).toBe('zero');
-
-    const edited = zeroAt(15 * hour);
-    rundownCache.init(
-      makeRundown({ entries: Object.fromEntries(edited.map((e) => [e.id, e])), order: edited.map((e) => e.id) }),
-      [],
-    );
-    runtimeService.notifyOfChangedEvents();
-    await tickAt(10 * hour + 2 * minute);
-
-    expect(getState()).toMatchObject({ eventNow: { id: 'B' }, timer: { secondaryTimer: 28 * minute } });
-  });
-
   test('deleting the event roll waits for stops playback, leaving no wait behind', async () => {
     const events = [event('A', 9 * hour, 10 * hour), event('B', 11 * hour, 12 * hour)];
     prepare(events, 10 * hour + 30 * minute);

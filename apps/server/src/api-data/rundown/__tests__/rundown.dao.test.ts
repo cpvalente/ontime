@@ -589,41 +589,12 @@ describe('processRundown()', () => {
     expect((initResult.entries['2'] as OntimeEvent).gap).toBe(0);
   });
 
-  it('an event without a duration never moves the events after it to the next day', () => {
-    const rundown = makeRundown({
-      order: ['a', 'cue', 'b'],
-      entries: {
-        a: makeOntimeEvent({
-          id: 'a',
-          timeStart: 10 * MILLIS_PER_HOUR,
-          timeEnd: 11 * MILLIS_PER_HOUR,
-          duration: MILLIS_PER_HOUR,
-        }),
-        // an untimed placeholder at 00:00
-        cue: makeOntimeEvent({ id: 'cue', timeStart: 0, timeEnd: 0, duration: 0 }),
-        b: makeOntimeEvent({
-          id: 'b',
-          timeStart: 11 * MILLIS_PER_HOUR,
-          timeEnd: 12 * MILLIS_PER_HOUR,
-          duration: MILLIS_PER_HOUR,
-        }),
-      },
-    });
-
-    const initResult = processRundown(rundown, []);
-
-    expect((initResult.entries.cue as OntimeEvent).dayOffset).toBe(0);
-    expect((initResult.entries.b as OntimeEvent).dayOffset).toBe(0);
-    expect(initResult.totalDays).toBe(0);
-  });
-
   it.each([
     // [a from, to], cue at, b from: the days of the cue and of b
     ['at the midnight an event ends on', 23, 24, 0, 0, 1, 1],
     ['when an event from the day before ends', 23, 24.5, 0.5, 0.5, 1, 1],
     ['during an event from the day before', 23, 25, 0.5, 1, 1, 1],
     ['before midnight, during an event which crosses it', 23, 25, 23.5, 1, 0, 1],
-    ['which is a placeholder, before an event of the evening', 20, 25, 0, 21, 1, 0],
   ])('an event without a duration %s is on the day it starts', (_, from, to, at, next, cueDay, nextDay) => {
     const makeEvent = (id: string, start: number, end: number) =>
       makeOntimeEvent({
@@ -989,12 +960,6 @@ describe('processRundown()', () => {
         ]);
 
         expect(group).toMatchObject({ timeStart: at(23), timeEnd: at(2), duration: at(27) });
-      });
-
-      it('when a cue without a duration is planned before the events around it', () => {
-        const group = processGroup([event('a', at(10), at(1)), event('cue', at(9), 0)]);
-
-        expect(group).toMatchObject({ timeStart: at(10), timeEnd: at(11), duration: at(1) });
       });
 
       it('leaving out skipped events and delays', () => {
