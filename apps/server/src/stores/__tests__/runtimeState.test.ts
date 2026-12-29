@@ -284,6 +284,16 @@ describe('mutation on runtimeState', () => {
       expect(newState.rundown.actualStart).toBeNull();
     });
 
+    test('an event of a whole day publishes its duration, although it starts and ends at the same time', async () => {
+      const event = { ...mockEvent, id: 'whole-day', timeStart: 0, timeEnd: 0, duration: 24 * MILLIS_PER_HOUR };
+      await initTestRundown(makeRundown({ entries: { [event.id]: event }, order: [event.id] }));
+      const { rundown, metadata } = rundownCache.get();
+      load(event, rundown, metadata, timeCore.now());
+      expect(getState().timer.duration).toBe(24 * MILLIS_PER_HOUR);
+      updateAll(rundown, metadata);
+      expect(getState().timer.duration).toBe(24 * MILLIS_PER_HOUR);
+    });
+
     test('elapsed excludes time spent paused after resume', async () => {
       clearState(timeCore.now());
       const event = {
