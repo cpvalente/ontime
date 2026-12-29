@@ -1,438 +1,94 @@
-import { Day, Duration, Playback, TimeOfDay } from 'ontime-types';
-import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs, millisToString } from 'ontime-utils';
+import { Day, Duration, Instant, Playback, TimeOfDay } from 'ontime-types';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from 'ontime-utils';
 
 import { makeOntimeEvent } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
+import { instantOnDay } from '../../../lib/time-core/timeCore.js';
 import {
-  type CurrentInput,
-  type ElapsedInput,
-  type ExpectedFinishInput,
   type ExpectedTimesInput,
-  type RuntimeOffsetInput,
   type TimeToBoundaryInput,
+  type TimingInput,
   findDayOffset,
-  getCurrent,
-  getElapsed,
-  getExpectedFinish,
   getExpectedTimes,
-  getRuntimeOffset,
   getTimeToBoundary,
+  getTiming,
 } from '../timer.utils.js';
 
-const tod = (value: number) => value as TimeOfDay;
 const dur = (value: number) => value as Duration;
 
-describe('getElapsed()', () => {
-  const makeInput = (patch: Partial<ElapsedInput>): ElapsedInput => ({
-    sinceStart: null,
-    pausedDuration: dur(0),
-    ...patch,
-  });
+describe('getTiming()', () => {
+  const dayZero = new Date(2026, 0, 10).getTime() as Instant;
+  const at = (hours: number, minutes = 0, days = 0) =>
+    instantOnDay(dayZero, days as Day, (hours * MILLIS_PER_HOUR + minutes * MILLIS_PER_MINUTE) as TimeOfDay);
 
-  it('is null if the timer has not started', () => {
-    expect(getElapsed(makeInput({}))).toBeNull();
-  });
-
-  it('returns the time since the start', () => {
-    expect(getElapsed(makeInput({ sinceStart: dur(3 * MILLIS_PER_MINUTE) }))).toBe(3 * MILLIS_PER_MINUTE);
-  });
-
-  it('subtracts accumulated pause time', () => {
-    const input = makeInput({ sinceStart: dur(8 * MILLIS_PER_MINUTE), pausedDuration: dur(5 * MILLIS_PER_MINUTE) });
-    expect(getElapsed(input)).toBe(3 * MILLIS_PER_MINUTE);
-  });
-
-  it('is never negative', () => {
-    const input = makeInput({ sinceStart: dur(1 * MILLIS_PER_MINUTE), pausedDuration: dur(2 * MILLIS_PER_MINUTE) });
-    expect(getElapsed(input)).toBe(0);
-  });
-});
-
-describe('getExpectedFinish()', () => {
-  const makeInput = (patch: Partial<ExpectedFinishInput>): ExpectedFinishInput => ({
-    event: { countToEnd: false, timeEnd: tod(0) },
-    startedAt: null,
-    duration: null,
-    addedTime: dur(0),
-    pausedTime: dur(0),
-    ...patch,
-  });
-
-  it('is null if there is no event loaded', () => {
-    expect(getExpectedFinish(makeInput({ event: null, startedAt: tod(10), duration: dur(10) }))).toBeNull();
-  });
-  it('is null if we havent started', () => {
-    const calculatedFinish = getExpectedFinish(makeInput({ duration: dur(10) }));
-    expect(calculatedFinish).toBe(null);
-  });
-  it('calculates the finish time', () => {
-    const calculatedFinish = getExpectedFinish(makeInput({ duration: dur(10), startedAt: tod(1) }));
-    expect(calculatedFinish).toBe(11);
-  });
-  it('adds paused and added times', () => {
-    const calculatedFinish = getExpectedFinish(makeInput({ addedTime: dur(20), duration: dur(10), startedAt: tod(1) }));
-    expect(calculatedFinish).toBe(31);
-  });
-  it('user could add enough time for it to be negative', () => {
-    const calculatedFinish = getExpectedFinish(
-      makeInput({ addedTime: dur(-100), duration: dur(10), startedAt: tod(1) }),
-    );
-    expect(calculatedFinish).toBe(1);
-  });
-  it('a finish at exactly midnight is the end of the day, not its start', () => {
-    const input = makeInput({ startedAt: tod(dayInMs - 10), duration: dur(10) });
-    expect(getExpectedFinish(input)).toBe(dayInMs);
-  });
-  it('finish can be the day after', () => {
-    const calculatedFinish = getExpectedFinish(makeInput({ duration: dur(dayInMs), startedAt: tod(10) }));
-    expect(calculatedFinish).toBe(10);
-  });
-  it('pushes the finish by the time spent in the current pause', () => {
-    const calculatedFinish = getExpectedFinish(
-      makeInput({
-        startedAt: tod(0),
-        duration: dur(20 * MILLIS_PER_MINUTE),
-        pausedTime: dur(3 * MILLIS_PER_MINUTE),
+  /** an event planned from 10:00 to 11:00, all results are in minutes */
+  const timing = (event: Partial<TimingInput['event']>, input: Partial<TimingInput>) => {
+    const { current, elapsed, expectedFinish, offset } = getTiming({
+      event: makeOntimeEvent({
+        timeStart: 10 * MILLIS_PER_HOUR,
+        dayOffset: 0 as Day,
+        delay: 0,
+        duration: MILLIS_PER_HOUR,
+        ...event,
       }),
-    );
-    expect(calculatedFinish).toBe(23 * MILLIS_PER_MINUTE);
-  });
-  describe('on timers of type time-to-end', () => {
-    it('finish time is as schedule + added time', () => {
-      const calculatedFinish = getExpectedFinish(
-        makeInput({
-          event: { countToEnd: true, timeEnd: tod(30) },
-          addedTime: dur(10),
-          duration: dur(dayInMs),
-          startedAt: tod(10),
-        }),
-      );
-      expect(calculatedFinish).toBe(40);
-    });
-    it('handles events that finish the day after', () => {
-      const calculatedFinish = getExpectedFinish(
-        makeInput({
-          event: { countToEnd: true, timeEnd: tod(600000) }, // 00:10:00
-          startedAt: tod(79200000), // 22:00:00
-        }),
-      );
-      // expected finish is not a duration but a point in time
-      expect(calculatedFinish).toBe(600000);
-    });
-    it('pushes the finish by the time spent in the current pause', () => {
-      const calculatedFinish = getExpectedFinish(
-        makeInput({
-          event: { countToEnd: true, timeEnd: tod(100) },
-          startedAt: tod(10),
-          pausedTime: dur(20),
-        }),
-      );
-      expect(calculatedFinish).toBe(120);
-    });
-  });
-});
-
-describe('getCurrent()', () => {
-  const makeInput = (patch: Partial<CurrentInput>): CurrentInput => ({
-    clock: tod(0),
-    event: { countToEnd: false, timeStart: tod(0), dayOffset: 0 as Day },
-    currentDay: 0 as Day,
-    sinceStart: null,
-    duration: dur(0),
-    addedTime: dur(0),
-    pausedTime: dur(0),
-    ...patch,
-  });
-
-  it('is duration if it hasnt started', () => {
-    const current = getCurrent(makeInput({ addedTime: dur(10), duration: dur(111) }));
-    expect(current).toBe(111);
-  });
-  it('is the time remaining since the start', () => {
-    const current = getCurrent(makeInput({ duration: dur(10), sinceStart: dur(1) }));
-    expect(current).toBe(9);
-  });
-  it('accounts for added times', () => {
-    const current = getCurrent(makeInput({ addedTime: dur(10), duration: dur(10), sinceStart: dur(1) }));
-    expect(current).toBe(19);
-  });
-  it('counts a timer longer than a day', () => {
-    const current = getCurrent(makeInput({ duration: dur(dayInMs + 10), sinceStart: dur(dayInMs - 5) }));
-    expect(current).toBe(15);
-  });
-  describe('on timers of type count-to-end', () => {
-    it('current time is the time to end even if it hasnt started, this is weird, but by design', () => {
-      const current = getCurrent(
-        makeInput({
-          event: { countToEnd: true, timeStart: tod(0), dayOffset: 0 as Day },
-          clock: tod(30),
-          duration: dur(100),
-        }),
-      );
-      expect(current).toBe(70);
-    });
-
-    it('current time is the time to end + added time', () => {
-      const current = getCurrent(
-        makeInput({
-          event: { countToEnd: true, timeStart: tod(0), dayOffset: 0 as Day },
-          clock: tod(30),
-          addedTime: dur(7),
-          duration: dur(100),
-        }),
-      );
-      expect(current).toBe(77);
-    });
-
-    it('holds while paused, the pause gives the event time', () => {
-      const current = getCurrent(
-        makeInput({
-          event: { countToEnd: true, timeStart: tod(0), dayOffset: 0 as Day },
-          clock: tod(30),
-          duration: dur(100),
-          pausedTime: dur(10),
-        }),
-      );
-      expect(current).toBe(80);
-    });
-
-    it('handles events that finish the day after', () => {
-      const current = getCurrent(
-        makeInput({
-          event: { countToEnd: true, timeStart: tod(79200000), dayOffset: 0 as Day }, // 22:00:00
-          duration: dur(2 * MILLIS_PER_HOUR + 10 * MILLIS_PER_MINUTE), // to 00:10:00
-          clock: tod(79500000), // 22:05:00
-        }),
-      );
-      expect(current).toBe(dayInMs - 79500000 + 600000);
-    });
-
-    it('is in overtime once past an end after midnight', () => {
-      const current = getCurrent(
-        makeInput({
-          event: { countToEnd: true, timeStart: tod(79200000), dayOffset: 0 as Day }, // 22:00:00
-          duration: dur(2 * MILLIS_PER_HOUR + 10 * MILLIS_PER_MINUTE), // to 00:10:00
-          currentDay: 1 as Day,
-          clock: tod(20 * MILLIS_PER_MINUTE), // 00:20:00
-        }),
-      );
-      expect(current).toBe(-10 * MILLIS_PER_MINUTE);
-    });
-
-    it('holds while paused across midnight', () => {
-      const current = getCurrent(
-        makeInput({
-          event: { countToEnd: true, timeStart: tod(23 * MILLIS_PER_HOUR), dayOffset: 0 as Day },
-          duration: dur(2 * MILLIS_PER_HOUR), // to 01:00
-          currentDay: 1 as Day,
-          clock: tod(2 * MILLIS_PER_MINUTE), // 00:02
-          pausedTime: dur(5 * MILLIS_PER_MINUTE), // since 23:57
-        }),
-      );
-      // paused at 23:57 with 63 minutes to go
-      expect(current).toBe(63 * MILLIS_PER_MINUTE);
-    });
-
-    it('counts to the end on its own day', () => {
-      const current = getCurrent(
-        makeInput({
-          event: { countToEnd: true, timeStart: tod(10 * MILLIS_PER_HOUR), dayOffset: 1 as Day },
-          duration: dur(MILLIS_PER_HOUR),
-          currentDay: 1 as Day,
-          clock: tod(10 * MILLIS_PER_HOUR + 15 * MILLIS_PER_MINUTE),
-        }),
-      );
-      expect(current).toBe(45 * MILLIS_PER_MINUTE);
-    });
-  });
-});
-
-const makeRuntimeOffsetInput = (patch: Partial<RuntimeOffsetInput>): RuntimeOffsetInput => ({
-  event: { countToEnd: false, timeStart: tod(100), dayOffset: 0 as Day, delay: dur(0) },
-  startedAt: null,
-  current: dur(0),
-  addedTime: dur(0),
-  pausedTime: dur(0),
-  startDayOffset: 0 as Day,
-  offsetBaseline: null,
-  ...patch,
-});
-
-describe('getRuntimeOffset()', () => {
-  it('is the difference between scheduled and when we actually started', () => {
-    const { absolute } = getRuntimeOffset(makeRuntimeOffsetInput({ startedAt: tod(150) }));
-    expect(absolute).toBe(50);
-  });
-
-  it('added time subtracts time offset (positive offset)', () => {
-    const { absolute } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        startedAt: tod(150), // we started 50ms delayed
-        addedTime: dur(10), // we compensated with 10ms
-        current: dur(10), // we are 10ms into the timer
-      }),
-    );
-    expect(absolute).toBe(60);
-  });
-
-  it('considers running overtime (negative offset)', () => {
-    const { absolute } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        startedAt: tod(100), // we started ontime
-        current: dur(-10), // we are 10 seconds over
-      }),
-    );
-    expect(absolute).toBe(10);
-  });
-
-  it('paused time is delayed time (negative offset)', () => {
-    const { absolute } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        startedAt: tod(100), // started on time
-        current: dur(25), // are 25ms into it
-        pausedTime: dur(25), // we have been paused for 25ms
-      }),
-    );
-    expect(absolute).toBe(25);
-  });
-
-  it('accounts for a rundown started after midnight', () => {
-    const plannedStart = tod(23 * MILLIS_PER_HOUR + 50 * MILLIS_PER_MINUTE); // 23:50
-    const actualStart = tod(5 * MILLIS_PER_MINUTE); // 00:05 the day after
-    const { absolute } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        event: { countToEnd: false, timeStart: plannedStart, dayOffset: 0 as Day, delay: dur(0) },
-        startedAt: actualStart,
-        current: dur(MILLIS_PER_HOUR),
-        startDayOffset: 1 as Day,
-      }),
-    );
-    expect(absolute).toBe(15 * MILLIS_PER_MINUTE);
-  });
-
-  it('places an event on the day nearest its schedule, not the day playback started', () => {
-    // playback started at 23:00, then a 00:05 cue on the next day started early, before midnight
-    const { absolute } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        clock: tod(23 * MILLIS_PER_HOUR + 56 * MILLIS_PER_MINUTE), // 23:56
-        event: { countToEnd: false, timeStart: tod(5 * MILLIS_PER_MINUTE), dayOffset: 1 as Day, delay: dur(0) }, // 00:05 the day after
-        startedAt: tod(23 * MILLIS_PER_HOUR + 55 * MILLIS_PER_MINUTE), // 23:55
-        current: dur(29 * MILLIS_PER_MINUTE),
-        startDayOffset: 0 as Day,
-      }),
-    );
-    expect(absolute).toBe(-10 * MILLIS_PER_MINUTE);
-  });
-
-  it('offset doesnt exist if we havent started', () => {
-    const { absolute } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        event: { countToEnd: false, timeStart: tod(77400000), dayOffset: 0 as Day, delay: dur(0) },
-        current: dur(3600000),
-        startedAt: null,
-      }),
-    );
-    expect(absolute).toBe(0);
-  });
-
-  it('with time-to-end, offsets dont exist if we are not in overtime', () => {
-    const { absolute } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        event: { countToEnd: true, timeStart: tod(77400000), dayOffset: 0 as Day, delay: dur(0) }, // 21:30:00
-        current: dur(1600000),
-        startedAt: tod(78000000),
-      }),
-    );
-    expect(absolute).toBe(0);
-  });
-
-  it('with time-to-end, offset is the overtime', () => {
-    const { absolute } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        event: { countToEnd: true, timeStart: tod(77400000), dayOffset: 0 as Day, delay: dur(0) }, // 21:30:00
-        addedTime: dur(-200000),
-        current: dur(-400000),
-        startedAt: tod(78000000),
-      }),
-    );
-    expect(absolute).toBe(400000 - 200000); // <--- offset is always the overtime + added time
-  });
-
-  it('with time-to-end, paused time is offset, as added time is', () => {
-    const { absolute } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        event: { countToEnd: true, timeStart: tod(77400000), dayOffset: 0 as Day, delay: dur(0) }, // 21:30:00
-        current: dur(1000000),
-        startedAt: tod(78000000),
-        pausedTime: dur(1000000),
-      }),
-    );
-    expect(absolute).toBe(1000000); // paused since 79000000
-  });
-
-  it('handles time-to-end started after the end time', () => {
-    const clock = tod(82000000); // 22:46:40 <--- starting 16m 40s after the scheduled end
-    const event = {
-      countToEnd: true,
-      timeStart: tod(77400000), // 21:30:00
-      timeEnd: tod(81000000), // 22:30:00
-      dayOffset: 0 as Day,
-    };
-    const startedAt = tod(82000000); // <--- started now
-
-    const current = getCurrent({
-      clock,
-      event,
-      currentDay: 0 as Day,
-      sinceStart: dur(0),
-      duration: dur(3600000),
+      now: at(10, 10),
+      dayZero,
+      startedAt: at(10),
+      pausedAt: null,
+      pausedDuration: dur(0),
       addedTime: dur(0),
-      pausedTime: dur(0),
+      ...input,
     });
-    const { absolute } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        event,
-        current,
-        startedAt,
-      }),
-    );
-    expect(millisToString(absolute)).toBe('00:16:40');
-    expect(absolute).toBe(82000000 - 81000000); // <-- now - planned end
-  });
-});
+    const minutes = (value: number | null) => (value === null ? null : value / MILLIS_PER_MINUTE);
+    return [minutes(current), minutes(elapsed), minutes(expectedFinish), minutes(offset)];
+  };
+  const end = (hours: number, minutes = 0) => hours * 60 + minutes;
+  const added = dur(5 * MILLIS_PER_MINUTE);
+  const overnight = { timeStart: 23 * MILLIS_PER_HOUR, duration: 2 * MILLIS_PER_HOUR };
 
-describe('getRuntimeOffset() with delays', () => {
-  it('measures from the delayed start, so an event started on its delayed time is on time', () => {
-    const { absolute, relative } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        event: { countToEnd: false, timeStart: tod(100), dayOffset: 0 as Day, delay: dur(10) },
-        startedAt: tod(110),
-      }),
-    );
-    expect(absolute).toBe(0);
-    expect(relative).toBe(0);
+  it.each<[string, Partial<TimingInput>, (number | null)[]]>([
+    ['on time', {}, [50, 10, end(11), 0]],
+    ['late, for its full duration', { startedAt: at(10, 5) }, [55, 5, end(11, 5), 5]],
+    ['with time added', { addedTime: added }, [55, 10, end(11, 5), 5]],
+    ['in overtime, where the offset grows with it', { now: at(11, 3) }, [-3, 63, end(11), 3]],
+    ['paused, where only the end moves', { pausedAt: at(10, 4) }, [56, 4, end(11, 6), 6]],
+    ['after a pause', { pausedDuration: added, addedTime: added }, [55, 5, end(11, 5), 5]],
+    ['with more time taken away than it has', { addedTime: dur(-2 * MILLIS_PER_HOUR) }, [-70, 10, end(10), -50]],
+    ['before it starts', { startedAt: null }, [60, null, null, 0]],
+    ['when the clock is set back before its start', { now: at(9, 58) }, [62, 0, end(11), 0]],
+    ['more than a day late', { now: at(13, 0, 1), startedAt: at(12, 30, 1) }, [30, 30, end(13, 30), end(26, 30)]],
+  ])('an event %s', (_, input, expected) => {
+    expect(timing({}, input)).toEqual(expected);
   });
 
-  it('is ahead when an event starts on its planned time despite a delay', () => {
-    const { absolute } = getRuntimeOffset(
-      makeRuntimeOffsetInput({
-        event: { countToEnd: false, timeStart: tod(100), dayOffset: 0 as Day, delay: dur(10) },
-        startedAt: tod(100),
-      }),
-    );
-    expect(absolute).toBe(-10);
+  it.each<[string, Partial<TimingInput['event']>, Partial<TimingInput>, (number | null)[]]>([
+    ['started late, keeping its end', {}, { startedAt: at(10, 5) }, [50, 5, end(11), 0]],
+    ['before it starts', {}, { startedAt: null }, [50, null, null, 0]],
+    ['with time added', {}, { addedTime: added }, [55, 10, end(11, 5), 5]],
+    ['paused, which gives it time', {}, { pausedAt: at(10, 4) }, [56, 4, end(11, 6), 6]],
+    ['started after its end', {}, { startedAt: at(11, 5), now: at(11, 6) }, [-6, 1, end(11), 6]],
+    ['after midnight', overnight, { startedAt: at(23), now: at(0, 20, 1) }, [40, 80, end(1), 0]],
+    ['delayed, which does not move its end', { delay: added }, {}, [50, 10, end(11), 0]],
+    ['loaded before the show starts', { dayOffset: 1 as Day }, { dayZero: null, startedAt: null }, [50, null, null, 0]],
+  ])('counts to the planned end %s', (_, event, input, expected) => {
+    expect(timing({ ...event, countToEnd: true }, input)).toEqual(expected);
   });
 
-  it('a delay does not change the offset of a count to end event', () => {
-    const offsetWith = (delay: number) =>
-      getRuntimeOffset(
-        makeRuntimeOffsetInput({
-          event: { countToEnd: true, timeStart: tod(100), dayOffset: 0 as Day, delay: dur(delay) },
-          startedAt: tod(120),
-          current: dur(-7), // in overtime
-          addedTime: dur(5),
-        }),
-      );
-    expect(offsetWith(10)).toStrictEqual(offsetWith(0));
+  it.each([
+    ['an event', false],
+    ['a count to end event', true],
+  ])('%s which finishes at midnight finishes at the end of the day, not at its start', (_, countToEnd) => {
+    const event = { timeStart: 23 * MILLIS_PER_HOUR, countToEnd };
+    expect(timing(event, { startedAt: at(23), now: at(23, 10) })).toEqual([50, 10, end(24), 0]);
+  });
+
+  it('measures the offset from the delayed start', () => {
+    expect(timing({ delay: added }, { startedAt: at(10, 5) })).toEqual([55, 5, end(11, 5), 0]);
+    expect(timing({ delay: added }, {})).toEqual([50, 10, end(11), -5]);
+  });
+
+  it('measures the offset on the day an event is planned for, also across midnight', () => {
+    const early = { timeStart: added, dayOffset: 1 as Day };
+    expect(timing(early, { startedAt: at(23, 55), now: at(23, 55) })).toEqual([60, 0, end(0, 55), -10]);
   });
 });
 

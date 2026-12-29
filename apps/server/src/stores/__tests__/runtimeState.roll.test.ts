@@ -19,7 +19,6 @@ import {
   start,
   update,
   updateAll,
-  updateLoaded,
   updateRundownData,
 } from '../runtimeState.js';
 
@@ -501,6 +500,11 @@ describe('roll carrying a runtime delay', () => {
     expect(getState()).toMatchObject({ timer: { secondaryTimer: 10 * minute }, offset: { absolute: 0 } });
   });
 
+  test('a count to end event shows its duration while roll waits for it', () => {
+    rollOnFrom(event('before', 30 * minute, 45 * minute), 0, [{ ...event('next', hour, 2 * hour), countToEnd: true }]);
+    expect(getState().timer).toMatchObject({ current: hour, secondaryTimer: 15 * minute });
+  });
+
   test('lateness carries through back to back events, each plays its full duration', () => {
     const { rundown, metadata } = rollOnFrom(event('before', 30 * minute, hour), 5 * minute, [
       event('next', hour, 2 * hour),
@@ -606,10 +610,10 @@ describe('roll carrying a runtime delay', () => {
 
   test('a hot reload while running ahead keeps waiting for the cue', () => {
     const next = event('next', 11 * hour, 12 * hour);
-    rollOnFrom(event('before', 10 * hour, 10 * hour + 50 * minute), -10 * minute, [next]);
+    const { rundown, metadata } = rollOnFrom(event('before', 10 * hour, 10 * hour + 50 * minute), -10 * minute, [next]);
     update(at(10 * hour + 55 * minute));
 
-    updateLoaded({ ...getState().eventNow!, title: 'edited' } as PlayableEvent);
+    updateAll({ ...rundown, entries: { ...rundown.entries, next: { ...next, title: 'edited' } } }, metadata);
 
     expect(getState().timer).toMatchObject({ phase: TimerPhase.Pending, secondaryTimer: 5 * minute });
   });

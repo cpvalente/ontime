@@ -978,6 +978,44 @@ describe('mutation on runtimeState', () => {
       expect(getState().timer.current).toBe(-10 * MILLIS_PER_MINUTE);
     });
 
+    test('an event which finished and is made longer finishes again at its new end', async () => {
+      await resumeAt('jan 1 10:59', Playback.Play);
+      vi.setSystemTime('jan 1 11:00');
+      expect(update(timeCore.now()).hasTimerFinished).toBe(true);
+
+      const { rundown, metadata } = rundownCache.get();
+      const longer = {
+        ...(rundown.entries[event.id] as PlayableEvent),
+        timeEnd: 11.5 * MILLIS_PER_HOUR,
+        duration: 1.5 * MILLIS_PER_HOUR,
+      };
+      updateAll({ ...rundown, entries: { [event.id]: longer } }, metadata);
+      expect(update(timeCore.now()).hasTimerFinished).toBe(false);
+
+      vi.setSystemTime('jan 1 11:30');
+      expect(update(timeCore.now()).hasTimerFinished).toBe(true);
+    });
+
+    test('a clock set back does not finish an event again', async () => {
+      await resumeAt('jan 1 10:59', Playback.Play);
+      vi.setSystemTime('jan 1 11:10');
+      expect(update(timeCore.now()).hasTimerFinished).toBe(true);
+
+      vi.setSystemTime('jan 1 10:50');
+      update(timeCore.now());
+      vi.setSystemTime('jan 1 11:00');
+      expect(update(timeCore.now()).hasTimerFinished).toBe(false);
+    });
+
+    test('taking away more time than is left finishes the event then, not in the past', async () => {
+      await resumeAt('jan 1 10:59', Playback.Play);
+      const takenAt = timeCore.now();
+      addTime(-10 * MILLIS_PER_MINUTE, takenAt);
+
+      vi.setSystemTime('jan 1 10:59:01');
+      expect(update(timeCore.now())).toMatchObject({ hasTimerFinished: true, finishedAt: takenAt });
+    });
+
     test('a timer resumed before its end finishes once when its end comes', async () => {
       await resumeAt('jan 1 10:30', Playback.Play);
       expect(update(timeCore.now()).hasTimerFinished).toBe(false);
@@ -1021,6 +1059,36 @@ describe('mutation on runtimeState', () => {
       expect(state.offset.absolute).toBe(5 * MILLIS_PER_MINUTE);
       // with no reset, the relative offset is the absolute one
       expect(state.offset.relative).toBe(state.offset.absolute);
+    });
+
+    test('playing an event planned for another day says which day today is, without a jump in the offset', async () => {
+      const { rundown, metadata } = await initThreeDays();
+      const play = (id: string, date: string) => {
+        const now = at(date);
+        load(rundown.entries[id] as PlayableEvent, rundown, metadata, now);
+        start(now);
+        const { offset, rundown: runtime } = getState();
+        return { offset: offset.absolute, currentDay: runtime.currentDay };
+      };
+
+      expect(play('day0', 'jan 1 09:00')).toEqual({ offset: 0, currentDay: 0 });
+      // rehearses the second day on the first
+      expect(play('day1', 'jan 1 09:10')).toEqual({ offset: 10 * MILLIS_PER_MINUTE, currentDay: 1 });
+      // and starts over the day after
+      expect(play('day0', 'jan 2 09:05')).toEqual({ offset: 5 * MILLIS_PER_MINUTE, currentDay: 0 });
+    });
+
+    test('an event played on its day keeps its lateness, however late it is', async () => {
+      const { rundown, metadata } = await initThreeDays();
+      const play = (id: string, now: Instant) => {
+        load(rundown.entries[id] as PlayableEvent, rundown, metadata, now);
+        start(now);
+      };
+
+      play('day0', at('jan 1 09:00'));
+      play('day1', at('jan 2 22:00'));
+
+      expect(getState()).toMatchObject({ offset: { absolute: 13 * MILLIS_PER_HOUR }, rundown: { currentDay: 1 } });
     });
 
     test('a cue played after midnight is on time, and so is the event after it', async () => {
