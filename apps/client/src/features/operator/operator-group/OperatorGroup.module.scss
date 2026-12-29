@@ -28,6 +28,8 @@
 
 .times {
   flex: 0 0 auto;
+  display: flex;
+  gap: 0.3em;
   opacity: 0.8;
   font-size: $text-body-size;
   font-weight: 400;
@@ -36,4 +38,8 @@
 
 .delayed {
   color: $orange-400;
+}
+
+.ahead {
+  color: $playback-under;
 }

@@ -9,8 +9,7 @@ import { EventStatus, getEventStatus } from '../../../common/utils/eventStatus';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
 import { formatDuration } from '../../../common/utils/time';
 import { useTranslation } from '../../../translation/TranslationProvider';
-import EventTimes from '../../../views/common/event-times/EventTimes';
-import { getPlannedTimes } from '../../../views/common/event-times/eventTimes.utils';
+import ExpectedEventTimes from '../../../views/common/event-times/ExpectedEventTimes';
 import TranslatedTimeSpan from '../../../views/common/time-span/TranslatedTimeSpan';
 import TimeUntil from '../../../views/common/time-until/TimeUntil';
 import type { EditEvent } from '../operator.types';
@@ -108,9 +107,21 @@ function OperatorEvent({
       <div className={style.main}>
         {showStart && (
           <span className={style.plannedStart}>
-            <EventTimes
-              times={getPlannedTimes({ timeStart, timeEnd: timeStart + duration, delay, countToEnd: false })}
+            <ExpectedEventTimes
+              event={{
+                timeStart,
+                duration,
+                delay,
+                dayOffset,
+                totalGap,
+                overlapPush,
+                isLinkedToLoaded,
+                isLoaded: isSelected,
+                countToEnd: false,
+              }}
+              status={status}
               startOnly
+              hidePlanned
               classNames={timeClassNames}
             />
           </span>
@@ -151,7 +162,7 @@ function OperatorEvent({
   );
 }
 
-const timeClassNames = { planned: style.planned, delay: style.delay, over: '', under: '' };
+const timeClassNames = { delay: style.delay, over: style.delay, under: style.ahead };
 
 interface OperatorEventScheduleProps {
   status: EventStatus;
