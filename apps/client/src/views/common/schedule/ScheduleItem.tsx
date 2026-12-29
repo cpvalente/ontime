@@ -11,14 +11,11 @@ import './Schedule.scss';
 
 type ScheduleItemProps = Pick<
   ExtendedEntry<OntimeEvent>,
+  | 'id'
   | 'timeStart'
   | 'timeEnd'
   | 'dayOffset'
   | 'delay'
-  | 'totalGap'
-  | 'overlapPush'
-  | 'isLinkedToLoaded'
-  | 'isLoaded'
   | 'countToEnd'
   | 'duration'
   | 'colour'

@@ -5,9 +5,10 @@ import Button from '../../common/components/buttons/Button';
 import FollowButton from '../../common/components/follow-button/FollowButton';
 import { useLoadedRundown } from '../../common/hooks-query/useLoadedRundown';
 import useReport from '../../common/hooks-query/useReport';
+import { useExpectedSchedule } from '../../common/hooks/useExpectedSchedule';
 import { useFadeOutOnInactivity } from '../../common/hooks/useFadeOutOnInactivity';
 import { useFollowLoaded } from '../../common/hooks/useFollowLoaded';
-import { useExpectedScheduleData, useIsLive, useSelectedEventId } from '../../common/hooks/useSocket';
+import { useIsLive, useSelectedEventId } from '../../common/hooks/useSocket';
 import { getEventStatus } from '../../common/utils/eventStatus';
 import { cx } from '../../common/utils/styleUtils';
 import { useTranslation } from '../../translation/TranslationProvider';
@@ -41,7 +42,7 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
 
   const { data: rundown } = useLoadedRundown();
   const { data: reportData } = useReport();
-  const { offset, currentDay, scheduleShift } = useExpectedScheduleData();
+  const schedule = useExpectedSchedule();
 
   const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
 
@@ -86,7 +87,7 @@ export default function CountdownSubscriptions({ subscribedEvents, goToEditMode 
               // only ever hand the ref to a single row, sharing it would null it out on the next commit
               const isAnchor = isLoaded && !isLoadedInRow;
               const rowRef = isAnchor ? selectedRef : isLoadedInRow ? stickyHeaderRef : undefined;
-              const countdownEvent = extendEventData(event, currentDay, scheduleShift, offset, reportData, isShowLive);
+              const countdownEvent = extendEventData(event, schedule, reportData, isShowLive);
               const displayTitle = getMainText(event, mainSource);
 
               return (

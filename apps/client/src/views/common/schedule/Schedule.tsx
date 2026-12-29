@@ -21,14 +21,11 @@ export default function Schedule({ className }: ScheduleProps) {
         return (
           <ScheduleItem
             key={event.id}
+            id={event.id}
             timeStart={event.timeStart}
             timeEnd={event.timeEnd}
             dayOffset={event.dayOffset}
             delay={event.delay}
-            totalGap={event.totalGap}
-            overlapPush={event.overlapPush}
-            isLinkedToLoaded={event.isLinkedToLoaded}
-            isLoaded={event.isLoaded}
             countToEnd={event.countToEnd}
             duration={event.duration}
             colour={event.colour}

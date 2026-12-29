@@ -1,4 +1,4 @@
-import { CustomField, Day, EntryCustomFields } from 'ontime-types';
+import { CustomField, Day, EntryId, EntryCustomFields } from 'ontime-types';
 import { MILLIS_PER_MINUTE, findCustomFieldOption } from 'ontime-utils';
 import { CSSProperties, RefObject, SyntheticEvent, memo } from 'react';
 
@@ -24,10 +24,9 @@ interface OperatorEventProps {
   main: string;
   secondary: string;
   timeStart: number;
+  dayOffset: Day;
   duration: number;
   delay: number;
-  dayOffset: Day;
-  isLinkedToLoaded: boolean;
   isSelected: boolean;
   isPast: boolean;
   selectedRef?: RefObject<HTMLDivElement | null>;
@@ -35,8 +34,6 @@ interface OperatorEventProps {
   custom: EntryCustomFields;
   /** needs a stable reference, like the custom values, so that only the events which change render */
   subscribedFields: CustomField[];
-  totalGap: number;
-  overlapPush: number;
   onLongPress?: (event: EditEvent) => void;
 }
 
@@ -48,18 +45,15 @@ function OperatorEvent({
   main,
   secondary,
   timeStart,
+  dayOffset,
   duration,
   delay,
-  dayOffset,
-  isLinkedToLoaded,
   isSelected,
   isPast,
   selectedRef,
   showStart,
   custom,
   subscribedFields,
-  totalGap,
-  overlapPush,
   onLongPress,
 }: OperatorEventProps) {
   const subscribed = getSubscribedData(custom, subscribedFields);
@@ -108,17 +102,7 @@ function OperatorEvent({
         {showStart && (
           <span className={style.plannedStart}>
             <ExpectedEventTimes
-              event={{
-                timeStart,
-                duration,
-                delay,
-                dayOffset,
-                totalGap,
-                overlapPush,
-                isLinkedToLoaded,
-                isLoaded: isSelected,
-                countToEnd: false,
-              }}
+              event={{ id, timeStart, duration, delay, dayOffset, countToEnd: false }}
               status={status}
               startOnly
               hidePlanned
@@ -129,15 +113,7 @@ function OperatorEvent({
         <span className={style.mainField}>{main}</span>
       </div>
       {secondary && <span className={style.secondaryField}>{secondary}</span>}
-      <OperatorEventSchedule
-        status={status}
-        timeStart={timeStart}
-        delay={delay}
-        dayOffset={dayOffset}
-        totalGap={totalGap}
-        overlapPush={overlapPush}
-        isLinkedToLoaded={isLinkedToLoaded}
-      />
+      <OperatorEventSchedule id={id} status={status} />
       <span className={style.duration}>
         <DelayIndicator delayValue={delay} />
         <TranslatedTimeSpan text={formatDuration(duration, duration >= 10 * MILLIS_PER_MINUTE)} />
@@ -165,23 +141,10 @@ function OperatorEvent({
 const timeClassNames = { delay: style.delay, over: style.delay, under: style.ahead };
 
 interface OperatorEventScheduleProps {
+  id: EntryId;
   status: EventStatus;
-  timeStart: number;
-  delay: number;
-  dayOffset: Day;
-  totalGap: number;
-  overlapPush: number;
-  isLinkedToLoaded: boolean;
 }
-function OperatorEventSchedule({
-  status,
-  timeStart,
-  delay,
-  dayOffset,
-  totalGap,
-  overlapPush,
-  isLinkedToLoaded,
-}: OperatorEventScheduleProps) {
+function OperatorEventSchedule({ id, status }: OperatorEventScheduleProps) {
   const { getLocalizedString } = useTranslation();
 
   if (status === 'done') {
@@ -196,14 +159,7 @@ function OperatorEventSchedule({
     );
   }
 
-  return (
-    <TimeUntil
-      event={{ timeStart, delay, dayOffset, totalGap, overlapPush, isLinkedToLoaded }}
-      className={style.timeUntil}
-      dueClassName={style.due}
-      data-testid='time-until'
-    />
-  );
+  return <TimeUntil id={id} className={style.timeUntil} dueClassName={style.due} data-testid='time-until' />;
 }
 
 function FieldValue({ field, value }: { field: CustomField; value: string }) {

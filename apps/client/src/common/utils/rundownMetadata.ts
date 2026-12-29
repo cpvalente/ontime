@@ -1,5 +1,4 @@
 import {
-  EntryId,
   MaybeString,
   OntimeDelay,
   OntimeEntry,
@@ -11,7 +10,6 @@ import {
   isOntimeGroup,
   isPlayableEvent,
 } from 'ontime-types';
-import { type LinkToLoaded, getLinksToLoaded } from 'ontime-utils';
 
 export type RundownMetadata = {
   previousEvent: PlayableEvent | null; // The playableEvent from the previous iteration, used by indicators
@@ -21,9 +19,6 @@ export type RundownMetadata = {
   eventIndex: number;
   isPast: boolean;
   isNextDay: boolean;
-  totalGap: number;
-  overlapPush: number;
-  isLinkedToLoaded: boolean; // check if the event can link all the way back to the currently playing event
   isLoaded: boolean;
   groupId: MaybeString;
   groupColour: string | undefined;
@@ -44,8 +39,7 @@ export function getRundownMetadata(
   data: Pick<Rundown, 'entries' | 'flatOrder'>,
   selectedEventId: MaybeString,
 ): RundownMetadataObject {
-  const links = getLinksToLoaded(data.entries, data.flatOrder, selectedEventId);
-  const { metadata, process } = initRundownMetadata(selectedEventId, links);
+  const { metadata, process } = initRundownMetadata(selectedEventId);
   // keep a single reference to the metadata which we override for every entry
   let lastSnapshot = metadata;
   const rundownMetadata: RundownMetadataObject = {};
@@ -66,8 +60,7 @@ export function getFlatRundownMetadata(
   data: Pick<Rundown, 'entries' | 'flatOrder'>,
   selectedEventId: MaybeString,
 ): ExtendedEntry[] {
-  const links = getLinksToLoaded(data.entries, data.flatOrder, selectedEventId);
-  const { process } = initRundownMetadata(selectedEventId, links);
+  const { process } = initRundownMetadata(selectedEventId);
   const flatRundown: ExtendedEntry[] = [];
 
   for (const id of data.flatOrder) {
@@ -81,9 +74,8 @@ export function getFlatRundownMetadata(
 
 /**
  * Creates a process function which aggregates the rundown metadata and event metadata
- * @param links - gap and link state of the events from the loaded one, see getLinksToLoaded
  */
-export function initRundownMetadata(selectedEventId: MaybeString, links: ReadonlyMap<EntryId, LinkToLoaded>) {
+export function initRundownMetadata(selectedEventId: MaybeString) {
   let rundownMeta: RundownMetadata = {
     previousEvent: null,
     lastEvent: null,
@@ -92,9 +84,6 @@ export function initRundownMetadata(selectedEventId: MaybeString, links: Readonl
     eventIndex: 0,
     isPast: Boolean(selectedEventId), // all events before the current selected are in the past
     isNextDay: false,
-    totalGap: 0,
-    overlapPush: 0,
-    isLinkedToLoaded: false,
     isLoaded: false,
     groupId: null,
     groupColour: undefined,
@@ -103,7 +92,7 @@ export function initRundownMetadata(selectedEventId: MaybeString, links: Readonl
   };
 
   function process(entry: OntimeEntry): Readonly<RundownMetadata> {
-    const processedRundownMetadata = processEntry(rundownMeta, selectedEventId, links, entry);
+    const processedRundownMetadata = processEntry(rundownMeta, selectedEventId, entry);
     rundownMeta = processedRundownMetadata;
     return rundownMeta;
   }
@@ -117,7 +106,6 @@ export function initRundownMetadata(selectedEventId: MaybeString, links: Readonl
 function processEntry(
   rundownMetadata: RundownMetadata,
   selectedEventId: MaybeString,
-  links: ReadonlyMap<EntryId, LinkToLoaded>,
   entry: Readonly<OntimeEntry>,
 ): Readonly<RundownMetadata> {
   const processedData = { ...rundownMetadata };
@@ -132,14 +120,6 @@ function processEntry(
   if (entry.id === selectedEventId) {
     processedData.isLoaded = true;
     processedData.isPast = false;
-  }
-
-  // entries outside the walk keep the values of the entry before them
-  const link = links.get(entry.id);
-  if (link) {
-    processedData.totalGap = link.totalGap;
-    processedData.overlapPush = link.overlapPush;
-    processedData.isLinkedToLoaded = link.isLinkedToLoaded;
   }
 
   if (isOntimeGroup(entry)) {

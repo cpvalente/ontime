@@ -27,9 +27,6 @@ interface RundownEntryProps {
   playback?: Playback; // we only care about this if this event is playing
   isRolling: boolean; // we need to know even if not related to this event
   canFixTiming: boolean;
-  totalGap: number;
-  overlapPush: number;
-  isLinkedToLoaded: boolean;
   /** adds entries above and below, on the row with the cursor */
   quickAdd?: ReactNode;
   onEdit: (id: EntryId) => void;
@@ -49,9 +46,6 @@ export default function RundownEntry({
   eventIndex,
   isNextDay,
   canFixTiming,
-  totalGap,
-  overlapPush,
-  isLinkedToLoaded,
   quickAdd,
   onEdit,
   onMenu,
@@ -89,9 +83,6 @@ export default function RundownEntry({
         canFixTiming={canFixTiming}
         isNextDay={isNextDay}
         dayOffset={data.dayOffset}
-        totalGap={totalGap}
-        overlapPush={overlapPush}
-        isLinkedToLoaded={isLinkedToLoaded}
         triggers={data.triggers.length}
         quickAdd={quickAdd}
         onEdit={onEdit}

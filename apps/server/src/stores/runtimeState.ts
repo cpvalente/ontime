@@ -5,7 +5,6 @@ import {
   Maybe,
   MaybeNumber,
   Offset,
-  OntimeEvent,
   OntimeGroup,
   PhaseThresholds,
   PlayableEvent,
@@ -17,13 +16,11 @@ import {
   runtimeStorePlaceholder,
 } from 'ontime-types';
 import {
-  type LinkToLoaded,
   calculateDuration,
   dayInMs,
   defaultPhaseThresholds,
   getDelayedStart,
-  getLastEventNormal,
-  getLinksToLoaded,
+  getUpcomingEvents,
   getTimerPhase,
   isPlaybackActive,
   resolvePhaseThresholds,
@@ -42,7 +39,6 @@ import {
   scheduledStart,
 } from '../services/runtime-service/roll.utils.js';
 import {
-  type ExpectedMetadata,
   type TimingInput,
   findDayOffset,
   getOverdueStart,
@@ -77,9 +73,8 @@ export type RuntimeState = {
   _rundown: {
     totalDelay: number; // this value comes from rundown service
   };
-  _group: Maybe<ExpectedMetadata>;
-  _flag: Maybe<ExpectedMetadata>;
-  _end: Maybe<ExpectedMetadata>;
+  /** the loaded event and the playable events after it, expected times follow from them */
+  _upcoming: PlayableEvent[];
   /** project thresholds, which the loaded event may override */
   _phaseThresholds: PhaseThresholds;
   /** when playback started, rundown.actualStart is its time of day */
@@ -118,9 +113,7 @@ const runtimeState: RuntimeState = {
   _rundown: {
     totalDelay: 0,
   },
-  _group: null,
-  _flag: null,
-  _end: null,
+  _upcoming: [],
   _phaseThresholds: defaultPhaseThresholds,
   _startEpoch: null,
   _dayZero: null,
@@ -176,9 +169,7 @@ export function clearState(at: Instant) {
   clearEventData(at);
   runtimeState.eventFlag = null;
   runtimeState.groupNow = null;
-  runtimeState._group = null;
-  runtimeState._flag = null;
-  runtimeState._end = null;
+  runtimeState._upcoming = [];
   setGroupStartedAt(runtimeState, null);
   clearStartAnchor();
 }
@@ -795,18 +786,16 @@ function rearmFinish({ timer, _timer }: RuntimeState) {
   if (timer.current !== null && timer.current > timerConfig.triggerAhead) _timer.hasFinished = false;
 }
 
-function updateExpectedTimes(state: RuntimeState) {
-  const { offset, rundown } = state;
-  const expectedTimes = getExpectedTimes({
-    offset: { absolute: offset.absolute as Duration, relative: offset.relative as Duration },
-    currentDay: rundown.currentDay! as Day,
-    group: state._group,
-    flag: state._flag,
-    end: state._end,
-  });
-  offset.expectedGroupEnd = expectedTimes.expectedGroupEnd;
-  offset.expectedFlagStart = expectedTimes.expectedFlagStart;
-  offset.expectedRundownEnd = expectedTimes.expectedRundownEnd;
+function updateExpectedTimes({ offset, rundown, groupNow, eventFlag, _upcoming }: RuntimeState) {
+  const expectedTimes = getExpectedTimes(
+    _upcoming,
+    groupNow?.id ?? null,
+    eventFlag?.id ?? null,
+    rundown.currentDay ?? 0,
+    offset.absolute,
+    offset.relative,
+  );
+  Object.assign(offset, expectedTimes);
 }
 
 function timingInput(state: RuntimeState, event: PlayableEvent): TimingInput {
@@ -857,58 +846,16 @@ export function loadGroupFlagAndEnd(
   metadata: RundownMetadata,
   state = runtimeState, // used for testing
 ) {
-  const previousGroup = state.groupNow?.id;
-  state.groupNow = null;
-  state._group = null;
-  state.eventFlag = null;
-  state._flag = null;
-  state._end = null;
-
-  if (state.eventNow === null) {
-    setGroupStartedAt(state, null);
-    return;
-  }
-
-  const loadedId = state.eventNow.id;
-  const currentGroupId = state.eventNow.parent;
-  const { entries } = rundown;
-
-  const orderInGroup = currentGroupId ? (entries[currentGroupId] as OntimeGroup).entries : null;
-  state.groupNow = currentGroupId ? (entries[currentGroupId] as OntimeGroup) : null;
-  const lastEventInGroup = orderInGroup ? getLastEventNormal(rundown.entries, orderInGroup).lastEvent : null;
-
-  if (previousGroup !== currentGroupId) {
+  const { eventNow } = state;
+  const groupId = eventNow?.parent ?? null;
+  if (eventNow === null || state.groupNow?.id !== groupId) {
     setGroupStartedAt(state, null);
   }
 
-  const links = getLinksToLoaded(entries, metadata.timedEventOrder, loadedId);
-  const toExpected = (event: OntimeEvent, { totalGap, overlapPush, isLinkedToLoaded }: LinkToLoaded) => ({
-    event,
-    accumulatedGap: totalGap,
-    overlapPush,
-    isLinkedToLoaded,
-    isLoaded: event.id === loadedId,
-  });
-
-  const groupEndLink = lastEventInGroup ? links.get(lastEventInGroup.id) : undefined;
-  if (lastEventInGroup && groupEndLink) {
-    state._group = toExpected(lastEventInGroup, groupEndLink);
-  }
-
+  state.groupNow = groupId === null ? null : (rundown.entries[groupId] as OntimeGroup);
+  state._upcoming = eventNow === null ? [] : getUpcomingEvents(rundown.entries, metadata.timedEventOrder, eventNow.id);
   // the loaded event is not allowed to be the next flag
-  const flagId = metadata.flags.find((id) => id !== loadedId && links.has(id));
-  if (flagId) {
-    const flag = entries[flagId] as PlayableEvent; // flags only hold playable events
-    state.eventFlag = flag;
-    state._flag = toExpected(flag, links.get(flagId) as LinkToLoaded);
-  }
-
-  const lastID = metadata.playableEventOrder.at(-1);
-  if (lastID) {
-    // the last event is upstream when a skipped event is loaded after it
-    const endLink = links.get(lastID) ?? { totalGap: 0, overlapPush: 0, isLinkedToLoaded: true };
-    state._end = toExpected(entries[lastID] as OntimeEvent, endLink);
-  }
+  state.eventFlag = state._upcoming.slice(1).find((event) => event.flag) ?? null;
 }
 
 /**

@@ -1,10 +1,11 @@
 import { OntimeEvent } from 'ontime-types';
-import { MILLIS_PER_MINUTE, getDelayedEnd, getExpectedScheduleTimes } from 'ontime-utils';
+import { MILLIS_PER_MINUTE, getDelayedEnd } from 'ontime-utils';
 
 import { EventStatus } from '../../../common/utils/eventStatus';
+import { type ExpectedSchedule, getScheduleTimes } from '../../../common/utils/expectedSchedule';
 import { getOffsetState } from '../../../common/utils/offset';
 
-/** As given by getExpectedScheduleTimes, where the planned times hold the delay */
+/** As given by getScheduleTimes(), where the planned times hold the delay */
 export interface EventTimesData {
   plannedStart: number;
   plannedEnd: number;
@@ -42,16 +43,15 @@ export function getPlannedTimes(
   };
 }
 
-export type ScheduledEvent = Pick<OntimeEvent, 'delay' | 'countToEnd'> &
-  NonNullable<Parameters<typeof getExpectedScheduleTimes>[0]>;
+export type ScheduledEvent = Parameters<typeof getScheduleTimes>[0];
 
 /** Being late only moves what is to come: an event which ended keeps its plan, and the running one its start */
 export function getExpectedTimes(
   event: ScheduledEvent,
-  state: Parameters<typeof getExpectedScheduleTimes>[1],
+  schedule: ExpectedSchedule,
   status: EventStatus,
 ): EventTimesData {
-  const times = getExpectedScheduleTimes(event, state);
+  const times = getScheduleTimes(event, schedule);
   return {
     ...times,
     expectedStart: status === 'done' || status === 'live' ? times.plannedStart : times.expectedStart,

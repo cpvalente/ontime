@@ -1,5 +1,5 @@
 import { RuntimeStore, SimpleDirection, SimplePlayback, TimerMessage, TimerType } from 'ontime-types';
-import { getDelayedStart, getScheduleShift } from 'ontime-utils';
+import { getDelayedStart } from 'ontime-utils';
 
 import { hasTimerPhases } from '../../views/common/viewUtils';
 import { useRuntimeStore } from '../stores/runtime';
@@ -194,19 +194,15 @@ export const useProgressData = createSelector((state: RuntimeStore) => {
   };
 });
 
-const selectExpectedScheduleData = (state: RuntimeStore) => ({
-  offset: state.offset.relative,
+/** What the expected times follow from, which changes with the offset and not with the clock */
+export const useExpectedScheduleData = createSelector((state: RuntimeStore) => ({
+  loadedId: state.eventNow?.id ?? null,
   currentDay: state.rundown.currentDay ?? 0,
-  scheduleShift: getScheduleShift(state.offset),
-});
-
-/** Expected schedule times change with the offset, independently of clock ticks. */
-export const useExpectedScheduleData = createSelector(selectExpectedScheduleData);
-
-export const useExpectedStartData = createSelector((state: RuntimeStore) => ({
-  ...selectExpectedScheduleData(state),
-  clock: state.clock,
+  absolute: state.offset.absolute,
+  relative: state.offset.relative,
 }));
+
+export const useClock = createSelector((state: RuntimeStore) => state.clock);
 
 export const useTeleprompterState = createSelector((state: RuntimeStore) => state.teleprompter);
 
@@ -241,7 +237,7 @@ export const useProgressOverview = createSelector((state: RuntimeStore) => ({
 export const useOffsetOverview = createSelector((state: RuntimeStore) => ({
   offset: state.offset.relative,
   /** the offset counts from a reset, not from the plan */
-  isReset: getScheduleShift(state.offset) !== 0,
+  isReset: state.offset.relative !== state.offset.absolute,
   playback: state.timer.playback,
 }));
 

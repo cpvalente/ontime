@@ -8,7 +8,6 @@ import {
   getFirstGroupNormal,
   getInsertAfterId,
   getLastEvent,
-  getLastEventNormal,
   getLastGroupNormal,
   getLastNormal,
   getNextEvent,
@@ -458,24 +457,16 @@ describe('finding playable events', () => {
     });
   });
 
-  describe('getLastEvent() / getLastEventNormal()', () => {
+  describe('getLastEvent()', () => {
     it('skips over skipped events at the end of the rundown', () => {
       const trailingSkip = [...list, event('lateSkip', true)];
       expect(getLastEvent(trailingSkip)).toMatchObject({ lastEvent: { id: 'b' }, lastIndex: 4 });
-
-      const normalEntries = { ...entries, lateSkip: event('lateSkip', true) };
-      expect(getLastEventNormal(normalEntries, [...order, 'lateSkip'])).toMatchObject({
-        lastEvent: { id: 'b' },
-        lastIndex: 4,
-      });
     });
 
     it('returns nothing for an empty rundown or one without playable events', () => {
-      expect(getLastEventNormal({}, [])).toStrictEqual({ lastEvent: null, lastIndex: null });
-      expect(getLastEventNormal({ g: entries.g, skipped: entries.skipped }, ['g', 'skipped'])).toStrictEqual({
-        lastEvent: null,
-        lastIndex: null,
-      });
+      const nothing = { lastEvent: null, lastIndex: null };
+      expect(getLastEvent([])).toStrictEqual(nothing);
+      expect(getLastEvent([group('g'), event('skipped', true)])).toStrictEqual(nothing);
     });
   });
 

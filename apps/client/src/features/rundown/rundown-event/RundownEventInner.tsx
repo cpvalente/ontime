@@ -1,4 +1,4 @@
-import { Day, EntryId, Playback, TimeStrategy, TimerType } from 'ontime-types';
+import { EntryId, Playback, TimeStrategy, TimerType } from 'ontime-types';
 import { memo } from 'react';
 import { IoFlash } from 'react-icons/io5';
 import { LuArrowRightToLine } from 'react-icons/lu';
@@ -34,11 +34,7 @@ interface RundownEventInnerProps {
   showTimeUntil: boolean;
   playback?: Playback;
   isRolling: boolean;
-  dayOffset: Day;
   isPast: boolean;
-  totalGap: number;
-  overlapPush: number;
-  isLinkedToLoaded: boolean;
   triggers: number;
 }
 
@@ -62,11 +58,7 @@ function RundownEventInner({
   showTimeUntil,
   playback,
   isRolling,
-  dayOffset,
   isPast,
-  totalGap,
-  overlapPush,
-  isLinkedToLoaded,
   triggers,
 }: RundownEventInnerProps) {
   const noteText = note.trim();
@@ -118,18 +110,7 @@ function RundownEventInner({
       />
       {showTimeUntil && (
         <div className={cx([style.state, style.timeUntil])}>
-          {!skip && !loaded && (
-            <RundownEventChip
-              id={eventId}
-              timeStart={timeStart}
-              delay={delay}
-              dayOffset={dayOffset}
-              isLinkedToLoaded={isLinkedToLoaded}
-              isPast={isPast}
-              totalGap={totalGap}
-              overlapPush={overlapPush}
-            />
-          )}
+          {!skip && !loaded && <RundownEventChip id={eventId} isPast={isPast} />}
         </div>
       )}
       <div className={style.state}>

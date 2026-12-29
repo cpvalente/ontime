@@ -43,9 +43,6 @@ interface RundownEventProps {
   canFixTiming: boolean;
   isNextDay: boolean;
   dayOffset: Day;
-  totalGap: number;
-  overlapPush: number;
-  isLinkedToLoaded: boolean;
   triggers: number;
   quickAdd?: ReactNode;
   onEdit: (id: EntryId) => void;
@@ -81,9 +78,6 @@ export default function RundownEvent({
   canFixTiming,
   isNextDay,
   dayOffset,
-  totalGap,
-  overlapPush,
-  isLinkedToLoaded,
   triggers,
   quickAdd,
   onEdit,
@@ -187,11 +181,7 @@ export default function RundownEvent({
           showTimeUntil={showTimeUntil}
           playback={playback}
           isRolling={isRolling}
-          dayOffset={dayOffset}
           isPast={isPast}
-          totalGap={totalGap}
-          overlapPush={overlapPush}
-          isLinkedToLoaded={isLinkedToLoaded}
           triggers={triggers}
         />
         {quickAdd}

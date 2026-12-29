@@ -16,12 +16,10 @@ import {
   makeOntimeDelay,
   makeOntimeEvent,
   makeOntimeGroup,
-  makeOntimeMilestone,
   makeRundown,
 } from '../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { rundownCache } from '../../api-data/rundown/rundown.dao.js';
 import { initRundown } from '../../api-data/rundown/rundown.service.js';
-import { RundownMetadata } from '../../api-data/rundown/rundown.types.js';
 import * as timeCore from '../../lib/time-core/timeCore.js';
 import {
   type RuntimeState,
@@ -31,7 +29,6 @@ import {
   getOffsetWithEvent,
   getState,
   load,
-  loadGroupFlagAndEnd,
   pause,
   resetOffset,
   resume,
@@ -1514,178 +1511,7 @@ describe('roll mode', () => {
 });
 
 describe('loadGroupFlagAndEnd()', () => {
-  test('countToEnd entries decouple the link chain for subsequent events', () => {
-    // Event 0 (loaded): no countToEnd, linkStart=true
-    // Event 1: countToEnd=true           → breaks the link chain
-    // Event 2: linkStart=true           → unlinked (chain broken by event 1)
-    // Event 3: flag event               → also unlinked
-    const rundown = makeRundown({
-      entries: {
-        group: makeOntimeGroup({ id: 'group', entries: ['0', '1', '2'] }),
-        0: makeOntimeEvent({
-          id: '0',
-          parent: 'group',
-          timeStart: 0,
-          duration: 3600000,
-          countToEnd: false,
-          linkStart: true,
-          gap: 0,
-        } as any),
-        1: makeOntimeEvent({
-          id: '1',
-          parent: 'group',
-          timeStart: 3600000,
-          duration: 3600000,
-          countToEnd: true,
-          linkStart: true,
-          gap: 0,
-        } as any),
-        2: makeOntimeEvent({
-          id: '2',
-          parent: 'group',
-          timeStart: 7200000,
-          duration: 3600000,
-          linkStart: true,
-          gap: 0,
-        } as any),
-        3: makeOntimeEvent({
-          id: '3',
-          parent: null,
-          timeStart: 10800000,
-          duration: 3600000,
-          linkStart: true,
-          gap: 0,
-        } as any),
-      },
-      order: ['group', '0', '1', '2', '3'],
-    });
-
-    const state = {
-      groupNow: null,
-      eventNow: rundown.entries[0],
-      rundown: { actualGroupStart: null },
-    } as RuntimeState;
-
-    const metadata = {
-      playableEventOrder: ['0', '1', '2', '3'],
-      timedEventOrder: ['0', '1', '2', '3'],
-      flags: ['3'],
-    } as RundownMetadata;
-
-    loadGroupFlagAndEnd(rundown, metadata, state);
-
-    // _group is the last event in the group (event 2)
-    // isLinkedToLoaded is false because event 1 (between loaded and group end) has countToEnd=true
-    // accumulatedGap includes event 1's duration carried forward to event 2
-    // (the countToEnd duration is applied to the next event, not the countToEnd event itself)
-    expect(state._group).toMatchObject({
-      event: rundown.entries[2],
-      isLinkedToLoaded: false,
-      accumulatedGap: 3600000,
-    });
-
-    // _flag (event 3): isLinkedToLoaded is false because chain was broken by event 1
-    // accumulatedGap is still 3600000 because event 2 is not countToEnd,
-    // so previousWasCountToEnd is null and no further duration is carried forward
-    expect(state._flag).toMatchObject({
-      event: rundown.entries[3],
-      isLinkedToLoaded: false,
-      accumulatedGap: 3600000,
-    });
-
-    // _end (event 3): also unlinked because the chain was broken at event 1
-    expect(state._end).toMatchObject({
-      event: rundown.entries[3],
-      isLinkedToLoaded: false,
-    });
-  });
-
-  test('countToEnd in the middle of the chain breaks links for downstream events', () => {
-    // Event 0 (loaded): no countToEnd, linkStart=true
-    // Event 1: linkStart=true           → linked to loaded
-    // Event 2: countToEnd=true          → breaks the chain (also last in group)
-    // Event 3: linkStart=true           → unlinked (chain broken by event 2)
-    const rundown = makeRundown({
-      entries: {
-        group: makeOntimeGroup({ id: 'group', entries: ['0', '1', '2'] }),
-        0: makeOntimeEvent({
-          id: '0',
-          parent: 'group',
-          timeStart: 0,
-          duration: 3600000,
-          countToEnd: false,
-          linkStart: true,
-          gap: 0,
-        } as any),
-        1: makeOntimeEvent({
-          id: '1',
-          parent: 'group',
-          timeStart: 3600000,
-          duration: 3600000,
-          linkStart: true,
-          gap: 0,
-        } as any),
-        2: makeOntimeEvent({
-          id: '2',
-          parent: 'group',
-          timeStart: 7200000,
-          duration: 3600000,
-          countToEnd: true,
-          linkStart: true,
-          gap: 0,
-        } as any),
-        3: makeOntimeEvent({
-          id: '3',
-          parent: null,
-          timeStart: 10800000,
-          duration: 3600000,
-          linkStart: true,
-          gap: 0,
-        } as any),
-      },
-      order: ['group', '0', '1', '2', '3'],
-    });
-
-    const state = {
-      groupNow: null,
-      eventNow: rundown.entries[0],
-      rundown: { actualGroupStart: null },
-    } as RuntimeState;
-
-    const metadata = {
-      playableEventOrder: ['0', '1', '2', '3'],
-      timedEventOrder: ['0', '1', '2', '3'],
-      flags: ['3'],
-    } as RundownMetadata;
-
-    loadGroupFlagAndEnd(rundown, metadata, state);
-
-    // _group is the last event in the group (event 2)
-    // isLinkedToLoaded is true because no preceding event had countToEnd
-    // accumulatedGap is 0 because no preceding event was countToEnd
-    // (the countToEnd duration is carried forward to the next event, not added to the countToEnd event itself)
-    expect(state._group).toMatchObject({
-      event: rundown.entries[2],
-      isLinkedToLoaded: true,
-      accumulatedGap: 0,
-    });
-
-    // _flag (event 3): isLinkedToLoaded is false because chain was broken by count-to-end event 2
-    // accumulatedGap includes event 2's duration carried forward
-    expect(state._flag).toMatchObject({
-      event: rundown.entries[3],
-      isLinkedToLoaded: false,
-      accumulatedGap: 3600000,
-    });
-
-    // _end (event 3): unlinked because event 2 has countToEnd=true
-    expect(state._end).toMatchObject({
-      event: rundown.entries[3],
-      isLinkedToLoaded: false,
-    });
-  });
-
-  test('finds the next flag when skipped events precede the loaded event', () => {
+  test('tells when the group ends, the flag starts and the rundown ends', () => {
     // skipped events are part of the timed order but not the playable order
     rundownCache.init(
       makeRundown({
@@ -1702,135 +1528,14 @@ describe('loadGroupFlagAndEnd()', () => {
     );
     const { metadata, rundown } = rundownCache.get();
 
+    // starts 15 late, and the gap before the flagged event takes 10 of them
+    vi.setSystemTime(new Date('jan 1 00:00').getTime() + 25);
     load(rundown.entries.loaded as PlayableEvent, rundown, metadata, timeCore.now());
+    start(timeCore.now());
 
-    const state = getState();
-    expect(state.eventNow?.id).toBe('loaded');
-    expect(state.groupNow?.id).toBe('group');
-    expect(state.eventFlag?.id).toBe('flagged');
-    // the gap between loaded and flagged is accumulated downstream of the loaded event
-    expect(state._group).toMatchObject({ event: { id: 'flagged' }, accumulatedGap: 10 });
-    expect(state._end).toMatchObject({ event: { id: 'last' }, accumulatedGap: 10 });
-  });
-});
-
-describe('loadGroupFlagAndEnd() gap and link to loaded', () => {
-  function event(id: string, patch: Partial<OntimeEvent> = {}): OntimeEvent {
-    return makeOntimeEvent({
-      id,
-      parent: null,
-      timeStart: 0,
-      duration: 10,
-      dayOffset: 0 as Day,
-      gap: 0,
-      linkStart: false,
-      countToEnd: false,
-      ...patch,
-    });
-  }
-
-  /**
-   * Reads the gap and link state of each event after the loaded one by flagging it
-   */
-  function linkState(
-    rundown: Rundown,
-    loadedId: string | null,
-    playableEventOrder: string[],
-    timedEventOrder = playableEventOrder,
-  ) {
-    const run = (flags: string[]) => {
-      const state = {
-        groupNow: null,
-        eventNow: loadedId ? rundown.entries[loadedId] : null,
-        rundown: { actualGroupStart: null },
-      } as RuntimeState;
-      loadGroupFlagAndEnd(rundown, { playableEventOrder, timedEventOrder, flags } as RundownMetadata, state);
-      return state;
-    };
-    const pick = (meta: RuntimeState['_flag']) =>
-      meta && { id: meta.event.id, accumulatedGap: meta.accumulatedGap, isLinkedToLoaded: meta.isLinkedToLoaded };
-
-    const { _group, _end } = run([]);
-    const flags = Object.fromEntries(playableEventOrder.map((id) => [id, pick(run([id])._flag)]));
-    return { group: pick(_group), end: pick(_end), flags };
-  }
-
-  test('carries the chain through skipped events, delays, milestones and groups', () => {
-    const rundown = makeRundown({
-      entries: {
-        before: event('before', { timeStart: 0 }),
-        loaded: event('loaded', { timeStart: 10 }),
-        skipped: event('skipped', { timeStart: 20, skip: true, gap: 50 }),
-        group: makeOntimeGroup({ id: 'group', entries: ['a', 'delay', 'b'] }),
-        a: event('a', { parent: 'group', timeStart: 20, linkStart: true }),
-        delay: makeOntimeDelay({ id: 'delay', parent: 'group' }),
-        b: event('b', { parent: 'group', timeStart: 30, linkStart: true }),
-        milestone: makeOntimeMilestone({ id: 'milestone', parent: null }),
-        c: event('c', { timeStart: 45, gap: 5 }),
-        d: event('d', { timeStart: 58, gap: 3, linkStart: true }),
-      },
-      order: ['before', 'loaded', 'skipped', 'group', 'milestone', 'c', 'd'],
-    });
-
-    const playable = ['before', 'loaded', 'a', 'b', 'c', 'd'];
-    const timed = ['before', 'loaded', 'skipped', 'a', 'b', 'c', 'd'];
-    expect(linkState(rundown, 'loaded', playable, timed)).toStrictEqual({
-      group: null,
-      end: { id: 'd', accumulatedGap: 8, isLinkedToLoaded: false },
-      flags: {
-        before: null,
-        loaded: null,
-        a: { id: 'a', accumulatedGap: 0, isLinkedToLoaded: true },
-        b: { id: 'b', accumulatedGap: 0, isLinkedToLoaded: true },
-        c: { id: 'c', accumulatedGap: 5, isLinkedToLoaded: false },
-        d: { id: 'd', accumulatedGap: 8, isLinkedToLoaded: false },
-      },
-    });
-  });
-
-  test('reports the group end of the loaded group, including the loaded event itself', () => {
-    const rundown = makeRundown({
-      entries: {
-        group: makeOntimeGroup({ id: 'group', entries: ['a', 'loaded'] }),
-        a: event('a', { parent: 'group', timeStart: 0 }),
-        loaded: event('loaded', { parent: 'group', timeStart: 10 }),
-        after: event('after', { timeStart: 25, gap: 5 }),
-      },
-      order: ['group', 'after'],
-    });
-
-    expect(linkState(rundown, 'loaded', ['a', 'loaded', 'after'])).toMatchObject({
-      group: { id: 'loaded', accumulatedGap: 0, isLinkedToLoaded: true },
-      end: { id: 'after', accumulatedGap: 5, isLinkedToLoaded: false },
-    });
-  });
-
-  test('clears group, flag and end when no event is loaded', () => {
-    const rundown = makeRundown({
-      entries: { a: event('a'), b: event('b', { timeStart: 15, gap: 5 }) },
-      order: ['a', 'b'],
-    });
-
-    expect(linkState(rundown, null, ['a', 'b'])).toStrictEqual({
-      group: null,
-      end: null,
-      flags: { a: null, b: null },
-    });
-  });
-
-  test('walks downstream of a loaded event which is skipped', () => {
-    const rundown = makeRundown({
-      entries: {
-        loaded: event('loaded', { timeStart: 0, skip: true }),
-        next: event('next', { timeStart: 15, gap: 5, linkStart: true }),
-      },
-      order: ['loaded', 'next'],
-    });
-
-    expect(linkState(rundown, 'loaded', ['next'], ['loaded', 'next'])).toStrictEqual({
-      group: null,
-      end: { id: 'next', accumulatedGap: 5, isLinkedToLoaded: true },
-      flags: { next: { id: 'next', accumulatedGap: 5, isLinkedToLoaded: true } },
-    });
+    const { offset } = getState();
+    expect(offset.expectedFlagStart).toBe(35);
+    expect(offset.expectedGroupEnd).toBe(45);
+    expect(offset.expectedRundownEnd).toBe(55);
   });
 });

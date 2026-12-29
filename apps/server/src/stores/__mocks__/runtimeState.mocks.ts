@@ -49,9 +49,7 @@ const baseState: RuntimeState = {
   _rundown: {
     totalDelay: 0,
   },
-  _group: null,
-  _end: null,
-  _flag: null,
+  _upcoming: [],
   _phaseThresholds: defaultPhaseThresholds,
   _dayZero: null,
   _startEpoch: null,

@@ -1,4 +1,4 @@
-import { Day, Duration } from 'ontime-types';
+import { Day } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE } from 'ontime-utils';
 
 import { getEventTimes, getExpectedTimes, getPlannedTimes } from './eventTimes.utils';
@@ -94,17 +94,17 @@ describe('getPlannedTimes()', () => {
 
 describe('getExpectedTimes()', () => {
   const event = {
+    id: 'a',
     timeStart: 10 * hour,
     duration: hour,
     dayOffset: 0 as Day,
     delay: 0,
     countToEnd: false,
-    totalGap: 0,
-    overlapPush: 0,
-    isLinkedToLoaded: true,
-    isLoaded: false,
   };
-  const late = { currentDay: 0, offset: 12 * minute, scheduleShift: 0 as Duration };
+  const late = {
+    currentDay: 0,
+    times: new Map([['a', { start: 10 * hour + 12 * minute, end: 11 * hour + 12 * minute }]]),
+  };
 
   it.each([
     ['moves an event to come', 'future', 12 * minute, 12 * minute],
