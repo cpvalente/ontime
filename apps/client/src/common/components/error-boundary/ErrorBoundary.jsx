@@ -2,6 +2,7 @@
 import * as Sentry from '@sentry/react';
 import React from 'react';
 
+import { ConnectionStatus, useConnectionStore } from '../../stores/connectionStore';
 import { runtimeStore } from '../../stores/runtime';
 import { getConnectionState, getReconnectAttempts } from '../../utils/socket';
 
@@ -27,15 +28,14 @@ class ErrorBoundary extends React.Component {
     });
     this.reportContent = `${error} ${info.componentStack}`;
 
-    const appState = runtimeStore.getState();
-    if (appState.ping < 0) {
+    if (useConnectionStore.getState().status !== ConnectionStatus.Connected) {
       return;
     }
 
     Sentry.withScope((scope) => {
       scope.setExtras({
         error,
-        store: appState,
+        store: runtimeStore.getState(),
         hasSocket: { hasConnected: getConnectionState(), reconnectAttempts: getReconnectAttempts() },
       });
       const eventId = Sentry.captureException(error);

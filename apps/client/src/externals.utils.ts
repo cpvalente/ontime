@@ -46,3 +46,9 @@ export function resolveUrl(
   // prevent trailing slash
   return result.endsWith('/') ? result.slice(0, -1) : result;
 }
+
+/** The path of a client as the router knows it, below the base URI */
+export function resolveClientPath(location: Pick<Location, 'pathname' | 'search'>, baseURI: string): string {
+  const { pathname, search } = location;
+  return (pathname.startsWith(`${baseURI}/`) ? pathname.slice(baseURI.length) : pathname) + search;
+}
