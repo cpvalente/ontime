@@ -14,6 +14,7 @@ import { useTranslation } from '../../translation/TranslationProvider';
 import EventTimes from '../common/event-times/EventTimes';
 import { getGroupColours } from '../common/group-colours/groupColours';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
+import TranslatedTimeSpan from '../common/time-span/TranslatedTimeSpan';
 import { getMainText, getPropertyValue } from '../common/viewUtils';
 import { useCountdownOptions } from './countdown.options';
 import {
@@ -178,7 +179,7 @@ interface SubscriptionStatusProps {
 }
 
 function SubscriptionStatus({ event, hideTimer }: SubscriptionStatusProps) {
-  const { status, statusDisplay, timeDisplay } = useSubscriptionDisplayData(event);
+  const { status, statusDisplay, timeDisplay, timeLabel } = useSubscriptionDisplayData(event);
 
   if (status === 'skipped' || hideTimer) {
     return <div className='sub__status'>{statusDisplay}</div>;
@@ -190,7 +191,9 @@ function SubscriptionStatus({ event, hideTimer }: SubscriptionStatusProps) {
       {status === 'done' ? (
         <SuperscriptTime className='sub__timer' time={timeDisplay} />
       ) : (
-        <div className='sub__timer'>{timeDisplay}</div>
+        <div className='sub__timer'>
+          <TranslatedTimeSpan text={timeDisplay} label={timeLabel} />
+        </div>
       )}
     </>
   );

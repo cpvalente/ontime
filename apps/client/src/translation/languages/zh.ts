@@ -41,6 +41,8 @@ export const langZh: TranslationObject = {
   'timeline.done': '已结束',
   'timeline.due': '应已开始',
   'timeline.followedby': '随后',
+  'timeline.until': '{time}后',
+  'timeline.left': '剩 {time}',
   'project.info': '信息',
   'project.url': '链接',
   'studio.on_air': '直播中',

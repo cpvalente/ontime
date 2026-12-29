@@ -42,6 +42,8 @@ export const langFi: TranslationObject = {
   'timeline.done': 'Päättynyt',
   'timeline.due': 'Pitäisi alkaa',
   'timeline.followedby': 'Sitten',
+  'timeline.until': '{time} päästä',
+  'timeline.left': '{time} jäljellä',
   'project.info': 'Tiedot',
   'project.url': 'Linkki',
   'studio.on_air': 'On air',

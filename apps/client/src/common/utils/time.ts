@@ -145,39 +145,37 @@ export function formatScheduleTime(milliseconds: MaybeNumber): string {
   );
 }
 
-/**
- * Handles case for formatting a duration time
- * eg: "1h 0m 0s" or "0h 30m"
- */
-export function formatDuration(duration: number, hideSeconds = true): string {
+type DurationOptions = {
+  /** a countdown keeps every part, so that its text does not change shape as it ticks */
+  keepZeros?: boolean;
+};
+
+/** Below a minute the seconds are all there is, so they show even when hidden */
+export function formatDuration(
+  duration: number,
+  hideSeconds = true,
+  { keepZeros = false }: DurationOptions = {},
+): string {
   // durations should never be negative, we handle it here to flag if there is an issue in future
   if (duration <= 0) {
-    return '0m';
+    return keepZeros ? '0s' : '0m';
   }
 
-  const hours = Math.floor(duration / MILLIS_PER_HOUR);
-  const minutes = Math.floor((duration % MILLIS_PER_HOUR) / MILLIS_PER_MINUTE);
+  // rounded up like the timers, so that both change at the same moment
+  const totalSeconds = Math.ceil(duration / MILLIS_PER_SECOND);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
 
-  let result = '';
-  if (hours > 0) {
-    result += `${hours}h`;
-  }
-  if (minutes > 0) {
-    result += `${minutes}m`;
-  }
+  const parts = [`${hours}h`, `${minutes}m`];
+  if (!hideSeconds || totalSeconds < 60) parts.push(`${seconds}s`);
 
-  if (!hideSeconds) {
-    const remainingMs = duration % MILLIS_PER_MINUTE;
-    const exactSeconds = remainingMs / MILLIS_PER_SECOND;
-    // cap at 59 to avoid showing 60s
-    const seconds = Math.min(59, Math.ceil(exactSeconds));
-
-    if (seconds > 0) {
-      result += `${seconds}s`;
-    }
-  }
-
-  return result;
+  const firstPart = parts.findIndex((part) => Number.parseInt(part) > 0);
+  return parts
+    .slice(firstPart)
+    .filter((part) => keepZeros || Number.parseInt(part) > 0)
+    .map((part, index) => (index === 0 ? part : part.padStart(3, '0')))
+    .join(' ');
 }
 
 /**
@@ -202,7 +200,8 @@ export function useTimeUntilExpectedStart(
   return expectedStart - clock;
 }
 
-/** How a view counts to an event: with seconds in the last minutes */
+export const nearCountdown = 10 * MILLIS_PER_MINUTE;
+
 export function formatTimeUntil(timeToStart: number): string {
-  return formatDuration(timeToStart, timeToStart > 10 * MILLIS_PER_MINUTE);
+  return formatDuration(timeToStart, timeToStart >= nearCountdown, { keepZeros: true });
 }

@@ -417,7 +417,7 @@ describe('getCandidateSections()', () => {
 });
 
 describe('getSubscriptionDisplayData()', () => {
-  const getText = (key: string) => (key === 'common.minutes' ? 'mins' : key);
+  const getText = (key: string) => key;
   const getDisplay = (patch: Partial<ExtendedEntry<OntimeEvent>>, minutesToStart: number, isLive = true) => {
     const event = { ...makeEvent(patch), expectedStart: minutesToStart * MILLIS_PER_MINUTE, endedAt: null };
     return getSubscriptionDisplayData(event, { isLive, current: 1000, clock: 0 }, getText);
@@ -434,7 +434,7 @@ describe('getSubscriptionDisplayData()', () => {
   it('is not in overtime while the timer waits at 0, eg: for an end action when the server is lost', () => {
     const event = { ...makeEvent({ isLoaded: true }), expectedStart: 0, endedAt: null };
     const { timeDisplay } = getSubscriptionDisplayData(event, { isLive: true, current: 0, clock: 0 }, getText);
-    expect(timeDisplay).toBe('0:00');
+    expect(timeDisplay).toBe('0s');
   });
 
   it('does not show a time for an event which was jumped over', () => {
@@ -442,10 +442,10 @@ describe('getSubscriptionDisplayData()', () => {
   });
 
   it.each([
-    ['a loaded event', { isLoaded: true }, 65, { status: 'loaded', timeDisplay: '1h5mins ' }],
+    ['a loaded event', { isLoaded: true }, 65, { status: 'loaded', timeDisplay: '1h 05m' }],
     ['a loaded event which is late', { isLoaded: true }, -5, { status: 'loaded', timeDisplay: '' }],
     ['a past event', { isPast: true }, -5, { status: 'done', timeDisplay: '' }],
-    ['an event to come', {}, 65, { status: 'future', timeDisplay: '1h5mins ' }],
+    ['an event to come', {}, 65, { status: 'future', timeDisplay: '1h 05m' }],
   ])('before the loaded event starts, shows when to expect %s', (_name, patch, minutes, expected) => {
     expect(getDisplay(patch, minutes, false)).toMatchObject(expected);
   });

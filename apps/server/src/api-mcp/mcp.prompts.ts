@@ -360,6 +360,7 @@ Steps:
    - "common.started_at" is a label above a time of day, not a date.
    - These are the state of one item of the show, not of the whole show. "countdown.loaded": ready but not started. "timeline.due": should have started by now, not a deadline and not soon. "countdown.overtime": runs longer than planned. "timeline.done": may be followed by the time it ended.
    - "countdown.selected" follows a number, e.g. "3 selected".
+   - "timeline.until" and "timeline.left" hold {time} where the time goes. Keep it.
    - "studio.over_under" labels how far the show is behind (over) or ahead of (under) its plan.
 3. Show the user the translation next to the English, point out words you are unsure of, and WAIT for approval. Suggest that a fluent speaker who works on shows reads it.
 4. Send only the new and changed texts with one call to ontime_set_custom_language.

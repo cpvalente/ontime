@@ -11,12 +11,12 @@ import {
   isOntimeGroup,
   isPlayableEvent,
 } from 'ontime-types';
-import { MILLIS_PER_MINUTE, getExpectedScheduleTimes, millisToString, removeLeadingZero } from 'ontime-utils';
+import { getExpectedScheduleTimes } from 'ontime-utils';
 
 import { useCountdownSocket } from '../../common/hooks/useSocket';
 import { EventStatus, getEventStatus } from '../../common/utils/eventStatus';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
-import { formatDuration, formatScheduleTime } from '../../common/utils/time';
+import { formatScheduleTime, formatTimeUntil } from '../../common/utils/time';
 import { type TranslationKey, useTranslation } from '../../translation/TranslationProvider';
 
 export type ProgressStatus = EventStatus | 'due' | 'skipped';
@@ -48,20 +48,10 @@ export function getSubscriptionDisplayData(
   subscribedEvent: SubscribedEvent,
   { isLive, current, clock }: ReturnType<typeof useCountdownSocket>,
   getLocalizedString: (key: TranslationKey) => string,
-): { status: ProgressStatus; statusDisplay: string; timeDisplay: string } {
+): { status: ProgressStatus; statusDisplay: string; timeDisplay: string; timeLabel?: 'timeline.left' } {
   if (subscribedEvent.skip) {
     return { status: 'skipped', statusDisplay: getLocalizedString(timerProgress['skipped']), timeDisplay: '' };
   }
-
-  const bigDuration = (value: number) => {
-    if (value < 0) return getLocalizedString('countdown.overtime').toUpperCase();
-    if (value < MILLIS_PER_MINUTE * 10) {
-      return removeLeadingZero(millisToString(value));
-    }
-
-    // the text comes from the user, a function keeps replacement patterns in it from being applied
-    return formatDuration(value).replace('m', () => `${getLocalizedString('common.minutes')} `);
-  };
 
   const timeToStart = subscribedEvent.expectedStart - clock;
   const isDue = timeToStart <= 0;
@@ -71,7 +61,7 @@ export function getSubscriptionDisplayData(
     return {
       status,
       statusDisplay: getLocalizedString(timerProgress['live']),
-      timeDisplay: bigDuration(current ?? 0),
+      ...getTimeLeft(current ?? 0, getLocalizedString),
     };
   }
 
@@ -80,7 +70,7 @@ export function getSubscriptionDisplayData(
       status,
       statusDisplay: getLocalizedString(timerProgress['loaded']),
       // the duration would look like the time left
-      timeDisplay: isDue ? '' : bigDuration(timeToStart),
+      timeDisplay: isDue ? '' : formatTimeUntil(timeToStart),
     };
   }
 
@@ -104,8 +94,13 @@ export function getSubscriptionDisplayData(
   return {
     status: 'future',
     statusDisplay: getLocalizedString(timerProgress['future']),
-    timeDisplay: bigDuration(timeToStart),
+    timeDisplay: formatTimeUntil(timeToStart),
   };
+}
+
+function getTimeLeft(timeLeft: number, getLocalizedString: (key: TranslationKey) => string) {
+  if (timeLeft < 0) return { timeDisplay: getLocalizedString('countdown.overtime').toUpperCase() };
+  return { timeDisplay: formatTimeUntil(timeLeft), timeLabel: 'timeline.left' as const };
 }
 
 /**

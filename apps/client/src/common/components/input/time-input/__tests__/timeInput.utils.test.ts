@@ -10,7 +10,7 @@ describe('getStrategyNote()', () => {
   const lockedEnd = { ...times, timeStrategy: TimeStrategy.LockEnd };
 
   it.each([
-    [lockedDuration, 'timeEnd', 11.5 * MILLIS_PER_HOUR, 'Locks the end, duration becomes 1h30m'],
+    [lockedDuration, 'timeEnd', 11.5 * MILLIS_PER_HOUR, 'Locks the end, duration becomes 1h 30m'],
     [lockedDuration, 'timeEnd', 9 * MILLIS_PER_HOUR, 'Locks the end, duration becomes 23h'],
     [lockedEnd, 'duration', MILLIS_PER_HOUR, 'Locks the duration, end becomes 11:00:00'],
     [lockedEnd, 'timeEnd', null, 'Locks the duration'],

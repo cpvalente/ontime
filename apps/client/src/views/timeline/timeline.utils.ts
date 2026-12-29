@@ -269,12 +269,12 @@ export function getBlockSize(
   // the longest word needs to fit in a line, except for those which are so long that they break anyway
   const longestWord = Math.min(Math.max(...title.split(wordBreaks).map((word) => word.length)), 14);
   const wordWidth = isSmall ? 18 + longestWord * 10.5 : 30 + longestWord * 16.5;
-  if (width < Math.max(isSmall ? 74 : 122, wordWidth)) return { size: 'sideways', hasTimes: false };
+  if (width < Math.max(isSmall ? 92 : 150, wordWidth)) return { size: 'sideways', hasTimes: false };
 
   const timeWidth = (isSmall ? 40 : 72) * (isLongTime ? 1.6 : 1);
   const extraWidth = isDelayed ? timeWidth : 0;
-  if (width < (isSmall ? 200 : 320) + (isLongTime ? timeWidth : 0) + extraWidth) {
-    return { size: 'medium', hasTimes: width >= (isSmall ? 67 : 115) + timeWidth + extraWidth };
+  if (width < (isSmall ? 230 : 380) + (isLongTime ? timeWidth : 0) + extraWidth) {
+    return { size: 'medium', hasTimes: width >= (isSmall ? 110 : 195) + timeWidth + extraWidth };
   }
   return { size: 'full', hasTimes: true };
 }

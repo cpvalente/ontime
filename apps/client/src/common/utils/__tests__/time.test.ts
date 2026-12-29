@@ -92,35 +92,35 @@ describe('formatScheduleTime()', () => {
 });
 
 describe('formatDuration()', () => {
-  it('formats durations correctly', () => {
-    expect(formatDuration(0)).toBe('0m');
-    expect(formatDuration(-5000)).toBe('0m');
-    expect(formatDuration(MILLIS_PER_MINUTE)).toBe('1m');
-    expect(formatDuration(6 * MILLIS_PER_MINUTE + 11 * MILLIS_PER_SECOND)).toBe('6m');
-    expect(formatDuration(MILLIS_PER_MINUTE * 10)).toBe('10m');
-    expect(formatDuration(MILLIS_PER_MINUTE * 10 + 100)).toBe('10m');
-    expect(formatDuration(MILLIS_PER_MINUTE * 10 - 100)).toBe('9m');
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 6 * MILLIS_PER_MINUTE)).toBe('2h6m');
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 6 * MILLIS_PER_MINUTE + 45 * MILLIS_PER_SECOND, false)).toBe('2h6m45s');
-    expect(formatDuration(599702, false)).toBe('9m59s');
+  const [second, minute, hour] = [MILLIS_PER_SECOND, MILLIS_PER_MINUTE, MILLIS_PER_HOUR];
+
+  it.each([
+    [0, '0m'],
+    [-5 * second, '0m'],
+    [45 * second, '45s'],
+    [9 * minute + 5 * second, '9m 05s'],
+    [2 * hour + 6 * minute, '2h 06m'],
+    [2 * hour + 30 * second, '2h 30s'],
+  ])('writes %i as %s', (duration, expected) => {
+    expect(formatDuration(duration, false)).toBe(expected);
   });
-  it('formats durations differently with and without seconds', () => {
-    expect(formatDuration(0, false)).toBe('0m');
-    expect(formatDuration(0, true)).toBe('0m');
-    expect(formatDuration(30 * MILLIS_PER_SECOND, false)).toBe('30s');
-    expect(formatDuration(30 * MILLIS_PER_SECOND, true)).toBe('');
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 30 * MILLIS_PER_SECOND, false)).toBe('2h30s');
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 30 * MILLIS_PER_SECOND, true)).toBe('2h');
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 10 * MILLIS_PER_MINUTE + 30 * MILLIS_PER_SECOND, false)).toBe(
-      '2h10m30s',
-    );
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 10 * MILLIS_PER_MINUTE + 30 * MILLIS_PER_SECOND, true)).toBe('2h10m');
+
+  it('shows the seconds of what is shorter than a minute, also when they are hidden', () => {
+    expect(formatDuration(30 * second)).toBe('30s');
+    expect(formatDuration(6 * minute + 11 * second)).toBe('6m');
+  });
+
+  it('changes with the timer, which rounds up to the second', () => {
+    expect(formatDuration(59.5 * second, false)).toBe('1m');
   });
 });
 
 describe('formatTimeUntil()', () => {
-  it('counts the seconds only in the last minutes', () => {
-    expect(formatTimeUntil(5 * MILLIS_PER_MINUTE + 30 * MILLIS_PER_SECOND)).toBe('5m30s');
-    expect(formatTimeUntil(90 * MILLIS_PER_MINUTE + 30 * MILLIS_PER_SECOND)).toBe('1h30m');
+  it.each([
+    [60 * MILLIS_PER_MINUTE, '1h 00m'],
+    [10 * MILLIS_PER_MINUTE, '10m'],
+    [9 * MILLIS_PER_MINUTE, '9m 00s'],
+  ])('counts %i as %s, with seconds in the last ten minutes', (time, expected) => {
+    expect(formatTimeUntil(time)).toBe(expected);
   });
 });

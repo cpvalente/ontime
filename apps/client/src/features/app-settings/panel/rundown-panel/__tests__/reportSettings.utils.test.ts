@@ -123,7 +123,7 @@ describe('report formatting', () => {
   it.each([
     [null, '–'],
     [MILLIS_PER_SECOND / 2, 'On time'],
-    [4 * MILLIS_PER_MINUTE + 12 * MILLIS_PER_SECOND, '+4m12s'],
+    [4 * MILLIS_PER_MINUTE + 12 * MILLIS_PER_SECOND, '+4m 12s'],
     [-MILLIS_PER_MINUTE, '-1m'],
   ])('formats offset %s', (value, expected) => {
     expect(formatOffset(value)).toBe(expected);

@@ -11,6 +11,7 @@ import { formatDuration } from '../../../common/utils/time';
 import { useTranslation } from '../../../translation/TranslationProvider';
 import EventTimes from '../../../views/common/event-times/EventTimes';
 import { getPlannedTimes } from '../../../views/common/event-times/eventTimes.utils';
+import TranslatedTimeSpan from '../../../views/common/time-span/TranslatedTimeSpan';
 import TimeUntil from '../../../views/common/time-until/TimeUntil';
 import type { EditEvent } from '../operator.types';
 import { getSubscribedData } from '../operator.utils';
@@ -128,7 +129,7 @@ function OperatorEvent({
       />
       <span className={style.duration}>
         <DelayIndicator delayValue={delay} />
-        {formatDuration(duration, duration >= 10 * MILLIS_PER_MINUTE)}
+        <TranslatedTimeSpan text={formatDuration(duration, duration >= 10 * MILLIS_PER_MINUTE)} />
       </span>
 
       {filledFields > 0 && (
