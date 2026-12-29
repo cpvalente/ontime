@@ -1,11 +1,16 @@
 import { type EntryId, type OntimeEvent, type RundownEntries, isOntimeGroup } from 'ontime-types';
-import { getGroupFitDuration } from 'ontime-utils';
+import { MILLIS_PER_MINUTE, getGroupFitDuration } from 'ontime-utils';
 
-import { formatDuration, formatTime, normaliseWallClock } from '../../../common/utils/time';
+import { formatDuration, formatScheduleTime, formatTime, normaliseWallClock } from '../../../common/utils/time';
 
 /** A time of day, always in full so that the times of a column line up */
 export function formatRowTime(time: number): string {
   return formatTime(time);
+}
+
+/** A time of day in a text, with seconds only when it has some */
+export function formatShortTime(time: number): string {
+  return time % MILLIS_PER_MINUTE === 0 ? formatScheduleTime(time) : formatRowTime(time);
 }
 
 /** The start of an event with its delay, which may move it to another day */

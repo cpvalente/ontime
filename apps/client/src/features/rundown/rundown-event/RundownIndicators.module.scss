@@ -1,5 +1,6 @@
 .gap,
-.overlap {
+.overlap,
+.day {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -38,26 +39,20 @@
   color: $orange-400;
 }
 
+.day {
+  --line: 1px solid #{$gray-700};
+  color: $ui-white;
+}
+
 .gap.past,
 .overlap.past {
   --line: 1px dashed #{$gray-900};
   color: $gray-600;
 }
 
-.break {
-  margin-left: 0.75rem;
-  color: $gray-400;
-}
-
-.day {
-  display: flex;
-  align-items: center;
-  height: 1.5rem;
-  // lines up with the titles
-  padding-left: var(--row-title);
-  font-size: $text-caption-size;
-  color: $blue-200;
-  background-color: rgba($blue-600, 0.2);
+.day.past {
+  --line: 1px solid #{$gray-900};
+  color: $gray-600;
 }
 
 .menuTrigger {

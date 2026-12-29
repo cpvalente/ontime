@@ -3,10 +3,12 @@ import { PropsWithChildren } from 'react';
 import { IconType } from 'react-icons';
 import { IoChevronForward } from 'react-icons/io5';
 
+import { cx } from '../../utils/styleUtils';
+
 import style from './DropdownMenu.module.scss';
 
 type DropdownMenuItemDivider = { type: 'divider' };
-type DropdownMenuItemHeader = { type: 'header'; label: string };
+type DropdownMenuItemHeader = { type: 'header'; label: string; wrap?: boolean };
 type DropdownMenuItemSubmenu = { type: 'submenu'; label: string; items: DropdownMenuOption[] };
 type DropdownMenuItem = {
   type: 'item' | 'destructive';
@@ -86,7 +88,9 @@ function MenuItems({ items }: { items: DropdownMenuOption[] }) {
     if (item.type === 'header') {
       return (
         <BaseMenu.Group key={index}>
-          <BaseMenu.GroupLabel className={style.header}>{item.label}</BaseMenu.GroupLabel>
+          <BaseMenu.GroupLabel className={cx([style.header, item.wrap && style.wrap])}>
+            {item.label}
+          </BaseMenu.GroupLabel>
         </BaseMenu.Group>
       );
     }

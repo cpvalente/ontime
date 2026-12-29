@@ -11,11 +11,11 @@ import {
   isOntimeGroup,
   isPlayableEvent,
 } from 'ontime-types';
-import { type LinkToLoaded, checkIsNextDay, getLinksToLoaded, isNewLatest } from 'ontime-utils';
+import { type LinkToLoaded, getLinksToLoaded } from 'ontime-utils';
 
 export type RundownMetadata = {
   previousEvent: PlayableEvent | null; // The playableEvent from the previous iteration, used by indicators
-  latestEvent: PlayableEvent | null; // The playableEvent most forwards in time processed so far
+  lastEvent: PlayableEvent | null; // The last playableEvent processed so far
   previousEntryId: MaybeString; // previous entry is used to infer position in the rundown for new events
   thisId: MaybeString;
   eventIndex: number;
@@ -86,7 +86,7 @@ export function getFlatRundownMetadata(
 export function initRundownMetadata(selectedEventId: MaybeString, links: ReadonlyMap<EntryId, LinkToLoaded>) {
   let rundownMeta: RundownMetadata = {
     previousEvent: null,
-    latestEvent: null,
+    lastEvent: null,
     previousEntryId: null,
     thisId: null,
     eventIndex: 0,
@@ -127,7 +127,7 @@ function processEntry(
 
   processedData.previousEntryId = processedData.thisId; // thisId comes from the previous iteration
   processedData.thisId = entry.id; // we reassign thisId
-  processedData.previousEvent = processedData.latestEvent;
+  processedData.previousEvent = processedData.lastEvent;
 
   if (entry.id === selectedEventId) {
     processedData.isLoaded = true;
@@ -164,12 +164,9 @@ function processEntry(
       processedData.isFirstAfterGroup = Boolean(processedData.previousEvent?.parent) && entry.parent === null;
 
       if (isPlayableEvent(entry)) {
-        processedData.isNextDay = checkIsNextDay(entry, processedData.previousEvent);
-
-        if (isNewLatest(entry, processedData.latestEvent)) {
-          // this event is the forward most event in rundown, for next iteration
-          processedData.latestEvent = entry;
-        }
+        const { previousEvent } = processedData;
+        processedData.isNextDay = previousEvent !== null && entry.dayOffset > previousEvent.dayOffset;
+        processedData.lastEvent = entry;
       }
     }
   }

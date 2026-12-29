@@ -12,8 +12,8 @@ import { cx } from '../../../common/utils/styleUtils';
 import { formatDuration } from '../../../common/utils/time';
 import { getAdjacentDayStarts } from '../rundown.utils';
 import { useEventSelection } from '../useEventSelection';
-import { formatGap, formatRowTime } from './rundownEvent.utils';
-import { getTimingFixes, noFixes } from './timingFix.utils';
+import { formatGap, formatShortTime } from './rundownEvent.utils';
+import { getNewDayReason, getTimingFixes, noFixes } from './timingFix.utils';
 
 import style from './RundownIndicators.module.scss';
 
@@ -36,46 +36,65 @@ export default function RundownIndicators({
   canFixTiming,
 }: RundownIndicatorProps) {
   const gapLabel = formatGap(gap);
+  const label = isNextDay ? [`Day ${dayOffset + 1}`, gapLabel].filter(Boolean).join(' · ') : gapLabel;
+  if (!label) return null;
 
+  const type = isNextDay ? style.day : gap < 0 ? style.overlap : style.gap;
   return (
-    <>
-      {gapLabel && !isNextDay && (
-        <div className={cx([gap < 0 ? style.overlap : style.gap, isPast && style.past])}>
-          {canFixTiming ? <TimingMenu eventId={eventId} gap={gap} /> : gapLabel}
-        </div>
+    <div className={cx([type, isPast && style.past])}>
+      {isNextDay || canFixTiming ? (
+        <IndicatorMenu
+          eventId={eventId}
+          gap={gap}
+          newDay={isNextDay ? dayOffset : null}
+          canFixTiming={canFixTiming}
+          label={label}
+        />
+      ) : (
+        label
       )}
-      {isNextDay && (
-        <div className={style.day}>
-          <DayMenu dayOffset={dayOffset} />
-          {gapLabel && <span className={style.break}>{gapLabel}</span>}
-        </div>
-      )}
-    </>
+    </div>
   );
 }
 
+interface IndicatorMenuProps {
+  eventId: EntryId;
+  gap: number;
+  newDay: Day | null;
+  canFixTiming: boolean;
+  label: string;
+}
+
 /**
- * Names the gap or overlap and offers the ways to remove it
+ * Names a gap, overlap or new day, and offers the ways to remove it and to go to the neighbouring days
  * The rundown is only read from the cache when the menu is used, so rows do not subscribe to it
  */
-function TimingMenu({ eventId, gap }: { eventId: EntryId; gap: number }) {
+function IndicatorMenu({ eventId, gap, newDay, canFixTiming, label }: IndicatorMenuProps) {
   const queryClient = useQueryClient();
   const { rundownId } = useRundownScope();
   const selectedEventId = useScopedSelectedEventId();
   const { updateEntry } = useEntryActionsContext();
+  const selectAndReveal = useEventSelection((state) => state.selectAndReveal);
   const [{ resizePrevious, start, link, previousName }, setFixes] = useState(noFixes);
+  const [dayReason, setDayReason] = useState<string | null>(null);
+  const [days, setDays] = useState<ReturnType<typeof getAdjacentDayStarts>>({ previous: null, next: null });
 
   const handleOpenChange = (open: boolean) => {
     const rundown = queryClient.getQueryData<Rundown>(getRundownCacheKey(rundownId));
-    if (open && rundown) setFixes(getTimingFixes(eventId, rundown.entries, rundown.flatOrder, selectedEventId));
+    if (!open || !rundown) return;
+    const { entries, flatOrder } = rundown;
+    setFixes(canFixTiming ? getTimingFixes(eventId, entries, flatOrder, selectedEventId) : noFixes);
+    if (newDay === null) return;
+    setDayReason(getNewDayReason(eventId, entries, flatOrder));
+    setDays(getAdjacentDayStarts(rundown, newDay));
   };
 
-  const items: DropdownMenuOption[] = [];
-  if (resizePrevious || link) {
-    items.push({ type: 'header', label: `Previous: ${previousName}` });
+  const fixes: DropdownMenuOption[] = [];
+  if (resizePrevious || (link && newDay === null)) {
+    fixes.push({ type: 'header', label: `Previous: ${previousName}` });
   }
   if (resizePrevious) {
-    items.push({
+    fixes.push({
       type: 'item',
       label: `${gap < 0 ? 'Shorten' : 'Extend'} previous to ${formatDuration(resizePrevious.duration ?? 0, false)}`,
       // it may have been loaded since the menu opened
@@ -84,64 +103,46 @@ function TimingMenu({ eventId, gap }: { eventId: EntryId; gap: number }) {
     });
   }
   if (start) {
-    items.push({
+    fixes.push({
       type: 'item',
-      label: `Start at ${formatRowTime(start.timeStart ?? 0)}`,
+      label: `Start at ${formatShortTime(start.timeStart ?? 0)}`,
       onClick: () => updateEntry(start),
     });
   }
   if (link) {
-    items.push({ type: 'item', label: 'Link to previous', onClick: () => updateEntry(link) });
+    fixes.push({ type: 'item', label: 'Link to previous', onClick: () => updateEntry(link) });
   }
-  if (items.length === 0) {
-    items.push({ type: 'item', label: 'No quick fix, edit the times', disabled: true, onClick: () => undefined });
+
+  const items: DropdownMenuOption[] = [];
+  if (newDay === null) {
+    items.push(...fixes);
+    if (fixes.length === 0) {
+      items.push({ type: 'item', label: 'No quick fix, edit the times', disabled: true, onClick: () => undefined });
+    }
+  } else {
+    if (dayReason) items.push({ type: 'header', label: dayReason, wrap: true });
+    if (fixes.length > 0) items.push(...fixes, { type: 'divider' });
+    items.push(
+      {
+        type: 'item',
+        label: 'Previous day',
+        icon: IoChevronBack,
+        disabled: !days.previous,
+        onClick: () => days.previous && selectAndReveal(days.previous),
+      },
+      {
+        type: 'item',
+        label: 'Next day',
+        icon: IoChevronForward,
+        disabled: !days.next,
+        onClick: () => days.next && selectAndReveal(days.next),
+      },
+    );
   }
 
   return (
     <DropdownMenu className={style.menuTrigger} onOpenChange={handleOpenChange} items={items}>
-      {formatGap(gap)}
-      <IoChevronDown className={style.caret} />
-    </DropdownMenu>
-  );
-}
-
-/**
- * Names the day and navigates to the neighbouring days
- * The rundown is only read from the cache when the menu is used, so rows do not subscribe to it
- */
-function DayMenu({ dayOffset }: { dayOffset: Day }) {
-  const queryClient = useQueryClient();
-  const { rundownId } = useRundownScope();
-  const selectAndReveal = useEventSelection((state) => state.selectAndReveal);
-  const [days, setDays] = useState<ReturnType<typeof getAdjacentDayStarts>>({ previous: null, next: null });
-
-  const handleOpenChange = (open: boolean) => {
-    const rundown = queryClient.getQueryData<Rundown>(getRundownCacheKey(rundownId));
-    if (open && rundown) setDays(getAdjacentDayStarts(rundown, dayOffset));
-  };
-
-  return (
-    <DropdownMenu
-      className={style.menuTrigger}
-      onOpenChange={handleOpenChange}
-      items={[
-        {
-          type: 'item',
-          label: 'Previous day',
-          icon: IoChevronBack,
-          disabled: !days.previous,
-          onClick: () => days.previous && selectAndReveal(days.previous),
-        },
-        {
-          type: 'item',
-          label: 'Next day',
-          icon: IoChevronForward,
-          disabled: !days.next,
-          onClick: () => days.next && selectAndReveal(days.next),
-        },
-      ]}
-    >
-      Day {dayOffset + 1}
+      {label}
       <IoChevronDown className={style.caret} />
     </DropdownMenu>
   );

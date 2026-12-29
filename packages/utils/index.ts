@@ -105,7 +105,6 @@ export { getLinksToLoaded, type LinkToLoaded } from './src/date-utils/getLinksTo
 
 // feature business logic - rundown
 export { checkIsNow } from './src/date-utils/checkIsNow.js';
-export { checkIsNextDay } from './src/date-utils/checkIsNextDay.js';
 export { getTimeFrom } from './src/date-utils/getTimeFrom.js';
 export { isNewLatest } from './src/date-utils/isNewLatest.js';
 export { placeEvent, startPosition, type RundownPosition } from './src/rundown-utils/placeEvent.js';
