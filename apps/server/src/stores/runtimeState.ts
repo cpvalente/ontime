@@ -786,12 +786,13 @@ function rearmFinish({ timer, _timer }: RuntimeState) {
   if (timer.current !== null && timer.current > timerConfig.triggerAhead) _timer.hasFinished = false;
 }
 
-function updateExpectedTimes({ offset, rundown, groupNow, eventFlag, _upcoming }: RuntimeState) {
+function updateExpectedTimes({ offset, rundown, timer, groupNow, eventFlag, _upcoming }: RuntimeState) {
   const expectedTimes = getExpectedTimes(
     _upcoming,
     groupNow?.id ?? null,
     eventFlag?.id ?? null,
     rundown.currentDay ?? 0,
+    timer.playback,
     offset.absolute,
     offset.relative,
   );

@@ -1,4 +1,4 @@
-import type { Day, OntimeEntry, PlayableEvent } from 'ontime-types';
+import { type Day, type OntimeEntry, Playback, type PlayableEvent } from 'ontime-types';
 
 import { MILLIS_PER_MINUTE, dayInMs } from './conversionUtils.js';
 import { getExpectedSchedule, getUpcomingEvents } from './getExpectedSchedule.js';
@@ -27,6 +27,7 @@ function getLast(late: number, events: PlayableEvent[], loaded: Partial<Playable
   const schedule = getExpectedSchedule(upcoming, {
     loadedId: 'loaded',
     currentDay: 0,
+    playback: Playback.Play,
     absolute: late * MILLIS_PER_MINUTE,
     relative: (late - resetAt) * MILLIS_PER_MINUTE,
   });
@@ -118,7 +119,7 @@ describe('getExpectedSchedule()', () => {
 
   it('counts from midnight of the current day', () => {
     const upcoming = [event('loaded', at(1), at(1), { dayOffset: 1 as Day })];
-    const state = { loadedId: 'loaded', absolute: 0, relative: 0 };
+    const state = { loadedId: 'loaded', playback: Playback.Play, absolute: 0, relative: 0 };
     expect(getExpectedSchedule(upcoming, { ...state, currentDay: 0 }).get('loaded')?.start).toBe(dayInMs + at(1));
     expect(getExpectedSchedule(upcoming, { ...state, currentDay: 1 }).get('loaded')?.start).toBe(at(1));
   });

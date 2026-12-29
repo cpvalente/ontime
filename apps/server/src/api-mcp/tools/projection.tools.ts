@@ -55,7 +55,7 @@ export const projectionTools = [
           liveId === null
             ? { absolute: 0, relative: 0, startedLate: 0 }
             : getOffsetWithEvent(rundown.entries[liveId] as PlayableEvent);
-        return projectSchedule(rundown, metadata, { loadedId: liveId, offset, currentDay });
+        return projectSchedule(rundown, metadata, { loadedId: liveId, playback: timer.playback, offset, currentDay });
       };
       // both projections share the response, which other tools keep to 25 000 characters
       const share = (CHARACTER_LIMIT - 1000) / (whatIf ? 2 : 1);

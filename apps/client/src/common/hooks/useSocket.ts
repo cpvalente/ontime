@@ -198,6 +198,7 @@ export const useProgressData = createSelector((state: RuntimeStore) => {
 export const useExpectedScheduleData = createSelector((state: RuntimeStore) => ({
   loadedId: state.eventNow?.id ?? null,
   currentDay: state.rundown.currentDay ?? 0,
+  playback: state.timer.playback,
   absolute: state.offset.absolute,
   relative: state.offset.relative,
 }));
