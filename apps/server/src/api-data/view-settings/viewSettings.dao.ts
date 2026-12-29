@@ -16,7 +16,7 @@ export function getViewSettings(): Readonly<ViewSettings> {
 export async function editViewSettings(newData: ViewSettings): Promise<Readonly<ViewSettings>> {
   const viewSettings = await getDataProvider().setViewSettings(newData);
 
-  notifyChange(RefetchKey.ViewSettings);
+  notifyChange({ target: RefetchKey.ViewSettings });
 
   return viewSettings;
 }

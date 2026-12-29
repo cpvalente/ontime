@@ -4,8 +4,8 @@ import type {
   AutomationDTO,
   AutomationOutput,
   AutomationSettings,
-  Trigger,
-  TriggerDTO,
+  AutomationUsage,
+  AutomationId,
 } from 'ontime-types';
 
 import { apiEntryUrl } from './constants';
@@ -22,36 +22,13 @@ export async function getAutomationSettings(options?: RequestOptions): Promise<A
 }
 
 /**
- * HTTP request to edit the automations settings
+ * HTTP request to edit the automations settings, without the automations
  */
 export async function editAutomationSettings(
-  automationSettings: Partial<AutomationSettings>,
+  automationSettings: Omit<AutomationSettings, 'automations'>,
 ): Promise<AutomationSettings> {
   const res = await axios.post(automationsPath, automationSettings);
   return res.data;
-}
-
-/**
- * HTTP request to create a new automation trigger
- */
-export async function addTrigger(trigger: TriggerDTO): Promise<Trigger> {
-  const res = await axios.post(`${automationsPath}/trigger`, trigger);
-  return res.data;
-}
-
-/**
- * HTTP request to update an automation trigger
- */
-export async function editTrigger(id: string, trigger: Trigger): Promise<Trigger> {
-  const res = await axios.put(`${automationsPath}/trigger/${id}`, trigger);
-  return res.data;
-}
-
-/**
- * HTTP request to delete an automation trigger
- */
-export function deleteTrigger(id: string): Promise<void> {
-  return axios.delete(`${automationsPath}/trigger/${id}`);
 }
 
 /**
@@ -72,9 +49,33 @@ export async function editAutomation(id: string, automation: Automation): Promis
 
 /**
  * HTTP request to delete a automation
+ * It is refused while events use the automation, unless it is also removed from them
  */
-export function deleteAutomation(id: string): Promise<void> {
-  return axios.delete(`${automationsPath}/automation/${id}`);
+export function deleteAutomation(id: string, removeFromEvents: boolean): Promise<void> {
+  return axios.delete(`${automationsPath}/automation/${id}`, { params: { removeFromEvents } });
+}
+
+/**
+ * Counts the events of each rundown that use an automation, automations no event uses are left out
+ */
+export async function getAllAutomationUsage(options?: RequestOptions): Promise<Record<AutomationId, AutomationUsage>> {
+  const res = await axios.get(`${automationsPath}/usage`, { signal: options?.signal });
+  return res.data;
+}
+
+/**
+ * Counts the events of each rundown that use the automation
+ */
+export async function getAutomationUsage(id: string): Promise<AutomationUsage> {
+  const res = await axios.get(`${automationsPath}/automation/${id}/usage`);
+  return res.data;
+}
+
+/**
+ * Removes the automation from the events of a rundown, or of every rundown if none is given, this cannot be undone
+ */
+export function removeAutomationFromEvents(id: string, rundownId?: string): Promise<void> {
+  return axios.delete(`${automationsPath}/automation/${id}/triggers`, { params: { rundownId } });
 }
 
 /**

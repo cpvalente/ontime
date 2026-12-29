@@ -6,9 +6,10 @@ import Help from '../../../../common/components/help/Help';
 import Input from '../../../../common/components/input/input/Input';
 import Switch from '../../../../common/components/switch/Switch';
 import { preventEscape } from '../../../../common/utils/keyEvent';
-import { isOnlyNumbers } from '../../../../common/utils/regex';
 import { capabilities } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
+
+import style from './AutomationSettingsForm.module.scss';
 
 const oscApiDocsUrl = 'https://docs.getontime.no/api/protocols/osc/';
 
@@ -77,7 +78,9 @@ export default function AutomationSettingsForm({
           />
         </Panel.SubHeader>
         <Panel.Error>{errors.root?.message}</Panel.Error>
-        <Help docsUrl={oscApiDocsUrl}>An automation is what to send, a trigger is when to send it.</Help>
+        <Help docsUrl={oscApiDocsUrl}>
+          An automation sends its action when one of its triggers fires and the event passes its filter.
+        </Help>
 
         <Panel.Section
           as='form'
@@ -85,8 +88,7 @@ export default function AutomationSettingsForm({
           onSubmit={handleSubmit(onSubmit)}
           onKeyDown={(event) => preventEscape(event, onReset)}
         >
-          <Panel.Title>Automation</Panel.Title>
-          <Panel.ListGroup>
+          <Panel.ListGroup className={style.automationGroup}>
             <Panel.ListItem>
               <Panel.Field
                 title='Enable automations'
@@ -103,8 +105,8 @@ export default function AutomationSettingsForm({
               />
             </Panel.ListItem>
           </Panel.ListGroup>
-          <Panel.Title>OSC input</Panel.Title>
-          <Panel.ListGroup>
+
+          <Panel.ListGroup className={style.oscGroup}>
             {!capabilities.canUseOsc && (
               <Help>For security reasons OSC integrations are not available in the cloud service.</Help>
             )}
@@ -141,10 +143,7 @@ export default function AutomationSettingsForm({
                   required: { value: true, message: 'Required field' },
                   max: { value: 65535, message: 'Port must be within range 1024 - 65535' },
                   min: { value: 1024, message: 'Port must be within range 1024 - 65535' },
-                  pattern: {
-                    value: isOnlyNumbers,
-                    message: 'Value should be numeric',
-                  },
+                  valueAsNumber: true,
                 })}
               />
             </Panel.ListItem>

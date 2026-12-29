@@ -2,7 +2,6 @@
 export type { DatabaseModel } from './definitions/DataModel.type.js';
 
 // ---> Rundown
-export { EndAction } from './definitions/EndAction.type.js';
 export {
   type EntryId,
   type OntimeBaseEvent,
@@ -16,7 +15,7 @@ export {
   type TimeField,
   SupportedEntry,
 } from './definitions/core/OntimeEntry.js';
-export type { RundownEntries, Rundown, ProjectRundowns } from './definitions/core/Rundown.type.js';
+export type { RundownId, RundownEntries, Rundown, ProjectRundowns } from './definitions/core/Rundown.type.js';
 export { TimeStrategy } from './definitions/TimeStrategy.type.js';
 export { TimerType } from './definitions/TimerType.type.js';
 
@@ -27,21 +26,27 @@ export type { Day, Duration, Instant, TimeOfDay } from './definitions/core/Tempo
 export type { OntimeReport, OntimeEventReport, ReportData, ShowReport } from './definitions/core/Report.type.js';
 
 // ---> Automations
-export { ontimeActionKeyValues } from './definitions/core/Automation.type.js';
+export {
+  ontimeAuxSetAction,
+  ontimeAuxTriggerAction,
+  ontimePlaybackAction,
+} from './definitions/core/Automation.type.js';
 export type {
+  AutomationId,
   OntimeActionKey,
   Automation,
   AutomationDTO,
-  AutomationFilter,
   AutomationSettings,
   AutomationOutput,
+  Filter,
+  FilterCondition,
   FilterRule,
   HTTPOutput,
   NormalisedAutomation,
   OntimeAction,
   OSCOutput,
-  Trigger,
-  TriggerDTO,
+  AutomationTrigger,
+  AutomationUsage,
 } from './definitions/core/Automation.type.js';
 
 // ---> Project Data

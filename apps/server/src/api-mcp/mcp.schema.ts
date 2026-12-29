@@ -9,7 +9,7 @@
  * Keep this file concise and update it when MCP-exposed fields change.
  */
 
-import { EndAction, SupportedEntry, TimeStrategy, TimerType } from 'ontime-types';
+import { SupportedEntry, TimeStrategy, TimerType } from 'ontime-types';
 import { dayInMs } from 'ontime-utils';
 import { z } from 'zod';
 
@@ -47,9 +47,6 @@ const eventSchema = z
     timerType: z
       .enum(TimerType)
       .describe('count-down: countdown from duration; count-up: elapsed time; clock: wall clock; none: no timer shown'),
-    endAction: z
-      .enum(EndAction)
-      .describe('Action when event ends: none = stop, load-next = cue next event, play-next = auto-start next event'),
     linkStart: z
       .boolean()
       .describe(
@@ -185,7 +182,6 @@ There are four entry types discriminated by \`type\`:
   dayOffset: number          // runtime calculated day offset from the rundown start schedule, increments when the rundown crosses midnight
   gap: number                // schedule gap between sequential playable events; negative gap means overlap
   timerType: 'count-down' | 'count-up' | 'clock' | 'none'
-  endAction: 'none' | 'load-next' | 'play-next'
   linkStart: boolean         // chain start to previous event's end
   countToEnd: boolean        // advanced mode: counts to scheduled timeEnd instead of duration; confirm before enabling
   skip: boolean              // event is skipped during playback
@@ -194,7 +190,7 @@ There are four entry types discriminated by \`type\`:
   timeWarning: number | null // ms remaining to enter 'warning', null inherits the project threshold (time or % of duration)
   timeDanger: number | null  // ms remaining to enter 'danger', null inherits the project threshold (time or % of duration)
   custom: { [key: string]: string }   // custom field values
-  triggers: Trigger[]        // automation trigger references
+  triggers: AutomationTrigger[] // { id, cycle, automationId }, the automation to send on that lifecycle
   parent: EntryId | null     // parent group, when nested
   revision: number           // entry revision
 }
@@ -308,7 +304,7 @@ Main site: https://docs.getontime.no
 - Rundown: https://docs.getontime.no/concepts/rundown/
 - Timer types (count-down, count-up, clock, none): https://docs.getontime.no/concepts/timer/
 - Time entry format: https://docs.getontime.no/concepts/time-entry/
-- Event actions (end action, link start): https://docs.getontime.no/concepts/event-actions/
+- Event actions (link start): https://docs.getontime.no/concepts/event-actions/
 - Delays and blocks: https://docs.getontime.no/concepts/delays-and-blocks/
 
 ## Features

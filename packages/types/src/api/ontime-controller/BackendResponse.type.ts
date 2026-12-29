@@ -61,7 +61,7 @@ export type ProjectRef = {
 
 /** a project started from a JSON file, and what the file told of which the project does not have */
 export type ProjectFromJson = ProjectRef & {
-  leftOut: ('logo' | 'css' | 'translations' | 'unreadable')[];
+  leftOut: ('css' | 'translations' | 'endActions' | 'unreadable')[];
 };
 
 export type MessageResponse = {

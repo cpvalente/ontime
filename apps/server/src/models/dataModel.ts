@@ -4,6 +4,7 @@ import { DatabaseModel, Rundown } from 'ontime-types';
 import { defaultPhaseThresholds, defaultRundownDefaults, defaultTeleprompterSettings, generateId } from 'ontime-utils';
 
 import { ONTIME_VERSION } from '../ONTIME_VERSION.js';
+import { makeDefaultAutomations } from './defaultAutomations.js';
 
 const defaultRundown: Rundown = {
   id: 'default',
@@ -47,8 +48,7 @@ const dbModel: Omit<DatabaseModel, 'projectId'> = {
     enabledAutomations: true,
     enabledOscIn: false,
     oscPortIn: 8888,
-    triggers: [],
-    automations: {},
+    automations: makeDefaultAutomations(),
   },
   teleprompter: { ...defaultTeleprompterSettings },
 };

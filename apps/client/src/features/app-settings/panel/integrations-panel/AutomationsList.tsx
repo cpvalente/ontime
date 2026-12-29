@@ -1,62 +1,92 @@
-import { AutomationDTO, NormalisedAutomation, Trigger } from 'ontime-types';
-import { Fragment, useState } from 'react';
+import { Automation, AutomationDTO, AutomationSettings, AutomationUsage, Filter } from 'ontime-types';
+import { Fragment, type ReactElement, useState } from 'react';
 import { IoAdd, IoPencil, IoTrash } from 'react-icons/io5';
 
-import { deleteAutomation } from '../../../../common/api/automation';
+import { deleteAutomation, getAutomationUsage } from '../../../../common/api/automation';
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
-import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
 import Dialog from '../../../../common/components/dialog/Dialog';
+import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import Info from '../../../../common/components/info/Info';
 import Tag from '../../../../common/components/tag/Tag';
+import { lifecycleLabels } from '../../../../common/constants/timerLifecycle';
 import useAutomationSettings from '../../../../common/hooks-query/useAutomationSettings';
+import useAutomationUsage from '../../../../common/hooks-query/useAutomationUsage';
+import { useOnLoadedProjectChange } from '../../../../common/hooks-query/useProjectList';
+import { useProjectRundowns } from '../../../../common/hooks-query/useProjectRundowns';
 import { summariseOutputs } from '../../../../common/utils/automationOutputs';
 import * as Panel from '../../panel-utils/PanelUtils';
 import AutomationForm from './AutomationForm';
+import AutomationUsageList from './AutomationUsageList';
+import { countEventUsage } from './automationUtils';
+import RecipeEditor from './RecipeEditor';
+
+import style from './AutomationsList.module.scss';
 
 const automationPlaceholder: AutomationDTO = {
   title: '',
-  filterRule: 'all',
-  filters: [],
+  triggers: [],
+  filter: { rule: 'all', conditions: [] },
   outputs: [],
 };
 
 interface AutomationsListProps {
-  automations: NormalisedAutomation;
-  triggers: Trigger[];
+  settings: AutomationSettings;
   enabledAutomations: boolean;
   isLoading: boolean;
 }
 
-export default function AutomationsList({
-  automations,
-  triggers,
-  enabledAutomations,
-  isLoading,
-}: AutomationsListProps) {
+export default function AutomationsList({ settings, enabledAutomations, isLoading }: AutomationsListProps) {
+  const { automations } = settings;
   const { refetch } = useAutomationSettings();
-  const [automationFormData, setAutomationFormData] = useState<AutomationDTO | null>(null);
+  const usage = useAutomationUsage();
+  const { data: projectRundowns } = useProjectRundowns();
+  const [automationFormData, setAutomationFormData] = useState<Automation | AutomationDTO | null>(null);
+  const [isPickingRecipe, setIsPickingRecipe] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  /** the automation being deleted, with the events of every rundown that still use it */
+  const [deleting, setDeleting] = useState<{ id: string; title: string; usage: AutomationUsage } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  // the question is about the project it was asked in
+  useOnLoadedProjectChange(() => setDeleting(null));
 
-  const handleDelete = async (id: string) => {
+  const askDelete = async (id: string, title: string) => {
+    setDeleteError(null);
     try {
-      setDeleteError(null);
-      await deleteAutomation(id);
+      setDeleting({ id, title, usage: await getAutomationUsage(id) });
+    } catch (error) {
+      setDeleteError(maybeAxiosError(error));
+    }
+  };
+
+  const handleDelete = async ({ id, usage }: { id: string; usage: AutomationUsage }) => {
+    setIsDeleting(true);
+    try {
+      // events which started using it since the dialog opened are not in the usage shown, the server then refuses
+      await deleteAutomation(id, usage.length > 0);
     } catch (error) {
       setDeleteError(maybeAxiosError(error));
     } finally {
-      setDeleteId(null);
+      setIsDeleting(false);
+      setDeleting(null);
       refetch();
     }
   };
 
-  const usedByCount = deleteId === null ? 0 : triggers.filter((trigger) => trigger.automationId === deleteId).length;
-
-  const deleteTitle = deleteId === null ? '' : automations[deleteId]?.title;
-
   const arrayAutomations = Object.keys(automations);
+
+  const newAutomationMenu = (trigger: ReactElement, label = 'New') => (
+    <DropdownMenu
+      render={trigger}
+      items={[
+        { type: 'item', label: 'Blank', onClick: () => setAutomationFormData(automationPlaceholder) },
+        { type: 'item', label: 'From a recipe', onClick: () => setIsPickingRecipe(true) },
+      ]}
+    >
+      {label} <IoAdd />
+    </DropdownMenu>
+  );
 
   return (
     <Panel.Section>
@@ -64,11 +94,10 @@ export default function AutomationsList({
         {automationFormData !== null && (
           <AutomationForm automation={automationFormData} onClose={() => setAutomationFormData(null)} />
         )}
+        {isPickingRecipe && <RecipeEditor onClose={() => setIsPickingRecipe(false)} />}
         <Panel.SubHeader>
           Automations
-          <Button variant='subtle-white' onClick={() => setAutomationFormData(automationPlaceholder)}>
-            New <IoAdd />
-          </Button>
+          {newAutomationMenu(<Button variant='subtle-white' />)}
         </Panel.SubHeader>
         <Panel.Section>
           {!enabledAutomations && arrayAutomations.length > 0 && (
@@ -80,9 +109,9 @@ export default function AutomationsList({
           <Panel.Table>
             <thead>
               <tr>
-                <th style={{ width: '45%' }}>Title</th>
-                <th style={{ width: '15%' }}>Filter rule</th>
-                <th style={{ width: '15%' }}>Filters</th>
+                <th style={{ width: '30%' }}>Title</th>
+                <th style={{ width: '30%' }}>Triggers</th>
+                <th style={{ width: '15%' }}>Filter</th>
                 <th style={{ width: '15%' }}>Sends</th>
                 <th />
               </tr>
@@ -91,31 +120,40 @@ export default function AutomationsList({
               {!isLoading && arrayAutomations.length === 0 && (
                 <Panel.TableEmpty
                   title='No automations yet'
-                  description='Create a reusable definition, then attach it to a global or an event trigger.'
-                  action={
-                    <Button variant='primary' onClick={() => setAutomationFormData(automationPlaceholder)}>
-                      Create automation <IoAdd />
-                    </Button>
-                  }
+                  description='Create one with its triggers, or start it from events in the rundown.'
+                  action={newAutomationMenu(<Button variant='primary' />, 'Create automation')}
                 />
               )}
               {arrayAutomations.map((automationId) => {
                 if (!Object.hasOwn(automations, automationId)) {
                   return null;
                 }
+                const automation = automations[automationId];
+                const { loaded, unloaded } = countEventUsage(usage?.[automationId] ?? [], projectRundowns.loaded);
                 return (
                   <Fragment key={automationId}>
                     <tr>
-                      <td>{automations[automationId].title}</td>
+                      <td>{automation.title}</td>
                       <td>
-                        <Tag>{automations[automationId].filterRule}</Tag>
+                        <div className={style.tags}>
+                          {automation.triggers.map((cycle) => (
+                            <Tag key={cycle}>{lifecycleLabels[cycle]}</Tag>
+                          ))}
+                          {loaded > 0 && <Tag>{`From ${countEvents(loaded)}`}</Tag>}
+                          {unloaded > 0 && <Tag>{`From ${countEvents(unloaded)} in unloaded rundowns`}</Tag>}
+                          {usage && automation.triggers.length === 0 && loaded + unloaded === 0 && (
+                            <Tag variant='warning'>Never runs</Tag>
+                          )}
+                        </div>
                       </td>
-                      <td>{automations[automationId].filters.length}</td>
                       <td>
-                        {automations[automationId].outputs.length === 0 ? (
+                        <FilterSummary filter={automation.filter} />
+                      </td>
+                      <td>
+                        {automation.outputs.length === 0 ? (
                           <Tag variant='warning'>No outputs</Tag>
                         ) : (
-                          summariseOutputs(automations[automationId].outputs).map(({ type, label, count }) => (
+                          summariseOutputs(automation.outputs).map(({ type, label, count }) => (
                             <Tag key={type}>{count > 1 ? `${label} ×${count}` : label}</Tag>
                           ))
                         )}
@@ -123,15 +161,15 @@ export default function AutomationsList({
                       <Panel.RowActions>
                         <IconButton
                           variant='ghosted-white'
-                          aria-label={`Edit ${automations[automationId].title}`}
-                          onClick={() => setAutomationFormData(automations[automationId])}
+                          aria-label={`Edit ${automation.title}`}
+                          onClick={() => setAutomationFormData(automation)}
                         >
                           <IoPencil />
                         </IconButton>
                         <IconButton
                           variant='ghosted-destructive'
-                          aria-label={`Delete ${automations[automationId].title}`}
-                          onClick={() => setDeleteId(automationId)}
+                          aria-label={`Delete ${automation.title}`}
+                          onClick={() => askDelete(automationId, automation.title)}
                         >
                           <IoTrash />
                         </IconButton>
@@ -151,37 +189,50 @@ export default function AutomationsList({
           </Panel.Table>
         </Panel.Section>
       </Panel.Card>
-      {deleteId !== null && usedByCount > 0 && (
-        <Dialog
-          isOpen
-          onClose={() => setDeleteId(null)}
-          title='Cannot delete automation'
-          showBackdrop
-          showCloseButton
-          bodyElements={
-            <p>
-              <strong>{deleteTitle}</strong> is used by {usedByCount} {usedByCount === 1 ? 'trigger' : 'triggers'}.
-              Remove or reassign them before deleting it.
-            </p>
-          }
-          footerElements={
-            <Button variant='subtle-white' size='large' onClick={() => setDeleteId(null)}>
-              Close
+      <Dialog
+        isOpen={deleting !== null}
+        onClose={() => setDeleting(null)}
+        title='Delete automation'
+        showBackdrop
+        showCloseButton
+        bodyElements={deleting && <DeleteMessage title={deleting.title} usage={deleting.usage} />}
+        footerElements={
+          <>
+            <Button variant='subtle-white' size='large' onClick={() => setDeleting(null)}>
+              Cancel
             </Button>
-          }
-        />
-      )}
-      {deleteId !== null && usedByCount === 0 && (
-        <ConfirmDialog
-          isOpen
-          onClose={() => setDeleteId(null)}
-          title='Delete automation'
-          confirmLabel='Delete automation'
-          onConfirm={() => handleDelete(deleteId)}
-        >
-          Delete <strong>{deleteTitle}</strong>? This cannot be undone.
-        </ConfirmDialog>
-      )}
+            <Button
+              variant='destructive'
+              size='large'
+              loading={isDeleting}
+              onClick={() => deleting && handleDelete(deleting)}
+            >
+              {deleting?.usage.length ? 'Remove from events and delete' : 'Delete automation'}
+            </Button>
+          </>
+        }
+      />
     </Panel.Section>
   );
+}
+
+function DeleteMessage({ title, usage }: { title: string; usage: AutomationUsage }) {
+  return (
+    <>
+      <p>
+        You will permanently remove the automation <strong>{title}</strong>. This cannot be undone.
+      </p>
+      {usage.length > 0 && <AutomationUsageList usage={usage} />}
+    </>
+  );
+}
+
+function countEvents(count: number): string {
+  return count === 1 ? '1 event' : `${count} events`;
+}
+
+function FilterSummary({ filter }: { filter: Filter }) {
+  const count = filter.conditions.length;
+  if (count === 0) return <Tag>Every event</Tag>;
+  return <Tag>{count === 1 ? '1 condition' : `${count} conditions, ${filter.rule}`}</Tag>;
 }

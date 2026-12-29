@@ -1,8 +1,7 @@
 import type { MaybeNumber } from '../../utils/utils.type.js';
-import type { EndAction } from '../EndAction.type.js';
 import type { TimerType } from '../TimerType.type.js';
 import type { TimeStrategy } from '../TimeStrategy.type.js';
-import type { Trigger } from './Automation.type.js';
+import type { AutomationTrigger } from './Automation.type.js';
 import type { EntryCustomFields } from './CustomFields.type.js';
 import type { Day } from './Temporal.js';
 
@@ -60,7 +59,6 @@ export type OntimeEvent = OntimeBaseEvent & {
   cue: string;
   title: string;
   note: string;
-  endAction: EndAction;
   timerType: TimerType;
   countToEnd: boolean;
   linkStart: boolean;
@@ -73,7 +71,7 @@ export type OntimeEvent = OntimeBaseEvent & {
   timeWarning: MaybeNumber;
   timeDanger: MaybeNumber;
   custom: EntryCustomFields;
-  triggers: Trigger[];
+  triggers: AutomationTrigger[];
   parent: EntryId | null;
   // !==== RUNTIME METADATA ====! //
   revision: number;

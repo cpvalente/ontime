@@ -172,7 +172,7 @@ function rebuildScript() {
 export async function applyTeleprompterSettings(input: unknown): Promise<TeleprompterSettings> {
   const settings = parseTeleprompterSettings(input, getSharedSettings());
   await getDataProvider().setTeleprompterSettings(settings);
-  notifyChange(RefetchKey.Teleprompter);
+  notifyChange({ target: RefetchKey.Teleprompter });
   return settings;
 }
 

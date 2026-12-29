@@ -1,92 +1,90 @@
 import {
-  type AutomationFilter,
+  type AutomationId,
   type AutomationOutput,
-  type FilterRule,
+  type AutomationUsage,
+  type Instant,
   LogOrigin,
+  RefetchKey,
+  type RundownId,
   type RuntimeStore,
   TimerLifeCycle,
   isHTTPOutput,
   isOSCOutput,
   isOntimeAction,
 } from 'ontime-types';
-import { getPropertyFromPath } from 'ontime-utils';
+import { testConditions } from 'ontime-utils';
 
+import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
+import { type Change, onChange } from '../../services/change-service/change.service.js';
 import { isOntimeCloud } from '../../setup/environment.js';
 import { eventStore } from '../../stores/EventStore.js';
 import * as logger from '../logs/logs.service.js';
-import { getAutomationTriggers, getAutomations, getAutomationsEnabled } from './automation.dao.js';
-import {
-  type AutomationState,
-  isContained,
-  isEquivalent,
-  isGreaterThan,
-  isLessThan,
-  toAutomationState,
-} from './automation.utils.js';
+import * as automationDao from './automation.dao.js';
 import { emitHTTP } from './clients/http.client.js';
 import { toOntimeAction } from './clients/ontime.client.js';
 import { emitOSC } from './clients/osc.client.js';
+import {
+  type AutomationState,
+  type AutomationsByCycle,
+  type RundownUsage,
+  collectRundownUsage,
+  groupByCycle,
+  toAutomationState,
+} from './utils/automation.utils.js';
 
-/** cycles which fire every second, logging each of their sends would bury every other entry */
-const periodicCycles = new Set<TimerLifeCycle>([TimerLifeCycle.onUpdate, TimerLifeCycle.onClock]);
+let stopListening: (() => void) | undefined;
+
+/**
+ * Reads the loaded project and follows its changes, until shutdown
+ */
+export function initAutomations() {
+  stopListening?.();
+  updateAutomations();
+  updateUsage();
+  stopListening = onChange(handleChange);
+}
+
+export function shutdownAutomations() {
+  stopListening?.();
+  stopListening = undefined;
+}
 
 /**
  * Exposes a method for triggering actions based on a TimerLifeCycle event
  * @param carried - store keys as they were when the cycle happened, laid over the store read on delivery
+ * @param finishedAt - when the event ended, on finish only, so the next event follows on without a gap
  */
-export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<RuntimeStore> = {}) {
-  if (!getAutomationsEnabled()) {
-    return;
-  }
+export function triggerAutomations(cycle: TimerLifeCycle, carried: Partial<RuntimeStore> = {}, finishedAt?: Instant) {
+  if (!automationDao.getAutomationsEnabled()) return;
+
   const store = toAutomationState({ ...eventStore.poll(), ...carried });
 
-  let triggers = getAutomationTriggers();
-
-  // get triggers from event
-  if (store.eventNow?.triggers) {
-    triggers = triggers.concat(store.eventNow.triggers);
+  // a set, so an automation which appears multiple times on one lifecycle fires once
+  const automationIds = new Set(automationsByCycle.get(cycle));
+  for (const trigger of store.eventNow?.triggers ?? []) {
+    if (trigger.cycle === cycle) automationIds.add(trigger.automationId);
   }
 
-  // note: there are no onStop triggers in event
-  const filteredTrigger = triggers.filter((trigger) => trigger.trigger === cycle);
-  if (filteredTrigger.length === 0) {
-    return;
-  }
+  const automations = automationDao.getAutomations();
 
-  const automations = getAutomations();
-  if (Object.keys(automations).length === 0) {
-    return;
-  }
+  for (const automationId of automationIds) {
+    const automation = automations[automationId];
+    if (!automation) continue;
 
-  // deduplicate — if the same automation appears multiple times on one lifecycle, fire it once
-  const seen = new Set<string>();
-  const uniqueTriggers = filteredTrigger.filter((t) => {
-    if (seen.has(t.automationId)) return false;
-    seen.add(t.automationId);
-    return true;
-  });
+    const availableOutputs = automation.outputs.filter(isAvailable);
+    if (availableOutputs.length === 0) continue;
 
-  uniqueTriggers.forEach((trigger) => {
-    const automation = automations[trigger.automationId];
-    const outputs = automation?.outputs.filter(isAvailable) ?? [];
-    if (outputs.length === 0) {
-      return;
-    }
-    const shouldSend = testConditions(automation.filters, automation.filterRule, store);
-    const shouldLog = !periodicCycles.has(cycle);
-    if (shouldSend) {
-      if (shouldLog) {
-        logger.info(LogOrigin.Automation, 'Automation sent', { title: automation.title, trigger: cycle });
-      }
-      send(outputs, store);
-    } else if (shouldLog) {
+    if (testConditions(automation.filter.conditions, automation.filter.rule, store)) {
+      logger.info(LogOrigin.Automation, 'Automation sent', { title: automation.title, trigger: cycle });
+      send(availableOutputs, store, finishedAt);
+    } else {
       logger.info(LogOrigin.Automation, 'Automation skipped', {
         reason: 'filters',
         title: automation.title,
         trigger: cycle,
       });
     }
-  });
+  }
 }
 
 /**
@@ -103,61 +101,78 @@ function isAvailable(output: AutomationOutput): boolean {
 }
 
 /**
- * Checks whether the automation conditions are met
- */
-export function testConditions(filters: AutomationFilter[], filterRule: FilterRule, store: object): boolean {
-  if (filters.length === 0) {
-    return true;
-  }
-
-  if (filterRule === 'all') {
-    return filters.every(evaluateCondition);
-  }
-
-  return filters.some(evaluateCondition);
-
-  function evaluateCondition(filter: AutomationFilter): boolean {
-    const { field, operator, value } = filter;
-    const lowerCasedValue = value.toLowerCase();
-    const fieldValue = getPropertyFromPath(field, store);
-
-    // if value is empty string, the user could be meaning to check if the value does not exist
-    // we use loose equality to be able to check for converted values (eg '10' == 10)
-    switch (operator) {
-      case 'equals':
-        return isEquivalent(fieldValue, lowerCasedValue);
-      case 'not_equals':
-        return !isEquivalent(fieldValue, lowerCasedValue);
-      case 'greater_than':
-        return isGreaterThan(fieldValue, value);
-      case 'less_than':
-        return isLessThan(fieldValue, value);
-      case 'contains':
-        return isContained(fieldValue, lowerCasedValue);
-      case 'not_contains':
-        return !isContained(fieldValue, lowerCasedValue);
-      default: {
-        operator satisfies never;
-        return false;
-      }
-    }
-  }
-}
-
-/**
  * Handles preparing and sending of the data
  * Returns a boolean indicating whether a message was sent
  */
-function send(output: AutomationOutput[], store: AutomationState) {
+function send(output: AutomationOutput[], store: AutomationState, finishedAt?: Instant) {
   output.forEach((payload) => {
     if (isOSCOutput(payload)) {
       emitOSC(payload, store);
     } else if (isHTTPOutput(payload)) {
       emitHTTP(payload, store);
     } else if (isOntimeAction(payload)) {
-      toOntimeAction(payload, store);
+      toOntimeAction(payload, store, finishedAt);
     } else {
       logger.warning(LogOrigin.Automation, 'Automation output skipped', { reason: 'unknown-type' });
     }
   });
+}
+
+/** the automations each lifecycle starts, kept in step with the stored automations */
+let automationsByCycle: AutomationsByCycle = new Map();
+
+let usageByRundown = new Map<RundownId, RundownUsage>();
+let totalUsage = new Map<AutomationId, AutomationUsage>();
+
+function handleChange({ target, rundownId }: Change) {
+  if (target === RefetchKey.Automation || target === RefetchKey.All) {
+    updateAutomations();
+  }
+  if (target === RefetchKey.Rundown || target === RefetchKey.ProjectRundowns || target === RefetchKey.All) {
+    updateUsage(rundownId);
+  }
+}
+
+function updateAutomations() {
+  automationsByCycle = groupByCycle(automationDao.getAutomations());
+}
+
+/** Reads the given rundown, or all of them */
+function updateUsage(rundownId?: string) {
+  const rundowns = getDataProvider().getProjectRundowns();
+  // the project can switch while an edit is saved, its rundown is then not in the new project
+  if (rundownId !== undefined && Object.hasOwn(rundowns, rundownId)) {
+    const automationUsage = collectRundownUsage(rundowns[rundownId]);
+    usageByRundown.set(rundownId, automationUsage);
+  } else {
+    usageByRundown = new Map(Object.entries(rundowns).map(([id, rundown]) => [id, collectRundownUsage(rundown)]));
+  }
+
+  totalUsage = new Map<AutomationId, AutomationUsage>();
+  for (const [rundownId, { automations, title }] of usageByRundown) {
+    for (const [automationId, eventList] of automations) {
+      if (!eventList.length) continue;
+      const rundownUsage = { rundownId, title, eventCount: eventList.length };
+      const automationUsage = totalUsage.get(automationId);
+      if (!automationUsage) {
+        totalUsage.set(automationId, [rundownUsage]);
+      } else {
+        automationUsage.push(rundownUsage);
+      }
+    }
+  }
+}
+
+/**
+ * Counts the events of each rundown which start an automation, automations no event starts are left out
+ */
+export function getAllAutomationEventUsage(): Record<AutomationId, AutomationUsage> {
+  return Object.fromEntries(totalUsage);
+}
+
+/**
+ * Counts the events of each rundown which start the automation
+ */
+export function getAutomationEventUsage(automationId: string) {
+  return totalUsage.get(automationId);
 }

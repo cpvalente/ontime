@@ -23,17 +23,6 @@
   }
 }
 
-.outputTags {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-
-  &:empty {
-    display: none;
-  }
-}
-
 .add {
   align-self: flex-start;
 }

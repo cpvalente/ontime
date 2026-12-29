@@ -1,10 +1,8 @@
 import {
-  AutomationSettings,
   type Day,
-  EndAction,
+  AutomationTrigger,
   OntimeView,
   ProjectData,
-  Rundown,
   Settings,
   SupportedEntry,
   TimeStrategy,
@@ -15,6 +13,7 @@ import {
 } from 'ontime-types';
 
 import * as v3 from '../db.migration.v3.js';
+import type { LegacyAutomationSettings } from '../db.migration.v5.automation.js';
 
 describe('v3 to v4', () => {
   const oldDb = {
@@ -25,7 +24,7 @@ describe('v3 to v4', () => {
         cue: '123',
         title: 'ABC',
         note: 'DEF',
-        endAction: EndAction.None,
+        endAction: 'none',
         timerType: TimerType.CountDown,
         countToEnd: false,
         linkStart: false,
@@ -54,7 +53,7 @@ describe('v3 to v4', () => {
         cue: '124',
         title: 'ABC',
         note: 'DEF',
-        endAction: EndAction.None,
+        endAction: 'none',
         timerType: TimerType.CountDown,
         countToEnd: false,
         linkStart: false,
@@ -83,7 +82,7 @@ describe('v3 to v4', () => {
         cue: '125',
         // title: 'ABC', this has a missing field
         note: 'DEF',
-        endAction: EndAction.None,
+        endAction: 'none',
         timerType: TimerType.CountDown,
         countToEnd: false,
         linkStart: false,
@@ -269,7 +268,14 @@ describe('v3 to v4', () => {
   });
 
   test('migrate rundown', () => {
-    const expectedRundown: Rundown = {
+    // v3 keeps the event trigger and end action as they were, the v5 migrations change their shape
+    const legacyEventTrigger = {
+      id: 'testTrig',
+      title: 'Test trigger',
+      trigger: TimerLifeCycle.onStart,
+      automationId: '1',
+    } as unknown as AutomationTrigger;
+    const expectedRundown = {
       id: 'default',
       title: 'Default',
       order: ['event1', 'group0', 'group1'],
@@ -281,7 +287,7 @@ describe('v3 to v4', () => {
           cue: '123',
           title: 'ABC',
           note: 'DEF',
-          endAction: EndAction.None,
+          endAction: 'none',
           timerType: TimerType.CountDown,
           countToEnd: false,
           linkStart: false,
@@ -323,7 +329,7 @@ describe('v3 to v4', () => {
           cue: '124',
           title: 'ABC',
           note: 'DEF',
-          endAction: EndAction.None,
+          endAction: 'none',
           timerType: TimerType.CountDown,
           countToEnd: false,
           linkStart: false,
@@ -339,7 +345,7 @@ describe('v3 to v4', () => {
             WOW_123: 'http://www.agoodimage.com',
             Artist_and_Host: 'Ib Andersen',
           },
-          triggers: [{ id: 'testTrig', title: 'Test trigger', trigger: TimerLifeCycle.onStart, automationId: '1' }],
+          triggers: [legacyEventTrigger],
           flag: false,
           parent: 'group0',
           revision: -1,
@@ -354,7 +360,7 @@ describe('v3 to v4', () => {
           //@ts-expect-error - if a field is missing we should pass it through a let our normal import fix it
           title: undefined,
           note: 'DEF',
-          endAction: EndAction.None,
+          endAction: 'none',
           timerType: TimerType.CountDown,
           countToEnd: false,
           linkStart: false,
@@ -370,7 +376,7 @@ describe('v3 to v4', () => {
             WOW_123: 'http://www.agoodimage.com',
             Artist_and_Host: 'Ib Andersen',
           },
-          triggers: [{ id: 'testTrig', title: 'Test trigger', trigger: TimerLifeCycle.onStart, automationId: '1' }],
+          triggers: [legacyEventTrigger],
           flag: false,
           parent: 'group0',
           revision: -1,
@@ -432,7 +438,7 @@ describe('v3 to v4', () => {
         ],
       };
 
-      const expectedAutomation: AutomationSettings = {
+      const expectedAutomation: LegacyAutomationSettings = {
         enabledAutomations: true,
         enabledOscIn: true,
         oscPortIn: 8881,
@@ -470,7 +476,7 @@ describe('v3 to v4', () => {
         ],
       };
 
-      const expectedAutomation: AutomationSettings = {
+      const expectedAutomation: LegacyAutomationSettings = {
         enabledAutomations: true,
         enabledOscIn: false,
         oscPortIn: 8888,

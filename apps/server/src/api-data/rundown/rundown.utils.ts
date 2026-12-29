@@ -31,7 +31,6 @@ import {
   generateId,
   getCueCandidate,
   makeString,
-  validateEndAction,
   parsePhaseOverride,
   validateTimerType,
   validateTimes,
@@ -82,7 +81,6 @@ export function applyRundownDefaults<T extends Partial<OntimeEntry>>(
       entry.linkStart ??= defaults.linkPrevious;
     }
     entry.timerType ??= defaults.timerType;
-    entry.endAction ??= defaults.endAction;
     entry.timeStrategy ??= defaults.timeStrategy;
     if (entry.duration === undefined && entry.timeEnd === undefined) {
       entry.duration = defaults.duration;
@@ -195,7 +193,6 @@ export function createEventPatch(originalEvent: OntimeEvent, patchEvent: Partial
     duration,
     timeStrategy,
     linkStart: typeof patchEvent.linkStart === 'boolean' ? patchEvent.linkStart : originalEvent.linkStart,
-    endAction: validateEndAction(patchEvent.endAction, originalEvent.endAction),
     timerType: validateTimerType(patchEvent.timerType, originalEvent.timerType),
     countToEnd: typeof patchEvent.countToEnd === 'boolean' ? patchEvent.countToEnd : originalEvent.countToEnd,
     skip: typeof patchEvent.skip === 'boolean' ? patchEvent.skip : originalEvent.skip,

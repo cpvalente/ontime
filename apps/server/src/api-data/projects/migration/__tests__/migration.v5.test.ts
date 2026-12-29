@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { AutomationSettings, DatabaseModel } from 'ontime-types';
+import type { DatabaseModel } from 'ontime-types';
 
 import { stringifyProjectFile } from '../../../../classes/data-provider/DataProvider.utils.js';
 import { ONTIME_VERSION } from '../../../../ONTIME_VERSION.js';
 import { parseDatabaseModel } from '../../projects.parser.js';
 import { isLegacyProject, migrateLegacyProject } from '../db.migration.js';
+import type { LegacyAutomationSettings } from '../db.migration.v5.automation.js';
 import * as v5 from '../db.migration.v5.js';
 
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -118,7 +119,7 @@ describe('migrateToV5()', () => {
     expect(migrated.rundowns!.default.entries.a).toMatchObject({ timeWarning: null, timeDanger: null });
   });
   test('automations read offset.current instead of the absolute and relative offset', () => {
-    const automation: AutomationSettings = {
+    const automation: LegacyAutomationSettings = {
       enabledAutomations: true,
       enabledOscIn: false,
       oscPortIn: 8888,
@@ -139,7 +140,8 @@ describe('migrateToV5()', () => {
       },
     };
 
-    const { automations } = v5.migrateToV5({ automation }).automation!;
+    const migrated = v5.migrateToV5({ automation } as unknown as Partial<DatabaseModel>);
+    const { automations } = migrated.automation as unknown as LegacyAutomationSettings;
 
     expect(automations.one.filters).toStrictEqual([{ field: 'offset.current', operator: 'greater_than', value: '0' }]);
     expect(automations.one.outputs).toStrictEqual([
@@ -153,7 +155,7 @@ describe('migrateToV5()', () => {
 
 describe('v4 project files load in v5', () => {
   test('a v4 file loads and is stamped with v5', () => {
-    const { data, errors } = parseDatabaseModel(migrateLegacyProject(readFixture('v4.15.json')));
+    const { data, errors } = parseDatabaseModel(migrateLegacyProject(readFixture('v4.15.json')).project);
 
     expect(errors).toStrictEqual([]);
     expect(data.settings.version).toBe(ONTIME_VERSION);
@@ -165,7 +167,7 @@ describe('v4 project files load in v5', () => {
 
   test('a v4 file keeps its project, entries and custom fields', () => {
     const fixture = readFixture('v4.15.json');
-    const { data } = parseDatabaseModel(migrateLegacyProject(fixture));
+    const { data } = parseDatabaseModel(migrateLegacyProject(fixture).project);
 
     expect(data.project).toMatchObject(fixture.project);
     expect(data.customFields).toStrictEqual(asList(fixture.customFields));
@@ -183,7 +185,7 @@ describe('v4 project files load in v5', () => {
     const fixture = readFixture('v4.15.json');
     expect(isLegacyProject(fixture)).toBe(true);
 
-    const converted = migrateLegacyProject(fixture);
+    const converted = migrateLegacyProject(fixture).project;
     expect(isLegacyProject(converted)).toBe(false);
     const { data } = parseDatabaseModel(converted);
     const saved = JSON.parse(stringifyProjectFile(data));

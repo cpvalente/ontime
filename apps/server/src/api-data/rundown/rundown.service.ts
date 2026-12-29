@@ -142,7 +142,7 @@ export async function addEntry(rundownId: string, eventData: EventPostPayload): 
   rundownMutation.add(rundown, newEntry, parent, insertPosition.afterId, insertPosition.beforeId);
 
   const { rundown: responseRundown, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return responseRundown.entries[newEntry.id] ?? newEntry;
 }
@@ -180,7 +180,7 @@ export async function editEntry(rundownId: string, patch: PatchWithId): Promise<
 
   const entry = rundownMutation.edit(rundown, patch);
   const { rundown: responseRundown, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return responseRundown.entries[entry.id] ?? entry;
 }
@@ -232,9 +232,30 @@ export async function batchEditEntries(
     rundownMutation.edit(rundown, { ...patch, id: currentId });
   }
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return rundownResult;
+}
+
+/**
+ * Removes the triggers of an automation from the events of the given rundowns
+ * Every rundown given is committed, so callers leave out those which do not use the automation
+ * @throws RundownNotFoundError if a rundown does not exist
+ */
+export async function removeAutomationTriggers(automationId: string, rundownIds: string[]): Promise<void> {
+  await Promise.all(
+    rundownIds.map(async (rundownId) => {
+      const { rundown, commit } = createTransaction({ rundownId, mutableRundown: true });
+
+      for (const entry of Object.values(rundown.entries)) {
+        if (!isOntimeEvent(entry) || !entry.triggers) continue;
+        entry.triggers = entry.triggers.filter((trigger) => trigger.automationId !== automationId);
+      }
+
+      const { revision } = await commit();
+      notifyChange({ target: RefetchKey.Rundown, revision, rundownId });
+    }),
+  );
 }
 
 /**
@@ -274,7 +295,7 @@ export async function deleteEntries(rundownId: string, entryIds: EntryId[]): Pro
   }
 
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return rundownResult;
 }
@@ -288,7 +309,7 @@ export async function deleteAllEntries(rundownId: string): Promise<Rundown> {
   rundownMutation.removeAll(rundown);
 
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return rundownResult;
 }
@@ -317,7 +338,7 @@ export async function reorderEntry(
   rundownMutation.reorder(rundown, eventFrom, eventTo, order);
 
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return rundownResult;
 }
@@ -343,7 +364,7 @@ export async function renumberEntries(
   rundownMutation.renumber(rundown, ids, prefix, startNumber, incrementNumber);
 
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return rundownResult;
 }
@@ -369,7 +390,7 @@ export async function applyDelay(rundownId: string, delayId: EntryId): Promise<R
   rundownMutation.remove(rundown, delay);
 
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return rundownResult;
 }
@@ -394,7 +415,7 @@ export async function swapEvents(rundownId: string, fromId: EntryId, toId: Entry
 
   rundownMutation.swap(rundown, eventFrom, eventTo);
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return rundownResult;
 }
@@ -417,7 +438,7 @@ export async function cloneEntry(rundownId: string, entryId: EntryId, options: I
 
   rundownMutation.clone(rundown, originalEntry, resolveCloneAnchor(rundown, originalEntry, options));
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return rundownResult;
 }
@@ -459,7 +480,7 @@ export async function pasteEntries(
   }
 
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return { rundown: rundownResult, pastedIds };
 }
@@ -527,7 +548,7 @@ export async function entryFitGroupDuration(rundownId: string, entryId: EntryId)
     timeStrategy: entry.timeStrategy,
   });
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return rundownResult;
 }
@@ -540,7 +561,7 @@ export async function groupEntries(rundownId: string, entryIds: EntryId[]): Prom
 
   rundownMutation.group(rundown, entryIds);
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return rundownResult;
 }
@@ -561,7 +582,7 @@ export async function ungroupEntries(rundownId: string, groupId: EntryId): Promi
 
   rundownMutation.ungroup(rundown, group);
   const { rundown: rundownResult, revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, rundown.id);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
 
   return rundownResult;
 }
@@ -593,7 +614,7 @@ export async function createCustomField(newField: NewCustomField): Promise<Reado
   // Adding a custom field has no immediate implications on the rundown
   const { customFields: resultCustomFields } = await commit();
 
-  notifyChange(RefetchKey.CustomFields);
+  notifyChange({ target: RefetchKey.CustomFields });
 
   return resultCustomFields;
 }
@@ -701,9 +722,9 @@ export async function editCustomField(key: CustomFieldKey, patch: CustomFieldPat
   const didChangeScriptSource = didChangeKey && (await renameScriptSourceUsage(oldKey, newKey));
 
   // schedule the side effects
-  notifyChange(RefetchKey.CustomFields);
-  if (didChangeScriptSource) notifyChange(RefetchKey.Teleprompter);
-  notifyChange(RefetchKey.Rundown, revision);
+  notifyChange({ target: RefetchKey.CustomFields });
+  if (didChangeScriptSource) notifyChange({ target: RefetchKey.Teleprompter });
+  notifyChange({ target: RefetchKey.Rundown, revision });
 
   return resultCustomFields;
 }
@@ -835,9 +856,9 @@ export async function deleteCustomField(key: CustomFieldKey): Promise<Readonly<C
   const didChangeScriptSource = await renameScriptSourceUsage(key, null);
 
   // schedule the side effects
-  notifyChange(RefetchKey.CustomFields);
-  if (didChangeScriptSource) notifyChange(RefetchKey.Teleprompter);
-  notifyChange(RefetchKey.Rundown, revision);
+  notifyChange({ target: RefetchKey.CustomFields });
+  if (didChangeScriptSource) notifyChange({ target: RefetchKey.Teleprompter });
+  notifyChange({ target: RefetchKey.Rundown, revision });
 
   return resultCustomFields;
 }
@@ -863,7 +884,7 @@ export async function reorderCustomFields(order: CustomFieldKey[]): Promise<Read
   // the order has no implications on the rundown
   const { customFields: resultCustomFields } = await commit();
 
-  notifyChange(RefetchKey.CustomFields);
+  notifyChange({ target: RefetchKey.CustomFields });
 
   return resultCustomFields;
 }
@@ -883,7 +904,7 @@ export async function mergeCustomFields(newCustomFields: CustomFields): Promise<
   // adding custom fields has no immediate implications on the rundown
   const { customFields: resultCustomFields } = await commit();
 
-  notifyChange(RefetchKey.CustomFields);
+  notifyChange({ target: RefetchKey.CustomFields });
 
   return resultCustomFields;
 }
@@ -922,10 +943,10 @@ export async function initRundown(
 
   // a reload refetches everything, the rundown list included
   if (reload) {
-    notifyChange(RefetchKey.All);
+    notifyChange({ target: RefetchKey.All });
   } else {
-    notifyChange(RefetchKey.Rundown, revision, rundown.id);
-    notifyChange(RefetchKey.ProjectRundowns);
+    notifyChange({ target: RefetchKey.Rundown, revision, rundownId: rundown.id });
+    notifyChange({ target: RefetchKey.ProjectRundowns });
   }
   setLastLoadedRundown(rundown.id).catch((error) => {
     logger.error(LogOrigin.Server, 'Last rundown save failed', { error: getErrorMessage(error) });
@@ -949,10 +970,10 @@ export async function replaceRundown(rundownId: string, incoming: Readonly<Rundo
 
   await replaceStoredRundown(parsed);
 
-  notifyChange(RefetchKey.Rundown, parsed.revision, rundownId);
+  notifyChange({ target: RefetchKey.Rundown, revision: parsed.revision, rundownId });
   // the rundown list shows titles and entry counts
   if (existing.title !== parsed.title || existing.flatOrder.length !== parsed.flatOrder.length) {
-    notifyChange(RefetchKey.ProjectRundowns);
+    notifyChange({ target: RefetchKey.ProjectRundowns });
   }
 }
 
@@ -967,7 +988,7 @@ export async function createNewRundown(title: string) {
 
   const projectRundowns = getDataProvider().getProjectRundowns();
 
-  notifyChange(RefetchKey.ProjectRundowns);
+  notifyChange({ target: RefetchKey.ProjectRundowns });
 
   return projectRundowns;
 }
@@ -990,8 +1011,8 @@ export async function renameRundown(id: string, title: string) {
   rundown.title = title;
 
   const { revision } = await commit();
-  notifyChange(RefetchKey.Rundown, revision, id);
-  notifyChange(RefetchKey.ProjectRundowns);
+  notifyChange({ target: RefetchKey.Rundown, revision, rundownId: id });
+  notifyChange({ target: RefetchKey.ProjectRundowns });
 
   return getDataProvider().getProjectRundowns();
 }
@@ -1011,7 +1032,7 @@ export async function duplicateExistingRundown(id: string) {
 
   await dataProvider.setRundown(duplicatedRundown.id, duplicatedRundown);
 
-  notifyChange(RefetchKey.ProjectRundowns);
+  notifyChange({ target: RefetchKey.ProjectRundowns });
 
   return dataProvider.getProjectRundowns();
 }
@@ -1106,7 +1127,7 @@ export async function deleteRundown(id: string) {
 
   const projectRundowns = await dataProvider.deleteRundown(id);
 
-  notifyChange(RefetchKey.ProjectRundowns);
+  notifyChange({ target: RefetchKey.ProjectRundowns });
 
   return projectRundowns;
 }

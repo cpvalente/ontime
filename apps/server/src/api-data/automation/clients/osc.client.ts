@@ -5,7 +5,8 @@ import { getErrorMessage } from 'ontime-utils';
 import { type OscPacketInput, toBuffer as oscPacketToBuffer } from 'osc-min';
 import { DeepReadonly } from 'ts-essentials';
 
-import { type AutomationState, parseTemplateNested, stringToOSCArgs } from '../automation.utils.js';
+import { parseTemplateNested } from '../utils/automation.templates.js';
+import { type AutomationState, stringToOSCArgs } from '../utils/automation.utils.js';
 import { reportSendFailure, reportSendSuccess } from './sendFailures.js';
 
 /** opened on the first send, so a server which never sends OSC, eg: Ontime Cloud, never opens it */

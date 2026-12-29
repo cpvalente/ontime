@@ -1,6 +1,5 @@
 import { deepEqual } from 'fast-equals';
 import {
-  EndAction,
   EntryId,
   Instant,
   LogOrigin,
@@ -124,30 +123,9 @@ class RuntimeService {
       }
     }
 
-    // 3. find if we need to process actions related to the timer finishing
+    // 3. find if the timer finished
     if (newState.timer.playback === Playback.Play && result.hasTimerFinished) {
-      emitLifecycle({ cycle: TimerLifeCycle.onFinish, state: newState });
-
-      // handle end action if there was a timer playing
-      // actions are added to the queue stack to ensure that the order of operations is maintained
-      if (newState.eventNow) {
-        if (newState.eventNow.endAction === EndAction.LoadNext) {
-          logger.info(LogOrigin.Playback, 'End action triggered', {
-            action: 'load-next',
-            ...eventFields(newState.eventNow),
-          });
-          setTimeout(() => this.loadNextOnEnd(), 0);
-        } else if (newState.eventNow.endAction === EndAction.PlayNext) {
-          // the next event starts when this one ends, which may be a moment after it was detected
-          const finishedId = newState.eventNow.id;
-          const finishedFields = eventFields(newState.eventNow);
-          const end = result.finishedAt;
-          setTimeout(
-            () => this.playNextOnEnd(finishedId, finishedFields, end),
-            Math.max(0, timeCore.timeUntil(at, end)),
-          );
-        }
-      }
+      emitLifecycle({ cycle: TimerLifeCycle.onFinish, state: newState, finishedAt: result.finishedAt });
     }
 
     // a roll transition above may have loaded another event, the ticks carry the state after it
@@ -166,32 +144,6 @@ class RuntimeService {
       emitLifecycle({ cycle: TimerLifeCycle.onClock, state: tickState });
       this.lastIntegrationClockUpdate = newState.clock;
     }
-  }
-
-  /**
-   * End actions are the runtime's own transitions, they reach clients and integrations like the commands
-   * but go through the private handlers, so only an operator command is ever seen as a command
-   */
-  @broadcastResult
-  private loadNextOnEnd() {
-    this.handleLoadNext(timeCore.now());
-  }
-
-  @broadcastResult
-  private playNextOnEnd(finishedId: EntryId, finishedFields: ReturnType<typeof eventFields>, end: Instant) {
-    // playback may have changed while waiting
-    const { eventNow, timer } = runtimeState.getState();
-    if (eventNow?.id !== finishedId || timer.playback !== Playback.Play) return;
-
-    // after a time skip (eg: the system slept) the end is long past, so the next event starts now
-    const firedAt = timeCore.now();
-    const isOnTime = timeCore.timeSince(firedAt, end) <= timerConfig.skipLimit;
-    logger.info(LogOrigin.Playback, 'End action triggered', {
-      action: 'play-next',
-      ...finishedFields,
-      late: !isOnTime || undefined,
-    });
-    this.handleStartNext(isOnTime ? end : firedAt);
   }
 
   /** delay initialisation until we have a restore point */
@@ -552,10 +504,6 @@ class RuntimeService {
    */
   @broadcastResult
   public startNext(at: Instant = timeCore.now()): boolean {
-    return this.handleStartNext(at);
-  }
-
-  private handleStartNext(at: Instant): boolean {
     const hasNext = this.handleLoadNext(at);
     if (!hasNext) {
       return false;
@@ -777,6 +725,8 @@ type LifecycleEvent = {
   state: Readonly<RuntimeState>;
   /** the runtime before the cycle, its event's report entry ends */
   unloaded?: Readonly<RuntimeState>;
+  /** when the event ended, which may be a moment before or after it was detected */
+  finishedAt?: Instant;
 };
 
 /**
@@ -785,7 +735,7 @@ type LifecycleEvent = {
  * events are delivered once, in the order they were emitted
  * Automations read the runtime keys as they were at emit, other store keys (eg: message) as they are at delivery
  */
-function emitLifecycle({ cycle, state, unloaded }: LifecycleEvent) {
+function emitLifecycle({ cycle, state, unloaded, finishedAt }: LifecycleEvent) {
   const carried = toCarriedStore(state);
   process.nextTick(() => {
     // a failing consumer must not break playback
@@ -796,7 +746,7 @@ function emitLifecycle({ cycle, state, unloaded }: LifecycleEvent) {
       if (cycle === TimerLifeCycle.onStart) {
         triggerReportEntry(TimerLifeCycle.onStart, state);
       }
-      triggerAutomations(cycle, carried);
+      triggerAutomations(cycle, carried, finishedAt);
     } catch (error) {
       logger.error(LogOrigin.Playback, 'Lifecycle delivery failed', { cycle, error: getErrorMessage(error) });
     }

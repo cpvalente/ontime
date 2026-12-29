@@ -1,8 +1,9 @@
 import { join } from 'node:path';
 
 import {
+  AutomationDTO,
+  AutomationTrigger,
   Duration,
-  EndAction,
   Instant,
   OntimeEntry,
   PlayableEvent,
@@ -13,7 +14,8 @@ import {
 } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent, dayInMs } from 'ontime-utils';
 
-import { addAutomation, addTrigger } from '../../../api-data/automation/automation.dao.js';
+import { addAutomation } from '../../../api-data/automation/automation.dao.js';
+import { initAutomations } from '../../../api-data/automation/automation.service.js';
 import * as httpClient from '../../../api-data/automation/clients/http.client.js';
 import * as logger from '../../../api-data/logs/logs.service.js';
 import { makeOntimeDelay, makeOntimeGroup, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
@@ -63,6 +65,19 @@ function flushLifecycle() {
   return new Promise<void>((resolve) => process.nextTick(resolve));
 }
 
+function httpAutomation(title: string, triggers: TimerLifeCycle[] = []): AutomationDTO {
+  return {
+    title,
+    triggers,
+    filter: { rule: 'all', conditions: [] },
+    outputs: [{ type: 'http', url: title }],
+  };
+}
+
+function onFinish(automationId: string): AutomationTrigger {
+  return { id: automationId, cycle: TimerLifeCycle.onFinish, automationId };
+}
+
 function lifecycleOutputs() {
   return vi.mocked(httpClient.emitHTTP).mock.calls.map(([output, store]) => ({
     cycle: output.url,
@@ -72,23 +87,18 @@ function lifecycleOutputs() {
 
 beforeEach(async () => {
   const project = makeNewProject();
-  for (const cycle of [
+  const cycles = [
     TimerLifeCycle.onLoad,
     TimerLifeCycle.onStart,
     TimerLifeCycle.onPlay,
     TimerLifeCycle.onFinish,
     TimerLifeCycle.onStop,
-  ]) {
-    project.automation.automations[cycle] = {
-      id: cycle,
-      title: cycle,
-      filters: [],
-      filterRule: 'all',
-      outputs: [{ type: 'http', url: cycle }],
-    };
-    project.automation.triggers.push({ id: cycle, title: cycle, trigger: cycle, automationId: cycle });
+  ];
+  for (const cycle of cycles) {
+    project.automation.automations[cycle] = { ...httpAutomation(cycle, [cycle]), id: cycle };
   }
   await initPersistence(join(process.env.ONTIME_DATA!, 'roll.json'), project);
+  initAutomations();
   vi.useFakeTimers();
   vi.spyOn(httpClient, 'emitHTTP').mockImplementation(() => {});
   vi.spyOn(restoreService, 'save').mockResolvedValue();
@@ -171,9 +181,12 @@ describe('roll lifecycle', () => {
     expect(lifecycleOutputs()).toEqual([]);
   });
 
-  test('roll ignores end actions and waits through a gap before starting the next event', async () => {
+  test('roll ignores the automation which starts the next event and waits through a gap before starting the next event', async () => {
     prepare(
-      [event('now', hour, 2 * hour, { endAction: EndAction.PlayNext }), event('next', 2 * hour + minute, 3 * hour)],
+      [
+        event('now', hour, 2 * hour, { triggers: [onFinish('start-next')] }),
+        event('next', 2 * hour + minute, 3 * hour),
+      ],
       2 * hour - 100,
     );
     runtimeService.roll();
@@ -218,6 +231,25 @@ describe('roll lifecycle', () => {
   });
 });
 
+describe('automations which move on when an event finishes', () => {
+  test.each([
+    { automationId: 'start-next', playback: Playback.Play, startedAt: 2 * hour },
+    { automationId: 'load-next', playback: Playback.Armed, startedAt: null },
+  ])('$automationId leaves the next event in $playback', async ({ automationId, playback, startedAt }) => {
+    prepare(
+      [event('now', hour, 2 * hour, { triggers: [onFinish(automationId)] }), event('next', 3 * hour, 4 * hour)],
+      hour,
+    );
+    runtimeService.startById('now');
+
+    // seen a moment ahead of the end, the next event still starts at the end
+    await tickAt(2 * hour - 5);
+    vi.advanceTimersByTime(5);
+
+    expect(getState()).toMatchObject({ eventNow: { id: 'next' }, timer: { playback, startedAt } });
+  });
+});
+
 describe('roll refusal', () => {
   test('roll is refused while rolling or in overtime', async () => {
     prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)], 9 * hour + 30 * minute);
@@ -239,13 +271,7 @@ describe('roll refusal', () => {
 describe('roll timer phases', () => {
   test('warning and danger automations are sent once as the timer reaches them', async () => {
     for (const cycle of [TimerLifeCycle.onWarning, TimerLifeCycle.onDanger]) {
-      const automation = await addAutomation({
-        title: cycle,
-        filters: [],
-        filterRule: 'all',
-        outputs: [{ type: 'http', url: cycle }],
-      });
-      await addTrigger({ title: cycle, trigger: cycle, automationId: automation.id });
+      await addAutomation(httpAutomation(cycle, [cycle]));
     }
     prepare([event('now', hour, 2 * hour, { timeWarning: 10 * minute, timeDanger: 5 * minute })], hour + 40 * minute);
     runtimeService.roll();
@@ -530,7 +556,7 @@ describe('roll after a restart', () => {
     });
   });
 
-  test('roll restarted after the event it played ran out goes on to the next one, without its end actions', async () => {
+  test('roll restarted after the event it played ran out goes on to the next one, without its automations on finish', async () => {
     prepare([event('A', 9 * hour, 10 * hour), event('B', 10 * hour, 11 * hour)], 9 * hour + 10 * minute);
     runtimeService.roll();
     await flushLifecycle();
@@ -734,16 +760,9 @@ describe('roll automations', () => {
   });
 
   test("a cue's own finish automation is sent when roll advances to the next cue", async () => {
-    const automation = await addAutomation({
-      title: 'Event finish',
-      filters: [],
-      filterRule: 'all',
-      outputs: [{ type: 'http', url: 'event-finish' }],
-    });
+    const automation = await addAutomation(httpAutomation('event-finish'));
     const first = event('first', hour, 2 * hour, {
-      triggers: [
-        { id: 'event-finish', title: 'Event finish', trigger: TimerLifeCycle.onFinish, automationId: automation.id },
-      ],
+      triggers: [{ id: 'event-finish', cycle: TimerLifeCycle.onFinish, automationId: automation.id }],
     });
     prepare([first, event('next', 2 * hour, 3 * hour)], 2 * hour - 100);
     runtimeService.roll();
@@ -756,13 +775,7 @@ describe('roll automations', () => {
   });
 
   test('clock automations on the tick roll advances report the event it advanced to', async () => {
-    const automation = await addAutomation({
-      title: TimerLifeCycle.onClock,
-      filters: [],
-      filterRule: 'all',
-      outputs: [{ type: 'http', url: TimerLifeCycle.onClock }],
-    });
-    await addTrigger({ title: TimerLifeCycle.onClock, trigger: TimerLifeCycle.onClock, automationId: automation.id });
+    await addAutomation(httpAutomation(TimerLifeCycle.onClock, [TimerLifeCycle.onClock]));
     prepare([event('first', 4 * hour, 5 * hour), event('next', 5 * hour, 6 * hour)], 5 * hour - 100);
     runtimeService.roll();
     await flushLifecycle();

@@ -289,7 +289,7 @@ function restorePlayback(state: RuntimeState, snapshot: RuntimeRestore) {
 
   if (state._timer.startedAt !== null) {
     state.timer.current = getCurrent(currentInput(state));
-    // the end may have passed while the server was down, finishing now would fire end actions late
+    // the end may have passed while the server was down, finishing now would run automations late
     state._timer.hasFinished = state.timer.current <= timerConfig.triggerAhead;
     state.timer.elapsed = getElapsed(elapsedInput(state));
     state.timer.expectedFinish = getExpectedFinish(expectedFinishInput(state));
@@ -870,7 +870,7 @@ function resumeRollPlaying(
   }
 
   // the event ran out while the server was down: roll goes on from when it ended, as after a stall over its end,
-  // without the event's end actions, which would run late
+  // without the event's automations on finish, which would run late
   return rollNext(rundown, metadata, at, timeCore.addDuration(at, (current ?? 0) as Duration));
 }
 

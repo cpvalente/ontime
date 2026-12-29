@@ -1,6 +1,4 @@
-import { TimerLifeCycle, Trigger } from 'ontime-types';
-
-import { checkDuplicates, operators } from '../automationUtils';
+import { countEventUsage, operators } from '../automationUtils';
 
 describe('automation form options', () => {
   it('offers the complete filter operator contract', () => {
@@ -15,23 +13,14 @@ describe('automation form options', () => {
   });
 });
 
-describe('checkDuplicates', () => {
-  it('should return undefined if there are no duplicates', () => {
-    const triggers: Trigger[] = [
-      { id: '1', title: 'First', trigger: TimerLifeCycle.onClock, automationId: '1' },
-      { id: '2', title: 'Second', trigger: TimerLifeCycle.onDanger, automationId: '2' },
-      { id: '3', title: 'Third', trigger: TimerLifeCycle.onLoad, automationId: '3' },
+describe('countEventUsage()', () => {
+  it('counts the loaded rundown apart from all the others', () => {
+    const usage = [
+      { rundownId: 'morning', title: 'Morning', eventCount: 1 },
+      { rundownId: 'loaded', title: 'Matinee', eventCount: 3 },
+      { rundownId: 'evening', title: 'Evening', eventCount: 4 },
     ];
-    expect(checkDuplicates(triggers)).toBeUndefined();
-  });
 
-  it('should return list of titles of duplicates', () => {
-    const triggers: Trigger[] = [
-      { id: '1', title: 'First', trigger: TimerLifeCycle.onClock, automationId: '1' },
-      { id: '2', title: 'Second', trigger: TimerLifeCycle.onDanger, automationId: '2' },
-      { id: '3', title: 'Third', trigger: TimerLifeCycle.onClock, automationId: '1' },
-      { id: '3', title: 'Third', trigger: TimerLifeCycle.onPause, automationId: '1' },
-    ];
-    expect(checkDuplicates(triggers)).toStrictEqual([2]);
+    expect(countEventUsage(usage, 'loaded')).toStrictEqual({ loaded: 3, unloaded: 5 });
   });
 });

@@ -1,5 +1,5 @@
-import { Duration, EndAction, Instant, Playback, RefetchKey } from 'ontime-types';
-import { MILLIS_PER_HOUR, defaultPhaseThresholds } from 'ontime-utils';
+import { Duration, Instant, Playback, RefetchKey, TimerLifeCycle } from 'ontime-types';
+import { defaultPhaseThresholds } from 'ontime-utils';
 
 import { makeOntimeEvent, makeOntimeGroup, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import type { RundownMetadata } from '../../../api-data/rundown/rundown.types.js';
@@ -97,6 +97,7 @@ vi.mock('../../../api-data/logs/logs.service.js', () => ({
   crash: vi.fn(),
 }));
 
+import { triggerAutomations } from '../../../api-data/automation/automation.service.js';
 import * as logger from '../../../api-data/logs/logs.service.js';
 import { getCurrentRundown, getEntryWithId } from '../../../api-data/rundown/rundown.dao.js';
 import * as runtimeState from '../../../stores/runtimeState.js';
@@ -185,14 +186,14 @@ describe('init()', () => {
     expect(restoreService.save).not.toHaveBeenCalled();
 
     vi.mocked(runtimeState.updateRundownData).mockClear();
-    notifyChange(RefetchKey.Rundown, 1, 'background');
+    notifyChange({ target: RefetchKey.Rundown, revision: 1, rundownId: 'background' });
     expect(runtimeState.updateRundownData).not.toHaveBeenCalled();
 
-    notifyChange(RefetchKey.Rundown, 1, 'rundown');
+    notifyChange({ target: RefetchKey.Rundown, revision: 1, rundownId: 'rundown' });
     expect(runtimeState.updateRundownData).toHaveBeenCalledTimes(1);
 
     runtimeService.shutdown();
-    notifyChange(RefetchKey.Rundown, 2, 'rundown');
+    notifyChange({ target: RefetchKey.Rundown, revision: 2, rundownId: 'rundown' });
     expect(runtimeState.updateRundownData).toHaveBeenCalledTimes(1);
   });
 
@@ -204,7 +205,7 @@ describe('init()', () => {
     expect(runtimeState.setPhaseThresholds).toHaveBeenCalledWith(defaultPhaseThresholds);
 
     vi.mocked(runtimeState.setPhaseThresholds).mockClear();
-    notifyChange(RefetchKey.Settings);
+    notifyChange({ target: RefetchKey.Settings });
     expect(runtimeState.setPhaseThresholds).toHaveBeenCalledTimes(1);
 
     runtimeService.shutdown();
@@ -311,116 +312,32 @@ describe('resume()', () => {
   });
 });
 
-describe('end actions', () => {
+describe('finishing an event', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(1000);
     runtimeService.init(null);
+    stateRef.current = makeRuntimeStateData({
+      eventNow: makeOntimeEvent({ id: 'finished' }),
+      timer: { playback: Playback.Play },
+    });
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  /** ticks the timer, with the runtime reporting the given update */
-  function tick(result: UpdateResult) {
-    vi.mocked(runtimeState.update).mockReturnValueOnce(result);
+  it('tells automations when it ended', async () => {
+    vi.mocked(runtimeState.update).mockReturnValueOnce({
+      hasTimerFinished: true,
+      finishedAt: 1010 as Instant,
+      hasClockJumped: false,
+      hasSecondaryTimerFinished: false,
+    });
+
     timerRef.onTick?.(Date.now() as Instant);
-    expect(runtimeState.update).toHaveBeenCalledWith(Date.now());
-  }
+    await new Promise<void>((resolve) => process.nextTick(resolve));
 
-  /** plays an event with PlayNext, followed by an event the runtime can load */
-  function playingWithNext() {
-    const now = makeOntimeEvent({ id: 'playnext-now', cue: '12', endAction: EndAction.PlayNext });
-    const next = makeOntimeEvent({ id: 'playnext-next' });
-    stateRef.current = makeRuntimeStateData({ eventNow: now, timer: { playback: Playback.Play } });
-    rundownRef.metadata = makeRundownMetadata({ playableEventOrder: [now.id, next.id] });
-    vi.mocked(getEntryWithId).mockReturnValue(next);
-    vi.mocked(runtimeState.load).mockImplementationOnce(() => {
-      stateRef.current = makeRuntimeStateData({ eventNow: next, timer: { playback: Playback.Armed } });
-      return true;
-    });
-  }
-
-  it('loads the next event when the LoadNext end action fires', () => {
-    const now = makeOntimeEvent({ id: 'loadnext-now', endAction: EndAction.LoadNext });
-    const next = makeOntimeEvent({ id: 'loadnext-next' });
-    rundownRef.metadata = makeRundownMetadata({ playableEventOrder: [now.id, next.id] });
-    vi.mocked(getEntryWithId).mockReturnValue(next);
-    stateRef.current = makeRuntimeStateData({ eventNow: now, timer: { playback: Playback.Play } });
-
-    tick({
-      hasTimerFinished: true,
-      finishedAt: 1010 as Instant,
-      hasClockJumped: false,
-      hasSecondaryTimerFinished: false,
-    });
-
-    vi.advanceTimersByTime(0);
-
-    expect(runtimeState.load).toHaveBeenCalledWith(next, expect.anything(), rundownRef.metadata, expect.anything());
-    expect(runtimeState.start).not.toHaveBeenCalled();
-    expect(logger.info).toHaveBeenCalledWith('PLAYBACK', 'End action triggered', {
-      action: 'load-next',
-      id: 'loadnext-now',
-    });
-  });
-
-  it('starts the next event at the instant the previous one ended', () => {
-    playingWithNext();
-
-    // the end was detected 10ms ahead of the instant the timer reaches it
-    tick({
-      hasTimerFinished: true,
-      finishedAt: 1010 as Instant,
-      hasClockJumped: false,
-      hasSecondaryTimerFinished: false,
-    });
-
-    vi.advanceTimersByTime(9);
-    expect(runtimeState.start).not.toHaveBeenCalled();
-
-    vi.advanceTimersByTime(1);
-    expect(runtimeState.start).toHaveBeenCalledWith(1010);
-    expect(logger.info).toHaveBeenCalledWith('PLAYBACK', 'End action triggered', { action: 'play-next', cue: '12' });
-  });
-
-  it('starts the next event now when the previous one ended long ago, as after the system slept', () => {
-    playingWithNext();
-    vi.setSystemTime(1000 + MILLIS_PER_HOUR);
-
-    tick({
-      hasTimerFinished: true,
-      finishedAt: 1000 as Instant,
-      hasClockJumped: false,
-      hasSecondaryTimerFinished: false,
-    });
-    vi.advanceTimersByTime(0);
-
-    expect(runtimeState.start).toHaveBeenCalledWith(1000 + MILLIS_PER_HOUR);
-    expect(logger.info).toHaveBeenCalledWith('PLAYBACK', 'End action triggered', {
-      action: 'play-next',
-      cue: '12',
-      late: true,
-    });
-  });
-
-  it('does not start the next event if playback stopped before the previous one ended', () => {
-    const now = makeOntimeEvent({ id: 'playnext-now', endAction: EndAction.PlayNext });
-    stateRef.current = makeRuntimeStateData({ eventNow: now, timer: { playback: Playback.Play } });
-
-    tick({
-      hasTimerFinished: true,
-      finishedAt: 1010 as Instant,
-      hasClockJumped: false,
-      hasSecondaryTimerFinished: false,
-    });
-    stateRef.current = makeRuntimeStateData({ eventNow: null, timer: { playback: Playback.Stop } });
-
-    vi.advanceTimersByTime(10);
-    expect(runtimeState.load).not.toHaveBeenCalled();
-    expect(runtimeState.start).not.toHaveBeenCalled();
-    // the operator stopped playback, there is no side effect to explain
-    expect(logger.info).not.toHaveBeenCalledWith('PLAYBACK', 'End action triggered', expect.anything());
+    expect(triggerAutomations).toHaveBeenCalledWith(TimerLifeCycle.onFinish, expect.anything(), 1010);
   });
 });

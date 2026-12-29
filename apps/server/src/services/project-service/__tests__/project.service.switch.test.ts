@@ -129,7 +129,7 @@ describe('switching projects', () => {
 
     await expect(loadProject(target.id)).rejects.toThrow('Rundown cannot start');
 
-    expect(notifyChange).toHaveBeenCalledWith(RefetchKey.All);
+    expect(notifyChange).toHaveBeenCalledWith({ target: RefetchKey.All });
     expect(getLoadedProjectId()).toBe(target.id);
   });
 
@@ -140,12 +140,12 @@ describe('switching projects', () => {
     });
 
     await expect(loadProject(target.id)).rejects.toThrow('Names fail');
-    expect(vi.mocked(notifyChange).mock.calls.filter(([key]) => key === RefetchKey.All)).toHaveLength(1);
+    expect(vi.mocked(notifyChange).mock.calls.filter(([{ target }]) => target === RefetchKey.All)).toHaveLength(1);
     expect(getLoadedProjectId()).toBe(target.id);
 
     vi.mocked(notifyChange).mockClear();
     await loadProject(target.id);
-    expect(notifyChange).not.toHaveBeenCalledWith(RefetchKey.All);
+    expect(notifyChange).not.toHaveBeenCalledWith({ target: RefetchKey.All });
     loadNames.mockRestore();
   });
 
@@ -159,11 +159,11 @@ describe('switching projects', () => {
     const patching = patchCurrentProject({});
     await new Promise((resolve) => setTimeout(resolve, 50));
     // the patch has not run on half of a switch
-    expect(notifyChange).not.toHaveBeenCalledWith(RefetchKey.All);
+    expect(notifyChange).not.toHaveBeenCalledWith({ target: RefetchKey.All });
 
     release();
     await Promise.all([loading, patching]);
-    expect(notifyChange).toHaveBeenCalledWith(RefetchKey.All);
+    expect(notifyChange).toHaveBeenCalledWith({ target: RefetchKey.All });
   });
 
   it('a load which fails to start does not stop the next one', async () => {

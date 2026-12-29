@@ -28,7 +28,7 @@ export async function writeCssFile(css: string) {
   // restoring the default must work on a project which is already at the limit
   if (css !== defaultCss) await assertFileFits(folder, Buffer.byteLength(css), basename(filePath));
   await writeTextFile(filePath, css);
-  notifyChange(RefetchKey.CssOverride);
+  notifyChange({ target: RefetchKey.CssOverride });
 }
 
 /**
@@ -53,5 +53,5 @@ export async function readUserTranslation(): Promise<TranslationObject> {
  */
 export async function writeUserTranslation(translation: TranslationObject) {
   await writeTextFile(getLoadedProjectPaths().translations, JSON.stringify(translation, null, 2));
-  notifyChange(RefetchKey.Translation);
+  notifyChange({ target: RefetchKey.Translation });
 }

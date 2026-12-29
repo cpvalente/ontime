@@ -53,6 +53,6 @@ export async function deleteUrlPreset(alias: string): Promise<URLPreset[]> {
 
 async function saveChanges(newPresets: URLPreset[]): Promise<URLPreset[]> {
   await getDataProvider().setUrlPresets(newPresets);
-  notifyChange(RefetchKey.UrlPresets);
+  notifyChange({ target: RefetchKey.UrlPresets });
   return newPresets;
 }

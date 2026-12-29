@@ -17,6 +17,7 @@ import serverTiming from 'server-timing';
 import { oscServer } from './adapters/OscAdapter.js';
 // Import adapters
 import { socket } from './adapters/WebsocketAdapter.js';
+import { initAutomations, shutdownAutomations } from './api-data/automation/automation.service.js';
 import { serveCustomViewPage, serveCustomViews } from './api-data/custom-views/customViews.middleware.js';
 // Import Routers
 import { appRouter, loadLazyDataRoutes } from './api-data/index.js';
@@ -298,6 +299,8 @@ export const startServer = async (): Promise<{ message: string; serverPort: numb
   // initialise message service
   messageService.init(eventStore.set);
 
+  initAutomations();
+
   // apply the restore point if it exists
   runtimeService.init(restored?.runtime ?? null);
   initTeleprompter();
@@ -370,6 +373,7 @@ export async function stopServices(exitCode: number): Promise<void> {
   runtimeService.shutdown();
   auxTimerService.dispose();
   shutdownTeleprompter();
+  shutdownAutomations();
 
   // only a crash leaves the session open, recorded first so a failed cleanup cannot turn a stop into a crash
   if (exitCode === 0 || exitCode === 3 || exitCode === 99) {

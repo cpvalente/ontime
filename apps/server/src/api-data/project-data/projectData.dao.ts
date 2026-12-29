@@ -30,7 +30,7 @@ export async function editCurrentProjectData(newData: Partial<ProjectData>) {
     await deleteUnusedLogo(currentProjectData.logo);
   }
 
-  notifyChange(RefetchKey.ProjectData);
+  notifyChange({ target: RefetchKey.ProjectData });
 
   return updatedProjectData;
 }

@@ -110,7 +110,7 @@ async function applyProject(projectData: DatabaseModel, entry: ProjectEntry, run
     await initRundown(rundown, projectData.customFields, true);
   } catch (error) {
     // the switch happened whether or not the rundown started, clients must follow the server
-    notifyChange(RefetchKey.All);
+    notifyChange({ target: RefetchKey.All });
     throw error;
   }
 
@@ -291,12 +291,14 @@ function reportSkippedFiles(project: string, count: number) {
  * @throws {NewerProject} nor is it here
  */
 export async function createProjectFromJson(content: string, fileName: string): Promise<ProjectFromJson> {
-  const { data, errors } = parseStoredProject(convertLegacyProject(parseUploadedJson(content)));
+  const { project, hasInactiveEndActions } = convertLegacyProject(parseUploadedJson(content));
+  const { data, errors } = parseStoredProject(project);
   const leftOut: ProjectFromJson['leftOut'] = [];
   // files next to the project, which its JSON only refers to
-  if (data.project.logo) leftOut.push('logo');
   if (data.viewSettings.overrideStyles) leftOut.push('css');
   if (data.settings.language === 'custom') leftOut.push('translations');
+
+  if (hasInactiveEndActions) leftOut.push('endActions');
 
   let name = removeFileExtension(fileName);
   const files: ProjectFiles = new Map();
@@ -312,9 +314,9 @@ export async function createProjectFromJson(content: string, fileName: string): 
 }
 
 /** @throws {InvalidProjectFile} the project is from v3 or v4 and cannot be converted */
-function convertLegacyProject(project: Partial<DatabaseModel>): Partial<DatabaseModel> {
+function convertLegacyProject(project: Partial<DatabaseModel>): ReturnType<typeof migrateLegacyProject> {
   // the shape of a newer project may look like a legacy one, it is left for the parser to refuse
-  if (isNewerProject(project) || !isLegacyProject(project)) return project;
+  if (isNewerProject(project) || !isLegacyProject(project)) return { project, hasInactiveEndActions: false };
   try {
     return migrateLegacyProject(project);
   } catch (error) {
@@ -483,7 +485,7 @@ export async function duplicateProject(id: string, name: string): Promise<Projec
     { ...projectFile, projectId: makeProjectId(), revision: 0 },
     { name, exact: true, folderFrom: store.paths(id).folder },
   );
-  notifyChange(RefetchKey.ProjectList);
+  notifyChange({ target: RefetchKey.ProjectList });
   return { id: entry.id, name: entry.name };
 }
 
@@ -497,7 +499,7 @@ export function renameProject(id: string, newName: string): Promise<string> {
     requireEntry(id);
     const renamed = await store.rename(id, newName);
 
-    notifyChange(RefetchKey.ProjectList);
+    notifyChange({ target: RefetchKey.ProjectList });
     return renamed.name;
   });
 }
@@ -510,7 +512,7 @@ async function addAndLoad(add: () => Promise<ProjectEntry>): Promise<ProjectRef>
   const entry = await add();
   try {
     const loaded = await loadProjectUnlocked(entry.id);
-    notifyChange(RefetchKey.ProjectList);
+    notifyChange({ target: RefetchKey.ProjectList });
     return loaded;
   } catch (error) {
     // after the switch the data provider points at the file, removing it would leave an orphan
@@ -571,7 +573,7 @@ export async function deleteProject(id: string): Promise<void> {
     }
 
     await store.remove(id);
-    notifyChange(RefetchKey.ProjectList);
+    notifyChange({ target: RefetchKey.ProjectList });
   });
 }
 
@@ -642,7 +644,7 @@ async function patchCurrentProjectUnlocked(data: Partial<DatabaseModel>) {
 
   // a patch can touch any section, including background rundowns which may now carry a lower revision
   // unlike loadProject, patching does not reload the project, so we tell clients to refetch everything
-  notifyChange(RefetchKey.All);
+  notifyChange({ target: RefetchKey.All });
 
   const updatedData = await getDataProvider().getData();
   return updatedData;

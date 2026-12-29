@@ -1,8 +1,8 @@
 import { runtimeStorePlaceholder } from 'ontime-types';
 
 import * as logger from '../../logs/logs.service.js';
-import { toAutomationState } from '../automation.utils.js';
 import { emitHTTP } from '../clients/http.client.js';
+import { toAutomationState } from '../utils/automation.utils.js';
 
 vi.mock('../../logs/logs.service.js', () => ({
   warning: vi.fn(),

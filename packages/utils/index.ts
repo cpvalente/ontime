@@ -88,7 +88,7 @@ export { obfuscate, unobfuscate } from './src/generic/generic.js';
 export { isNumeric } from './src/types/types.js';
 
 // model validation
-export { validateEndAction, validateTimerType } from './src/validate-events/validateEvent.js';
+export { validateTimerType } from './src/validate-events/validateEvent.js';
 
 // feature business logic
 
@@ -180,3 +180,6 @@ export {
   mixColours,
   CssColours,
 } from './src/colour/colour.utils.js';
+
+// automation utils
+export { evaluateCondition, testConditions } from './src/automation-utils/filterConditions.js';

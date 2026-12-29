@@ -1,12 +1,4 @@
-import {
-  EndAction,
-  Playback,
-  RuntimeStore,
-  SimpleDirection,
-  SimplePlayback,
-  TimerPhase,
-  runtimeStorePlaceholder,
-} from 'ontime-types';
+import { Playback, SimpleDirection, SimplePlayback, TimerPhase, runtimeStorePlaceholder } from 'ontime-types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { patchRuntime, patchRuntimeProperty, runtimeStore } from '../runtime';
@@ -81,16 +73,6 @@ describe('patchRuntime()', () => {
     unsubscribe();
 
     expect(changes).toBeLessThanOrEqual(11);
-    expect(runtimeStore.getState().timer.current).toBe(0);
-  });
-
-  it('waits at 0 for an end action', () => {
-    patchRuntime({
-      eventNow: { endAction: EndAction.PlayNext } as RuntimeStore['eventNow'],
-      timer: makeTimer(2000),
-    });
-    vi.advanceTimersByTime(5000);
-
     expect(runtimeStore.getState().timer.current).toBe(0);
   });
 

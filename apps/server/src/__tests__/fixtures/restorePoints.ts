@@ -50,7 +50,7 @@ function playing(eventId: string, startedAt: string, patch: Partial<RuntimeResto
 /**
  * Saved playback states the runtime resumes from, each sampled at fixed instants
  * Steady states take a few samples, states crossing an end are sampled closely around it
- * Events with an end action are avoided, their action runs on a timer outside the samples
+ * Events which move on when they finish are avoided, their automation runs outside the samples
  */
 export const restorePoints = {
   armed: {

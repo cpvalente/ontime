@@ -13,6 +13,7 @@ import { getWebsocketUrl, isProduction } from '../../externals';
 import {
   APP_SETTINGS,
   AUTOMATION,
+  AUTOMATION_USAGE,
   CLOUD_WARNING,
   CLIENT_LIST,
   CSS_OVERRIDE,
@@ -251,6 +252,7 @@ export const connectSocket = () => {
               maybeInvalidateRundownCache(revision, rundownId);
               // the teleprompter script is built from the rundown, an unchanged script answers without a body
               ontimeQueryClient.invalidateQueries({ queryKey: TELEPROMPTER_SCRIPT });
+              ontimeQueryClient.invalidateQueries({ queryKey: AUTOMATION_USAGE });
               break;
             }
             case RefetchKey.UrlPresets:
@@ -275,6 +277,7 @@ export const connectSocket = () => {
               break;
             case RefetchKey.ProjectRundowns:
               ontimeQueryClient.invalidateQueries({ queryKey: PROJECT_RUNDOWNS });
+              ontimeQueryClient.invalidateQueries({ queryKey: AUTOMATION_USAGE });
               break;
             default: {
               target satisfies never;

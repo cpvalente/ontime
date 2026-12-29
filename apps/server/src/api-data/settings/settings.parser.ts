@@ -3,7 +3,6 @@ import {
   dayInMs,
   parsePhaseThresholds,
   sanitiseAuxTimerNames,
-  validateEndAction,
   validateTimeStrategy,
   validateTimerType,
 } from 'ontime-utils';
@@ -42,7 +41,7 @@ function parseRundownDefaults(maybeDefaults: unknown, defaults: RundownDefaults)
     return { ...defaults };
   }
 
-  const { duration, linkPrevious, timeStrategy, timerType, endAction, inheritGroupColour } = maybeDefaults as Partial<
+  const { duration, linkPrevious, timeStrategy, timerType, inheritGroupColour } = maybeDefaults as Partial<
     Record<keyof RundownDefaults, unknown>
   >;
 
@@ -51,7 +50,6 @@ function parseRundownDefaults(maybeDefaults: unknown, defaults: RundownDefaults)
     linkPrevious: typeof linkPrevious === 'boolean' ? linkPrevious : defaults.linkPrevious,
     timeStrategy: validateTimeStrategy(timeStrategy, defaults.timeStrategy),
     timerType: validateTimerType(timerType, defaults.timerType),
-    endAction: validateEndAction(endAction, defaults.endAction),
     inheritGroupColour: typeof inheritGroupColour === 'boolean' ? inheritGroupColour : defaults.inheritGroupColour,
   };
 }

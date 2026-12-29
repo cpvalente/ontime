@@ -1,7 +1,7 @@
 import { DatabaseModel, LogOrigin } from 'ontime-types';
 
 import { isProjectId, makeProjectId } from '../../models/dataModel.js';
-import { parseAutomationSettings } from '../automation/automation.parser.js';
+import { parseAutomationSettings } from '../automation/utils/automation.parser.js';
 import { parseCustomFields } from '../custom-fields/customFields.parser.js';
 import * as logger from '../logs/logs.service.js';
 import { parseProjectData } from '../project-data/projectData.parser.js';
