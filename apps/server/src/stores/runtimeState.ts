@@ -417,25 +417,33 @@ export function updateAll(rundown: Rundown, metadata: RundownMetadata): Day {
   return daysMoved;
 }
 
-/**
- * Moves day zero when an edit puts the loaded event on another rundown day, eg: earlier times pasted above it
- * What is on air stays today, or the offset would jump by whole days
- * A roll wait is for a rundown day still to come, so it follows the edit instead, see updateAll()
- * @returns how many rundown days later the run now counts today
- */
+/** @returns how many rundown days later the run now counts today */
 function keepLoadedToday(state: RuntimeState, previous: Maybe<PlayableEvent>): Day {
-  const { eventNow, _dayZero, _timer } = state;
-  if (previous === null || eventNow === null || _dayZero === null || _timer.rollStartsAt !== null) return 0 as Day;
-  const daysLater = eventNow.dayOffset - previous.dayOffset;
-  if (daysLater === 0) return 0 as Day;
-
-  // an event given a new start may itself have crossed midnight, so its day is found as when Play starts it
-  const dayZero =
-    eventNow.timeStart === previous.timeStart
-      ? timeCore.instantOnDay(_dayZero, -daysLater as Day, 0 as TimeOfDay)
-      : closestDayZero(eventNow, _timer.startedAt ?? state._now);
+  const { eventNow, _dayZero } = state;
+  if (previous === null || eventNow === null) return 0 as Day;
+  const dayZero = getDayZeroAfterEdit(state, previous, eventNow);
+  if (dayZero === null || _dayZero === null) return 0 as Day;
   state._dayZero = dayZero;
   return timeCore.daysSinceStart(dayZero, _dayZero);
+}
+
+/**
+ * Day zero moves when an edit puts the loaded event on another rundown day, eg: earlier times pasted above it
+ * What is on air stays today, or the offset would jump by whole days
+ * A roll wait is for a rundown day still to come, so it follows the edit instead, see updateAll()
+ */
+function getDayZeroAfterEdit(
+  { _dayZero, _timer, _now }: RuntimeState,
+  previous: PlayableEvent,
+  edited: PlayableEvent,
+): Maybe<Instant> {
+  const daysLater = edited.dayOffset - previous.dayOffset;
+  if (_dayZero === null || _timer.rollStartsAt !== null || daysLater === 0) return _dayZero;
+
+  // an event given a new start may itself have crossed midnight, so its day is found as when Play starts it
+  return edited.timeStart === previous.timeStart
+    ? timeCore.instantOnDay(_dayZero, -daysLater as Day, 0 as TimeOfDay)
+    : closestDayZero(edited, _timer.startedAt ?? _now);
 }
 
 /**
@@ -812,23 +820,26 @@ function timingInput(state: RuntimeState, event: PlayableEvent): TimingInput {
 }
 
 /**
- * The offset there would be now if the loaded event was edited into the given one, the state stays as it is
+ * The offset and rundown day there would be now if the loaded event was edited into the given one, the state stays as it is
  * The runtime has no offset for an armed event, here one past its start counts as starting now
  */
 export function getOffsetWithEvent(
   event: PlayableEvent,
-): Pick<Offset, 'absolute' | 'relative'> & { startedLate: number } {
-  const startDay = startedAtDay(runtimeState);
-  if (runtimeState.timer.startedAt === null || startDay === null) {
+): Pick<Offset, 'absolute' | 'relative'> & { startedLate: number; currentDay: number } {
+  const { eventNow, _now, _timer } = runtimeState;
+  const dayZero = getDayZeroAfterEdit(runtimeState, eventNow ?? event, event);
+  const currentDay = dayZero === null ? 0 : timeCore.daysSinceStart(dayZero, _now);
+  if (_timer.startedAt === null || dayZero === null) {
     const startedLate = runtimeState.timer.playback === Playback.Armed ? getOverdueStart(event, runtimeState.clock) : 0;
     // a count to end event holds its deadline for as long as there is time left
     const late = event.countToEnd ? Math.max(0, startedLate + event.delay - event.duration) : startedLate;
-    return { absolute: late, relative: late, startedLate };
+    return { absolute: late, relative: late, startedLate, currentDay };
   }
 
-  const absolute = getTiming(timingInput(runtimeState, event)).offset;
-  const startedLate = runtimeState.timer.startedAt - getDelayedStart(event) + (startDay - event.dayOffset) * dayInMs;
-  return { absolute, relative: absolute - (runtimeState._offsetBaseline ?? 0), startedLate };
+  const absolute = getTiming({ ...timingInput(runtimeState, event), dayZero }).offset;
+  const startedLate =
+    timeCore.wallTimeSince(_timer.startedAt, dayZero) - event.dayOffset * dayInMs - getDelayedStart(event);
+  return { absolute, relative: absolute - (runtimeState._offsetBaseline ?? 0), startedLate, currentDay };
 }
 
 /** The rundown day the current event started on */
@@ -837,10 +848,7 @@ export function startedAtDay(state: DeepReadonly<RuntimeState>): Maybe<Day> {
   return startedAt === null || state._dayZero === null ? null : timeCore.daysSinceStart(state._dayZero, startedAt);
 }
 
-/**
- * Finds the loaded event's group end, next flag and rundown end
- * The loaded event is located in the timed order by its ID, so a loaded event which is skipped still has downstream events
- */
+/** Finds the loaded event's group, the next flag and the events which are still to come */
 export function loadGroupFlagAndEnd(
   rundown: Rundown,
   metadata: RundownMetadata,

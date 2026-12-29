@@ -51,11 +51,17 @@ export const projectionTools = [
       const currentDay = runtime.currentDay ?? 0;
 
       const project = (rundown: Readonly<Rundown>, metadata: Readonly<RundownMetadata>) => {
-        const offset =
+        // an edit can move the live event to another rundown day, today is then that day
+        const { currentDay: today, ...offset } =
           liveId === null
-            ? { absolute: 0, relative: 0, startedLate: 0 }
+            ? { absolute: 0, relative: 0, startedLate: 0, currentDay }
             : getOffsetWithEvent(rundown.entries[liveId] as PlayableEvent);
-        return projectSchedule(rundown, metadata, { loadedId: liveId, playback: timer.playback, offset, currentDay });
+        return projectSchedule(rundown, metadata, {
+          loadedId: liveId,
+          playback: timer.playback,
+          offset,
+          currentDay: today,
+        });
       };
       // both projections share the response, which other tools keep to 25 000 characters
       const share = (CHARACTER_LIMIT - 1000) / (whatIf ? 2 : 1);
