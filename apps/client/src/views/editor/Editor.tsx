@@ -1,10 +1,11 @@
-import { lazy } from 'react';
-
 import { RundownScopeProvider, useActivateRundownScopeProps } from '../../common/context/RundownScopeContext';
 import AppSettings from '../../features/app-settings/AppSettings';
 import useAppSettingsNavigation from '../../features/app-settings/useAppSettingsNavigation';
+import MessageControl from '../../features/control/message/MessageControlExport';
+import TimerControl from '../../features/control/playback/TimerControlExport';
 import RundownDndArea from '../../features/rundown/dnd/RundownDndArea';
 import RundownEntryEditor from '../../features/rundown/entry-editor/RundownEntryEditor';
+import Rundown from '../../features/rundown/RundownExport';
 import RundownOverlays from '../../features/rundown/RundownOverlays';
 import { useEditorFollowMode } from '../../features/rundown/useEditorFollowMode';
 import { AppMode } from '../../ontimeConfig';
@@ -14,10 +15,6 @@ import { useSidePanel } from './useSidePanel';
 import { useSplitRundown } from './useSplitRundown';
 
 import styles from './Editor.module.scss';
-
-const Rundown = lazy(() => import('../../features/rundown/RundownExport'));
-const TimerControl = lazy(() => import('../../features/control/playback/TimerControlExport'));
-const MessageControl = lazy(() => import('../../features/control/message/MessageControlExport'));
 
 /**
  * The left side is the same element in both modes and beside the settings, so the timer never moves or remounts.

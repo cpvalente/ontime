@@ -4,6 +4,24 @@
   "plugins": ["unicorn", "typescript", "oxc", "react", "vitest"],
   "overrides": [
     {
+      "files": ["src/AppRouter.tsx", "src/views/viewComponents.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [{ "group": ["ontime-types/src/*", "ontime-utils/src/*"] }],
+            "paths": [
+              {
+                "name": "react",
+                "importNames": ["lazy"],
+                "message": "Routes load with loadableView, lazy() keeps the previous view frozen while navigating"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // the timer in a separate window is the timer view, and shares its rules
       "files": ["src/views/{timer,backstage,countdown,studio,timeline,project-info,teleprompter}/**"],
       "excludeFiles": ["**/*.test.*"],

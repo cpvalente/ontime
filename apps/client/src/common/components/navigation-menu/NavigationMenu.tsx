@@ -1,5 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { useDisclosure, useFullscreenDocument } from '@mantine/hooks';
+import { OntimeView } from 'ontime-types';
 import { memo, PropsWithChildren, useRef } from 'react';
 import { IoArrowBack, IoClose, IoExpand, IoLockClosedOutline, IoPencilOutline, IoSwapVertical } from 'react-icons/io5';
 import { LuCoffee } from 'react-icons/lu';
@@ -8,6 +9,7 @@ import { matchPath, useLocation, useMatch } from 'react-router';
 import { dashboardUrl, isLocalhost, supportsFullscreen } from '../../../externals';
 import { canUseWakeLock, useKeepAwakeOptions } from '../../../features/keep-awake/useWakeLock';
 import { navigatorConstants } from '../../../viewerConfig';
+import { presetComponents, viewComponents } from '../../../views/viewComponents';
 import useUrlPresets from '../../hooks-query/useUrlPresets';
 import { useIsSmallScreen } from '../../hooks/useIsSmallScreen';
 import { useClientStore } from '../../stores/clientStore';
@@ -110,12 +112,18 @@ function NavigationMenu({ isOpen, onClose }: NavigationMenuProps) {
               <ClientLink
                 to='cuesheet'
                 current={isCurrent('/cuesheet')}
+                onPrepare={viewComponents[OntimeView.Cuesheet].preload}
                 postAction={isSmallScreen ? onClose : undefined}
               >
                 <IoLockClosedOutline />
                 Cuesheet
               </ClientLink>
-              <ClientLink to='op' current={isCurrent('/op')} postAction={isSmallScreen ? onClose : undefined}>
+              <ClientLink
+                to='op'
+                current={isCurrent('/op')}
+                onPrepare={viewComponents[OntimeView.Operator].preload}
+                postAction={isSmallScreen ? onClose : undefined}
+              >
                 <IoLockClosedOutline />
                 Operator
               </ClientLink>
@@ -127,6 +135,7 @@ function NavigationMenu({ isOpen, onClose }: NavigationMenuProps) {
                   key={route.url}
                   to={route.url}
                   current={isCurrent(`/${route.url}`)}
+                  onPrepare={viewComponents[route.url].preload}
                   postAction={isSmallScreen ? onClose : undefined}
                 >
                   {route.label}
@@ -169,6 +178,7 @@ function PresetNavigation({ isSmallScreen, onClose }: { isSmallScreen: boolean; 
           key={preset.alias}
           to={`preset/${preset.alias}`}
           current={alias === preset.alias}
+          onPrepare={presetComponents[preset.target]?.preload}
           postAction={isSmallScreen ? onClose : undefined}
         >
           {preset.alias}

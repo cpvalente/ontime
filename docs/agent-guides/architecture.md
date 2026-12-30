@@ -42,6 +42,12 @@ Some routers read `DataProvider` directly. Don't copy them.
 
 Components which call `useEffectEvent`, directly or through Mantine hooks such as `useHotkeys`, `useWindowEvent` or `useClickOutside`, are plain functions, never `memo` or `forwardRef`. React 19 production builds would keep their first handlers. Use `'use memo'` there.
 
+### Navigation
+
+- To add a view: `views/viewComponents.tsx`, a route in `AppRouter.tsx`, and its menu row with `onPrepare`, which only loads code. A view behind a PIN goes through `protectedView`.
+- Views load with `loadableView`, never `lazy()`: the router navigates in a transition, so a shared Suspense boundary keeps the previous view frozen, and one per view holds its fallback for at least 300ms.
+- `EditorShell` uses the style classes of the editor. Renaming one there breaks it without an error.
+
 ### Display views
 
 - A view lives in its own folder and never imports from another. `<view>.options.ts` declares its options, defaults and URL parsing.

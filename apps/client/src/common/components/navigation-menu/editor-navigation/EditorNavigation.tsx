@@ -1,40 +1,33 @@
 import { IoLockClosedOutline } from 'react-icons/io5';
 import { matchPath, useLocation, useNavigate } from 'react-router';
 
+import { panelComponents, viewComponents } from '../../../../views/viewComponents';
 import { useIsSmallDevice } from '../../../hooks/useIsSmallDevice';
 import NavigationMenuItem from '../navigation-menu-item/NavigationMenuItem';
+
+const editorItems = [{ path: '/editor', label: 'Editor', component: viewComponents.editor }];
+
+/** the editor does not fit a small device, which gets its panels instead */
+const panelItems = [
+  { path: '/timercontrol', label: 'Timer controls', component: panelComponents.timercontrol },
+  { path: '/messagecontrol', label: 'Message controls', component: panelComponents.messagecontrol },
+  { path: '/rundown', label: 'Rundown', component: panelComponents.rundown },
+];
 
 export default function EditorNavigation() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isCurrent = (path: string) => matchPath(path, pathname) !== null;
   const isSmallDevice = useIsSmallDevice();
 
-  if (!isSmallDevice) {
-    return (
-      <NavigationMenuItem active={isCurrent('/editor')} onClick={() => navigate('/editor')}>
-        <IoLockClosedOutline />
-        Editor
-      </NavigationMenuItem>
-    );
-  }
-
-  return (
-    <>
-      <NavigationMenuItem active={isCurrent('/timercontrol')} onClick={() => navigate('/timercontrol')}>
-        <IoLockClosedOutline />
-        Timer controls
-      </NavigationMenuItem>
-
-      <NavigationMenuItem active={isCurrent('/messagecontrol')} onClick={() => navigate('/messagecontrol')}>
-        <IoLockClosedOutline />
-        Message controls
-      </NavigationMenuItem>
-
-      <NavigationMenuItem active={isCurrent('/rundown')} onClick={() => navigate('/rundown')}>
-        <IoLockClosedOutline />
-        Rundown
-      </NavigationMenuItem>
-    </>
-  );
+  return (isSmallDevice ? panelItems : editorItems).map(({ path, label, component }) => (
+    <NavigationMenuItem
+      key={path}
+      active={matchPath(path, pathname) !== null}
+      onClick={() => navigate(path)}
+      onPrepare={component.preload}
+    >
+      <IoLockClosedOutline />
+      {label}
+    </NavigationMenuItem>
+  ));
 }
