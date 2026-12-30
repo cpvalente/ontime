@@ -81,6 +81,17 @@
         color: #e2e2e2;
       }
 
+      .error {
+        margin: 0.5rem 0 0;
+        color: #fa5656;
+        font-size: 0.875rem;
+      }
+
+      input:has(~ .error:not([hidden])) {
+        border-color: #fa5656;
+        outline-color: #fa5656;
+      }
+
       button {
         margin-top: 1rem;
         background-color: #2b5abc;
@@ -161,10 +172,13 @@
         name="password"
         placeholder="Password"
         aria-label="Password"
+        aria-describedby="login-error"
         required
         autofocus
         autocomplete="current-password"
       />
+      <!-- the server removes hidden when it refuses a password, see authenticate.ts -->
+      <p class="error" id="login-error" hidden>Incorrect password, please try again</p>
       <button type="submit">Log in</button>
     </form>
   </body>
