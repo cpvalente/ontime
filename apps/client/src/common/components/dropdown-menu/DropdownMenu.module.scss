@@ -73,6 +73,14 @@
   }
 }
 
+.item .check {
+  display: inline-flex;
+
+  svg {
+    color: $ui-white;
+  }
+}
+
 .item .iconStrong {
   color: $ui-white;
 }

@@ -58,7 +58,7 @@ interface CuesheetTableProps {
   columns: CuesheetColumnDef[];
   cuesheetMode: AppMode;
   tableRoot: 'editor' | 'cuesheet';
-  /** element which holds the options, without it they have a row over the table */
+  /** element which holds the options button, null until it is ready. Without it they are only in the menus of the header */
   optionsSlot?: HTMLElement | null;
 }
 
@@ -73,12 +73,21 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
 
   const useOptions = tableRoot === 'editor' ? usePersistedRundownOptions : usePersistedCuesheetOptions;
   const optionsStore = useOptions();
-  const { hideTableSeconds } = optionsStore;
+  const { hideTableSeconds, setOption } = optionsStore;
 
   const virtuosoRef = useRef<TableVirtuosoHandle | null>(null);
   const { listeners } = useTableNav();
 
   const options = useMemo(() => ({ hideTableSeconds, cuesheetMode }), [cuesheetMode, hideTableSeconds]);
+
+  const { columnOrder, saveColumnOrder, resetColumnOrder } = useColumnOrder(columns, tableRoot);
+  const { columnSizing, setColumnSizing } = useColumnSizes(tableRoot);
+  const { columnVisibility, setColumnVisibility } = useColumnVisibility(tableRoot);
+
+  const resetLayout = useCallback(() => {
+    setColumnSizing({});
+    resetColumnOrder();
+  }, [resetColumnOrder, setColumnSizing]);
 
   const meta = useMemo(
     (): CuesheetTableMeta => ({
@@ -94,14 +103,12 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
         // the timer element already contains logic to avoid submitting a unchanged value
         updateTimer(eventId, field, payload);
       },
+      setHideSeconds: (hide) => setOption('hideTableSeconds', hide),
+      resetLayout,
       options,
     }),
-    [options, updateEntry, updateTimer],
+    [options, resetLayout, setOption, updateEntry, updateTimer],
   );
-
-  const { columnOrder, saveColumnOrder, resetColumnOrder } = useColumnOrder(columns, tableRoot);
-  const { columnSizing, setColumnSizing } = useColumnSizes(tableRoot);
-  const { columnVisibility, setColumnVisibility } = useColumnVisibility(tableRoot);
 
   const table = useTable({
     features: cuesheetTableFeatures,
@@ -122,11 +129,6 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
   const setAllVisible = useCallback(() => {
     table.toggleAllColumnsVisible(true);
   }, [table]);
-
-  const resetLayout = useCallback(() => {
-    setColumnSizing({});
-    resetColumnOrder();
-  }, [resetColumnOrder, setColumnSizing]);
 
   // Run follows the current event until the user scrolls or navigates; explicit jumps reveal with the smallest scroll
   const rowIds = useMemo(() => flatRundown.map((entry) => entry.id), [flatRundown]);
@@ -190,9 +192,14 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
     return table
       .getHeaderGroups()
       .map((headerGroup) => (
-        <CuesheetHeader key={headerGroup.id} cuesheetMode={cuesheetMode} headerGroup={headerGroup} />
+        <CuesheetHeader
+          key={headerGroup.id}
+          columns={allLeafColumns}
+          cuesheetMode={cuesheetMode}
+          headerGroup={headerGroup}
+        />
       ));
-  }, [cuesheetMode, table]);
+  }, [allLeafColumns, cuesheetMode, table]);
 
   // avoid showing the editable empty state before we know whether the rundown is actually empty
   if (status === 'pending') {
@@ -205,13 +212,15 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
 
   return (
     <>
-      <CuesheetTableHeaderToolbar
-        columns={allLeafColumns}
-        optionsStore={optionsStore}
-        handleShowAllColumns={setAllVisible}
-        handleResetLayout={resetLayout}
-        optionsSlot={optionsSlot}
-      />
+      {optionsSlot && (
+        <CuesheetTableHeaderToolbar
+          columns={allLeafColumns}
+          optionsStore={optionsStore}
+          handleShowAllColumns={setAllVisible}
+          handleResetLayout={resetLayout}
+          optionsSlot={optionsSlot}
+        />
+      )}
       {flatRundown.length === 0 ? (
         <EmptyRundown
           handleAddNew={canCreateEntries ? (type: SupportedEntry) => addEntry({ type }) : undefined}

@@ -316,6 +316,33 @@ test('the menu of a column moves and hides it, in both modes', async ({ page }) 
   await expect.poll(names).toStrictEqual(['Note']);
 });
 
+test('columns are shown and hidden from the header, also when none is left', async ({ page }) => {
+  await page.goto('cuesheet');
+
+  const title = page.getByRole('columnheader', { name: 'Title', exact: true });
+  const note = page.getByRole('columnheader', { name: 'Note', exact: true });
+
+  await title.getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Columns' }).click();
+  const columns = page.getByRole('menuitemcheckbox');
+  await page.getByRole('menuitemcheckbox', { name: 'Note', exact: true }).click();
+  await expect(note).toBeHidden();
+
+  // the menu stays open to change more of them
+  for (const column of await columns.filter({ hasNotText: 'Hide seconds' }).all()) {
+    if ((await column.getAttribute('aria-checked')) === 'true') await column.click();
+  }
+  await expect(title).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Table menu' }).click();
+  await page.getByRole('menuitem', { name: 'Columns' }).click();
+  await page.getByRole('menuitem', { name: 'Show all columns' }).click();
+  await expect(title).toBeVisible();
+  await expect(note).toBeVisible();
+});
+
 test('columns are dragged by their header and resized by its edge', async ({ page }) => {
   await page.goto('cuesheet');
 

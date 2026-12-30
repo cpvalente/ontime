@@ -5,12 +5,14 @@ import { IoLockClosed } from 'react-icons/io5';
 
 import { AppMode } from '../../../../ontimeConfig';
 import { useColumnMenu } from '../cuesheet-table-menu/useColumnMenu';
-import type { CuesheetHeaderGroup } from '../cuesheetTable.features';
+import type { CuesheetColumn, CuesheetHeaderGroup } from '../cuesheetTable.features';
 import SortableCell from './SortableCell';
 
 import style from '../CuesheetTable.module.scss';
 
 interface CuesheetHeaderProps {
+  /** all columns, also the hidden ones */
+  columns: CuesheetColumn[];
   headerGroup: CuesheetHeaderGroup;
   cuesheetMode: AppMode;
 }
@@ -20,21 +22,31 @@ interface CuesheetHeaderProps {
  * It has to stay mounted: a touch only reports to the element it started on
  */
 export default memo(CuesheetHeader);
-function CuesheetHeader({ headerGroup, cuesheetMode }: CuesheetHeaderProps) {
-  const openMenu = useColumnMenu();
+function CuesheetHeader({ columns, headerGroup, cuesheetMode }: CuesheetHeaderProps) {
+  const { openColumnMenu, openTableMenu } = useColumnMenu();
 
   return (
     <tr>
       {cuesheetMode === AppMode.Edit && <th className={style.actionColumn} tabIndex={-1} />}
       <th className={style.indexColumn} tabIndex={-1}>
-        #
+        {/* always on screen, so the way back when every column is hidden */}
+        <button
+          type='button'
+          className={style.columnLabel}
+          aria-label='Table menu'
+          aria-haspopup='menu'
+          onClick={(event) => openTableMenu(event, columns)}
+          onContextMenu={(event) => openTableMenu(event, columns)}
+        >
+          #
+        </button>
       </th>
       <SortableContext items={headerGroup.headers} strategy={horizontalListSortingStrategy}>
         {headerGroup.headers.map((header) => {
           // a lock marks the columns which the user may only read. Not in Run, where nothing can be edited
           const isLocked = cuesheetMode === AppMode.Edit && !header.column.columnDef.meta?.canWrite;
           return (
-            <SortableCell key={header.column.id} header={header} onMenu={openMenu}>
+            <SortableCell key={header.column.id} header={header} onMenu={openColumnMenu}>
               {isLocked && <IoLockClosed className={style.lock} role='img' aria-label='Read only' />}
               <FlexRender header={header} />
             </SortableCell>

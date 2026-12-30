@@ -1,6 +1,7 @@
 import { arrayMove } from '@dnd-kit/sortable';
 
 import type { DropdownMenuOption } from '../../../../common/components/dropdown-menu/DropdownMenu';
+import type { CuesheetColumn } from '../cuesheetTable.features';
 
 /**
  * Moves a column past the next one on screen, columns which are hidden keep their place
@@ -35,5 +36,31 @@ export function getColumnMenu(label: string, actions: ColumnMenuActions): Dropdo
     item('Reset width', actions.resetWidth),
     { type: 'divider' },
     item('Hide column', actions.hide),
+  ];
+}
+
+/** What is about the whole table, it follows the options of a column and is the menu of the index */
+export function getTableOptions(columns: CuesheetColumn[]): DropdownMenuOption[] {
+  const table = columns[0]?.table;
+  const meta = table?.options.meta;
+  if (!meta) return [];
+
+  return [
+    {
+      type: 'submenu',
+      label: 'Columns',
+      items: [
+        ...columns.map((column): DropdownMenuOption => ({
+          type: 'checkbox',
+          label: String(column.columnDef.header),
+          checked: column.getIsVisible(),
+          onChange: (checked) => column.toggleVisibility(checked),
+        })),
+        { type: 'divider' },
+        { type: 'item', label: 'Show all columns', onClick: () => table.toggleAllColumnsVisible(true) },
+      ],
+    },
+    { type: 'checkbox', label: 'Hide seconds', checked: meta.options.hideTableSeconds, onChange: meta.setHideSeconds },
+    { type: 'item', label: 'Reset layout', onClick: meta.resetLayout },
   ];
 }
