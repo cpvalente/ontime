@@ -51,6 +51,6 @@ export default class ErrorBoundary extends Component<PropsWithChildren, ErrorBou
     if (isLoadError(failure.error)) {
       return <LoadErrorMessage onReport={report} />;
     }
-    return <ErrorMessage onReport={report}>Stopped working</ErrorMessage>;
+    return <ErrorMessage onReport={report}>Something went wrong</ErrorMessage>;
   }
 }

@@ -166,7 +166,7 @@ describe('ErrorBoundary', () => {
     await renderFailure(renderError);
     window.history.replaceState(null, '', window.location.pathname);
 
-    expect(container.textContent).toBe('Stopped workingReload');
+    expect(container.textContent).toBe('Something went wrongReload');
   });
 
   it('reports a render error, and does not retry it', async () => {
@@ -177,7 +177,7 @@ describe('ErrorBoundary', () => {
     await act(async () => navigate('/backstage'));
 
     expect(reload).not.toHaveBeenCalled();
-    expect(container.textContent).toContain('Stopped working');
+    expect(container.textContent).toContain('Something went wrong');
     expect(captureException).toHaveBeenCalledOnce();
     expect(captureException.mock.calls[0][0]).toBe(renderError);
   });
