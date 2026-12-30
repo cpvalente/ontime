@@ -217,3 +217,206 @@ test('the menu of a cuesheet row changes the rundown on screen, also when it is 
 
   expect(await getLoadedOrder()).toStrictEqual(loadedOrder);
 });
+
+test('a right click on a cell opens the menu of its entry, and that of the browser while typing', async ({ page }) => {
+  await page.goto('cuesheet');
+
+  const row = page.getByTestId('cuesheet-event').nth(1);
+  const start = row.getByTestId('cuesheet-cell-timeStart');
+  const title = row.getByTestId('cuesheet-cell-title');
+  const menu = page.getByRole('menu');
+
+  // it selects the entry, does not open the field, and gives the focus back to the cell
+  for (const cell of [start, title]) {
+    await cell.click({ button: 'right' });
+    await expect(menu.getByRole('menuitem', { name: 'Edit in modal' })).toBeVisible();
+    await expect(row).toHaveAttribute('data-cursor', 'true');
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(cell).toBeFocused();
+  }
+
+  // the show is run from the editor
+  await start.click({ button: 'right' });
+  await expect(menu.getByRole('menuitem', { name: 'Start' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Skip' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // a field which is being typed in keeps the menu of the browser
+  await title.locator('input').click();
+  await title.locator('input').click({ button: 'right' });
+  await expect(title.locator('input')).toBeFocused();
+  await expect(menu).toBeHidden();
+});
+
+test('an entry inserted from the menu stays selected once the menu gives the focus back', async ({ page }) => {
+  await page.goto('cuesheet');
+
+  const events = page.getByTestId('cuesheet-event');
+  const first = events.first();
+  await first.getByTestId('cuesheet-cell-title').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Insert below' }).click();
+  await page.getByRole('menuitem', { name: 'Event', exact: true }).click();
+
+  const inserted = events.nth(1);
+  await expect(inserted.locator('input').nth(1)).toHaveValue('');
+  await expect(inserted).toHaveAttribute('data-cursor', 'true');
+  await expect(first.getByTestId('cuesheet-cell-title')).toBeFocused();
+  await expect(inserted).toHaveAttribute('data-cursor', 'true');
+
+  await inserted.getByTestId('cuesheet-cell-title').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+});
+
+test('the cell the user is in selects its entry', async ({ page }) => {
+  await page.goto('cuesheet');
+
+  const rows = page.locator('tr[data-entry-id]');
+  const event = page.getByTestId('cuesheet-event').first();
+  await event.getByTestId('cuesheet-cell-duration').click();
+  await expect(event).toHaveAttribute('data-cursor', 'true');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowDown');
+  await expect(event).toHaveAttribute('data-cursor', 'false');
+  await expect(rows.filter({ has: page.locator('td:focus') })).toHaveAttribute('data-cursor', 'true');
+});
+
+test('nothing can be selected or changed from a row of the cuesheet in Run', async ({ page }) => {
+  await page.goto('cuesheet');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+
+  const event = page.getByTestId('cuesheet-event').first();
+  await event.getByTestId('cuesheet-cell-title').click({ button: 'right' });
+  await expect(page.getByRole('menu')).toBeHidden();
+  await event.getByTestId('cuesheet-cell-title').click();
+  await expect(event).toHaveAttribute('data-cursor', 'false');
+});
+
+test('the menu of a column moves and hides it, in both modes', async ({ page }) => {
+  await page.goto('cuesheet');
+
+  const headers = page.getByRole('columnheader');
+  const names = async () => (await headers.allTextContents()).filter((name) => name === 'Title' || name === 'Note');
+  const openMenu = (name: string, button: 'left' | 'right' = 'left') =>
+    page.getByRole('columnheader', { name, exact: true }).getByRole('button').click({ button });
+  await expect.poll(names).toStrictEqual(['Title', 'Note']);
+
+  await openMenu('Title');
+  await expect(page.getByRole('menuitem', { name: 'Reset width' })).toBeDisabled();
+  await page.getByRole('menuitem', { name: 'Move right' }).click();
+  await expect.poll(names).toStrictEqual(['Note', 'Title']);
+
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await openMenu('Title', 'right');
+  await page.getByRole('menuitem', { name: 'Hide column' }).click();
+  await expect.poll(names).toStrictEqual(['Note']);
+
+  await page.reload();
+  await expect.poll(names).toStrictEqual(['Note']);
+});
+
+test('columns are shown and hidden from the header, also when none is left', async ({ page }) => {
+  await page.goto('cuesheet');
+
+  const title = page.getByRole('columnheader', { name: 'Title', exact: true });
+  const note = page.getByRole('columnheader', { name: 'Note', exact: true });
+
+  await title.getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Columns' }).click();
+  const columns = page.getByRole('menuitemcheckbox');
+  await page.getByRole('menuitemcheckbox', { name: 'Note', exact: true }).click();
+  await expect(note).toBeHidden();
+
+  // the menu stays open to change more of them
+  for (const column of await columns.filter({ hasNotText: 'Hide seconds' }).all()) {
+    if ((await column.getAttribute('aria-checked')) === 'true') await column.click();
+  }
+  await expect(title).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Table menu' }).click();
+  await page.getByRole('menuitem', { name: 'Columns' }).click();
+  await page.getByRole('menuitem', { name: 'Show all columns' }).click();
+  await expect(title).toBeVisible();
+  await expect(note).toBeVisible();
+});
+
+test('columns are dragged by their header and resized by its edge', async ({ page }) => {
+  await page.goto('cuesheet');
+
+  const header = (name: string) => page.getByRole('columnheader', { name, exact: true });
+  const box = async (name: string) => (await header(name).boundingBox())!;
+
+  const cue = await box('Cue');
+  const title = await box('Title');
+  await page.mouse.move(title.x + 30, title.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(cue.x + 10, cue.y + 15, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => (await box('Title')).x < (await box('Cue')).x).toBe(true);
+  await expect(page.getByRole('menu')).toBeHidden();
+
+  const before = await box('Title');
+  await page.mouse.move(before.x + before.width - 3, before.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width + 77, before.y + 15, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await box('Title')).width - before.width)).toBe(80);
+});
+
+test('columns are resized by touch', async ({ page }) => {
+  await page.goto('cuesheet');
+
+  const header = page.getByRole('columnheader', { name: 'Title', exact: true });
+  const before = (await header.boundingBox())!;
+  const edge = { x: before.x + before.width - 1, y: before.y + 15 };
+  // the handle has a width while the header is hovered, as it is after a tap
+  await page.mouse.move(edge.x - 10, edge.y);
+
+  const client = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+    client.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: edge.y }] });
+  await touch('touchStart', edge.x - 2);
+  for (const step of [20, 40, 60]) await touch('touchMove', edge.x - 2 + step);
+  await touch('touchEnd');
+
+  await expect.poll(async () => Math.round((await header.boundingBox())!.width - before.width)).toBe(60);
+});
+
+test('the table of the editor runs the show from its rows, and Run goes back to the live event', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 500 });
+  await page.goto('editor');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+
+  const event = page.getByTestId('cuesheet-event').first();
+  await event.getByTestId('cuesheet-cell-title').click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Skip' })).toBeVisible();
+  // the rundown is arranged in Edit
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Load' }).click();
+  await expect(event).toHaveClass(/loaded/);
+
+  const follow = page.getByRole('button', { name: 'Follow' });
+  await expect(follow).toBeHidden();
+  await event.hover();
+  await page.mouse.wheel(0, 2000);
+  await follow.click();
+  await expect(event).toBeInViewport();
+  await expect(follow).toBeHidden();
+
+  // the keyboard also leaves the live event
+  await event.getByTestId('cuesheet-cell-title').click();
+  await page.keyboard.press('ArrowDown');
+  await expect(follow).toBeVisible();
+
+  // leave the show as it was
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('button', { name: /unload|stop/i })
+    .first()
+    .click();
+  await expect(event).not.toHaveClass(/loaded/);
+});

@@ -48,7 +48,7 @@ function RundownHeader({ isSmallDevice, isExtracted, viewMode, setViewMode }: Ru
   return (
     <Toolbar.Root className={cx([style.header, isExtracted && style.extracted])}>
       {isExtracted && <SegmentedControl value={editorMode} options={modeOptions} onChange={setEditorMode} />}
-      <SegmentedControl value={viewMode} options={viewOptions} onChange={setViewMode} />
+      <SegmentedControl variant='subtle' value={viewMode} options={viewOptions} onChange={setViewMode} />
       {!isSmallDevice && <HeaderActions isExtracted={isExtracted} />}
     </Toolbar.Root>
   );
@@ -89,7 +89,7 @@ function AddMenu() {
 
   return (
     <DropdownMenu
-      render={<Toolbar.Button render={<Button variant='subtle' />} />}
+      render={<Toolbar.Button render={<Button variant='subtle-white' />} />}
       items={addableEntries.map(({ type, label }) => ({ type: 'item', label, onClick: () => add(type) }))}
     >
       <IoAdd /> Add
@@ -107,8 +107,8 @@ function EditorActions() {
     <>
       {editorMode === AppMode.Edit && (
         <Toolbar.Button
-          render={<Button variant='subtle' />}
-          className={cx([splitRundownId && style.splitOpen])}
+          render={<Button variant='ghosted-white' />}
+          className={style.toggle}
           aria-pressed={splitRundownId !== null}
           onClick={splitRundownId ? () => setSplitRundownId(null) : openSplit}
         >
@@ -118,6 +118,7 @@ function EditorActions() {
       {splitRundownId === null && (
         <Toolbar.Button
           render={<IconButton variant='ghosted-white' />}
+          className={style.toggle}
           aria-label='Toggle right side'
           title='Toggle right side'
           aria-pressed={isSideOpen}

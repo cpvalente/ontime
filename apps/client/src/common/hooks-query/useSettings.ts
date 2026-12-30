@@ -30,7 +30,6 @@ export function useUpdateSettings() {
   const { mutateAsync } = useMutation({
     mutationFn: patchSettings,
     onMutate: () => ontimeQueryClient.cancelQueries({ queryKey: APP_SETTINGS }),
-    onError: () => ontimeQueryClient.invalidateQueries({ queryKey: APP_SETTINGS }),
     onSuccess: (newSettings) => {
       ontimeQueryClient.setQueryData(APP_SETTINGS, newSettings);
     },

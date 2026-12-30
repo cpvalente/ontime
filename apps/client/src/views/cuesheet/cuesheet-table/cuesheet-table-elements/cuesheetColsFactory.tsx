@@ -13,6 +13,7 @@ import { getDelayedEnd, getDelayedStart } from 'ontime-utils';
 import { useCallback } from 'react';
 
 import { getStrategyNote } from '../../../../common/components/input/time-input/timeInput.utils';
+import { timerPlaceholder } from '../../../../common/utils/styleUtils';
 import { formatDuration, formatTime, normaliseWallClock } from '../../../../common/utils/time';
 import { AppMode } from '../../../../ontimeConfig';
 import { getCuesheetColumnAccessPolicy } from '../../cuesheet.policies';
@@ -34,7 +35,9 @@ function getColumnLabel(column: CuesheetCellContext['column']): string {
 const figureSpace = '\u2007';
 
 /** A time of day, an hour with one digit takes the space of two so that the times of a column line up */
-function formatCellTime(time: number, options: CuesheetTableMeta['options']): string {
+function formatCellTime(time: MaybeNumber, options: CuesheetTableMeta['options']): string {
+  // an empty group has no times
+  if (time === null) return timerPlaceholder;
   const formatted = formatTime(time, options.hideTableSeconds ? { format12: 'h:mm a', format24: 'HH:mm' } : undefined);
   return /^\d:/.test(formatted) ? `${figureSpace}${formatted}` : formatted;
 }
@@ -83,7 +86,7 @@ function MakeStart({ getValue, row, table, column }: CuesheetCellContext) {
   const { options } = table.options.meta;
   const event = row.original;
   if (!isOntimeEvent(event)) {
-    return <MutedText numeric>{formatCellTime(getValue() as number, options)}</MutedText>;
+    return <MutedText numeric>{formatCellTime(getValue() as MaybeNumber, options)}</MutedText>;
   }
 
   return (
@@ -106,7 +109,7 @@ function MakeEnd({ getValue, row, table, column }: CuesheetCellContext) {
   const { options } = table.options.meta;
   const event = row.original;
   if (!isOntimeEvent(event)) {
-    return <MutedText numeric>{formatCellTime(getValue() as number, options)}</MutedText>;
+    return <MutedText numeric>{formatCellTime(getValue() as MaybeNumber, options)}</MutedText>;
   }
 
   return (
@@ -130,7 +133,8 @@ function MakeDuration({ getValue, row, table, column }: CuesheetCellContext) {
   const event = row.original;
   if (!isOntimeEvent(event)) {
     const duration = getValue() as number;
-    return <MutedText numeric>{formatDuration(duration, false)}</MutedText>;
+    // as in the rundown list, with seconds a long one does not fit in the column
+    return <MutedText numeric>{formatDuration(duration)}</MutedText>;
   }
 
   const update = (newValue: MaybeNumber) =>

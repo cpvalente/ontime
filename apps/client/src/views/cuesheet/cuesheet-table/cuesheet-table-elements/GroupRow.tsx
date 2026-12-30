@@ -6,6 +6,7 @@ import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
 import { cx } from '../../../../common/utils/styleUtils';
 import { AppMode } from '../../../../ontimeConfig';
 import RowMenuButton from '../cuesheet-table-menu/RowMenuButton';
+import type { TableMenu } from '../cuesheet-table-menu/useTableMenu';
 import type { CuesheetColumn, CuesheetTable, CuesheetTableMeta } from '../cuesheetTable.features';
 
 import style from './GroupRow.module.scss';
@@ -18,6 +19,7 @@ interface GroupRowProps {
   visibleColumns: CuesheetColumn[];
   injectedStyles?: CSSProperties;
   hasCursor?: boolean;
+  menu: TableMenu;
 }
 
 export default memo(GroupRow);
@@ -29,6 +31,7 @@ function GroupRow({
   visibleColumns,
   injectedStyles,
   hasCursor,
+  menu,
   ...virtuosoProps
 }: GroupRowProps) {
   const { id: groupId, colour } = entry;
@@ -43,11 +46,12 @@ function GroupRow({
       style={{ ...injectedStyles, '--user-bg': colour }}
       data-testid='cuesheet-group'
       data-cursor={hasCursor}
+      data-entry-id={groupId}
       {...virtuosoProps}
     >
       {cuesheetMode === AppMode.Edit && (
         <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <RowMenuButton entryId={groupId} type={SupportedEntry.Group} />
+          <RowMenuButton entryId={groupId} type={SupportedEntry.Group} menu={menu} />
         </td>
       )}
       <td className={style.indexColumn} tabIndex={-1} role='cell' />
@@ -61,6 +65,7 @@ function GroupRow({
               width: `calc(var(--col-${column.id}-size) * 1px)`,
             }}
             role='cell'
+            data-column-id={column.id}
           >
             <FlexRender cell={cell} />
           </td>

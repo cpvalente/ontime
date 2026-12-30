@@ -1,5 +1,4 @@
-import { ErrorBoundary } from '@sentry/react';
-
+import ErrorBoundary from '../../common/components/error-boundary/ErrorBoundary';
 import { useKeyDown } from '../../common/hooks/useKeyDown';
 import PanelContent from './panel-content/PanelContent';
 import PanelList from './panel-list/PanelList';

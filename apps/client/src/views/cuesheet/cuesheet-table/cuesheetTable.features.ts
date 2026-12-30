@@ -15,12 +15,15 @@ import type { AppMode } from '../../../ontimeConfig';
  * Custom data we pass to the table
  * - `handleUpdate` callback to update the entry when the user edits a cell
  * - `handleUpdateTimer` callback to update the timer for a specific event
+ * - `setHideSeconds` and `resetLayout` callbacks for the options in the menus of the header
  * - `options-hideTableSeconds` whether to hide seconds in the table
  * - `options-cuesheetMode` run or edit mode
  */
 export interface CuesheetTableMeta {
   handleUpdate: (entryId: EntryId, accessor: string, payload: string, isCustom: boolean) => void;
   handleUpdateTimer: (eventId: string, field: TimeField, payload: MaybeNumber) => void;
+  setHideSeconds: (hide: boolean) => void;
+  resetLayout: () => void;
   options: {
     hideTableSeconds: boolean;
     cuesheetMode: AppMode;

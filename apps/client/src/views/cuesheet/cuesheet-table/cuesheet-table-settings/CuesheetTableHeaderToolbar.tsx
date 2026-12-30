@@ -26,41 +26,20 @@ interface CuesheetTableHeaderToolbarProps {
   optionsStore: TableHeaderOptionsStore;
   handleShowAllColumns: () => void;
   handleResetLayout: () => void;
-  /** element which holds the options, null until it is ready. Without it they have a row over the table */
-  optionsSlot?: HTMLElement | null;
-}
-
-export default function CuesheetTableHeaderToolbar({ optionsSlot, ...tableSettings }: CuesheetTableHeaderToolbarProps) {
-  const canShare = useCuesheetPermissions((state) => state.canShare);
-
-  if (optionsSlot === undefined) {
-    return (
-      <div className={style.tableSettings}>
-        <TableSettings {...tableSettings} showShare={false} />
-      </div>
-    );
-  }
-
-  return optionsSlot && createPortal(<TableSettings {...tableSettings} showShare={canShare} />, optionsSlot);
-}
-
-interface TableSettingsProps {
-  columns: CuesheetColumn[];
-  optionsStore: TableHeaderOptionsStore;
-  handleShowAllColumns: () => void;
-  handleResetLayout: () => void;
-  showShare: boolean;
+  optionsSlot: HTMLElement;
 }
 
 /** Single entry point for view and column options, it also holds sharing on small screens to keep the header short */
-function TableSettings({
+export default function CuesheetTableHeaderToolbar({
   columns,
   optionsStore,
   handleShowAllColumns,
   handleResetLayout,
-  showShare,
-}: TableSettingsProps) {
-  return (
+  optionsSlot,
+}: CuesheetTableHeaderToolbarProps) {
+  const canShare = useCuesheetPermissions((state) => state.canShare);
+
+  return createPortal(
     <Popover.Root>
       <Popover.Trigger
         render={
@@ -103,7 +82,7 @@ function TableSettings({
           <Button size='small' fluid onClick={handleResetLayout}>
             Reset layout
           </Button>
-          {showShare && (
+          {canShare && (
             <div className={style.shareMenu}>
               <Editor.Separator orientation='horizontal' />
               <CuesheetShareModal inMenu />
@@ -111,6 +90,7 @@ function TableSettings({
           )}
         </div>
       </PopoverContents>
-    </Popover.Root>
+    </Popover.Root>,
+    optionsSlot,
   );
 }

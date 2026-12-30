@@ -3,9 +3,10 @@ import { OntimeMilestone, SupportedEntry } from 'ontime-types';
 import { CSSProperties, memo } from 'react';
 
 import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
-import { cx, enDash, getAccessibleColour } from '../../../../common/utils/styleUtils';
+import { cx } from '../../../../common/utils/styleUtils';
 import { AppMode } from '../../../../ontimeConfig';
 import RowMenuButton from '../cuesheet-table-menu/RowMenuButton';
+import type { TableMenu } from '../cuesheet-table-menu/useTableMenu';
 import type { CuesheetColumn, CuesheetTable, CuesheetTableMeta } from '../cuesheetTable.features';
 
 import style from './MilestoneRow.module.scss';
@@ -20,6 +21,7 @@ interface MilestoneRowProps {
   visibleColumns: CuesheetColumn[];
   injectedStyles?: CSSProperties;
   hasCursor?: boolean;
+  menu: TableMenu;
 }
 
 export default memo(MilestoneRow);
@@ -33,6 +35,7 @@ function MilestoneRow({
   visibleColumns,
   injectedStyles,
   hasCursor,
+  menu,
   ...virtuosoProps
 }: MilestoneRowProps) {
   const { id: entryId, colour } = entry;
@@ -45,7 +48,6 @@ function MilestoneRow({
     <tr
       className={cx([
         style.milestoneRow,
-        colour && style.coloured,
         isPast && style.past,
         isCopyTarget && style.copyTarget,
         Boolean(parentBgColour) && style.hasParent,
@@ -53,19 +55,20 @@ function MilestoneRow({
       style={{
         ...injectedStyles,
         '--user-bg': parentBgColour ?? 'transparent',
-        '--entry-colour': getAccessibleColour(colour).backgroundColor,
+        ...(colour ? { '--milestone': colour } : {}),
       }}
       data-testid='cuesheet-milestone'
       data-cursor={hasCursor}
+      data-entry-id={entryId}
       {...virtuosoProps}
     >
       {cuesheetMode === AppMode.Edit && (
         <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <RowMenuButton entryId={entryId} type={SupportedEntry.Milestone} />
+          <RowMenuButton entryId={entryId} type={SupportedEntry.Milestone} menu={menu} />
         </td>
       )}
       <td className={style.indexColumn} tabIndex={-1} role='cell'>
-        {enDash}
+        <span className={style.diamond} />
       </td>
       {visibleColumns.map((column) => {
         const cell = cells[column.id];
@@ -73,9 +76,10 @@ function MilestoneRow({
         return (
           <td
             key={cell.id}
-            className={canRender ? style.content : undefined}
             style={{ width: `calc(var(--col-${column.id}-size) * 1px)` }}
             tabIndex={-1}
+            role='cell'
+            data-column-id={column.id}
           >
             {canRender && <FlexRender cell={cell} />}
           </td>

@@ -12,6 +12,8 @@
   align-items: center;
   gap: 9px;
   height: 16px;
+  // the delay is set by the component
+  animation: dots-appear 0.2s both;
 
   span {
     width: 7px;
@@ -27,6 +29,12 @@
     &:nth-child(3) {
       animation-delay: 0.28s;
     }
+  }
+}
+
+@keyframes dots-appear {
+  from {
+    opacity: 0;
   }
 }
 

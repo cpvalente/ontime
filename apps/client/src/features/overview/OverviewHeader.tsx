@@ -1,7 +1,7 @@
-import { ErrorBoundary } from '@sentry/react';
 import { PropsWithChildren, ReactNode } from 'react';
 
 import ConnectionIndicator from '../../common/components/connection-indicator/ConnectionIndicator';
+import ErrorBoundary from '../../common/components/error-boundary/ErrorBoundary';
 import useProjectData from '../../common/hooks-query/useProjectData';
 import { cx } from '../../common/utils/styleUtils';
 import { ClockOverview } from './composite/TimeElements';

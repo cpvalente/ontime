@@ -1,9 +1,6 @@
 import { EndAction, Settings, TimeStrategy, TimerType } from 'ontime-types';
 import { defaultRundownDefaults, millisToString } from 'ontime-utils';
-import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
 
-import { maybeAxiosError } from '../../../../common/api/utils';
 import PhaseThresholdInput from '../../../../common/components/input/phase-threshold-input/PhaseThresholdInput';
 import TimeInput from '../../../../common/components/input/time-input/TimeInput';
 import Select from '../../../../common/components/select/Select';
@@ -11,6 +8,7 @@ import Switch from '../../../../common/components/switch/Switch';
 import useSettings, { useUpdateSettings } from '../../../../common/hooks-query/useSettings';
 import { preventEscape } from '../../../../common/utils/keyEvent';
 import * as Panel from '../../panel-utils/PanelUtils';
+import { useSettingsForm } from '../../panel-utils/useSettingsForm';
 
 type RundownDefaultFields = Pick<Settings, 'rundownDefaults' | 'phaseThresholds'>;
 
@@ -22,34 +20,15 @@ export default function RundownDefaultSettings() {
   const { data, status } = useSettings();
   const { updateSettings } = useUpdateSettings();
   const {
-    handleSubmit,
-    reset,
-    setError,
+    onSubmit,
+    revert,
     setValue,
     watch,
     formState: { isSubmitting, isDirty, errors, dirtyFields },
-  } = useForm<RundownDefaultFields>({
-    defaultValues: toRundownDefaultFields(data),
-    resetOptions: {
-      keepDirtyValues: true,
-    },
+  } = useSettingsForm<RundownDefaultFields>({
+    values: toRundownDefaultFields(data),
+    save: updateSettings,
   });
-
-  useEffect(() => {
-    reset(toRundownDefaultFields(data));
-  }, [data, reset]);
-
-  const onSubmit = async (formData: RundownDefaultFields) => {
-    try {
-      await updateSettings(formData);
-    } catch (error) {
-      setError('root', { message: maybeAxiosError(error) });
-    }
-  };
-
-  const onReset = () => {
-    reset(toRundownDefaultFields(data), { keepDirtyValues: false });
-  };
 
   const { rundownDefaults, phaseThresholds } = watch();
   const isLoading = status === 'pending';
@@ -57,14 +36,14 @@ export default function RundownDefaultSettings() {
   return (
     <Panel.Section
       as='form'
-      onSubmit={handleSubmit(onSubmit)}
-      onKeyDown={(event) => preventEscape(event, onReset)}
+      onSubmit={onSubmit}
+      onKeyDown={(event) => preventEscape(event, revert)}
       id='rundown-default-settings'
     >
       <Panel.Card>
         <Panel.SubHeader>
           Rundown defaults
-          <Panel.SaveActions isDirty={isDirty} isSubmitting={isSubmitting} onRevert={onReset} />
+          <Panel.SaveActions isDirty={isDirty} isSubmitting={isSubmitting} onRevert={revert} />
         </Panel.SubHeader>
         <Panel.Section>
           <Panel.Loader isLoading={isLoading} />

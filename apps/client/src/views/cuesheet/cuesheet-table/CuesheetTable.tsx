@@ -1,5 +1,5 @@
 import { useTableNav } from '@table-nav/react';
-import { useTable } from '@tanstack/react-table';
+import { functionalUpdate, useTable } from '@tanstack/react-table';
 import {
   EntryId,
   MaybeNumber,
@@ -10,7 +10,7 @@ import {
   isOntimeGroup,
   isOntimeMilestone,
 } from 'ontime-types';
-import { ComponentProps, memo, useCallback, useMemo, useRef } from 'react';
+import { ComponentProps, KeyboardEvent, memo, useCallback, useMemo, useRef } from 'react';
 import {
   ContextProp,
   ItemProps,
@@ -20,6 +20,7 @@ import {
   TableVirtuosoHandle,
 } from 'react-virtuoso';
 
+import FollowButton from '../../../common/components/follow-button/FollowButton';
 import EmptyFill from '../../../common/components/state/EmptyFill';
 import EmptyRundown from '../../../common/components/state/EmptyRundown';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
@@ -34,11 +35,12 @@ import { useTranslation } from '../../../translation/TranslationProvider';
 import { usePersistedCuesheetOptions } from '../cuesheet.options';
 import { useCuesheetPermissions } from '../useTablePermissions';
 import { handleCellKeys } from './cellKeyboard';
-import { CuesheetHeader, SortableCuesheetHeader } from './cuesheet-table-elements/CuesheetHeader';
+import CuesheetHeader from './cuesheet-table-elements/CuesheetHeader';
 import DelayRow from './cuesheet-table-elements/DelayRow';
 import EventRow from './cuesheet-table-elements/EventRow';
 import GroupRow from './cuesheet-table-elements/GroupRow';
 import MilestoneRow from './cuesheet-table-elements/MilestoneRow';
+import { TableMenu, useTableMenu } from './cuesheet-table-menu/useTableMenu';
 import CuesheetTableHeaderToolbar from './cuesheet-table-settings/CuesheetTableHeaderToolbar';
 import {
   CuesheetColumnDef,
@@ -48,6 +50,7 @@ import {
   cuesheetTableFeatures,
 } from './cuesheetTable.features';
 import { useColumnOrder, useColumnSizes, useColumnVisibility } from './useColumnManager';
+import { useRowEvents } from './useRowEvents';
 
 import style from './CuesheetTable.module.scss';
 
@@ -55,7 +58,7 @@ interface CuesheetTableProps {
   columns: CuesheetColumnDef[];
   cuesheetMode: AppMode;
   tableRoot: 'editor' | 'cuesheet';
-  /** element which holds the options, without it they have a row over the table */
+  /** element which holds the options button, null until it is ready. Without it they are only in the menus of the header */
   optionsSlot?: HTMLElement | null;
 }
 
@@ -70,12 +73,21 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
 
   const useOptions = tableRoot === 'editor' ? usePersistedRundownOptions : usePersistedCuesheetOptions;
   const optionsStore = useOptions();
-  const { hideTableSeconds } = optionsStore;
+  const { hideTableSeconds, setOption } = optionsStore;
 
   const virtuosoRef = useRef<TableVirtuosoHandle | null>(null);
   const { listeners } = useTableNav();
 
   const options = useMemo(() => ({ hideTableSeconds, cuesheetMode }), [cuesheetMode, hideTableSeconds]);
+
+  const { columnOrder, saveColumnOrder, resetColumnOrder } = useColumnOrder(columns, tableRoot);
+  const { columnSizing, setColumnSizing } = useColumnSizes(tableRoot);
+  const { columnVisibility, setColumnVisibility } = useColumnVisibility(tableRoot);
+
+  const resetLayout = useCallback(() => {
+    setColumnSizing({});
+    resetColumnOrder();
+  }, [resetColumnOrder, setColumnSizing]);
 
   const meta = useMemo(
     (): CuesheetTableMeta => ({
@@ -91,14 +103,12 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
         // the timer element already contains logic to avoid submitting a unchanged value
         updateTimer(eventId, field, payload);
       },
+      setHideSeconds: (hide) => setOption('hideTableSeconds', hide),
+      resetLayout,
       options,
     }),
-    [options, updateEntry, updateTimer],
+    [options, resetLayout, setOption, updateEntry, updateTimer],
   );
-
-  const { columnOrder, resetColumnOrder } = useColumnOrder(columns, tableRoot);
-  const { columnSizing, setColumnSizing } = useColumnSizes(tableRoot);
-  const { columnVisibility, setColumnVisibility } = useColumnVisibility(tableRoot);
 
   const table = useTable({
     features: cuesheetTableFeatures,
@@ -110,6 +120,7 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
       columnVisibility,
       columnSizing,
     },
+    onColumnOrderChange: (updater) => saveColumnOrder(functionalUpdate(updater, columnOrder)),
     onColumnVisibilityChange: setColumnVisibility,
     onColumnSizingChange: setColumnSizing,
     meta,
@@ -119,20 +130,26 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
     table.toggleAllColumnsVisible(true);
   }, [table]);
 
-  const resetLayout = useCallback(() => {
-    setColumnSizing({});
-    resetColumnOrder();
-  }, [resetColumnOrder, setColumnSizing]);
-
   // Run follows the current event until the user scrolls or navigates; explicit jumps reveal with the smallest scroll
   const rowIds = useMemo(() => flatRundown.map((entry) => entry.id), [flatRundown]);
-  const { scrollerRef } = useListFollow({
+  const isRunMode = cuesheetMode === AppMode.Run;
+  const { scrollerRef, userScrolled, reveal, resume } = useListFollow({
     listRef: virtuosoRef,
     ids: rowIds,
     liveId: selectedEventId,
-    isRunMode: cuesheetMode === AppMode.Run,
+    isRunMode,
     offset: 50,
     behavior: 'auto',
+  });
+
+  const isInEditor = tableRoot === 'editor';
+  const menu = useTableMenu(!isRunMode, isInEditor);
+  const rowEvents = useRowEvents({
+    menu,
+    // in Run, the cuesheet has nothing which acts on the selection
+    canSelect: isInEditor || !isRunMode,
+    // the user left the live event, Run would pull the table back to it
+    onNavigate: isRunMode ? reveal : undefined,
   });
 
   /**
@@ -160,23 +177,29 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
     () => ({
       columnSizeVars,
       listeners,
+      menu,
       options,
+      rowEvents,
       rows,
       rundownMetadata,
       visibleColumns,
     }),
-    [columnSizeVars, listeners, options, rows, rundownMetadata, visibleColumns],
+    [columnSizeVars, listeners, menu, options, rowEvents, rows, rundownMetadata, visibleColumns],
   );
 
   const computeItemKey = useCallback((_: number, item: OntimeEntry) => item.id, []);
   const fixedHeaderContent = useCallback(() => {
-    return table.getHeaderGroups().map((headerGroup) => {
-      const HeaderComponent = table.state.columnResizing.isResizingColumn ? CuesheetHeader : SortableCuesheetHeader;
-
-      // if the table is being resized, we render non-sortable headers to avoid performance issues
-      return <HeaderComponent key={headerGroup.id} cuesheetMode={cuesheetMode} headerGroup={headerGroup} />;
-    });
-  }, [cuesheetMode, table]);
+    return table
+      .getHeaderGroups()
+      .map((headerGroup) => (
+        <CuesheetHeader
+          key={headerGroup.id}
+          columns={allLeafColumns}
+          cuesheetMode={cuesheetMode}
+          headerGroup={headerGroup}
+        />
+      ));
+  }, [allLeafColumns, cuesheetMode, table]);
 
   // avoid showing the editable empty state before we know whether the rundown is actually empty
   if (status === 'pending') {
@@ -189,31 +212,40 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
 
   return (
     <>
-      <CuesheetTableHeaderToolbar
-        columns={allLeafColumns}
-        optionsStore={optionsStore}
-        handleShowAllColumns={setAllVisible}
-        handleResetLayout={resetLayout}
-        optionsSlot={optionsSlot}
-      />
+      {optionsSlot && (
+        <CuesheetTableHeaderToolbar
+          columns={allLeafColumns}
+          optionsStore={optionsStore}
+          handleShowAllColumns={setAllVisible}
+          handleResetLayout={resetLayout}
+          optionsSlot={optionsSlot}
+        />
+      )}
       {flatRundown.length === 0 ? (
         <EmptyRundown
           handleAddNew={canCreateEntries ? (type: SupportedEntry) => addEntry({ type }) : undefined}
           className={style.tableLoading}
         />
       ) : (
-        <TableVirtuoso
-          ref={virtuosoRef}
-          scrollerRef={scrollerRef}
-          data={flatRundown}
-          context={virtuosoContext}
-          style={tableRoot === 'editor' ? { paddingLeft: '1rem' } : undefined}
-          computeItemKey={computeItemKey}
-          increaseViewportBy={{ top: 100, bottom: 200 }}
-          skipAnimationFrameInResizeObserver
-          components={virtuosoComponents}
-          fixedHeaderContent={fixedHeaderContent}
-        />
+        <div className={style.tableContainer}>
+          <TableVirtuoso
+            ref={virtuosoRef}
+            scrollerRef={scrollerRef}
+            data={flatRundown}
+            context={virtuosoContext}
+            style={isInEditor ? { paddingLeft: '1rem' } : undefined}
+            computeItemKey={computeItemKey}
+            increaseViewportBy={{ top: 100, bottom: 200 }}
+            skipAnimationFrameInResizeObserver
+            components={virtuosoComponents}
+            fixedHeaderContent={fixedHeaderContent}
+          />
+          <FollowButton
+            isVisible={isRunMode && Boolean(selectedEventId) && userScrolled}
+            onClickHandler={resume}
+            placement='panel'
+          />
+        </div>
       )}
     </>
   );
@@ -222,10 +254,35 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
 interface CuesheetVirtuosoContext {
   columnSizeVars: { [key: string]: number };
   listeners: ReturnType<typeof useTableNav>['listeners'];
+  menu: TableMenu;
   options: CuesheetTableMeta['options'];
+  rowEvents: ReturnType<typeof useRowEvents>;
   rows: ReturnType<CuesheetTableInstance['getRowModel']>['rows'];
   rundownMetadata: RundownMetadataObject;
   visibleColumns: CuesheetColumn[];
+}
+
+/**
+ * A delay without a value has a row which is not shown, the arrows go past it
+ * @returns whether the key was handled
+ */
+function skipHiddenDelays(event: KeyboardEvent<HTMLElement>): boolean {
+  const cell = event.target;
+  if (!(cell instanceof HTMLTableCellElement) || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return false;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+
+  const isUp = event.key === 'ArrowUp';
+  const getNext = (row: Element | null | undefined) => (isUp ? row?.previousElementSibling : row?.nextElementSibling);
+
+  const row = cell.parentElement;
+  let nextRow = getNext(row);
+  if (!row || !nextRow?.hasAttribute('data-hidden-delay')) return false;
+  while (nextRow?.hasAttribute('data-hidden-delay')) nextRow = getNext(nextRow);
+
+  const nextCell = nextRow?.children[Array.from(row.children).indexOf(cell)];
+  if (nextCell instanceof HTMLElement) nextCell.focus();
+  event.preventDefault();
+  return true;
 }
 
 const CuesheetTableElement = memo(function CuesheetTableElement({
@@ -233,37 +290,19 @@ const CuesheetTableElement = memo(function CuesheetTableElement({
   context,
   ...virtuosoProps
 }: TableProps & ContextProp<CuesheetVirtuosoContext>) {
+  const { listeners, rowEvents, visibleColumns } = context;
+
   return (
     <table
       className={style.cuesheet}
       id='cuesheet'
       style={{ ...injectedStyles, ...context.columnSizeVars }}
-      {...context.listeners}
+      {...listeners}
+      onMouseDown={rowEvents.onMouseDown}
+      onContextMenu={rowEvents.onContextMenu}
       onKeyDown={(event) => {
-        if (handleCellKeys(event, context.visibleColumns)) return;
-        const cell = event.target;
-        if (
-          cell instanceof HTMLTableCellElement &&
-          (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
-          !event.altKey &&
-          !event.ctrlKey &&
-          !event.metaKey &&
-          !event.shiftKey
-        ) {
-          const row = cell.parentElement;
-          let nextRow = event.key === 'ArrowUp' ? row?.previousElementSibling : row?.nextElementSibling;
-          if (nextRow?.hasAttribute('data-hidden-delay')) {
-            do {
-              nextRow = event.key === 'ArrowUp' ? nextRow.previousElementSibling : nextRow.nextElementSibling;
-            } while (nextRow?.hasAttribute('data-hidden-delay'));
-            const index = row ? Array.from(row.children).indexOf(cell) : -1;
-            const nextCell = nextRow?.children[index];
-            if (nextCell instanceof HTMLElement) nextCell.focus();
-            event.preventDefault();
-            return;
-          }
-        }
-        context.listeners.onKeyDown(event);
+        if (!handleCellKeys(event, visibleColumns) && !skipHiddenDelays(event)) listeners.onKeyDown(event);
+        rowEvents.afterKeyDown(event);
       }}
       {...virtuosoProps}
     />
@@ -309,6 +348,7 @@ const CuesheetTableRow = memo(function CuesheetTableRow({
     visibleColumns: context.visibleColumns,
     injectedStyles,
     hasCursor,
+    menu: context.menu,
   };
 
   if (isOntimeGroup(entry)) {
@@ -321,10 +361,12 @@ const CuesheetTableRow = memo(function CuesheetTableRow({
         key={key}
         entryId={entry.id}
         duration={entry.duration}
+        groupColour={metadata.groupColour}
         options={context.options}
         visibleColumns={context.visibleColumns}
         injectedStyles={injectedStyles}
         hasCursor={hasCursor}
+        menu={context.menu}
         {...virtuosoProps}
       />
     );

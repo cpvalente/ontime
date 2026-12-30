@@ -1,7 +1,7 @@
 import { OntimeDelay, OntimeEntry, OntimeEvent, SupportedEntry } from 'ontime-types';
 import { MILLIS_PER_MINUTE, createEvent } from 'ontime-utils';
 
-import { formatDelay, getDelayBefore, getDelayPreview, getDelayReach, getDelays, parseDelay } from '../delay.utils';
+import { formatDelay, getDelayBefore, getDelayPreview, parseDelay } from '../delay.utils';
 
 describe('parseDelay()', () => {
   it.each([
@@ -56,7 +56,6 @@ describe('delays and their events', () => {
   it('previews a changed delay from all of it, not from what is left of it', () => {
     const delay = makeDelay('delay', 30);
     const [entries, order] = makeList(delay, makeEvent('deadline', { countToEnd: true }));
-    expect(getDelays(entries, order).get('deadline')).toBe(10 * minute);
     expect(getDelayPreview(delay, 15 * minute, entries, order)?.eventDelay).toBe(10 * minute);
   });
 
@@ -67,30 +66,5 @@ describe('delays and their events', () => {
     expect(getDelayPreview(delay, 3 * minute, entries, order)).toStrictEqual({ event: second, eventDelay: 0 });
     expect(getDelayPreview(delay, 8 * minute, entries, order)?.eventDelay).toBe(3 * minute);
     expect(getDelayPreview(delay, minute, ...makeList(delay))).toBeNull();
-  });
-
-  it.each([
-    { name: 'all of it', delays: [8], gap: 0, reach: 'show onwards' },
-    { name: 'what a gap leaves', delays: [8], gap: 5, reach: '3m late, show onwards' },
-    { name: 'nothing, in a longer gap', delays: [3], gap: 5, reach: 'Absorbed, moves no event' },
-    { name: 'nothing, without a value', delays: [0], gap: 0, reach: 'Moves no event' },
-    { name: 'back to plan', delays: [-8, 8], gap: 0, reach: 'On plan, show onwards' },
-    { name: 'the sum of several', delays: [-2, -8], gap: 5, reach: '10m early, show onwards' },
-  ])('says what a delay moves: $name', ({ delays, gap, reach }) => {
-    const [delay, ...others] = delays.map((value, index) => makeDelay(String(index), value));
-    const [entries, order] = makeList(delay, ...others, makeEvent('skipped', { skip: true }), {
-      ...makeEvent('show'),
-      gap: gap * minute,
-    });
-    expect(getDelayReach(delay, entries, order)).toBe(reach);
-  });
-
-  it('names the event a delay reaches, past one which cannot start later', () => {
-    // the first delay already brings the deadline event to its deadline
-    const second = makeDelay('second', 5);
-    const deadline = makeEvent('deadline', { countToEnd: true });
-    const [entries, order] = makeList(makeDelay('first', 10), second, deadline, makeEvent('show'));
-    expect(getDelayReach(second, entries, order)).toBe('show onwards');
-    expect(getDelayReach(second, ...makeList(second))).toBe('No event after it');
   });
 });

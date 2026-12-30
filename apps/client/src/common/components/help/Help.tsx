@@ -17,8 +17,15 @@ interface HelpProps {
 export default function Help({ className, docsUrl, children }: PropsWithChildren<HelpProps>) {
   return (
     <div className={cx([style.help, className])}>
-      <span>{children}</span>
-      {docsUrl && <ExternalLink href={docsUrl}>See the docs</ExternalLink>}
+      {children}
+      {docsUrl && (
+        <>
+          {' '}
+          <ExternalLink href={docsUrl} inline>
+            See the docs
+          </ExternalLink>
+        </>
+      )}
     </div>
   );
 }

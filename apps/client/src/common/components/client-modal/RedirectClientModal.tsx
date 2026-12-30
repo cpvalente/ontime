@@ -63,8 +63,10 @@ export function RedirectClientModal({ id, isOpen, name, currentPath, origin, onC
       bodyElements={
         <>
           <Help>
-            Remotely redirect the client to a different URL. Choose a custom path or select a URL preset.
-            <ExternalLink href={settingsUrl}>Manage URL presets</ExternalLink>
+            Remotely redirect the client to a different URL. Choose a custom path or select a URL preset.{' '}
+            <ExternalLink href={settingsUrl} inline>
+              Manage URL presets
+            </ExternalLink>
           </Help>
           <section className={style.section}>
             <div className={style.sectionHeader}>

@@ -9,6 +9,13 @@ $table-header-font-size: $text-caption-size;
   grid-area: table;
 }
 
+.tableContainer {
+  position: relative; // holds the follow button
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
+
 .cuesheet {
   --quiet-text: #{rgba($ui-white, 0.6)}; // past and loaded rows have their own
 
@@ -97,6 +104,35 @@ $table-header-font-size: $text-caption-size;
     font-size: 0.625rem;
     color: $secondary-text-gray;
   }
+}
+
+// the button is the label itself, so that all of it takes a click
+.columnLabel {
+  display: block;
+  position: relative;
+  width: 100%;
+  background: inherit;
+  cursor: pointer;
+
+  &:hover .menuArrow,
+  &:focus-visible .menuArrow {
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+  }
+}
+
+// over the end of the label, narrow columns have no room to keep for it
+.menuArrow {
+  position: absolute;
+  right: 0.25rem;
+  top: 0;
+  height: 2rem;
+  padding-left: 0.25rem;
+  background: inherit;
+  opacity: 0;
 }
 
 .resizer {

@@ -20,7 +20,7 @@ const groupDurationFitDescription = {
   impossible: 'Changing this event alone cannot meet the target',
 };
 
-interface EventListActions {
+export interface EventListActions {
   /** null where this rundown takes no playback */
   playback: { start: () => void; load: () => void; isRolling: boolean; isConnected: boolean } | null;
   /** null without the list on screen, which has the field to type it in */
@@ -32,7 +32,7 @@ interface EventListActions {
 
 export interface EntryMenuActions {
   edit: () => void;
-  /** what only the list offers for an event, null in the table */
+  /** what only the editor offers for an event, null in the cuesheet */
   list: EventListActions | null;
   update: (patch: { flag?: boolean; skip?: boolean; targetDuration?: number }) => void;
   matchGroupDuration: () => void;

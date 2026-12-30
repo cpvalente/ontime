@@ -1,14 +1,11 @@
-import { useForm } from 'react-hook-form';
-
 import { editAutomationSettings } from '../../../../common/api/automation';
-import { maybeAxiosError } from '../../../../common/api/utils';
 import Help from '../../../../common/components/help/Help';
 import Input from '../../../../common/components/input/input/Input';
 import Switch from '../../../../common/components/switch/Switch';
 import { preventEscape } from '../../../../common/utils/keyEvent';
-import { isOnlyNumbers } from '../../../../common/utils/regex';
 import { capabilities } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
+import { useSettingsForm } from '../../panel-utils/useSettingsForm';
 
 const oscApiDocsUrl = 'https://docs.getontime.no/api/protocols/osc/';
 
@@ -29,34 +26,16 @@ export default function AutomationSettingsForm({
   isLoading,
 }: AutomationSettingsFormProps) {
   const {
-    handleSubmit,
-    reset,
+    onSubmit,
+    revert,
     register,
-    setError,
     watch,
     setValue,
-    formState: { errors, isSubmitting, isDirty, isValid, dirtyFields },
-  } = useForm<AutomationSettings>({
-    mode: 'onChange',
-    defaultValues: { enabledAutomations, enabledOscIn, oscPortIn },
-    resetOptions: {
-      keepDirtyValues: false,
-    },
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
+  } = useSettingsForm<AutomationSettings>({
+    values: { enabledAutomations, enabledOscIn, oscPortIn },
+    save: editAutomationSettings,
   });
-
-  const onSubmit = async (formData: AutomationSettings) => {
-    try {
-      await editAutomationSettings(formData);
-      reset(formData);
-    } catch (error) {
-      const message = maybeAxiosError(error);
-      setError('root', { message });
-    }
-  };
-
-  const onReset = () => {
-    reset({ enabledAutomations, enabledOscIn, oscPortIn });
-  };
 
   const automationsEnabled = watch('enabledAutomations');
   const oscInputEnabled = watch('enabledOscIn');
@@ -70,10 +49,8 @@ export default function AutomationSettingsForm({
           <Panel.SaveActions
             isDirty={isDirty}
             isSubmitting={isSubmitting}
-            isValid={isValid}
-            hasSaveError={errors.root !== undefined}
             form='automation-settings-form'
-            onRevert={onReset}
+            onRevert={revert}
           />
         </Panel.SubHeader>
         <Panel.Error>{errors.root?.message}</Panel.Error>
@@ -82,8 +59,8 @@ export default function AutomationSettingsForm({
         <Panel.Section
           as='form'
           id='automation-settings-form'
-          onSubmit={handleSubmit(onSubmit)}
-          onKeyDown={(event) => preventEscape(event, onReset)}
+          onSubmit={onSubmit}
+          onKeyDown={(event) => preventEscape(event, revert)}
         >
           <Panel.Title>Automation</Panel.Title>
           <Panel.ListGroup>
@@ -138,13 +115,11 @@ export default function AutomationSettingsForm({
                 type='number'
                 fluid
                 {...register('oscPortIn', {
+                  valueAsNumber: true,
                   required: { value: true, message: 'Required field' },
                   max: { value: 65535, message: 'Port must be within range 1024 - 65535' },
                   min: { value: 1024, message: 'Port must be within range 1024 - 65535' },
-                  pattern: {
-                    value: isOnlyNumbers,
-                    message: 'Value should be numeric',
-                  },
+                  validate: (value) => Number.isInteger(value) || 'Value should be numeric',
                 })}
               />
             </Panel.ListItem>

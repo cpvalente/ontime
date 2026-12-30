@@ -139,7 +139,6 @@ export default function RundownEvent({
         gap={gap}
         isNextDay={isNextDay}
         dayOffset={dayOffset}
-        isPast={isPast}
         canFixTiming={canFixTiming}
       />
       <div

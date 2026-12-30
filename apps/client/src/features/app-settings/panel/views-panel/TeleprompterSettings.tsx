@@ -1,9 +1,6 @@
 import type { TeleprompterHeading, TeleprompterSettings as TeleprompterSettingsType } from 'ontime-types';
 import { teleprompterCharsPerLine } from 'ontime-utils';
-import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
 
-import { maybeAxiosError } from '../../../../common/api/utils';
 import Help from '../../../../common/components/help/Help';
 import Input from '../../../../common/components/input/input/Input';
 import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
@@ -14,6 +11,7 @@ import { preventEscape } from '../../../../common/utils/keyEvent';
 import { getAppUrl } from '../../../../common/utils/linkUtils';
 import { makeScriptSourceOptions } from '../../../../common/utils/teleprompterScriptSource';
 import * as Panel from '../../panel-utils/PanelUtils';
+import { useSettingsForm } from '../../panel-utils/useSettingsForm';
 
 import style from './TeleprompterSettings.module.scss';
 
@@ -29,40 +27,24 @@ export default function TeleprompterSettings() {
   const { data: customFields } = useCustomFields();
 
   const {
-    handleSubmit,
+    onSubmit,
+    revert,
     register,
-    reset,
-    setError,
     setValue,
     watch,
     formState: { isSubmitting, isDirty, errors, dirtyFields },
-  } = useForm<TeleprompterSettingsType>({
-    defaultValues: data,
-    resetOptions: { keepDirtyValues: true },
+  } = useSettingsForm<TeleprompterSettingsType>({
+    values: data,
+    save: mutateAsync,
   });
-
-  // update form if we get new data from server
-  useEffect(() => {
-    reset(data);
-  }, [data, reset]);
-
-  const onSubmit = async (formData: TeleprompterSettingsType) => {
-    try {
-      await mutateAsync(formData);
-    } catch (error) {
-      setError('root', { message: maybeAxiosError(error) });
-    }
-  };
-
-  const onReset = () => reset(data, { keepDirtyValues: false });
 
   const scriptOptions = makeScriptSourceOptions(customFields);
 
   return (
     <Panel.Section
       as='form'
-      onSubmit={handleSubmit(onSubmit)}
-      onKeyDown={(event) => preventEscape(event, onReset)}
+      onSubmit={onSubmit}
+      onKeyDown={(event) => preventEscape(event, revert)}
       id='teleprompter-settings'
     >
       <Panel.Card>
@@ -72,13 +54,16 @@ export default function TeleprompterSettings() {
             isDirty={isDirty}
             isSubmitting={isSubmitting}
             form='teleprompter-settings'
-            onRevert={onReset}
+            onRevert={revert}
           />
         </Panel.SubHeader>
         <Panel.Error>{errors.root?.message}</Panel.Error>
         <Help>
           These project settings define the shared script so screens stay in sync. Adjust layout and playback separately
-          in each teleprompter view. <ExternalLink href={getAppUrl('teleprompter')}>Open teleprompter</ExternalLink>
+          in each teleprompter view.{' '}
+          <ExternalLink href={getAppUrl('teleprompter')} inline>
+            Open teleprompter
+          </ExternalLink>
         </Help>
         <Panel.Section>
           <Panel.Loader isLoading={status === 'pending'} />

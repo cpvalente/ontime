@@ -20,9 +20,17 @@ interface ClientLinkProps {
   current: boolean;
   to: string;
   postAction?: () => void;
+  /** called when the link is about to be used, not in electron where links open in the browser */
+  onPrepare?: () => void;
 }
 
-export default function ClientLink({ current, to, postAction, children }: PropsWithChildren<ClientLinkProps>) {
+export default function ClientLink({
+  current,
+  to,
+  postAction,
+  onPrepare,
+  children,
+}: PropsWithChildren<ClientLinkProps>) {
   const { isElectron } = useElectronEvent();
 
   if (isElectron) {
@@ -34,7 +42,7 @@ export default function ClientLink({ current, to, postAction, children }: PropsW
   }
 
   return (
-    <BrowserNavigationItem current={current} to={to} postAction={postAction}>
+    <BrowserNavigationItem current={current} to={to} postAction={postAction} onPrepare={onPrepare}>
       {children}
     </BrowserNavigationItem>
   );
@@ -56,7 +64,7 @@ function ElectronNavigationItem({ current, to, postAction, children }: PropsWith
   );
 }
 
-function BrowserNavigationItem({ current, to, postAction, children }: PropsWithChildren<ClientLinkProps>) {
+function BrowserNavigationItem({ current, to, postAction, onPrepare, children }: PropsWithChildren<ClientLinkProps>) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -101,7 +109,7 @@ function BrowserNavigationItem({ current, to, postAction, children }: PropsWithC
   };
 
   return (
-    <NavigationMenuItem active={current} onClick={navigateToLink}>
+    <NavigationMenuItem active={current} onClick={navigateToLink} onPrepare={onPrepare}>
       {children}
       {isCustomised && (
         <span className={style.trailing}>

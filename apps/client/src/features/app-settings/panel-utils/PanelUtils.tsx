@@ -133,28 +133,18 @@ export function Error({ children, className }: PropsWithChildren & React.JSX.Int
 interface SaveActionsProps {
   isDirty: boolean;
   isSubmitting: boolean;
-  isValid?: boolean;
-  /** a failed save also makes a form invalid, but it can be tried again */
-  hasSaveError?: boolean;
   form?: string;
   onRevert: () => void;
 }
 
-export function SaveActions({
-  isDirty,
-  isSubmitting,
-  isValid = true,
-  hasSaveError = false,
-  form,
-  onRevert,
-}: SaveActionsProps) {
-  const canSave = isDirty && (isValid || hasSaveError);
+/** Only needs a change: saving validates, and a failed save makes a form invalid but can be tried again */
+export function SaveActions({ isDirty, isSubmitting, form, onRevert }: SaveActionsProps) {
   return (
     <InlineElements>
       <Button variant='ghosted-white' onClick={onRevert} disabled={!isDirty || isSubmitting}>
         Revert to saved
       </Button>
-      <Button variant='primary' type='submit' form={form} disabled={!canSave} loading={isSubmitting}>
+      <Button variant='primary' type='submit' form={form} disabled={!isDirty} loading={isSubmitting}>
         Save
       </Button>
     </InlineElements>

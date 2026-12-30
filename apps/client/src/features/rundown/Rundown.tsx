@@ -33,7 +33,6 @@ import { useRundownKeyboard } from './hooks/useRundownKeyboard';
 import { useContextMenuStore } from './rundown-context-menu/RundownContextMenu';
 import { useAddEntry } from './rundown-context-menu/useAddEntry';
 import { useEntryMenu } from './rundown-context-menu/useEntryMenu';
-import { getDelayReach } from './rundown-delay/delay.utils';
 import { useDelayFromHere } from './rundown-delay/useDelayFromHere';
 import RundownGroup from './rundown-group/RundownGroup';
 import RundownGroupEnd from './rundown-group/RundownGroupEnd';
@@ -374,7 +373,6 @@ export default function Rundown({
                 totalGap={entryMetadata.totalGap}
                 overlapPush={entryMetadata.overlapPush}
                 isLinkedToLoaded={entryMetadata.isLinkedToLoaded}
-                delayReach={isOntimeDelay(entry) ? getDelayReach(entry, entries, flatOrder) : undefined}
                 quickAdd={quickAdd}
                 onEdit={handleEdit}
                 onMenu={openMenu}
@@ -387,7 +385,6 @@ export default function Rundown({
     },
     [
       entries,
-      flatOrder,
       metadata,
       getIsCollapsed,
       isEditMode,

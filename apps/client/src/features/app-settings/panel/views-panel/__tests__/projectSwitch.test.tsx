@@ -136,6 +136,19 @@ describe('the CSS editor when another project is loaded', () => {
   });
 });
 
+describe('the CSS editor', () => {
+  it('takes no edits before the saved CSS is shown', async () => {
+    let respond = (_css: string) => {};
+    vi.mocked(getCSSContents).mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    await render(<StyleEditorModal isOpen onClose={vi.fn()} />);
+    expect(document.querySelector('textarea')).toBeNull();
+
+    await act(async () => respond('body {}'));
+
+    await vi.waitFor(() => expect(document.querySelector('textarea')?.value).toBe('body {}'));
+  });
+});
+
 describe('the translation editor when another project is loaded', () => {
   const editor = () => document.querySelector('textarea') as HTMLTextAreaElement;
   const renderEditor = (isOpen: boolean, onClose: () => void) =>

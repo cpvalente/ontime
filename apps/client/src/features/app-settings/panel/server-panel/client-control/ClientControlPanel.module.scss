@@ -1,4 +1,12 @@
-.copiable {
+.client {
+  // takes what the actions leave, so a long path is cut instead of widening the table
+  width: 100%;
+  max-width: 0;
+}
+
+.path {
+  @include ellipsis-overflow;
+  color: $gray-400;
   cursor: text;
   user-select: text;
 }

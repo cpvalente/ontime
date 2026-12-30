@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 
 import { parse as parseCookie } from 'cookie';
@@ -61,7 +62,7 @@ export function makeLoginRouter(prefix: string) {
   router.use('/', express.static(srcFiles.login));
 
   // verify password and set cookies + redirect appropriately
-  router.post('/', (req, res) => {
+  router.post('/', async (req, res) => {
     res.clearCookie('token', { path: prefix || '/' });
     const { password: reqPassword, redirect } = req.body;
 
@@ -71,7 +72,9 @@ export function makeLoginRouter(prefix: string) {
       return;
     }
 
-    res.status(401).send('Unauthorized');
+    // show the form again with its error, the form posts to its own URL so the redirect is kept
+    const loginPage = await readFile(srcFiles.login, 'utf-8');
+    res.status(401).send(loginPage.replace('id="login-error" hidden', 'id="login-error"'));
   });
 
   return router;

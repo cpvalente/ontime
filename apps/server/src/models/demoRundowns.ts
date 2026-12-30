@@ -551,7 +551,7 @@ export const backstageRundown: Rundown = {
       timeStart: 39600000,
       timeEnd: 43200000,
       duration: 3600000,
-      isFirstLinked: true,
+      isFirstLinked: false,
     },
     bs0201: {
       id: 'bs0201',
@@ -562,7 +562,7 @@ export const backstageRundown: Rundown = {
       timeEnd: 40800000,
       duration: 1200000,
       timeStrategy: TimeStrategy.LockDuration,
-      linkStart: true,
+      linkStart: false,
       endAction: EndAction.None,
       timerType: TimerType.CountDown,
       countToEnd: false,

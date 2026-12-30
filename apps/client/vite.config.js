@@ -78,6 +78,11 @@ export default defineConfig({
         configure: logProxyRequests,
         ws: true,
       },
+      '^/external/': {
+        target: 'http://localhost:4001/',
+        changeOrigin: true,
+        configure: logProxyRequests,
+      },
       '^/user*': {
         target: 'http://localhost:4001/',
         changeOrigin: true,

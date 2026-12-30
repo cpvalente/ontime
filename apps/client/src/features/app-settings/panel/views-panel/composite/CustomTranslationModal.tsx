@@ -86,7 +86,8 @@ export default function CustomTranslationModal({ isOpen, onClose }: TranslationM
       setError(null);
       setIsSaving(true);
       await postUserTranslation(parseTexts(draft));
-      setDraft(null);
+      // what was typed while saving is still unsaved
+      setDraft((current) => (current === draft ? null : current));
     } catch (saveError) {
       setError(maybeAxiosError(saveError));
     } finally {
@@ -122,8 +123,10 @@ export default function CustomTranslationModal({ isOpen, onClose }: TranslationM
             ) : (
               <Help>
                 Change the texts on the right of each line, then choose Custom as the language of the views. Remove a
-                line to go back to English.
-                <ExternalLink href={languagesUrl}>Help translate Ontime</ExternalLink>
+                line to go back to English.{' '}
+                <ExternalLink href={languagesUrl} inline>
+                  Help translate Ontime
+                </ExternalLink>
               </Help>
             )}
             {error && <Panel.Error>{error}</Panel.Error>}

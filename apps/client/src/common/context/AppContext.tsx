@@ -1,16 +1,20 @@
-import { PropsWithChildren, createContext, useCallback, useEffect, useState } from 'react';
+import { PropsWithChildren, createContext, useCallback, useState } from 'react';
 
 import useSettings from '../hooks-query/useSettings';
+import { ontimePlaceholderSettings } from '../models/OntimeSettings';
+
+type Permission = 'editor' | 'operator';
+type Access = 'pending' | 'error' | 'granted' | 'denied';
 
 interface AppContextType {
-  editorAuth: boolean;
-  operatorAuth: boolean;
-  validate: (pin: string, permission: 'editor' | 'operator') => boolean;
+  editorAccess: Access;
+  operatorAccess: Access;
+  validate: (pin: string, permission: Permission) => boolean;
 }
 
 export const AppContext = createContext<AppContextType>({
-  editorAuth: false,
-  operatorAuth: false,
+  editorAccess: 'pending',
+  operatorAccess: 'pending',
   validate: () => false,
 });
 
@@ -21,56 +25,50 @@ const storageKeys = {
 
 export const AppContextProvider = ({ children }: PropsWithChildren) => {
   const { status, data } = useSettings();
-  const [editorAuth, setEditorAuth] = useState(true);
-  const [operatorAuth, setOperatorAuth] = useState(true);
+  const [enteredPins, setEnteredPins] = useState(() => ({
+    editor: sessionStorage.getItem(storageKeys.editor),
+    operator: sessionStorage.getItem(storageKeys.operator),
+  }));
 
-  useEffect(() => {
-    if (status === 'pending') return;
-    const previousEditor = sessionStorage.getItem(storageKeys.editor);
+  // a failed refetch keeps the settings we had, so only the placeholder means that we do not know the PINs
+  const hasSettings = data !== ontimePlaceholderSettings;
 
-    if (previousEditor && previousEditor === data.editorKey) {
-      setEditorAuth(true);
-    } else {
-      setEditorAuth(data.editorKey == null || data.editorKey === '');
-    }
-
-    const previousOperator = sessionStorage.getItem(storageKeys.operator);
-    if (previousOperator && previousOperator === data.operatorKey) {
-      setOperatorAuth(true);
-    } else {
-      setOperatorAuth(data.operatorKey == null || data.operatorKey === '');
-    }
-  }, [data, status]);
+  const getAccess = (enteredPin: string | null, savedPin?: string | null): Access => {
+    if (!hasSettings) return status === 'error' ? 'error' : 'pending';
+    return isValidPin(enteredPin, savedPin) ? 'granted' : 'denied';
+  };
 
   /**
    * Validates a pincode
    * @return boolean - whether the pin is valid
    */
   const validate = useCallback(
-    (pin: string, permission: 'editor' | 'operator'): boolean => {
-      function isValid(pin: string, savedPin?: string | null): boolean {
-        return savedPin == null || savedPin === '' || pin === savedPin;
-      }
+    (pin: string, permission: Permission): boolean => {
+      if (!hasSettings) return false;
 
-      if (permission === 'editor') {
-        const correct = isValid(pin, data.editorKey);
-        if (correct) {
-          sessionStorage.setItem(storageKeys.editor, pin);
-        }
-        setEditorAuth(correct);
-        return correct;
-      } else if (permission === 'operator') {
-        const correct = isValid(pin, data.operatorKey);
-        if (correct) {
-          sessionStorage.setItem(storageKeys.operator, pin);
-        }
-        setOperatorAuth(correct);
-        return correct;
+      const correct = isValidPin(pin, permission === 'editor' ? data.editorKey : data.operatorKey);
+      if (correct) {
+        sessionStorage.setItem(storageKeys[permission], pin);
+        setEnteredPins((current) => ({ ...current, [permission]: pin }));
       }
-      return false;
+      return correct;
     },
-    [data],
+    [data, hasSettings],
   );
 
-  return <AppContext.Provider value={{ editorAuth, operatorAuth, validate }}>{children}</AppContext.Provider>;
+  return (
+    <AppContext.Provider
+      value={{
+        editorAccess: getAccess(enteredPins.editor, data.editorKey),
+        operatorAccess: getAccess(enteredPins.operator, data.operatorKey),
+        validate,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
 };
+
+function isValidPin(pin: string | null, savedPin?: string | null): boolean {
+  return savedPin == null || savedPin === '' || pin === savedPin;
+}

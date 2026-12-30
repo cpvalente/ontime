@@ -1,11 +1,9 @@
 import { Settings } from 'ontime-types';
-import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
 
-import { maybeAxiosError } from '../../../../common/api/utils';
 import useSettings, { useUpdateSettings } from '../../../../common/hooks-query/useSettings';
 import { preventEscape } from '../../../../common/utils/keyEvent';
 import * as Panel from '../../panel-utils/PanelUtils';
+import { useSettingsForm } from '../../panel-utils/useSettingsForm';
 import GeneralPinInput from './composite/GeneralPinInput';
 
 type AccessFields = Pick<Settings, 'editorKey' | 'operatorKey'>;
@@ -18,58 +16,28 @@ export default function AccessSettings() {
   const { data, status } = useSettings();
   const { updateSettings } = useUpdateSettings();
   const {
-    handleSubmit,
+    onSubmit,
+    revert,
     register,
-    reset,
-    setError,
-    formState: { isSubmitting, isDirty, isValid, errors, dirtyFields },
-  } = useForm<AccessFields>({
-    mode: 'onChange',
-    defaultValues: toAccessFields(data),
-    resetOptions: {
-      keepDirtyValues: true,
-    },
+    formState: { isSubmitting, isDirty, errors, dirtyFields },
+  } = useSettingsForm<AccessFields>({
+    values: toAccessFields(data),
+    save: updateSettings,
   });
-
-  useEffect(() => {
-    reset(toAccessFields(data));
-  }, [data, reset]);
-
-  const onSubmit = async (formData: AccessFields) => {
-    try {
-      await updateSettings(formData);
-    } catch (error) {
-      const message = maybeAxiosError(error);
-      setError('root', { message });
-    }
-  };
-
-  const disableInputs = status === 'pending';
-
-  const onReset = () => {
-    reset(toAccessFields(data), { keepDirtyValues: false });
-  };
 
   const isLoading = status === 'pending';
 
   return (
     <Panel.Section
       as='form'
-      onSubmit={handleSubmit(onSubmit)}
-      onKeyDown={(event) => preventEscape(event, onReset)}
+      onSubmit={onSubmit}
+      onKeyDown={(event) => preventEscape(event, revert)}
       id='access-settings'
     >
       <Panel.Card>
         <Panel.SubHeader>
           Access
-          <Panel.SaveActions
-            isDirty={isDirty}
-            isSubmitting={isSubmitting}
-            isValid={isValid}
-            hasSaveError={errors.root !== undefined}
-            form='access-settings'
-            onRevert={onReset}
-          />
+          <Panel.SaveActions isDirty={isDirty} isSubmitting={isSubmitting} form='access-settings' onRevert={revert} />
         </Panel.SubHeader>
         <Panel.Error>{errors.root?.message}</Panel.Error>
         <Panel.Section>
@@ -84,7 +52,7 @@ export default function AccessSettings() {
               <GeneralPinInput
                 register={register}
                 formName='editorKey'
-                disabled={disableInputs}
+                disabled={isLoading}
                 className={Panel.pendingClass(dirtyFields.editorKey)}
               />
             </Panel.ListItem>
@@ -97,7 +65,7 @@ export default function AccessSettings() {
               <GeneralPinInput
                 register={register}
                 formName='operatorKey'
-                disabled={disableInputs}
+                disabled={isLoading}
                 className={Panel.pendingClass(dirtyFields.operatorKey)}
               />
             </Panel.ListItem>
