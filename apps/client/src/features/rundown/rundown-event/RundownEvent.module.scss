@@ -24,7 +24,7 @@ $row-padding: calc(($row-height - $lines-height) / 2);
   // everything stays beside the title when the row grows
   align-items: start;
   padding-block: $row-padding;
-  box-shadow: inset 0 -1px $white-7;
+  box-shadow: inset 0 -1px $white-5;
 
   &.past,
   &.skip {
