@@ -23,42 +23,15 @@
   animation: fade-in $transition-time-feedback ease-out;
 }
 
-.dot {
-  width: 0.375rem;
-  height: 0.375rem;
-  border-radius: 50%;
-  /* the letters sit a little above the middle of the line */
-  transform: translateY(-0.05em);
-}
-
-.reconnecting .dot {
-  background-color: $orange-500;
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
 .disconnected {
   background-color: $red-700;
   color: $ui-white;
-
-  .dot {
-    background-color: $ui-white;
-  }
 }
 
 .recovered {
   animation:
     fade-in $transition-time-feedback ease-out,
     fade-out $transition-time-feedback ease-in 2.2s forwards;
-
-  .dot {
-    background-color: $green-500;
-  }
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.2;
-  }
 }
 
 @keyframes fade-in {
@@ -74,8 +47,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .indicator,
-  .reconnecting .dot {
+  .indicator {
     animation: none;
   }
 }

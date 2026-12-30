@@ -1,0 +1,27 @@
+.container {
+  width: 100%;
+  height: 100%;
+  padding: 0.5rem;
+  /* the whole of a parent which is a grid, eg: the header of the editor */
+  grid-column: 1 / -1;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 0.25rem 0.5rem;
+
+  color: $secondary-text-gray;
+  font-size: $text-body-size;
+}
+
+.text {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.actions {
+  display: flex;
+}

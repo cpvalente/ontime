@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/shallow';
 import { useTranslation } from '../../../translation/TranslationProvider';
 import { ConnectionStatus, useConnectionStore } from '../../stores/connectionStore';
 import { cx } from '../../utils/styleUtils';
+import ConnectionDot, { ConnectionNotice } from './ConnectionDot';
 
 import style from './ConnectionIndicator.module.scss';
 
@@ -14,8 +15,6 @@ const recoveryNoticeDuration = 2500;
 interface ConnectionIndicatorProps {
   container?: HTMLElement;
 }
-
-type ConnectionNotice = 'reconnecting' | 'disconnected' | 'recovered';
 
 /**
  * Communicates interruptions to the server connection.
@@ -47,8 +46,8 @@ export default function ConnectionIndicator({ container = document.body }: Conne
 
   // dialogs render in the body, and would cover a sign which stays inside the app
   return createPortal(
-    <div className={cx([style.indicator, style[notice]])} role='status' aria-live='polite'>
-      <span className={style.dot} />
+    <div className={cx([style.indicator, notice !== 'reconnecting' && style[notice]])} role='status' aria-live='polite'>
+      <ConnectionDot notice={notice} />
       {getLocalizedString(`connection.${notice}`)}
     </div>,
     container,
