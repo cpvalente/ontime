@@ -78,7 +78,10 @@ export default function TeleprompterSettings() {
         <Panel.Error>{errors.root?.message}</Panel.Error>
         <Help>
           These project settings define the shared script so screens stay in sync. Adjust layout and playback separately
-          in each teleprompter view. <ExternalLink href={getAppUrl('teleprompter')}>Open teleprompter</ExternalLink>
+          in each teleprompter view.{' '}
+          <ExternalLink href={getAppUrl('teleprompter')} inline>
+            Open teleprompter
+          </ExternalLink>
         </Help>
         <Panel.Section>
           <Panel.Loader isLoading={status === 'pending'} />

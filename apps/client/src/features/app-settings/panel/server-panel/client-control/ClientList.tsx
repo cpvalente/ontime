@@ -61,8 +61,7 @@ export default function ClientList() {
         <Panel.Table>
           <thead>
             <tr>
-              <th style={{ width: '30%' }}>Name</th>
-              <th>Path</th>
+              <th>Name and path</th>
               <th />
             </tr>
           </thead>
@@ -78,13 +77,15 @@ export default function ClientList() {
               const isCurrent = id === key;
               return (
                 <tr key={key} data-current={isCurrent}>
-                  <td>
-                    <Panel.InlineElements relation='inner'>
+                  <td className={style.client}>
+                    <Panel.InlineElements relation='inner' wrap='wrap'>
                       {name}
                       {isCurrent && <Tag>This device</Tag>}
                     </Panel.InlineElements>
+                    <div className={style.path} title={path}>
+                      {path}
+                    </div>
                   </td>
-                  <td className={style.copiable}>{path}</td>
                   <Panel.RowActions>
                     <Button
                       size='small'

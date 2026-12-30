@@ -122,8 +122,10 @@ export default function CustomTranslationModal({ isOpen, onClose }: TranslationM
             ) : (
               <Help>
                 Change the texts on the right of each line, then choose Custom as the language of the views. Remove a
-                line to go back to English.
-                <ExternalLink href={languagesUrl}>Help translate Ontime</ExternalLink>
+                line to go back to English.{' '}
+                <ExternalLink href={languagesUrl} inline>
+                  Help translate Ontime
+                </ExternalLink>
               </Help>
             )}
             {error && <Panel.Error>{error}</Panel.Error>}

@@ -243,13 +243,18 @@ export default function SourcesPanel() {
         {showInput && (
           <Panel.Section>
             <Panel.Error>{error}</Panel.Error>
-            <div>
-              <Panel.Field
-                title='Choose between a quick file import or a live Google Sheet connection.'
-                description='Google Sheets sync needs a client secret and a one-time device authentication before you can load a sheet by ID.'
-              />
-              <ExternalLink href={googleSheetDocsUrl}>Read setup guide</ExternalLink>
-            </div>
+            <Panel.Field
+              title='Choose between a quick file import or a live Google Sheet connection.'
+              description={
+                <>
+                  Google Sheets sync needs a client secret and a one-time device authentication before you can load a
+                  sheet by ID.{' '}
+                  <ExternalLink href={googleSheetDocsUrl} inline>
+                    Read setup guide
+                  </ExternalLink>
+                </>
+              }
+            />
             <input
               ref={fileInputRef}
               style={{ display: 'none' }}
