@@ -1,4 +1,5 @@
-$nav-width: min(30vw, 300px);
+// fits the longest label, the rest of the width goes to the panels
+$nav-width: min(30vw, 14rem);
 
 .container {
   flex: 0 0 $nav-width;
