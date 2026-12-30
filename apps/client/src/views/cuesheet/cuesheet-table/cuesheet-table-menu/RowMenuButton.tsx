@@ -4,15 +4,15 @@ import { IoEllipsisHorizontal } from 'react-icons/io5';
 import IconButton from '../../../../common/components/buttons/IconButton';
 import { useCuesheetPermissions } from '../../useTablePermissions';
 import { hasTableMenu } from './tableMenu.utils';
-import { useTableMenu } from './useTableMenu';
+import type { TableMenu } from './useTableMenu';
 
 interface RowMenuButtonProps {
   entryId: EntryId;
   type: OntimeEntry['type'];
+  menu: TableMenu;
 }
 
-export default function RowMenuButton({ entryId, type }: RowMenuButtonProps) {
-  const openMenu = useTableMenu();
+export default function RowMenuButton({ entryId, type, menu }: RowMenuButtonProps) {
   const hasMenu = useCuesheetPermissions((state) => hasTableMenu(type, state));
 
   return (
@@ -22,7 +22,7 @@ export default function RowMenuButton({ entryId, type }: RowMenuButtonProps) {
       size='small'
       // keeps the width of the column
       style={hasMenu ? undefined : { visibility: 'hidden' }}
-      onClick={(event) => openMenu(event, entryId)}
+      onClick={(event) => menu.open(event, entryId)}
     >
       <IoEllipsisHorizontal />
     </IconButton>

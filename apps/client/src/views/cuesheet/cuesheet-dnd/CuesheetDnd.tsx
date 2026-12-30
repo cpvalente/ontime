@@ -1,7 +1,7 @@
 import {
   DndContext,
   DragEndEvent,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   closestCorners,
   useSensor,
@@ -25,18 +25,10 @@ export default function CuesheetDnd({
   const { columnOrder, saveColumnOrder } = useColumnOrder(columns, tableRoot);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        delay: 100,
-        tolerance: 50,
-      },
-    }),
-    useSensor(TouchSensor, {
-      activationConstraint: {
-        delay: 100,
-        tolerance: 50,
-      },
-    }),
+    // a click opens the menu of the column, however slow it is
+    useSensor(MouseSensor, { activationConstraint: { distance: 10 } }),
+    // a finger which moves at once scrolls the table
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   );
 
   const handleOnDragEnd = (event: DragEndEvent) => {

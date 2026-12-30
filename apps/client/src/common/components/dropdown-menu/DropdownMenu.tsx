@@ -51,9 +51,23 @@ interface PositionedDropdownMenuProps {
   isOpen: boolean;
   onClose: () => void;
   position: { x: number; y: number };
+  /** takes the focus when the menu closes: itself, not the first field inside it */
+  returnFocusTo?: HTMLElement;
 }
 
-export function PositionedDropdownMenu({ items, isOpen, position, onClose }: PositionedDropdownMenuProps) {
+export function PositionedDropdownMenu({
+  items,
+  isOpen,
+  position,
+  onClose,
+  returnFocusTo,
+}: PositionedDropdownMenuProps) {
+  const focusOpener = () => {
+    returnFocusTo?.focus({ preventScroll: true });
+    // else the menu focuses the first field inside of it
+    return false;
+  };
+
   return (
     <BaseMenu.Root
       open={isOpen}
@@ -71,7 +85,7 @@ export function PositionedDropdownMenu({ items, isOpen, position, onClose }: Pos
           // it moves up to fit, but never under the pointer, where a second click could start an event
           collisionAvoidance={{ side: 'flip', align: 'shift' }}
         >
-          <BaseMenu.Popup className={style.popup}>
+          <BaseMenu.Popup className={style.popup} finalFocus={returnFocusTo && focusOpener}>
             <MenuItems items={items} />
           </BaseMenu.Popup>
         </BaseMenu.Positioner>

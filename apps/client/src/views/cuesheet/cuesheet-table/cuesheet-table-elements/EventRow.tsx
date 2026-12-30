@@ -7,6 +7,7 @@ import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
 import { cx, getAccessibleColour } from '../../../../common/utils/styleUtils';
 import { AppMode } from '../../../../ontimeConfig';
 import RowMenuButton from '../cuesheet-table-menu/RowMenuButton';
+import type { TableMenu } from '../cuesheet-table-menu/useTableMenu';
 import type { CuesheetColumn, CuesheetTable, CuesheetTableMeta } from '../cuesheetTable.features';
 
 import style from './EventRow.module.scss';
@@ -24,6 +25,7 @@ interface EventRowProps {
   visibleColumns: CuesheetColumn[];
   injectedStyles?: CSSProperties;
   hasCursor?: boolean;
+  menu: TableMenu;
 }
 
 export default memo(EventRow);
@@ -40,6 +42,7 @@ function EventRow({
   visibleColumns,
   injectedStyles,
   hasCursor,
+  menu,
   ...virtuosoProps
 }: EventRowProps) {
   const { id, colour, skip, parent } = entry;
@@ -85,7 +88,7 @@ function EventRow({
     >
       {cuesheetMode === AppMode.Edit && (
         <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <RowMenuButton entryId={id} type={SupportedEntry.Event} />
+          <RowMenuButton entryId={id} type={SupportedEntry.Event} menu={menu} />
         </td>
       )}
       <td

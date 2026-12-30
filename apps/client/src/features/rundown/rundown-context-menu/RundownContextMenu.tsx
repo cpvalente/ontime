@@ -14,7 +14,13 @@ type ContextMenuStore = {
   isOpen: boolean;
   /** the scope which opened the menu, each rundown on screen mounts its own */
   scopeId: string | null;
-  setContextMenu: (position: Position, options: DropdownMenuOption[], scopeId: string) => void;
+  returnFocusTo?: HTMLElement;
+  setContextMenu: (
+    position: Position,
+    options: DropdownMenuOption[],
+    scopeId: string,
+    returnFocusTo?: HTMLElement,
+  ) => void;
   setIsOpen: (newIsOpen: boolean) => void;
 };
 
@@ -23,12 +29,13 @@ export const useContextMenuStore = create<ContextMenuStore>((set) => ({
   options: [],
   isOpen: false,
   scopeId: null,
-  setContextMenu: (position, options, scopeId) => set(() => ({ position, options, isOpen: true, scopeId })),
+  setContextMenu: (position, options, scopeId, returnFocusTo) =>
+    set(() => ({ position, options, isOpen: true, scopeId, returnFocusTo })),
   setIsOpen: (newIsOpen) => set(() => ({ isOpen: newIsOpen })),
 }));
 
 export function RundownContextMenu() {
-  const { position, options, isOpen, scopeId: menuScopeId, setIsOpen } = useContextMenuStore();
+  const { position, options, isOpen, scopeId: menuScopeId, returnFocusTo, setIsOpen } = useContextMenuStore();
   const { scopeId } = useRundownScope();
 
   const onClose = () => {
@@ -39,5 +46,13 @@ export function RundownContextMenu() {
     return null;
   }
 
-  return <PositionedDropdownMenu isOpen position={position} onClose={onClose} items={options} />;
+  return (
+    <PositionedDropdownMenu
+      isOpen
+      position={position}
+      onClose={onClose}
+      items={options}
+      returnFocusTo={returnFocusTo}
+    />
+  );
 }

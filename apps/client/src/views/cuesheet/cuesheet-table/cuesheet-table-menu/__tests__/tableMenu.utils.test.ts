@@ -21,8 +21,8 @@ const actions = {
 const everything = { canEditEntries: true, canFlag: true };
 const nothing = { canEditEntries: false, canFlag: false };
 
-const getMenu = (entryId: string, permissions = everything) =>
-  getTableMenu({ entries, flatOrder, entryId, permissions, actions });
+const getMenu = (entryId: string, permissions = everything, isEditing = true) =>
+  getTableMenu({ entries, flatOrder, entryId, permissions, isEditing, actions });
 const labels = (menu: DropdownMenuOption[]) => menu.flatMap((option) => ('label' in option ? [option.label] : []));
 
 describe('getTableMenu()', () => {
@@ -51,6 +51,31 @@ describe('getTableMenu()', () => {
 
   it('shows no shortcuts, which only work in the list', () => {
     expect(getMenu('event').some((option) => 'shortcut' in option && option.shortcut)).toBe(false);
+  });
+
+  it('has no menu in Run, except in the editor', () => {
+    const onlyFlag = { ...nothing, canFlag: true };
+    expect(Object.keys(entries).flatMap((id) => getMenu(id, everything, false))).toStrictEqual([]);
+    expect(getMenu('event', onlyFlag, false)).toStrictEqual([]);
+
+    const inEditor = { ...actions, list: { playback: {}, delayFromHere: null, swap: null } } as EntryMenuActions;
+    const menu = getTableMenu({
+      entries,
+      flatOrder,
+      entryId: 'event',
+      permissions: everything,
+      isEditing: false,
+      actions: inEditor,
+    });
+    expect(labels(menu)).toStrictEqual([
+      'Welcome',
+      'Edit in modal',
+      'Start',
+      'Load',
+      'Skip',
+      'Add flag',
+      'Delay from here',
+    ]);
   });
 
   it('only offers what the user may do', () => {

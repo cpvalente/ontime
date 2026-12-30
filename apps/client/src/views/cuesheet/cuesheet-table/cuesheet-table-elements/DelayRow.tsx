@@ -6,6 +6,7 @@ import { cx } from '../../../../common/utils/styleUtils';
 import { formatDelay } from '../../../../features/rundown/rundown-delay/delay.utils';
 import { AppMode } from '../../../../ontimeConfig';
 import RowMenuButton from '../cuesheet-table-menu/RowMenuButton';
+import type { TableMenu } from '../cuesheet-table-menu/useTableMenu';
 import type { CuesheetColumn, CuesheetTableMeta } from '../cuesheetTable.features';
 
 import style from './DelayRow.module.scss';
@@ -16,6 +17,7 @@ interface DelayRowProps {
   groupColour: string | undefined;
   injectedStyles?: CSSProperties;
   hasCursor?: boolean;
+  menu: TableMenu;
   options: CuesheetTableMeta['options'];
   visibleColumns: CuesheetColumn[];
 }
@@ -26,6 +28,7 @@ function DelayRow({
   groupColour,
   injectedStyles,
   hasCursor,
+  menu,
   options,
   visibleColumns,
   ...virtuosoProps
@@ -57,11 +60,12 @@ function DelayRow({
       data-testid='cuesheet-delay'
       style={rowStyle}
       data-cursor={hasCursor}
+      data-entry-id={entryId}
       {...virtuosoProps}
     >
       {options.cuesheetMode === AppMode.Edit && (
         <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <RowMenuButton entryId={entryId} type={SupportedEntry.Delay} />
+          <RowMenuButton entryId={entryId} type={SupportedEntry.Delay} menu={menu} />
         </td>
       )}
       <td className={cx([style.indexColumn, style.line])} tabIndex={-1} role='cell' />
