@@ -5,7 +5,7 @@ import PipButton from '../../../views/editor/pip-timer/PipButton';
 import { PipTimer } from '../../../views/editor/pip-timer/PipTimer';
 import ControlSection from '../control-section/ControlSection';
 import ExtractButton from '../control-section/ExtractButton';
-import TimerPreviewState from './TimerPreviewState';
+import TimerPreviewType from './TimerPreviewType';
 
 import style from './TimerViewControl.module.scss';
 
@@ -17,7 +17,7 @@ export default function TimerViewControl() {
       title='Screens'
       actions={
         <>
-          <TimerPreviewState />
+          <TimerPreviewType />
           <PipButton />
           <ExtractButton subject='timer' location='timer' />
         </>
