@@ -39,8 +39,3 @@ export function reloadInterface() {
 export function recoverInterface() {
   refetchFiles().then(reload, () => undefined);
 }
-
-/** Opens an email with the details, for the user to send */
-export function sendReport(content: string) {
-  window.location.href = `mailto:mail@getontime.no?subject=Error%20Report&body=${encodeURIComponent(content)}`;
-}

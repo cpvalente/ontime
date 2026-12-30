@@ -152,21 +152,13 @@ describe('ErrorBoundary', () => {
     link.remove();
   });
 
-  it('says it is waiting while there is no connection, and otherwise offers to report', async () => {
+  it('says it is waiting only while there is no connection', async () => {
     await renderFailure(loadError);
-    expect(container.textContent).toBe('Could not loadReloadReport');
+    expect(container.textContent).toBe('Could not loadReload');
 
     await act(async () => setConnectionLost());
 
     expect(container.textContent).toBe('Waiting for the connectionReload');
-  });
-
-  it('does not offer to report from a locked screen', async () => {
-    window.history.replaceState(null, '', '?n=1');
-    await renderFailure(renderError);
-    window.history.replaceState(null, '', window.location.pathname);
-
-    expect(container.textContent).toBe('Something went wrongReload');
   });
 
   it('reports a render error, and does not retry it', async () => {
