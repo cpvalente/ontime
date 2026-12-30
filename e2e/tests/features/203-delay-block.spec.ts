@@ -107,7 +107,7 @@ test('delays are shown in the editor, cuesheet and backstage', async ({ page }) 
 
   // delay is shown in the cuesheet
   await page.goto('cuesheet');
-  await expect(page.getByRole('cell', { name: 'Delayed by 1 min' })).toBeVisible();
+  await expect(page.getByTestId('cuesheet-delay').getByRole('cell', { name: '+1m', exact: true })).toBeVisible();
 
   // delay is shown in the backstage view
   await page.goto('backstage');

@@ -12,7 +12,6 @@
   box-shadow: 0 0 0 1px $black-60; // separates it from a row of a similar colour
   opacity: var(--content-opacity, 1);
   font-size: $text-caption-size;
-  font-style: normal; // milestones are in italic
   font-weight: 600;
 }
 

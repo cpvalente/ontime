@@ -61,6 +61,7 @@ function GroupRow({
               width: `calc(var(--col-${column.id}-size) * 1px)`,
             }}
             role='cell'
+            data-column-id={column.id}
           >
             <FlexRender cell={cell} />
           </td>

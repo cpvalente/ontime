@@ -1,61 +1,64 @@
+@use '@/features/rundown/blockMixins' as block;
 @use '../cuesheetRows' as rows;
 @include rows.cuesheet-row-columns;
 
+$tag-edge: 0.25rem;
+$tag-colour: color-mix(in srgb, $ontime-delay 25%, $gray-1350);
+
+// The line of the rundown list, each cell draws its part so that it follows the columns
 .delayRow {
-  color: $ontime-delay-text;
-  border-left: 4px solid transparent;
-  position: relative;
-  overflow-x: clip;
+  color: $ontime-delay;
+  border-left: 4px solid var(--user-bg, transparent);
+  font-weight: 600;
 
   &[data-cursor='true'] {
     outline: 2px solid $blue-500;
     outline-offset: -2px;
-    background: color-mix(in srgb, transparent 80%, var(--user-bg, $gray-500) 20%);
   }
 
   td {
-    position: static;
-    min-height: 2.25rem;
+    min-height: block.$between-height;
   }
 
-  .indexColumn {
-    background: transparent;
-  }
-
-  // without a left, it starts in the first column. It is as wide as the row, which clips what is over
-  .label {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 100%;
+  .line {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    pointer-events: none;
-    font-size: $text-caption-size;
+    gap: block.$between-space;
+    padding: 0;
+    background: transparent;
+    white-space: nowrap;
 
+    // over the space between the cells
     &::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: currentColor;
-      opacity: 0.35;
-    }
-
-    span::first-letter {
-      text-transform: uppercase;
+      @include block.between-line($ontime-delay);
+      margin-right: -2px;
     }
   }
+
+  // in line with the text of the other cells
+  .label {
+    padding-left: 0.25rem;
+  }
+
+  // a tag on the line, a long value goes over it and is never cut
+  .value {
+    flex: none;
+    position: relative;
+    margin-inline-end: calc(-1 * block.$between-space);
+    padding-inline: $tag-edge;
+    background-color: $tag-colour;
+    border-radius: 1px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @include rows.copy-target;
 }
 
-.delayRowHidden {
+.delayRowHidden td {
   visibility: hidden;
-
-  td {
-    min-height: 0;
-    padding: 0;
-    height: 1px;
-    line-height: 1px;
-    font-size: 0;
-  }
+  min-height: 0;
+  padding: 0;
+  height: 1px;
+  line-height: 1px;
+  font-size: 0;
 }

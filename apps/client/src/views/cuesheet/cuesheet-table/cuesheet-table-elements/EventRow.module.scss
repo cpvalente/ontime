@@ -19,7 +19,7 @@
   }
 
   &.firstAfterGroup {
-    margin-top: 2rem;
+    margin-top: 1rem;
   }
 
   td {
@@ -28,6 +28,10 @@
 
   .actionColumn {
     background-color: transparent;
+  }
+
+  td[data-column-id='title'] {
+    font-weight: 600;
   }
 
   &.coloured td[data-column-id] {
@@ -52,14 +56,37 @@
     }
   }
 
+  // green in every state of the playback, which only matters to who runs the show
   &.loaded {
-    --quiet-text: #{rgba($ui-white, 0.8)};
+    --quiet-text: #{$gray-200};
     --flag-colour: #{$ui-white};
     // orange is hard to read on the green
     --delayed-label: #{$ui-black};
 
     td[data-column-id] {
       background-color: $active-green;
+    }
+
+    // the text fields have a colour of their own
+    td :is(input, textarea):not(:focus) {
+      color: inherit;
+    }
+
+    &[data-cursor='true'] {
+      outline-color: $blue-300;
+    }
+  }
+
+  &.skip:not(.loaded) {
+    @include rows.past-row;
+
+    td[data-column-id] {
+      background-color: $gray-1300;
+    }
+
+    .indexColumn {
+      background-color: $gray-1050;
+      color: $gray-600;
     }
   }
 
@@ -68,7 +95,6 @@
 
     .indexColumn {
       text-decoration: line-through;
-      opacity: $opacity-disabled;
     }
 
     // the text of the event says it is skipped, not only the pattern

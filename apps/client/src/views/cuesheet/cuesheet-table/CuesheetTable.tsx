@@ -321,6 +321,7 @@ const CuesheetTableRow = memo(function CuesheetTableRow({
         key={key}
         entryId={entry.id}
         duration={entry.duration}
+        groupColour={metadata.groupColour}
         options={context.options}
         visibleColumns={context.visibleColumns}
         injectedStyles={injectedStyles}

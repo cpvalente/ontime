@@ -56,6 +56,8 @@ function EventRow({
     };
   }, [colour]);
 
+  // the colour of the event recedes with the row
+  const isQuiet = isPast || (skip && !isLoaded);
   const cells = table.getRow(rowId).getAllCellsByColumnId();
 
   return (
@@ -88,7 +90,7 @@ function EventRow({
       )}
       <td
         className={style.indexColumn}
-        style={isPast ? undefined : { backgroundColor, color: mutedText }}
+        style={isQuiet ? undefined : { backgroundColor, color: mutedText }}
         tabIndex={-1}
         role='cell'
       >

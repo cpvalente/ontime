@@ -35,7 +35,7 @@
  */
 @mixin past-row {
   --quiet-text: #{$gray-600};
-  --delayed-time: #{color.mix($ontime-delay-text, $gray-1300, 70%)};
+  --delayed-time: #{color.mix($ontime-delay, $gray-1300, 70%)};
   --content-opacity: 0.6;
   color: $gray-400;
 

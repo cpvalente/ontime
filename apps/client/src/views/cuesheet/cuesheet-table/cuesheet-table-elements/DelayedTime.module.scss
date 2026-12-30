@@ -9,7 +9,7 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.5px;
   white-space: nowrap;
-  color: var(--delayed-time, $ontime-delay-text);
+  color: var(--delayed-time, $ontime-delay);
   // the label of a loaded row starts outside of the text, which stays in line with the planned time
   margin-inline: -0.25rem;
   padding-inline: 0.25rem;
