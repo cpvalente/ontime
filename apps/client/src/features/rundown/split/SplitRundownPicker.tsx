@@ -29,7 +29,7 @@ export function SplitCloseButton() {
 
   return (
     <Toolbar.Button
-      render={<IconButton variant='subtle-white' aria-label='Close split' />}
+      render={<IconButton variant='ghosted-white' aria-label='Close split' />}
       onClick={() => setSplitRundownId(null)}
     >
       <IoClose />

@@ -52,7 +52,12 @@ function Cuesheet({ rundownSelection }: CuesheetProps) {
         <CuesheetOverview
           navElements={
             !getIsNavigationLocked() && (
-              <IconButton aria-label='Toggle navigation' variant='subtle-white' size='large' onClick={menuHandler.open}>
+              <IconButton
+                aria-label='Toggle navigation'
+                variant='ghosted-white'
+                size='large'
+                onClick={menuHandler.open}
+              >
                 <IoApps />
               </IconButton>
             )

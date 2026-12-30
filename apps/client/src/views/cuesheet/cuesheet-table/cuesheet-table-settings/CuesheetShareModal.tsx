@@ -23,7 +23,12 @@ function CuesheetShareModal({ inMenu }: CuesheetShareModalProps) {
 
   return (
     <>
-      <Button size={inMenu ? 'small' : 'medium'} fluid={inMenu} onClick={handler.open}>
+      <Button
+        variant={inMenu ? 'subtle' : 'ghosted-white'}
+        size={inMenu ? 'small' : 'medium'}
+        fluid={inMenu}
+        onClick={handler.open}
+      >
         <RotatedLink />
         Share...
       </Button>

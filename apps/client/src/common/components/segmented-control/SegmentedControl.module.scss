@@ -3,7 +3,7 @@
   align-items: center;
   gap: 2px;
   padding-inline: 2px;
-  background: $gray-1100;
+  background: $gray-1200;
   border-radius: $component-border-radius-md;
   height: 2rem;
 }
@@ -31,8 +31,8 @@
     outline: 1px solid $blue-500;
   }
 
-  &:hover:not([data-disabled]):not(:active) {
-    background: $gray-1000;
+  &:hover:not([data-disabled], [data-pressed], :active) {
+    background: $gray-1050;
   }
 
   &:active {
@@ -40,11 +40,18 @@
   }
 
   &[data-pressed] {
-    background: $blue-700;
     color: $ui-white;
-
-    &:hover:not([data-disabled]):not(:active) {
-      background: $blue-600;
-    }
   }
+}
+
+.primary .option[data-pressed] {
+  background: $blue-700;
+
+  &:hover:not([data-disabled]):not(:active) {
+    background: $blue-600;
+  }
+}
+
+.subtle .option[data-pressed] {
+  background: $gray-1000;
 }

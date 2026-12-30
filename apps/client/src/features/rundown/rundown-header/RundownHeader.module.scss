@@ -23,6 +23,7 @@
   margin-left: auto;
 }
 
-.splitOpen {
-  background: $blue-700;
+// gray, as blue is for the selected mode
+.toggle[aria-pressed='true'] {
+  background: $gray-1000;
 }
