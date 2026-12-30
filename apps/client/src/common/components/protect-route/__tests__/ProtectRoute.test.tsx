@@ -1,16 +1,14 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import axios from 'axios';
 import { Settings } from 'ontime-types';
 import { obfuscate } from 'ontime-utils';
 import { act } from 'react';
 import { type Root, createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { APP_SETTINGS } from '../../../api/constants';
-import { getSettings } from '../../../api/settings';
-import { AppContextProvider } from '../../../context/AppContext';
 import { ontimePlaceholderSettings } from '../../../models/OntimeSettings';
-import ProtectRoute from '../ProtectRoute';
 
 const environment = vi.hoisted(() => ({ isLocalhost: false }));
 
@@ -20,12 +18,22 @@ vi.mock('../../../../externals', async (importOriginal) => ({
     return environment.isLocalhost;
   },
 }));
-vi.mock('../../../api/settings', () => ({ getSettings: vi.fn(), postSettings: vi.fn() }));
 vi.mock('../../../../translation/TranslationProvider', () => ({
   useTranslation: () => ({ getLocalizedString: (key: string) => key }),
 }));
 vi.mock('../../../../views/common/loader/Loader', () => ({ default: () => 'loading' }));
 vi.mock('../../state/EmptyPage', () => ({ default: ({ text }: { text: string }) => text }));
+
+let AppContextProvider: typeof import('../../../context/AppContext').AppContextProvider;
+let ProtectRoute: typeof import('../ProtectRoute').default;
+
+// files share the module cache: load fresh copies so the mocks above apply, and drop them afterwards
+beforeAll(async () => {
+  vi.resetModules();
+  ({ AppContextProvider } = await import('../../../context/AppContext'));
+  ({ default: ProtectRoute } = await import('../ProtectRoute'));
+});
+afterAll(() => vi.resetModules());
 
 const permissions = [
   { permission: 'editor', pinField: 'editorKey', storageKey: 'ontime-editor-entry' },
@@ -37,6 +45,7 @@ describe.each(permissions)('ProtectRoute for the $permission', ({ permission, pi
   let root: Root;
   let queryClient: QueryClient;
   const onViewRender = vi.fn();
+  const getSettings = vi.fn<() => Promise<Settings>>();
 
   function View() {
     onViewRender();
@@ -79,7 +88,8 @@ describe.each(permissions)('ProtectRoute for the $permission', ({ permission, pi
     environment.isLocalhost = false;
     sessionStorage.clear();
     onViewRender.mockClear();
-    vi.mocked(getSettings).mockReset();
+    getSettings.mockReset();
+    vi.spyOn(axios, 'get').mockImplementation(async () => ({ data: await getSettings() }));
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     container = document.createElement('div');
     document.body.append(container);
@@ -91,11 +101,12 @@ describe.each(permissions)('ProtectRoute for the $permission', ({ permission, pi
     queryClient.clear();
     container.remove();
     sessionStorage.clear();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
   it('shows the loader until the settings answer', async () => {
-    vi.mocked(getSettings).mockReturnValue(new Promise(() => {}));
+    getSettings.mockReturnValue(new Promise(() => {}));
     await renderRoute();
 
     expect(container.textContent).toBe('loading');
@@ -103,14 +114,14 @@ describe.each(permissions)('ProtectRoute for the $permission', ({ permission, pi
   });
 
   it('opens the view if there is no PIN', async () => {
-    vi.mocked(getSettings).mockResolvedValue({ ...ontimePlaceholderSettings });
+    getSettings.mockResolvedValue({ ...ontimePlaceholderSettings });
     await renderRoute();
 
     expect(container.textContent).toBe('protected view');
   });
 
   it('never renders the view before the right PIN is entered', async () => {
-    vi.mocked(getSettings).mockResolvedValue(withPin('1234'));
+    getSettings.mockResolvedValue(withPin('1234'));
     await renderRoute();
     expect(container.querySelector('input')).not.toBeNull();
 
@@ -125,7 +136,7 @@ describe.each(permissions)('ProtectRoute for the $permission', ({ permission, pi
 
   it('opens the view if the PIN was already entered in this tab', async () => {
     sessionStorage.setItem(storageKey, '1234');
-    vi.mocked(getSettings).mockResolvedValue(withPin('1234'));
+    getSettings.mockResolvedValue(withPin('1234'));
     await renderRoute();
 
     expect(container.textContent).toBe('protected view');
@@ -133,7 +144,7 @@ describe.each(permissions)('ProtectRoute for the $permission', ({ permission, pi
 
   it('asks for the PIN again if it changed since it was entered', async () => {
     sessionStorage.setItem(storageKey, '1234');
-    vi.mocked(getSettings).mockResolvedValue(withPin('5678'));
+    getSettings.mockResolvedValue(withPin('5678'));
     await renderRoute();
 
     expect(container.querySelector('input')).not.toBeNull();
@@ -142,7 +153,7 @@ describe.each(permissions)('ProtectRoute for the $permission', ({ permission, pi
 
   it('shows an error if the settings cannot be loaded, even with a PIN in this tab', async () => {
     sessionStorage.setItem(storageKey, '1234');
-    vi.mocked(getSettings).mockRejectedValue(new Error('offline'));
+    getSettings.mockRejectedValue(new Error('offline'));
     await renderRoute();
 
     expect(container.textContent).toContain('common.data_error');
@@ -150,9 +161,9 @@ describe.each(permissions)('ProtectRoute for the $permission', ({ permission, pi
   });
 
   it('keeps an open view if the settings fail to refresh', async () => {
-    vi.mocked(getSettings).mockResolvedValueOnce({ ...ontimePlaceholderSettings });
+    getSettings.mockResolvedValueOnce({ ...ontimePlaceholderSettings });
     await renderRoute();
-    vi.mocked(getSettings).mockRejectedValueOnce(new Error('offline'));
+    getSettings.mockRejectedValueOnce(new Error('offline'));
     await act(async () => queryClient.refetchQueries({ queryKey: APP_SETTINGS }));
     await settle();
 
@@ -162,7 +173,7 @@ describe.each(permissions)('ProtectRoute for the $permission', ({ permission, pi
 
   it('does not wait for the settings on localhost', async () => {
     environment.isLocalhost = true;
-    vi.mocked(getSettings).mockReturnValue(new Promise(() => {}));
+    getSettings.mockReturnValue(new Promise(() => {}));
     await renderRoute();
 
     expect(container.textContent).toBe('protected view');
