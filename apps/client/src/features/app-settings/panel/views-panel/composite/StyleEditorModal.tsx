@@ -161,7 +161,10 @@ export default function CodeEditorModal({ isOpen, onClose }: CodeEditorModalProp
         bodyElements={
           <div className={style.editorBody}>
             <Suspense fallback={<Panel.Loader isLoading />}>
-              <CodeEditor language='css' value={draftCss} onChange={handleDraftChange} />
+              {/* an editor in use does not take the loaded CSS, so it is only there once the CSS is */}
+              {cssLoadStatus !== 'loading' && (
+                <CodeEditor language='css' value={draftCss} onChange={handleDraftChange} />
+              )}
             </Suspense>
             <Panel.Loader isLoading={cssLoadStatus === 'loading'} />
           </div>

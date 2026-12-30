@@ -66,7 +66,7 @@ export default function CustomFieldForm({
     getValues,
     watch,
     control,
-    formState: { errors, isSubmitting, isValid, isDirty },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<CustomFieldFormData>({
     // validate while typing, otherwise a disabled save button gives no reason
     mode: 'onChange',
@@ -74,6 +74,7 @@ export default function CustomFieldForm({
       type: initialType ?? 'text',
       label: initialLabel || '',
       colour: initialColour || '',
+      key: initialKey ?? '',
       options:
         initialOptions.length > 0
           ? initialOptions.map((option) => ({ ...option, original: option.label }))
@@ -106,7 +107,7 @@ export default function CustomFieldForm({
   const rows = watch('options');
   const optionChanges = getOptionChanges(rows, initialOptions);
   const optionsError = type === 'option' ? validateCustomFieldOptions(optionChanges.options) : null;
-  const canSubmit = isDirty && isValid && !optionsError;
+  const canSubmit = isDirty && !optionsError;
   // one warning tells what saving does to entries, renames first
   const renames = Object.entries(optionChanges.renamed);
   const hasRenames = renames.length > 0;

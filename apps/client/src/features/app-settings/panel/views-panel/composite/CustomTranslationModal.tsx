@@ -86,7 +86,8 @@ export default function CustomTranslationModal({ isOpen, onClose }: TranslationM
       setError(null);
       setIsSaving(true);
       await postUserTranslation(parseTexts(draft));
-      setDraft(null);
+      // what was typed while saving is still unsaved
+      setDraft((current) => (current === draft ? null : current));
     } catch (saveError) {
       setError(maybeAxiosError(saveError));
     } finally {

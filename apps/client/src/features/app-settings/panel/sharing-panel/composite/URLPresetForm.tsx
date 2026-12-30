@@ -61,7 +61,7 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
     setValue,
     getValues,
     watch,
-    formState: { errors, isSubmitting, isValid, isDirty },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<URLPreset>({
     defaultValues: urlPreset ?? defaultValues,
     mode: 'onChange',
@@ -86,6 +86,7 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
   const permissionsDirty =
     isCuesheet &&
     (cuesheetPermissions.read !== initialPermissions.read || cuesheetPermissions.write !== initialPermissions.write);
+  const canSave = isDirty || permissionsDirty;
   const noReadAccess = isCuesheet && cuesheetPermissions.read === '-';
 
   const setupSubmit = async (data: URLPreset) => {
@@ -230,7 +231,7 @@ export default function URLPresetForm({ urlPreset, onClose }: URLPresetFormProps
             variant='primary'
             type='submit'
             form={formId}
-            disabled={!isValid || (!isDirty && !permissionsDirty) || noReadAccess}
+            disabled={!canSave || noReadAccess}
             loading={isSubmitting || isMutating}
           >
             Save

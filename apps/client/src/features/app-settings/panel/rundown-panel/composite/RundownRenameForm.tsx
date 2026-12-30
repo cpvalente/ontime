@@ -24,7 +24,7 @@ export default function RundownRenameForm({ onSubmit, onCancel, initialTitle }: 
     register,
     setFocus,
     setError,
-    formState: { errors, isSubmitting, isValid, isDirty },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormData>({
     defaultValues: { title: initialTitle },
     mode: 'onChange',
@@ -42,8 +42,6 @@ export default function RundownRenameForm({ onSubmit, onCancel, initialTitle }: 
   useEffect(() => {
     setFocus('title');
   }, [setFocus]);
-
-  const canSubmit = isDirty && isValid;
 
   return (
     <Panel.Indent as='form' onSubmit={handleSubmit(setupSubmit)} onKeyDown={(event) => preventEscape(event, onCancel)}>
@@ -63,7 +61,7 @@ export default function RundownRenameForm({ onSubmit, onCancel, initialTitle }: 
         <Button variant='subtle-white' onClick={onCancel}>
           Cancel
         </Button>
-        <Button type='submit' variant='primary' disabled={!canSubmit} loading={isSubmitting}>
+        <Button type='submit' variant='primary' disabled={!isDirty} loading={isSubmitting}>
           Save
         </Button>
       </Panel.InlineElements>

@@ -30,7 +30,7 @@ export default function TriggerForm({ automations, trigger, onCancel, postSubmit
     setError,
     watch,
     setValue,
-    formState: { errors, isSubmitting, isValid, isDirty },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<TriggerDTO>({
     defaultValues: {
       title: trigger?.title,
@@ -73,8 +73,6 @@ export default function TriggerForm({ automations, trigger, onCancel, postSubmit
       label: automations[automation].title,
     };
   });
-
-  const canSubmit = isDirty && isValid;
 
   return (
     <Modal
@@ -132,7 +130,7 @@ export default function TriggerForm({ automations, trigger, onCancel, postSubmit
           <Button variant='subtle-white' disabled={isSubmitting} onClick={onCancel}>
             Cancel
           </Button>
-          <Button type='submit' form={formId} variant='primary' disabled={!canSubmit} loading={isSubmitting}>
+          <Button type='submit' form={formId} variant='primary' disabled={!isDirty} loading={isSubmitting}>
             Save
           </Button>
         </>

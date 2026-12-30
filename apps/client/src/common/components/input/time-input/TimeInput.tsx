@@ -19,6 +19,8 @@ interface TimeInputProps<T extends string> {
   onClear?: (field: T) => void;
   /** null leaves the input empty, with its placeholder */
   time?: MaybeNumber;
+  /** a longer time is taken as this one */
+  max?: number;
   placeholder?: string;
   disabled?: boolean;
   align?: 'left' | 'center';
@@ -40,6 +42,7 @@ export default function TimeInput<T extends string>({
   submitHandler,
   onClear,
   time,
+  max = Infinity,
   placeholder,
   disabled,
   align = 'center',
@@ -59,7 +62,8 @@ export default function TimeInput<T extends string>({
 
   const noteId = useId();
   const isCleared = typed?.trim() === '';
-  const typedTime = typed === null ? null : parseTimeInput(typed);
+  const parsed = typed === null ? null : parseTimeInput(typed);
+  const typedTime = parsed === null ? null : Math.min(parsed, max);
   const isNotTime = typed !== null && !isCleared && typedTime === null;
   const note = isNotTime ? getNotTimeNote(saved) : getChangeNote();
 

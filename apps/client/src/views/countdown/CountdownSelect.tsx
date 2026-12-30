@@ -23,10 +23,9 @@ interface CountdownSelectProps {
 }
 
 export default function CountdownSelect({ events, subscriptions, disableEdit }: CountdownSelectProps) {
-  // subscriptions to entries which no longer exist would be counted but cannot be seen
-  const [selected, setSelected] = useState<EntryId[]>(() =>
-    subscriptions.filter((id) => events.some((event) => event.id === id)),
-  );
+  const [chosen, setChosen] = useState(subscriptions);
+  // entries which no longer exist, also when deleted while choosing, would be counted but cannot be seen
+  const selected = chosen.filter((id) => events.some((event) => event.id === id));
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
   const isLive = useIsLive();
@@ -35,7 +34,7 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
   const sections = useMemo(() => getCandidateSections(filterCandidates(events, query)), [events, query]);
 
   const toggleSelect = (entryIds: EntryId[], isSelected: boolean) => {
-    setSelected((prev) => {
+    setChosen((prev) => {
       const others = prev.filter((id) => !entryIds.includes(id));
       return isSelected ? [...others, ...entryIds] : others;
     });
@@ -46,9 +45,7 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
    * and navigates to it
    */
   const applySelection = () => {
-    // entries may have been deleted while choosing
-    const filteredSelected = selected.filter((id) => events.some((event) => event.id === id));
-    const url = makeSubscriptionsUrl(window.location.href, filteredSelected);
+    const url = makeSubscriptionsUrl(window.location.href, selected);
     disableEdit();
     navigate(url.search.toString());
   };
@@ -121,7 +118,7 @@ export default function CountdownSelect({ events, subscriptions, disableEdit }: 
         <div className='selection-count'>
           {selected.length} {getLocalizedString('countdown.selected')}
         </div>
-        <Button variant='subtle-white' size='large' onClick={() => setSelected([])} disabled={selected.length === 0}>
+        <Button variant='subtle-white' size='large' onClick={() => setChosen([])} disabled={selected.length === 0}>
           {getLocalizedString('countdown.clear')}
         </Button>
         <Button variant='subtle-white' size='large' onClick={disableEdit}>

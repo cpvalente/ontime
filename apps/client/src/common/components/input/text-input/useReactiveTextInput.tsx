@@ -28,8 +28,9 @@ export default function useReactiveTextInput(
   // track text which was typed and neither submitted nor cancelled
   const isUnsaved = useRef(false);
 
+  // follow changes from the server, but never over what the user is typing
   useEffect(() => {
-    isUnsaved.current = false;
+    if (isUnsaved.current) return;
     if (typeof initialText === 'undefined') {
       setText('');
     } else {

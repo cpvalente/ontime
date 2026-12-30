@@ -123,6 +123,7 @@ it.each([
   ['Enter on an untouched time changes nothing', null, 'Enter', undefined],
   ['typing the same time changes nothing', '1m', 'Enter', undefined],
   ['text which is not a time is not saved', 'abc', 'Enter', undefined],
+  ['a time past the longest is taken as the longest', '90m', 'Enter', 60 * 60_000],
   ['a sign is not a time', '+15m', 'Enter', undefined],
   ['an empty field clears the time', '', 'Enter', 'cleared'],
 ])('%s', async (_case, typed, key, expected) => {
@@ -136,6 +137,7 @@ it.each([
         name='timeEnd'
         // its text does not show the milliseconds
         time={59_500}
+        max={60 * 60_000}
         submitHandler={(_field, value) => changes.push(value)}
         onClear={() => changes.push('cleared')}
       />,

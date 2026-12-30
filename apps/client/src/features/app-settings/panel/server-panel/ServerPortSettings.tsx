@@ -1,63 +1,33 @@
-import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
-
-import { maybeAxiosError } from '../../../../common/api/utils';
 import Info from '../../../../common/components/info/Info';
 import Input from '../../../../common/components/input/input/Input';
 import useServerPort from '../../../../common/hooks-query/useServerPort';
 import { preventEscape } from '../../../../common/utils/keyEvent';
 import * as Panel from '../../panel-utils/PanelUtils';
+import { useSettingsForm } from '../../panel-utils/useSettingsForm';
 
 interface ServerPortForm {
   serverPort: number;
 }
 
 export default function ServerPortSettings() {
-  const { data, status, isError, refetch, mutateAsync } = useServerPort();
+  const { data, status, isError, mutateAsync } = useServerPort();
   const {
-    handleSubmit,
+    onSubmit,
+    revert,
     register,
-    reset,
-    setError,
-    clearErrors,
-    formState: { isSubmitting, isDirty, isValid, errors, dirtyFields },
-  } = useForm<ServerPortForm>({
-    mode: 'onChange',
-    defaultValues: { serverPort: 4001 },
+    formState: { isSubmitting, isDirty, errors, dirtyFields },
+  } = useSettingsForm<ServerPortForm>({
+    values: { serverPort: data.port },
+    save: ({ serverPort }) => mutateAsync(serverPort),
   });
-
-  useEffect(() => {
-    reset({ serverPort: data.port });
-  }, [data.pendingRestart, data.port, reset]);
-
-  const onSubmit = async (formData: ServerPortForm) => {
-    try {
-      clearErrors('root');
-      await mutateAsync(formData.serverPort);
-    } catch (error) {
-      setError('root', { message: maybeAxiosError(error) });
-    }
-  };
-
-  const onReset = async () => {
-    clearErrors('root');
-    const result = await refetch();
-
-    if (result.isError) {
-      setError('root', { message: 'Failed to load server port' });
-      return;
-    }
-
-    reset({ serverPort: result.data?.port ?? data.port });
-  };
 
   const rootError = isError ? 'Failed to load server port' : errors.root?.message;
 
   return (
     <Panel.Section
       as='form'
-      onSubmit={handleSubmit(onSubmit)}
-      onKeyDown={(event) => preventEscape(event, onReset)}
+      onSubmit={onSubmit}
+      onKeyDown={(event) => preventEscape(event, revert)}
       id='server-port-settings'
     >
       <Panel.Card>
@@ -66,10 +36,8 @@ export default function ServerPortSettings() {
           <Panel.SaveActions
             isDirty={isDirty}
             isSubmitting={isSubmitting}
-            isValid={isValid}
-            hasSaveError={errors.root !== undefined}
             form='server-port-settings'
-            onRevert={onReset}
+            onRevert={revert}
           />
         </Panel.SubHeader>
         <Panel.Error>{rootError}</Panel.Error>

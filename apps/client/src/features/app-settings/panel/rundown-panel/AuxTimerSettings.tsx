@@ -1,13 +1,11 @@
 import { Settings } from 'ontime-types';
 import { auxTimerNameMaxLength } from 'ontime-utils';
-import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
 
-import { maybeAxiosError } from '../../../../common/api/utils';
 import Input from '../../../../common/components/input/input/Input';
 import useSettings, { useUpdateSettings } from '../../../../common/hooks-query/useSettings';
 import { preventEscape } from '../../../../common/utils/keyEvent';
 import * as Panel from '../../panel-utils/PanelUtils';
+import { useSettingsForm } from '../../panel-utils/useSettingsForm';
 
 type AuxTimerFields = Pick<Settings, 'auxTimerNames'>;
 
@@ -19,48 +17,28 @@ export default function AuxTimerSettings() {
   const { data, status } = useSettings();
   const { updateSettings } = useUpdateSettings();
   const {
-    handleSubmit,
+    onSubmit,
+    revert,
     register,
-    reset,
-    setError,
     formState: { isSubmitting, isDirty, errors, dirtyFields },
-  } = useForm<AuxTimerFields>({
-    defaultValues: toAuxTimerFields(data),
-    resetOptions: {
-      keepDirtyValues: true,
-    },
+  } = useSettingsForm<AuxTimerFields>({
+    values: toAuxTimerFields(data),
+    save: updateSettings,
   });
-
-  useEffect(() => {
-    reset(toAuxTimerFields(data));
-  }, [data, reset]);
-
-  const onSubmit = async (formData: AuxTimerFields) => {
-    try {
-      await updateSettings(formData);
-    } catch (error) {
-      const message = maybeAxiosError(error);
-      setError('root', { message });
-    }
-  };
-
-  const onReset = () => {
-    reset(toAuxTimerFields(data), { keepDirtyValues: false });
-  };
 
   const isLoading = status === 'pending';
 
   return (
     <Panel.Section
       as='form'
-      onSubmit={handleSubmit(onSubmit)}
-      onKeyDown={(event) => preventEscape(event, onReset)}
+      onSubmit={onSubmit}
+      onKeyDown={(event) => preventEscape(event, revert)}
       id='aux-timer-settings'
     >
       <Panel.Card>
         <Panel.SubHeader>
           Aux timers
-          <Panel.SaveActions isDirty={isDirty} isSubmitting={isSubmitting} onRevert={onReset} />
+          <Panel.SaveActions isDirty={isDirty} isSubmitting={isSubmitting} onRevert={revert} />
         </Panel.SubHeader>
         <Panel.Section>
           <Panel.Loader isLoading={isLoading} />

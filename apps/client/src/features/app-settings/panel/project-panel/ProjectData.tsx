@@ -1,6 +1,6 @@
 import { type ProjectData } from 'ontime-types';
-import { ChangeEvent, useEffect, useRef, useState } from 'react';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useFieldArray } from 'react-hook-form';
 import { IoAdd, IoDownloadOutline, IoTrash } from 'react-icons/io5';
 
 import { projectLogoPath } from '../../../../common/api/constants';
@@ -16,39 +16,35 @@ import { cx } from '../../../../common/utils/styleUtils';
 import { logoExtensions, validateLogo } from '../../../../common/utils/uploadUtils';
 import { documentationUrl } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
+import { useSettingsForm } from '../../panel-utils/useSettingsForm';
 import CustomDataImage from './CustomDataImage';
 
 import style from './ProjectData.module.scss';
 
-type PendingLogo = {
-  file: File;
-  previewUrl: string;
-  uploadedFilename?: string;
-};
+/** a picked logo is a file until it is uploaded */
+type ProjectFields = Omit<ProjectData, 'logo'> & { logo: File | ProjectData['logo'] };
 
 export default function ProjectData() {
   const { data, status } = useProjectData();
   const { updateProjectData } = useUpdateProjectData();
-  const [pendingLogo, setPendingLogo] = useState<PendingLogo | null>(null);
   // not an error of the form, which would keep it from saving the other fields
   const [logoError, setLogoError] = useState<string | null>(null);
 
   const {
-    handleSubmit,
+    onSubmit,
+    revert,
     register,
-    reset,
-    formState: { isSubmitting, isValid, isDirty, errors, dirtyFields },
-    setError,
-    clearErrors,
+    formState: { isSubmitting, isDirty, errors, dirtyFields },
     watch,
     control,
     setValue,
-  } = useForm({
-    defaultValues: data,
-    resetOptions: {
-      keepDirtyValues: true,
+  } = useSettingsForm<ProjectFields>({
+    values: data,
+    save: async ({ logo, ...rest }) => {
+      setLogoError(null);
+      const savedLogo = logo instanceof File ? (await uploadProjectLogo(logo)).data.logoFilename : logo;
+      await updateProjectData({ ...rest, logo: savedLogo });
     },
-    mode: 'onChange',
   });
 
   const { fields, append, remove } = useFieldArray({
@@ -56,28 +52,12 @@ export default function ProjectData() {
     name: 'custom',
   });
 
-  // reset form values if data changes
-  // Release the browser-managed preview URL when the selection changes or this form unmounts.
-  useEffect(() => {
-    if (data) {
-      reset(data);
-    }
-  }, [data, reset]);
-
-  // edits and a picked logo belong to the project they were made in
-  useOnLoadedProjectChange(() => {
-    setLogoError(null);
-    setPendingLogo(null);
-    reset(data, { keepDirtyValues: false });
-  });
-
-  useEffect(() => {
-    return () => {
-      if (pendingLogo) {
-        URL.revokeObjectURL(pendingLogo.previewUrl);
-      }
-    };
-  }, [pendingLogo]);
+  const logo = watch('logo');
+  const logoUrl = useMemo(
+    () => (logo instanceof File ? URL.createObjectURL(logo) : `${projectLogoPath}/${logo}`),
+    [logo],
+  );
+  useEffect(() => () => URL.revokeObjectURL(logoUrl), [logoUrl]);
 
   const handleUploadProjectLogo = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -89,10 +69,7 @@ export default function ProjectData() {
 
     try {
       validateLogo(file);
-      setPendingLogo({
-        file,
-        previewUrl: URL.createObjectURL(file),
-      });
+      setValue('logo', file, { shouldDirty: true });
     } catch (error) {
       setLogoError(maybeAxiosError(error));
     } finally {
@@ -100,8 +77,6 @@ export default function ProjectData() {
       event.target.value = '';
     }
   };
-
-  const { ref, ...projectLogoRest } = register('logo');
 
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -113,7 +88,6 @@ export default function ProjectData() {
     e.preventDefault();
     e.stopPropagation();
     setLogoError(null);
-    setPendingLogo(null);
     setValue('logo', null, {
       shouldDirty: true,
     });
@@ -123,59 +97,22 @@ export default function ProjectData() {
     append({ title: '', value: '', url: '' });
   };
 
-  const uploadPendingLogo = async () => {
-    if (!pendingLogo) {
-      return null;
-    }
+  useOnLoadedProjectChange(() => setLogoError(null));
 
-    if (pendingLogo.uploadedFilename) {
-      return pendingLogo.uploadedFilename;
-    }
-
-    const response = await uploadProjectLogo(pendingLogo.file);
-    const uploadedFilename = response.data.logoFilename;
-    setPendingLogo((currentPendingLogo) =>
-      currentPendingLogo?.file === pendingLogo.file ? { ...currentPendingLogo, uploadedFilename } : currentPendingLogo,
-    );
-    return uploadedFilename;
-  };
-
-  const onSubmit = async (formData: ProjectData) => {
-    try {
-      clearErrors();
-      setLogoError(null);
-      const logo = (await uploadPendingLogo()) ?? formData.logo;
-      await updateProjectData({ ...formData, logo });
-      setPendingLogo(null);
-    } catch (error) {
-      const message = maybeAxiosError(error);
-      setError('root', { message });
-    }
-  };
-
-  // reset data to the initial state
-  const onReset = () => {
+  const onRevert = () => {
     setLogoError(null);
-    setPendingLogo(null);
-    reset(data, { keepDirtyValues: false });
+    revert();
   };
 
   const isLoading = status === 'pending';
-  const logo = watch('logo');
 
   return (
     // Escape does not revert here, it would discard long texts without asking
-    <Panel.Section as='form' onSubmit={handleSubmit(onSubmit)} onKeyDown={(event) => preventEscape(event)}>
+    <Panel.Section as='form' onSubmit={onSubmit} onKeyDown={(event) => preventEscape(event)}>
       <Panel.Card>
         <Panel.SubHeader>
           Project data
-          <Panel.SaveActions
-            isDirty={isDirty || pendingLogo !== null}
-            isSubmitting={isSubmitting}
-            isValid={isValid}
-            hasSaveError={errors.root !== undefined}
-            onRevert={onReset}
-          />
+          <Panel.SaveActions isDirty={isDirty} isSubmitting={isSubmitting} onRevert={onRevert} />
         </Panel.SubHeader>
         <Panel.Section>
           <Panel.Loader isLoading={isLoading} />
@@ -197,19 +134,13 @@ export default function ProjectData() {
                 type='file'
                 style={{ display: 'none' }}
                 accept={logoExtensions.join(',')}
-                {...projectLogoRest}
-                ref={(e) => {
-                  ref(e);
-                  uploadInputRef.current = e;
-                }}
+                ref={uploadInputRef}
                 onChange={handleUploadProjectLogo}
               />
-              <Panel.Card
-                className={cx([style.uploadLogoCard, Panel.pendingClass(Boolean(pendingLogo) || dirtyFields.logo)])}
-              >
-                {logo || pendingLogo ? (
+              <Panel.Card className={cx([style.uploadLogoCard, Panel.pendingClass(dirtyFields.logo)])}>
+                {logo ? (
                   <>
-                    <img src={pendingLogo ? pendingLogo.previewUrl : `${projectLogoPath}/${logo}`} />
+                    <img src={logoUrl} />
                     <div className={style.logoActions}>
                       <Button variant='subtle-white' disabled={isSubmitting} onClick={handleClickUpload} type='button'>
                         <IoDownloadOutline />
@@ -217,7 +148,7 @@ export default function ProjectData() {
                       </Button>
                       <Button
                         variant='subtle-destructive'
-                        disabled={isSubmitting || (!logo && !pendingLogo)}
+                        disabled={isSubmitting || !logo}
                         onClick={handleDeleteLogo}
                         type='button'
                       >

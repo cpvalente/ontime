@@ -19,11 +19,6 @@ export default function AddTime(props: AddTimeProps) {
   const isConnected = useIsConnected();
   const [timeInMs, setTime] = useLocalStorage({ key: 'add-time', defaultValue: 300_000 }); // 5 minutes
 
-  const handleTimeChange = (_field: string, value: number) => {
-    // cap add time to 1 hour
-    setTime(Math.min(value, MILLIS_PER_HOUR));
-  };
-
   const handleAddTime = (direction: 'add' | 'remove') => {
     // API expects input in milliseconds
     if (direction === 'add') {
@@ -50,7 +45,8 @@ export default function AddTime(props: AddTimeProps) {
       </IconButton>
       <TimeInput
         name='addtime'
-        submitHandler={handleTimeChange}
+        submitHandler={(_field, value) => setTime(value)}
+        max={MILLIS_PER_HOUR}
         time={timeInMs}
         placeholder='Add time'
         className={style.amount}

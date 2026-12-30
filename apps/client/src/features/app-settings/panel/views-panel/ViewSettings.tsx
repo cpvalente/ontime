@@ -1,20 +1,18 @@
 import { useDisclosure } from '@mantine/hooks';
 import { Settings } from 'ontime-types';
-import { lazy, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { lazy } from 'react';
 
-import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import ExternalLink from '../../../../common/components/link/external-link/ExternalLink';
 import Select from '../../../../common/components/select/Select';
 import Switch from '../../../../common/components/switch/Switch';
 import Tag from '../../../../common/components/tag/Tag';
-import { useOnLoadedProjectChange } from '../../../../common/hooks-query/useProjectList';
 import useSettings, { useUpdateSettings } from '../../../../common/hooks-query/useSettings';
 import useViewSettings, { useUpdateViewSettings } from '../../../../common/hooks-query/useViewSettings';
 import { preventEscape } from '../../../../common/utils/keyEvent';
 import { languageOptions } from '../../../../translation/languages';
 import * as Panel from '../../panel-utils/PanelUtils';
+import { useSettingsForm } from '../../panel-utils/useSettingsForm';
 import CodeEditorModal from './composite/StyleEditorModal';
 
 const TranslationModal = lazy(() => import('./composite/CustomTranslationModal'));
@@ -31,45 +29,23 @@ export default function ViewSettings() {
   const [isTranslationOpen, translationHandler] = useDisclosure();
   const [isCodeEditorOpen, codeEditorHandler] = useDisclosure();
 
-  const toFields = (): ViewFields => ({
-    timeFormat: settings.timeFormat,
-    language: settings.language,
-    overrideStyles: viewSettings.overrideStyles,
-  });
-
   const {
-    handleSubmit,
-    reset,
-    setError,
+    onSubmit,
+    revert,
     watch,
     setValue,
-    formState: { isSubmitting, isDirty, isValid, errors, dirtyFields },
-  } = useForm<ViewFields>({
-    mode: 'onChange',
-    defaultValues: toFields(),
-    resetOptions: { keepDirtyValues: true },
+    formState: { isSubmitting, isDirty, errors, dirtyFields },
+  } = useSettingsForm<ViewFields>({
+    values: {
+      timeFormat: settings.timeFormat,
+      language: settings.language,
+      overrideStyles: viewSettings.overrideStyles,
+    },
+    save: async ({ timeFormat, language, overrideStyles }) => {
+      await updateSettings({ timeFormat, language });
+      await updateViewSettings({ ...viewSettings, overrideStyles });
+    },
   });
-
-  useEffect(() => {
-    reset(toFields());
-  }, [settings, viewSettings, reset]);
-
-  const onSubmit = async ({ timeFormat, language, overrideStyles }: ViewFields) => {
-    try {
-      if (dirtyFields.timeFormat || dirtyFields.language) {
-        await updateSettings({ timeFormat, language });
-      }
-      if (dirtyFields.overrideStyles) {
-        await updateViewSettings({ ...viewSettings, overrideStyles });
-      }
-    } catch (error) {
-      setError('root', { message: maybeAxiosError(error) });
-    }
-  };
-
-  const onReset = () => reset(toFields(), { keepDirtyValues: false });
-  // the changes were meant for the project which was loaded
-  useOnLoadedProjectChange(onReset);
 
   const isLoading = settingsStatus === 'pending' || viewStatus === 'pending';
   const overrideStylesEnabled = watch('overrideStyles');
@@ -80,21 +56,14 @@ export default function ViewSettings() {
       <CodeEditorModal isOpen={isCodeEditorOpen} onClose={codeEditorHandler.close} />
       <Panel.Section
         as='form'
-        onSubmit={handleSubmit(onSubmit)}
-        onKeyDown={(event) => preventEscape(event, onReset)}
+        onSubmit={onSubmit}
+        onKeyDown={(event) => preventEscape(event, revert)}
         id='view-settings'
       >
         <Panel.Card>
           <Panel.SubHeader>
             View settings
-            <Panel.SaveActions
-              isDirty={isDirty}
-              isSubmitting={isSubmitting}
-              isValid={isValid}
-              hasSaveError={errors.root !== undefined}
-              form='view-settings'
-              onRevert={onReset}
-            />
+            <Panel.SaveActions isDirty={isDirty} isSubmitting={isSubmitting} form='view-settings' onRevert={revert} />
           </Panel.SubHeader>
           <Panel.Error>{errors.root?.message}</Panel.Error>
           <Panel.Section>

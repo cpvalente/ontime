@@ -12,7 +12,7 @@ const serverPortPlaceholder: PortInfo = {
 };
 
 export default function useServerPort() {
-  const { data, status, isError, refetch } = useQuery<PortInfo>({
+  const { data, status, isError } = useQuery<PortInfo>({
     queryKey: APP_SERVER_PORT,
     queryFn: ({ signal }) => getServerPort({ signal }),
     placeholderData: (previousData) => previousData,
@@ -32,5 +32,5 @@ export default function useServerPort() {
     },
   });
 
-  return { data: data ?? serverPortPlaceholder, status, isError, refetch, mutateAsync };
+  return { data: data ?? serverPortPlaceholder, status, isError, mutateAsync };
 }
