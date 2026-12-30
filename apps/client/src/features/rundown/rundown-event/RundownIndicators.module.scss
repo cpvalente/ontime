@@ -1,58 +1,28 @@
-.gap,
-.overlap,
-.day {
+@use '../blockMixins' as *;
+
+.indicator {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  height: 2.25rem;
+  gap: $between-space;
+  height: $between-height;
+  color: $gray-300;
   font-weight: 600;
 
-  // the line shows that this is between two rows, and stops on both sides of the text
   &::before,
   &::after {
-    content: '';
-    border-top: var(--line);
+    @include between-line($gray-600);
   }
 
   &::before {
     // the text lines up with the titles
-    width: calc(var(--row-title) - 0.75rem);
-  }
-
-  &::after {
-    flex: 1;
+    flex: none;
+    width: calc(var(--row-title) - #{$between-space});
   }
 
   // the whole height can be tapped
   .menuTrigger {
     align-self: stretch;
   }
-}
-
-.gap {
-  --line: 1px dashed #{$gray-800};
-  color: $gray-300;
-}
-
-.overlap {
-  --line: 2px solid #{$orange-800};
-  color: $orange-400;
-}
-
-.day {
-  --line: 1px solid #{$gray-700};
-  color: $ui-white;
-}
-
-.gap.past,
-.overlap.past {
-  --line: 1px dashed #{$gray-900};
-  color: $gray-600;
-}
-
-.day.past {
-  --line: 1px solid #{$gray-900};
-  color: $gray-600;
 }
 
 .menuTrigger {

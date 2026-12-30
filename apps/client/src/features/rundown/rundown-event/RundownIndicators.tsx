@@ -8,7 +8,6 @@ import { DropdownMenu, type DropdownMenuOption } from '../../../common/component
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import { useScopedSelectedEventId } from '../../../common/hooks-query/useRundown';
-import { cx } from '../../../common/utils/styleUtils';
 import { formatDuration } from '../../../common/utils/time';
 import { getAdjacentDayStarts } from '../rundown.utils';
 import { useEventSelection } from '../useEventSelection';
@@ -22,26 +21,17 @@ interface RundownIndicatorProps {
   isNextDay: boolean;
   dayOffset: Day;
   gap: number;
-  isPast: boolean;
   canFixTiming: boolean;
 }
 
 /** What is between an event and the one before it */
-export default function RundownIndicators({
-  eventId,
-  gap,
-  isNextDay,
-  dayOffset,
-  isPast,
-  canFixTiming,
-}: RundownIndicatorProps) {
+export default function RundownIndicators({ eventId, gap, isNextDay, dayOffset, canFixTiming }: RundownIndicatorProps) {
   const gapLabel = formatGap(gap);
   const label = isNextDay ? [`Day ${dayOffset + 1}`, gapLabel].filter(Boolean).join(' · ') : gapLabel;
   if (!label) return null;
 
-  const type = isNextDay ? style.day : gap < 0 ? style.overlap : style.gap;
   return (
-    <div className={cx([type, isPast && style.past])}>
+    <div className={style.indicator}>
       {isNextDay || canFixTiming ? (
         <IndicatorMenu
           eventId={eventId}

@@ -76,6 +76,17 @@ $row-number-width: 1.625rem;
   }
 }
 
+// What is between two events is a line from edge to edge, which stops around its texts
+// All of them have the same line and height, only a delay has its own colour
+$between-height: 2.25rem;
+$between-space: 0.75rem;
+
+@mixin between-line($colour) {
+  content: '';
+  flex: 1;
+  border-top: 1px solid $colour;
+}
+
 // Square and as high as the row, so that it does not look like a button
 @mixin cue-cell() {
   box-sizing: border-box;

@@ -178,7 +178,7 @@ test('a delay shows the new start while typing, and is typed again from its even
   await expect(second.getByText('New start')).toHaveCount(0);
   await page.keyboard.press('Enter');
   await expect(second.getByText('New start 00:20')).toBeVisible();
-  await expect(delay).toContainText('5m late, ');
+  await expect(delay).not.toContainText('New start');
 });
 
 test('a delay without a value goes away with Enter or Escape', async ({ page }) => {

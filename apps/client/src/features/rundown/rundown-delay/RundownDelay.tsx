@@ -17,20 +17,19 @@ import style from './RundownDelay.module.scss';
 
 interface RundownDelayProps {
   data: OntimeDelay;
-  reach: string;
   hasCursor: boolean;
   isEditMode: boolean;
   quickAdd?: ReactNode;
   onMenu: (event: MouseEvent<HTMLElement>, id: EntryId) => void;
 }
 
-export default function RundownDelay({ data, reach, hasCursor, isEditMode, quickAdd, onMenu }: RundownDelayProps) {
+export default function RundownDelay({ data, hasCursor, isEditMode, quickAdd, onMenu }: RundownDelayProps) {
   'use memo';
 
   const { applyDelay, deleteEntry } = useEntryActionsContext();
   const handleRef = useRef<HTMLDivElement | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
-  const reachId = useId();
+  const previewId = useId();
   const isCopyTarget = useIsEntryCopyTarget(data.id);
   const readIsActiveScope = useReadIsActiveRundownScope();
   const { setNodeRef, handleProps, dragStyle, handleClick, handleContextMenu } = useSingleSelectRow({
@@ -63,17 +62,19 @@ export default function RundownDelay({ data, reach, hasCursor, isEditMode, quick
       <div className={style.handle} ref={handleRef} {...handleProps}>
         <IoReorderTwo className={style.grip} />
       </div>
-      <span className={style.label}>Delay</span>
-      <span className={style.reach} id={reachId}>
-        {typed === null ? reach : <DelayPreview delay={data} typed={typed} />}
-      </span>
+      <div className={style.text}>
+        <span className={style.label}>Delay</span>
+        <span className={style.preview} id={previewId}>
+          {typed !== null && <DelayPreview delay={data} typed={typed} />}
+        </span>
+      </div>
       <span
         className={cx([fieldStyle.time, hasCursor && fieldStyle.editingTime, style.value])}
         data-field='duration'
         data-testid='delay-value'
       >
         <span className={fieldStyle.value}>{formatDelay(data.duration)}</span>
-        {hasCursor && <DelayInput delay={data} typed={typed} setTyped={setTyped} descriptionId={reachId} />}
+        {hasCursor && <DelayInput delay={data} typed={typed} setTyped={setTyped} descriptionId={previewId} />}
       </span>
       <div className={style.actions}>
         {isEditMode && (

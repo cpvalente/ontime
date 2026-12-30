@@ -1,60 +1,140 @@
 @use '../blockMixins' as *;
 
+$tag-edge: 0.25rem;
+$tag-colour: color-mix(in srgb, $ontime-delay 25%, $gray-1350);
+
+// A line as the ones of gaps and overlaps, since a delay is about the time between events
+// It has a handle and a tag, because it is an entry which the user can move and edit
 .delay {
   @include row;
   @include row-outlines;
 
-  height: 2.5rem;
-  // the same line as below an event
-  box-shadow: inset 0 -1px $white-5;
+  height: $between-height;
+
+  // from edge to edge, the line stops on both sides of the texts, which line up with the titles
+  &::before {
+    @include between-line($ontime-delay);
+    grid-area: 1 / 1 / auto / 3;
+    margin-left: -0.5rem;
+  }
 
   &:hover,
-  &.selected {
+  &.selected,
+  &:has(.handle:focus-visible) {
     @include row-handle-shown;
 
-    .actions {
-      visibility: visible;
+    // leaves room for the handle
+    &:has(.handle[role='button'])::before {
+      grid-column: 2;
+      margin-left: 0;
+    }
+  }
+
+  // while typing, the new start matters most and takes the room of the label and the line before it
+  &:has(.preview:not(:empty)) {
+    &::before,
+    .label,
+    .text::after {
+      display: none;
+    }
+
+    .text {
+      grid-column: 2 / 4;
+    }
+  }
+
+  // the actions show on hover or, without a pointer, once the row is selected
+  // until then the line takes their room
+  &:not(:hover, .selected, :has(.actions :focus-visible)) .actions {
+    margin-right: -0.5rem;
+
+    button {
+      display: none;
     }
   }
 }
 
 .handle {
   @include row-handle;
+  grid-area: 1 / 1;
+}
+
+.text {
+  grid-area: 1 / 3;
+  display: flex;
+  align-items: center;
+  gap: $between-space;
+  min-width: 0;
+
+  &::after {
+    @include between-line($ontime-delay);
+  }
 }
 
 .label {
-  @include cue-cell;
-
-  --cue-bg: #{$ontime-delay};
-  --cue-text: #{$ui-black};
-  align-content: center;
-  // leaves the line below the row visible
-  margin-bottom: 1px;
+  color: $ontime-delay;
+  font-weight: 600;
 }
 
-.reach {
+.preview {
   @include ellipsis-overflow;
   color: $gray-400;
+
+  // only there while typing, otherwise the line starts after the label
+  &:empty {
+    display: none;
+  }
 }
 
 .delayed {
   color: $ontime-delay;
 }
 
-.value {
+.delay .value {
+  grid-area: 1 / 4;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  // the line meets the edge of the tag
+  gap: $tag-edge;
   color: $ontime-delay;
   font-weight: 600;
+
+  // the line goes on from the one after the text
+  &::before {
+    @include between-line($ontime-delay);
+    margin-left: calc(-1 * var(--row-gap));
+  }
 }
 
-// takes the columns which a delay has no value for
+// a long value goes over the line, it is never cut
+.delay .value > span {
+  flex: none;
+}
+
+// a tag on the line, drawn around the value so that it stays in line with the starts
+// once selected it looks like the field which it becomes
+.delay:not(.selected) .value > span {
+  background-color: $tag-colour;
+  box-shadow: 0 0 0 $tag-edge $tag-colour;
+  border-radius: 1px;
+}
+
+// takes the columns which a delay has no value for, the line fills what the buttons leave
 .actions {
-  grid-column: 5 / -1;
+  grid-area: 1 / 5 / auto / -1;
   display: flex;
-  justify-content: flex-end;
-  visibility: hidden;
+  align-items: center;
+
+  &::before {
+    @include between-line($ontime-delay);
+    margin-left: calc($tag-edge - var(--row-gap));
+  }
 }
 
-// without a pointer to hover, the actions show once the row is selected
-.delay:has(.actions :focus-visible) .actions {
-  visibility: visible;
+// a tap on a row which hides its actions must not land on them
+@media (hover: none) {
+  .delay:not(.selected) .actions {
+    pointer-events: none;
+  }
 }
