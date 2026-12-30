@@ -10,11 +10,14 @@ export const defaultDemoHtml = `<!doctype html>
     <meta http-equiv="X-UA-Compatible" content="ie=edge" />
     <title>ontime demo</title>
     <style>
+      html {
+        /* keep the space of the scrollbar, so the page does not shift when a panel makes it appear */
+        scrollbar-gutter: stable;
+      }
+
       body {
         margin: 0;
         padding: 0;
-        max-width: 100vw;
-        overflow-x: hidden;
         font-family: 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
         font-size: 14px;
         line-height: 1.4;
@@ -23,14 +26,15 @@ export const defaultDemoHtml = `<!doctype html>
       }
 
       .container {
-        display: flex;
-        flex-direction: row;
+        display: grid;
+        /* the columns share the width equally whatever is in them, so opening a panel does not resize the others */
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
         gap: 12px;
         padding: 10px 12px;
       }
 
       .container .column {
-        flex: 1;
+        min-width: 0;
         display: flex;
         flex-direction: column;
         gap: 10px;
@@ -86,9 +90,9 @@ export const defaultDemoHtml = `<!doctype html>
         background: #f4f4f4;
         border-radius: 4px;
         padding: 1.5px 3px;
-        display: inline-block;
-        white-space: pre;
-        width: 100%;
+        display: block;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
       }
 
       figure {
@@ -188,6 +192,13 @@ export const defaultDemoHtml = `<!doctype html>
           </figure>
         </details>
         <details class="card" open>
+          <summary class="title">Teleprompter</summary>
+          <figure>
+            <figcaption class="description">State of the shared teleprompter</figcaption>
+            <code id="teleprompter">-</code>
+          </figure>
+        </details>
+        <details class="card" open>
           <summary class="title">Aux timers</summary>
           <figure>
             <figcaption class="description">Auxiliary Timer 1</figcaption>
@@ -267,6 +278,7 @@ export const defaultDemoHtml = `<!doctype html>
         if ('eventFlag' in payload) updateDOM('eventFlag', formatObject(payload.eventFlag));
         if ('groupNow' in payload) updateDOM('groupNow', formatObject(payload.groupNow));
         if ('message' in payload) updateDOM('message', formatObject(payload.message));
+        if ('teleprompter' in payload) updateDOM('teleprompter', formatObject(payload.teleprompter));
         if ('auxtimer1' in payload) updateDOM('auxtimer1', formatObject(payload.auxtimer1));
         if ('auxtimer2' in payload) updateDOM('auxtimer2', formatObject(payload.auxtimer2));
         if ('auxtimer3' in payload) updateDOM('auxtimer3', formatObject(payload.auxtimer3));
