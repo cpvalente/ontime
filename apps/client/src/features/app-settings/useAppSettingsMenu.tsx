@@ -123,7 +123,7 @@ export const staticOptions = [
       { id: 'sharing__presets', label: 'URL presets', keywords: ['alias', 'link', 'url', 'shortcut'] },
       {
         id: 'sharing__link',
-        label: 'Share',
+        label: 'Share view',
         keywords: ['share link', 'qr code', 'guest', 'cuesheet link', 'permissions', 'read only', 'ip'],
       },
       {

@@ -49,7 +49,7 @@ test.describe('URL Preset', () => {
 
     // open settings
     await page.getByRole('button', { name: 'Toggle settings' }).click();
-    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    await page.getByRole('button', { name: 'Share view', exact: true }).click();
 
     // select options
     await page.getByRole('combobox').filter({ hasText: 'Timer' }).click();
@@ -80,7 +80,7 @@ test.describe('URL Preset', () => {
 
     // open settings
     await page.getByRole('button', { name: 'Toggle settings' }).click();
-    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    await page.getByRole('button', { name: 'Share view', exact: true }).click();
 
     // select options
     await page.getByRole('combobox').filter({ hasText: 'Timer' }).click();

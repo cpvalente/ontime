@@ -256,7 +256,7 @@ function makeSettingsMenu(redirectWindow) {
             click: () => redirectWindow('/editor?settings=sharing__presets'),
           },
           {
-            label: 'Share',
+            label: 'Share view',
             click: () => redirectWindow('/editor?settings=sharing__link'),
           },
           {
