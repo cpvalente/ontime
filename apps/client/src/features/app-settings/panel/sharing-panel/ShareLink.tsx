@@ -8,7 +8,7 @@ export default function ShareLink() {
   return (
     <Panel.Section>
       <Panel.Card>
-        <Panel.SubHeader>Share</Panel.SubHeader>
+        <Panel.SubHeader>Share view</Panel.SubHeader>
         {capabilities.canListNetworkInterfaces && (
           <Panel.Section>
             <Panel.Description>Open Ontime from another device at</Panel.Description>
