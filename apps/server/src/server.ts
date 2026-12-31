@@ -52,7 +52,7 @@ import {
   shutdownTeleprompter,
 } from './services/teleprompter-service/teleprompter.service.js';
 import { config, timerConfig } from './setup/config.js';
-import { isProduction, systemInfo } from './setup/environment.js';
+import { isProduction, isProjectChosen, systemInfo } from './setup/environment.js';
 // import utils
 import { legacyDataDir, publicDir, publicFiles, srcFiles } from './setup/index.js';
 import { eventStore } from './stores/EventStore.js';
@@ -249,7 +249,7 @@ export const startServer = async (): Promise<{ message: string; serverPort: numb
   const isShowRunning = playback !== undefined && playback !== Playback.Stop && playback !== Playback.Armed;
   // the startup preference only applies to a healthy restart, a replaced project is always reported
   const isRecovered = projectStartup?.reason === 'recovered';
-  const showWelcome = isRecovered || (!isShowRunning && (await getShowWelcomeDialog()));
+  const showWelcome = isRecovered || (!isProjectChosen && !isShowRunning && (await getShowWelcomeDialog()));
   socket.init(expressServer, showWelcome ? projectStartup : null, prefix, showLegacyHint);
 
   /**

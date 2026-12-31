@@ -22,6 +22,21 @@ describe('welcome dialog', { timeout: 15_000 }, () => {
     expect(await editorWelcome(server)).toEqual({ dialog: 'welcome', reason: 'first-run', project: 'demo project' });
   });
 
+  test('starting with a chosen project does not greet the editor, and the next start does', async () => {
+    const dataDir = await createDataDir();
+    vi.stubEnv('START_WITH', 'project');
+    onTestFinished(() => void vi.unstubAllEnvs());
+    const firstRun = await startTestServer({ dataDir });
+    onTestFinished(() => firstRun.stop());
+    expect(await editorWelcome(firstRun)).toBeNull();
+    await firstRun.stop();
+
+    vi.unstubAllEnvs();
+    const secondRun = await startTestServer({ dataDir });
+    onTestFinished(() => secondRun.stop());
+    expect(await editorWelcome(secondRun)).toMatchObject({ dialog: 'welcome', reason: 'resumed' });
+  });
+
   test('a first start points at the v4 projects when the folder holds a project file', async () => {
     const dataDir = await createDataDir();
     await mkdir(join(dataDir, 'projects'));
@@ -115,6 +130,22 @@ describe('welcome dialog', { timeout: 15_000 }, () => {
       // the file is not listed, its name is still beside it
       failedProject: name,
     });
+  });
+
+  test('starting with a chosen project still tells the editor that the last one could not be loaded', async () => {
+    const dataDir = await createDataDir();
+    const firstRun = await startTestServer({ dataDir });
+    onTestFinished(() => firstRun.stop());
+    const { id, name } = await loadedProject(firstRun);
+    await firstRun.stop();
+    await writeFile(join(appDataDir(dataDir), 'projects', id, 'project.json'), '{ not json');
+
+    vi.stubEnv('START_WITH', 'project');
+    onTestFinished(() => void vi.unstubAllEnvs());
+    const secondRun = await startTestServer({ dataDir });
+    onTestFinished(() => secondRun.stop());
+
+    expect(await editorWelcome(secondRun)).toMatchObject({ reason: 'recovered', failedProject: name });
   });
 
   test('a project whose folder is gone is replaced, and the editor is told without a project name', async () => {
