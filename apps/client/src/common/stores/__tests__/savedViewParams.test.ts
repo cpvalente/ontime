@@ -1,4 +1,10 @@
-import { getNavigationParams, hasCustomParams, stripReservedParams, useSavedViewParams } from '../savedViewParams';
+import {
+  getParamsToSave,
+  hasCustomParams,
+  keepNavigationParams,
+  stripReservedParams,
+  useSavedViewParams,
+} from '../savedViewParams';
 
 describe('savedViewParams store', () => {
   beforeEach(() => {
@@ -72,17 +78,16 @@ describe('stripReservedParams', () => {
   });
 });
 
-describe('getNavigationParams', () => {
+describe('navigating between views', () => {
   it('keeps the language, and leaves the other params with their view', () => {
-    expect(getNavigationParams('?lang=de&main=title&token=abc', 'main=note')).toEqual({
-      leaving: 'main=title',
-      destination: 'main=note&lang=de',
-    });
+    const search = '?lang=de&main=title&token=abc';
+    expect(getParamsToSave(search)).toBe('main=title');
+    expect(keepNavigationParams('main=note', search)).toBe('main=note&lang=de');
   });
 
   it('does not bring back a language which was removed', () => {
-    const { leaving } = getNavigationParams('?lang=de&main=title');
-    expect(getNavigationParams('', leaving).destination).toBe('main=title');
+    const saved = getParamsToSave('?lang=de&main=title');
+    expect(keepNavigationParams(saved, '')).toBe('main=title');
   });
 });
 
