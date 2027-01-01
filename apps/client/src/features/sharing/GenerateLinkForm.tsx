@@ -8,7 +8,6 @@ import { generateUrl } from '../../common/api/session';
 import { maybeAxiosError } from '../../common/api/utils';
 import Button from '../../common/components/buttons/Button';
 import Help from '../../common/components/help/Help';
-import Info from '../../common/components/info/Info';
 import Input from '../../common/components/input/input/Input';
 import QRCode from '../../common/components/qr-code/QrCode';
 import Select from '../../common/components/select/Select';
@@ -217,6 +216,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
     safeCopyPendingToClipboard(pendingUrl);
   };
 
+  const isLoopback = isLoopbackBaseUrl(watch('baseUrl'));
   const noReadAccess = watch('path') === OntimeView.Cuesheet && cuesheetPermissions.read === '-';
   const canSubmit = isDirty || formState !== 'success';
   // the displayed link no longer matches the selected options
@@ -246,8 +246,16 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
               </Panel.ListItem>
             )}
             {capabilities.canListNetworkInterfaces ? (
-              <Panel.ListItem>
-                <Panel.Field title='Host IP' description='The network address recipients use to reach Ontime' />
+              <Panel.ListItem className={style.host}>
+                <Panel.Field
+                  title='Host IP'
+                  description={
+                    isLoopback
+                      ? 'Only works on this computer, select a network address'
+                      : 'The network address recipients use to reach Ontime'
+                  }
+                  descriptionTone={isLoopback ? 'warning' : 'default'}
+                />
                 <Select
                   options={hostOptions}
                   value={watch('baseUrl')}
@@ -259,9 +267,6 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
               </Panel.ListItem>
             ) : (
               <input hidden readOnly name='baseUrl' value={serverURL} />
-            )}
-            {capabilities.canListNetworkInterfaces && isLoopbackBaseUrl(watch('baseUrl')) && (
-              <Info type='warning'>This address only works on this computer. Select a network address to share.</Info>
             )}
 
             {watch('path') === OntimeView.Cuesheet && (
@@ -284,7 +289,6 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
                     })}
                   />
                 </Panel.ListItem>
-                <CuesheetLinkOptions onChange={handlePermissionsChange} />
               </>
             )}
 
@@ -330,6 +334,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
               />
             </Panel.ListItem>
           </Panel.ListGroup>
+          {watch('path') === OntimeView.Cuesheet && <CuesheetLinkOptions onChange={handlePermissionsChange} />}
         </div>
 
         <div className={style.result}>
