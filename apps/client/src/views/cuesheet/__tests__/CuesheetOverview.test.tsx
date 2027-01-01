@@ -126,7 +126,7 @@ it('shows the name and the plan of another rundown, and apart from it what the l
   expect(ownText).not.toContain('Main Stage');
 });
 
-it('has no mode switch or picker in a share which cannot change the mode', async () => {
+it('has no Edit button or picker in a share which can only read', async () => {
   useCuesheetPermissions.getState().setPermissions({ ...permissions, canChangeMode: false });
   await render('main');
   expect(container.textContent).toContain('Main Stage');

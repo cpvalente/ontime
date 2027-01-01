@@ -12,14 +12,12 @@ interface OverviewHeaderProps {
   navElements: ReactNode;
   /** the rundown on screen, under the name of the project */
   rundownTitle: ReactNode;
-  /** stays in the centre whatever the sides hold */
-  modeSwitch: ReactNode;
+  modeSwitch?: ReactNode;
   /** phones show their own time */
   hideClockOnPhones?: boolean;
   className?: string;
 }
 
-/** The first line of the editor and the cuesheet: what is open, its mode, and the time. Children go before the time */
 export default function OverviewHeader({
   navElements,
   rundownTitle,

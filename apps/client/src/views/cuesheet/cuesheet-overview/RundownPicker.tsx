@@ -12,7 +12,6 @@ interface RundownPickerProps {
   loadedRundownId: string;
   setSelectedRundownId: (rundownId: string) => void;
   projectRundowns: ProjectRundown[];
-  disabled: boolean;
 }
 
 export default function RundownPicker({
@@ -21,7 +20,6 @@ export default function RundownPicker({
   loadedRundownId,
   setSelectedRundownId,
   projectRundowns,
-  disabled,
 }: RundownPickerProps) {
   'use memo';
   const options = projectRundowns.map(({ id, title }) => ({
@@ -31,7 +29,7 @@ export default function RundownPicker({
   options.unshift({ value: FOLLOW_LOADED_RUNDOWN_ID, label: 'Follow loaded' });
 
   return (
-    <div className={style.picker} title={disabled ? `${title}. Another rundown can be opened in Edit` : title}>
+    <div className={style.picker} title={title}>
       <Select
         aria-label={`Rundown: ${title}`}
         value={selectedRundownId ?? undefined}
@@ -40,7 +38,6 @@ export default function RundownPicker({
         onValueChange={(value) => {
           if (value) setSelectedRundownId(value);
         }}
-        disabled={disabled}
         triggerClassName={style.trigger}
       />
     </div>

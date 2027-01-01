@@ -241,10 +241,9 @@ try {
       await expect(page.getByRole('listitem').filter({ hasText: nextFlag.title }).first()).toContainText(/\d+m/);
     }
     if (label.startsWith('Cuesheet')) {
-      // entering Run scrolls to the live event, so the rows get their final height first
-      await page.getByRole('button', { name: 'Edit', exact: true }).click();
+      // turning Edit off scrolls to the live event, so the rows get their final height first
       await hideScriptColumn(page);
-      if (!department) await page.getByRole('button', { name: 'Run', exact: true }).click();
+      if (!department) await page.getByRole('button', { name: 'Editing', exact: true }).click();
       if (department) {
         await page.getByRole('button', { name: 'Table options' }).click();
         for (const column of ['Audio Notes', 'PowerPoint Name', 'PowerPoint Slide']) {

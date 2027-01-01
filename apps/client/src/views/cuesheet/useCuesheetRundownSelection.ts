@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { useLoadedProjectId } from '../../common/hooks-query/useProjectList';
 import { useProjectRundowns } from '../../common/hooks-query/useProjectRundowns';
 import { serverURL } from '../../externals';
+import { AppMode, sessionKeys } from '../../ontimeConfig';
 
 export const FOLLOW_LOADED_RUNDOWN_ID = '__follow-loaded__' as const;
 
@@ -52,13 +53,15 @@ export function useDirectLinkToBackgroundEdit() {
   const navigate = useNavigate();
   const storageKey = getCuesheetRundownStorageKey(serverURL, loadedProjectId);
   const [_, setStoredSelectedRundownId] = useSessionStorage<string | null>({ key: storageKey, defaultValue: null });
+  const [_mode, setCuesheetMode] = useSessionStorage<AppMode>({ key: sessionKeys.cuesheetMode });
 
   return useCallback(
     async (rundownId: string) => {
+      setCuesheetMode(AppMode.Edit);
       await navigate('/cuesheet');
       if (!loadedProjectId) return;
       startTransition(() => setStoredSelectedRundownId(rundownId));
     },
-    [loadedProjectId, setStoredSelectedRundownId, navigate],
+    [loadedProjectId, setCuesheetMode, setStoredSelectedRundownId, navigate],
   );
 }

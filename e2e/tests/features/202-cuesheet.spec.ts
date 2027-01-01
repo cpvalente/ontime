@@ -154,7 +154,11 @@ test('cuesheet datagrid keeps keyboard focus flow while editing text cells', asy
   await expect(cueEditor).toHaveValue(cueBeforeCancel);
 });
 
-test('cuesheet background edit from empty state', async ({ page }) => {
+test('"Edit in cuesheet" opens in Edit, and a rundown which is not loaded can also be read', async ({ page }) => {
+  const editing = page.getByRole('button', { name: 'Editing', exact: true });
+  await page.goto('cuesheet');
+  await editing.click();
+
   // create an empty rundown
   await page.goto('editor');
   await page.getByRole('button', { name: 'Toggle settings' }).click();
@@ -175,6 +179,10 @@ test('cuesheet background edit from empty state', async ({ page }) => {
   await page.getByRole('button', { name: 'Create event' }).click();
 
   // and expect to find it
+  await expect(page.getByTestId('cuesheet-event')).toBeVisible();
+
+  await editing.click();
+  await expect(page.getByRole('button', { name: 'Entry menu' })).toBeHidden();
   await expect(page.getByTestId('cuesheet-event')).toBeVisible();
 });
 
@@ -282,9 +290,14 @@ test('the cell the user is in selects its entry', async ({ page }) => {
   await expect(rows.filter({ has: page.locator('td:focus') })).toHaveAttribute('data-cursor', 'true');
 });
 
-test('nothing can be selected or changed from a row of the cuesheet in Run', async ({ page }) => {
+test('turning Edit off keeps the columns in place, and nothing can be selected or changed from a row', async ({
+  page,
+}) => {
   await page.goto('cuesheet');
-  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  const title = page.getByRole('columnheader', { name: 'Title', exact: true });
+  const whileEditing = await title.boundingBox();
+  await page.getByRole('button', { name: 'Editing', exact: true }).click();
+  expect(await title.boundingBox()).toStrictEqual(whileEditing);
 
   const event = page.getByTestId('cuesheet-event').first();
   await event.getByTestId('cuesheet-cell-title').click({ button: 'right' });
@@ -293,7 +306,7 @@ test('nothing can be selected or changed from a row of the cuesheet in Run', asy
   await expect(event).toHaveAttribute('data-cursor', 'false');
 });
 
-test('the menu of a column moves and hides it, in both modes', async ({ page }) => {
+test('the menu of a column moves and hides it, also while Edit is off', async ({ page }) => {
   await page.goto('cuesheet');
 
   const headers = page.getByRole('columnheader');
@@ -307,7 +320,7 @@ test('the menu of a column moves and hides it, in both modes', async ({ page }) 
   await page.getByRole('menuitem', { name: 'Move right' }).click();
   await expect.poll(names).toStrictEqual(['Note', 'Title']);
 
-  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await page.getByRole('button', { name: 'Editing', exact: true }).click();
   await openMenu('Title', 'right');
   await page.getByRole('menuitem', { name: 'Hide column' }).click();
   await expect.poll(names).toStrictEqual(['Note']);
@@ -383,6 +396,28 @@ test('columns are resized by touch', async ({ page }) => {
   await touch('touchEnd');
 
   await expect.poll(async () => Math.round((await header.boundingBox())!.width - before.width)).toBe(60);
+});
+
+test('the table stays in place while editing, and goes to the live event when Edit is turned off', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 500 });
+  await page.goto('cuesheet');
+  await page.request.get('api/load/index/1');
+  const event = page.getByTestId('cuesheet-event').first();
+  await expect(event).toHaveClass(/loaded/);
+  const nextId = await page.getByTestId('cuesheet-event').nth(1).getAttribute('data-entry-id');
+  const nextEvent = page.locator(`[data-entry-id="${nextId}"]`);
+  const nextTitle = await nextEvent.getByTestId('cuesheet-editor-title').inputValue();
+
+  await event.hover();
+  await page.mouse.wheel(0, 2000);
+  await expect(nextEvent).not.toBeInViewport();
+  await page.request.get('api/load/index/2');
+  await expect(page.getByRole('banner')).toContainText(nextTitle);
+  await expect(nextEvent).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Editing', exact: true }).click();
+  await expect(nextEvent).toBeInViewport();
+
+  await page.request.get('api/stop');
 });
 
 test('the table of the editor runs the show from its rows, and Run goes back to the live event', async ({ page }) => {
