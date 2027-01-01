@@ -1,0 +1,54 @@
+{
+  "entries": {
+    "welcome": {
+      "at": 900000,
+      "changed": {
+        "custom": {
+          "Clip": "Intro loop"
+        }
+      }
+    }
+  },
+  "layouts": {},
+  "sections": {
+    "settings": {
+      "at": 300000,
+      "changed": {
+        "timeFormat": "12"
+      }
+    },
+    "customFields": {
+      "at": 900000,
+      "data": [
+        {
+          "key": "Clip",
+          "label": "Clip",
+          "colour": "#FFAB33",
+          "type": "text"
+        },
+        {
+          "key": "Slide",
+          "label": "Slide",
+          "colour": "#ED3333",
+          "type": "image"
+        },
+        {
+          "key": "Status",
+          "label": "Status",
+          "colour": "#779BE7",
+          "type": "option",
+          "options": [
+            {
+              "label": "Ready",
+              "colour": "#339E4E"
+            },
+            {
+              "label": "Missing",
+              "colour": "#ED3333"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
