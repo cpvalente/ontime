@@ -234,6 +234,8 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
       ) : (
         <div className={style.tableContainer}>
           <TableVirtuoso
+            // rows still on screen would look for their place in a shorter rundown, and throw
+            key={rundown.id}
             ref={virtuosoRef}
             scrollerRef={scrollerRef}
             data={flatRundown}
