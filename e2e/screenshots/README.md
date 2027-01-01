@@ -27,11 +27,12 @@ leaves those unchanged. Only runtime controls and supported view options are con
 - Northlight Awards is the next flagged event; the titles in the editor show the time until it.
 - Auxiliary timers use short names: Q&A, Break and Reset. Only Q&A runs; Break and Reset are ready but stopped.
 - Run and Edit use List view; Run table and Run delayed use Table view.
-- Each editor capture reveals the current event through the app's navigation and checks it sits near the top.
-  Edit also scrolls the list, since navigation leaves an event which is already in view where it is.
+- Run follows the live event by itself. Edit reveals it through the app's navigation and scrolls the list, since
+  navigation leaves an event which is already in view where it is. Each editor capture checks it sits near the top.
 - Operator shows notes and the Video custom field; Countdown subscribes to the upcoming demo events, and the single-event capture only to the coffee break.
+- Every table hides the Script custom field, whose presenter scripts would stretch its rows; the teleprompter reads it.
 - The shared teleprompter script is built while staging, so its reading position sits at the loaded event before the runtime baseline is taken. Teleprompter uses the default local role, paused on the keynote script.
-- The secondary message asks the speaker to slow down for the interpreters.
+- The secondary message asks the speaker to slow down, short enough to fit its input.
 - The main timer message is empty and disabled; only the secondary message is enabled, using the default Timer view.
 - Timeline uses fixed-size mode to show the whole rundown, with event notes as secondary text.
 - Controls are blurred before capture so no input or button has a focus outline.

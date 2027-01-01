@@ -79,6 +79,20 @@ async function request(path, method = 'GET') {
   return response.json();
 }
 
+/** The Script field holds whole presenter scripts, which would stretch every table row */
+async function hideScriptColumn(page) {
+  await expect(page.getByRole('columnheader', { name: 'Video', exact: true })).toBeVisible();
+  const script = page.getByRole('columnheader', { name: 'Script', exact: true });
+  // the browser remembers the columns of each table, so a later capture finds it hidden
+  if ((await script.count()) === 0) return;
+  await script.getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Hide column' }).click();
+  await expect(script).toHaveCount(0);
+  // the rows changed height: the table opens at the live event again
+  await page.reload();
+  await expect(page.getByRole('columnheader', { name: 'Video', exact: true })).toBeVisible();
+}
+
 async function poll() {
   return (await request('/api/poll')).payload;
 }
@@ -113,6 +127,8 @@ try {
   // Stage real playback history without changing any of the demo project or rundown data.
   for (const event of events.slice(0, events.indexOf(current) + 1)) {
     await setClock(Date.parse('2026-10-17T00:00:00+02:00') + event.timeStart);
+    // the event which ends is reported with the clock of the last tick
+    await expect.poll(async () => (await poll()).clock).toBe(event.timeStart);
     await request(`/api/start/id/${event.id}`);
   }
   const message = new URLSearchParams({
@@ -121,7 +137,7 @@ try {
     secondarySource: 'secondary',
   });
   await request(`/api/message/timer?${message}`);
-  await request(`/api/message/secondary/${encodeURI('Please slow down for the interpreters')}`);
+  await request(`/api/message/secondary/${encodeURI('Please slow down')}`);
   for (const [index, duration] of [
     [1, 1800000],
     [2, 900000],
@@ -227,16 +243,18 @@ try {
       if (await welcome.isVisible()) await welcome.click();
       if (table) {
         await page.getByRole('button', { name: 'Table', exact: true }).click();
-        await expect(page.getByRole('columnheader', { name: 'Video', exact: true })).toBeVisible();
+        await hideScriptColumn(page);
       }
       // the titles count down to the next flag
       await expect(page.getByRole('listitem').filter({ hasText: nextFlag.title }).first()).toContainText(/\d+m/);
     }
     if (label.startsWith('Cuesheet')) {
+      // turning Edit off scrolls to the live event, so the rows get their final height first
+      await hideScriptColumn(page);
       if (!department) await page.getByRole('button', { name: 'Editing', exact: true }).click();
       if (department) {
         await page.getByRole('button', { name: 'Table options' }).click();
-        for (const column of ['Audio', 'Slide', 'Script']) {
+        for (const column of ['Audio', 'Slide']) {
           await page.getByRole('checkbox', { name: column, exact: true }).uncheck();
         }
         await page.keyboard.press('Escape');
@@ -269,14 +287,14 @@ try {
       await expect(page.getByTestId('panel-timer-control')).toContainText('+5:00');
     }
     if (path.startsWith('/editor')) {
-      await page
-        .getByRole('listitem')
-        .filter({ has: page.getByText(current.title, { exact: true }) })
-        .click();
       const currentRow = table
         ? page.locator(`[data-testid="cuesheet-event"][data-entry-id="${current.id}"]`)
         : page.getByTestId(`entry-${events.indexOf(current) + 1}`).getByTestId('rundown-event');
       if (path.includes('mode=edit')) {
+        await page
+          .getByRole('listitem')
+          .filter({ has: page.getByText(current.title, { exact: true }) })
+          .click();
         // navigation leaves a row which is already in view where it is, so the list is scrolled to bring it near the top
         const { y } = await currentRow.boundingBox();
         await currentRow.hover();
@@ -296,6 +314,10 @@ try {
           { intervals: [150] },
         )
         .toBe(true);
+      await expect(page.getByRole('button', { name: 'Follow' })).toHaveCount(0);
+      if (!path.includes('mode=edit')) {
+        await expect(page.getByRole('listitem').filter({ hasText: events[0].title }).first()).toContainText('On time');
+      }
     }
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
