@@ -1,4 +1,4 @@
-import { OntimeView } from 'ontime-types';
+import { OntimeView, ProjectRundown } from 'ontime-types';
 import { useMemo } from 'react';
 
 import useInfo from '../../common/hooks-query/useInfo';
@@ -10,9 +10,10 @@ import GenerateLinkForm from './GenerateLinkForm';
 
 interface GenerateLinkFormExportProps {
   lockedPath?: { value: OntimeView; label: string };
+  pickedRundown?: ProjectRundown;
 }
 
-export default function GenerateLinkFormExport({ lockedPath }: GenerateLinkFormExportProps) {
+export default function GenerateLinkFormExport({ lockedPath, pickedRundown }: GenerateLinkFormExportProps) {
   const { data: infoData } = useInfo();
   const { data: urlPresetData } = useUrlPresets({ skip: lockedPath !== undefined });
 
@@ -50,6 +51,7 @@ export default function GenerateLinkFormExport({ lockedPath }: GenerateLinkFormE
       pathOptions={pathOptions}
       presets={urlPresetData}
       isLockedToView={Boolean(lockedPath)}
+      pickedRundown={pickedRundown}
     />
   );
 }

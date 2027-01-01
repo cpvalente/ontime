@@ -1,4 +1,4 @@
-import { OntimeView, URLPreset } from 'ontime-types';
+import { OntimeView, ProjectRundown, URLPreset } from 'ontime-types';
 import { generateId, regex } from 'ontime-utils';
 import { FormEvent, useCallback, useRef, useState } from 'react';
 import { FieldErrors, useForm } from 'react-hook-form';
@@ -12,11 +12,13 @@ import Input from '../../common/components/input/input/Input';
 import QRCode from '../../common/components/qr-code/QrCode';
 import Select from '../../common/components/select/Select';
 import Switch from '../../common/components/switch/Switch';
+import { useLoadedProjectId } from '../../common/hooks-query/useProjectList';
 import { useUpdateUrlPreset } from '../../common/hooks-query/useUrlPresets';
 import { useCopiedFlag } from '../../common/hooks/useCopiedFlag';
 import { canCopyToClipboard, copyToClipboard, safeCopyPendingToClipboard } from '../../common/utils/copyToClipboard';
 import { isLoopbackAddress } from '../../common/utils/linkUtils';
 import { cx } from '../../common/utils/styleUtils';
+import { getRundownParamValue, rundownParam } from '../../common/utils/urlPresets';
 import { capabilities, serverURL } from '../../externals';
 import * as Panel from '../app-settings/panel-utils/PanelUtils';
 import CuesheetLinkOptions, { CuesheetPermissionValues } from './composite/CuesheetLinkOptions';
@@ -28,6 +30,7 @@ interface GenerateLinkFormProps {
   pathOptions: { value: OntimeView | string; label: string }[];
   presets: URLPreset[];
   isLockedToView?: boolean;
+  pickedRundown?: ProjectRundown;
 }
 
 type GenericLinkOptions = {
@@ -83,7 +86,13 @@ function CopyLinkButton({ url }: { url: string }) {
   );
 }
 
-export default function GenerateLinkForm({ hostOptions, pathOptions, presets, isLockedToView }: GenerateLinkFormProps) {
+export default function GenerateLinkForm({
+  hostOptions,
+  pathOptions,
+  presets,
+  isLockedToView,
+  pickedRundown,
+}: GenerateLinkFormProps) {
   const [formState, setFormState] = useState<GenerateLinkState>('pending');
   const [url, setUrl] = useState('');
   const [cuesheetPermissions, setCuesheetPermissions] = useState<CuesheetPermissionValues>({
@@ -92,6 +101,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
   });
   const generatedAlias = useRef<string>(`cuesheet-${generateId()}`);
 
+  const loadedProjectId = useLoadedProjectId();
   const { addPreset, updatePreset } = useUpdateUrlPreset();
   // Tracks the alias we already created this session so re-generating updates rather than duplicates it
   const createdAlias = useRef<string | null>(null);
@@ -131,7 +141,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
    */
   const createPresetFromOptions = async (
     alias: string,
-    options: Required<CuesheetLinkOptions['options']>,
+    options: CuesheetLinkOptions['options'],
   ): Promise<URLPreset | undefined> => {
     if (options.read === '-') {
       throw new Error('Cannot create a share with no read permissions');
@@ -142,10 +152,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
       alias,
       search: '',
       displayInNav: false,
-      options: {
-        read: options.read,
-        write: options.write,
-      },
+      options,
     } as const;
     // Re-generating with the same name updates the existing preset instead of failing on a duplicate alias
     const presets = createdAlias.current === alias ? await updatePreset(alias, payload) : await addPreset(payload);
@@ -166,16 +173,21 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
           throw new Error('Failed to create URL preset for Cuesheet');
         }
 
-        const url = await generateUrl({
-          baseUrl: options.baseUrl,
-          path: options.path,
-          authenticate: options.authenticate,
-          lockConfig: options.lockConfig,
-          lockNav: options.lockNav,
-          preset: urlPreset.alias,
-        });
-        onUrl(url);
-        setUrl(url);
+        const shareUrl = new URL(
+          await generateUrl({
+            baseUrl: options.baseUrl,
+            path: options.path,
+            authenticate: options.authenticate,
+            lockConfig: options.lockConfig,
+            lockNav: options.lockNav,
+            preset: urlPreset.alias,
+          }),
+        );
+        if (pickedRundown) {
+          shareUrl.searchParams.set(rundownParam, getRundownParamValue(loadedProjectId, pickedRundown.id));
+        }
+        onUrl(shareUrl.href);
+        setUrl(shareUrl.href);
       } else {
         const presetPath = options.path.startsWith('preset-') ? options.path.replace('preset-', '') : undefined;
         const path = presetPath ? presets.find((preset) => preset.alias === presetPath)?.target : options.path;
@@ -287,6 +299,12 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
                         message: 'Field can only contain URL safe characters (a-z, 0-9, _ and -)',
                       },
                     })}
+                  />
+                </Panel.ListItem>
+                <Panel.ListItem>
+                  <Panel.Field
+                    title={pickedRundown ? `Opens on "${pickedRundown.title}"` : 'Opens on the loaded rundown'}
+                    description='Recipients can pick another rundown'
                   />
                 </Panel.ListItem>
               </>
