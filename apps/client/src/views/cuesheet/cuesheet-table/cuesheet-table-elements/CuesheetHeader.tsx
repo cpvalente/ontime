@@ -4,6 +4,8 @@ import { memo } from 'react';
 import { IoLockClosed } from 'react-icons/io5';
 
 import { AppMode } from '../../../../ontimeConfig';
+import { useCuesheetPermissions } from '../../useTablePermissions';
+import { hasMenuColumn } from '../cuesheet-table-menu/tableMenu.utils';
 import { useColumnMenu } from '../cuesheet-table-menu/useColumnMenu';
 import type { CuesheetColumn, CuesheetHeaderGroup } from '../cuesheetTable.features';
 import SortableCell from './SortableCell';
@@ -24,10 +26,11 @@ interface CuesheetHeaderProps {
 export default memo(CuesheetHeader);
 function CuesheetHeader({ columns, headerGroup, cuesheetMode }: CuesheetHeaderProps) {
   const { openColumnMenu, openTableMenu } = useColumnMenu();
+  const hasColumn = useCuesheetPermissions(hasMenuColumn);
 
   return (
     <tr>
-      {cuesheetMode === AppMode.Edit && <th className={style.actionColumn} tabIndex={-1} />}
+      {hasColumn && <th className={style.actionColumn} tabIndex={-1} />}
       <th className={style.indexColumn} tabIndex={-1}>
         {/* always on screen, so the way back when every column is hidden */}
         <button

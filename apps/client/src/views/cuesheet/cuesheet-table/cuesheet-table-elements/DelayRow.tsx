@@ -4,8 +4,7 @@ import { CSSProperties, memo } from 'react';
 import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
 import { cx } from '../../../../common/utils/styleUtils';
 import { formatDelay } from '../../../../features/rundown/rundown-delay/delay.utils';
-import { AppMode } from '../../../../ontimeConfig';
-import RowMenuButton from '../cuesheet-table-menu/RowMenuButton';
+import RowMenuCell from '../cuesheet-table-menu/RowMenuCell';
 import type { TableMenu } from '../cuesheet-table-menu/useTableMenu';
 import type { CuesheetColumn, CuesheetTableMeta } from '../cuesheetTable.features';
 
@@ -63,11 +62,13 @@ function DelayRow({
       data-entry-id={entryId}
       {...virtuosoProps}
     >
-      {options.cuesheetMode === AppMode.Edit && (
-        <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <RowMenuButton entryId={entryId} type={SupportedEntry.Delay} menu={menu} />
-        </td>
-      )}
+      <RowMenuCell
+        entryId={entryId}
+        type={SupportedEntry.Delay}
+        menu={menu}
+        cuesheetMode={options.cuesheetMode}
+        className={style.actionColumn}
+      />
       <td className={cx([style.indexColumn, style.line])} tabIndex={-1} role='cell' />
       {visibleColumns.map((column) => (
         <td

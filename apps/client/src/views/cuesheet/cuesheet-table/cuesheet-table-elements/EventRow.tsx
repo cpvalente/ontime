@@ -5,8 +5,7 @@ import { CSSProperties, memo, useMemo } from 'react';
 
 import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
 import { cx, getAccessibleColour } from '../../../../common/utils/styleUtils';
-import { AppMode } from '../../../../ontimeConfig';
-import RowMenuButton from '../cuesheet-table-menu/RowMenuButton';
+import RowMenuCell from '../cuesheet-table-menu/RowMenuCell';
 import type { TableMenu } from '../cuesheet-table-menu/useTableMenu';
 import type { CuesheetColumn, CuesheetTable, CuesheetTableMeta } from '../cuesheetTable.features';
 
@@ -46,7 +45,6 @@ function EventRow({
   ...virtuosoProps
 }: EventRowProps) {
   const { id, colour, skip, parent } = entry;
-  const { cuesheetMode } = options;
   const isCopyTarget = useIsEntryCopyTarget(id);
 
   const { backgroundColor, mutedText } = useMemo(() => {
@@ -86,11 +84,13 @@ function EventRow({
       data-entry-id={id}
       {...virtuosoProps}
     >
-      {cuesheetMode === AppMode.Edit && (
-        <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <RowMenuButton entryId={id} type={SupportedEntry.Event} menu={menu} />
-        </td>
-      )}
+      <RowMenuCell
+        entryId={id}
+        type={SupportedEntry.Event}
+        menu={menu}
+        cuesheetMode={options.cuesheetMode}
+        className={style.actionColumn}
+      />
       <td
         className={style.indexColumn}
         style={isQuiet ? undefined : { backgroundColor, color: mutedText }}

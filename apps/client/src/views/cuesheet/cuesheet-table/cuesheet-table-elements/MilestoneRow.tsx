@@ -4,8 +4,7 @@ import { CSSProperties, memo } from 'react';
 
 import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
 import { cx } from '../../../../common/utils/styleUtils';
-import { AppMode } from '../../../../ontimeConfig';
-import RowMenuButton from '../cuesheet-table-menu/RowMenuButton';
+import RowMenuCell from '../cuesheet-table-menu/RowMenuCell';
 import type { TableMenu } from '../cuesheet-table-menu/useTableMenu';
 import type { CuesheetColumn, CuesheetTable, CuesheetTableMeta } from '../cuesheetTable.features';
 
@@ -39,7 +38,6 @@ function MilestoneRow({
   ...virtuosoProps
 }: MilestoneRowProps) {
   const { id: entryId, colour } = entry;
-  const { cuesheetMode } = options;
   const isCopyTarget = useIsEntryCopyTarget(entryId);
 
   const cells = table.getRow(rowId).getAllCellsByColumnId();
@@ -62,11 +60,13 @@ function MilestoneRow({
       data-entry-id={entryId}
       {...virtuosoProps}
     >
-      {cuesheetMode === AppMode.Edit && (
-        <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <RowMenuButton entryId={entryId} type={SupportedEntry.Milestone} menu={menu} />
-        </td>
-      )}
+      <RowMenuCell
+        entryId={entryId}
+        type={SupportedEntry.Milestone}
+        menu={menu}
+        cuesheetMode={options.cuesheetMode}
+        className={style.actionColumn}
+      />
       <td className={style.indexColumn} tabIndex={-1} role='cell'>
         <span className={style.diamond} />
       </td>
