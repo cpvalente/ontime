@@ -8,12 +8,9 @@ import style from './ModeSwitch.module.scss';
 interface ModeSwitchProps {
   mode: AppMode;
   setMode: (mode: AppMode) => void;
-  /** what Run does here, or why it is disabled */
-  runTitle: string;
-  isRunDisabled?: boolean;
 }
 
-export default function ModeSwitch({ mode, setMode, runTitle, isRunDisabled }: ModeSwitchProps) {
+export default function ModeSwitch({ mode, setMode }: ModeSwitchProps) {
   const handleChange = (value: AppMode[]) => {
     // pressing the current mode would leave none
     const newMode = value.at(0);
@@ -25,7 +22,7 @@ export default function ModeSwitch({ mode, setMode, runTitle, isRunDisabled }: M
       <Toggle value={AppMode.Edit} className={style.mode} title='Arrange the rundown'>
         Edit
       </Toggle>
-      <Toggle value={AppMode.Run} className={style.mode} title={runTitle} disabled={isRunDisabled}>
+      <Toggle value={AppMode.Run} className={style.mode} title='Operate the show'>
         Run
       </Toggle>
     </ToggleGroup>

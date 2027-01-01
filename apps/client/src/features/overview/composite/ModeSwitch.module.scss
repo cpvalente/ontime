@@ -21,17 +21,12 @@
     width: 3.25rem;
   }
 
-  &:hover:not([data-disabled]) {
+  &:hover {
     background-color: $gray-1000;
   }
 
   &:focus-visible {
     outline: 2px solid $blue-500;
-  }
-
-  &[data-disabled] {
-    opacity: $opacity-disabled;
-    cursor: not-allowed;
   }
 
   &[data-pressed] {

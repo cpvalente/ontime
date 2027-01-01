@@ -5,7 +5,8 @@
   background-color: $gray-1325;
 }
 
-.top {
+.header .top {
+  grid-template-columns: minmax(0, 1fr) auto;
   height: 3.5rem;
 }
 
@@ -35,6 +36,11 @@
   gap: 0.5rem;
 }
 
+.edit {
+  // fits both labels, so the button doesn't move when pressed
+  min-width: 6.25rem;
+}
+
 @media (max-width: $small-screen) {
   .header .top {
     gap: 0.75rem;
@@ -45,12 +51,14 @@
   .share {
     display: none;
   }
+
+  .tools button {
+    height: 2.5rem;
+  }
 }
 
 @media (max-width: $min-tablet) {
-  // the titles need the room more than the switch needs the centre
   .header .top {
-    grid-template-columns: minmax(0, 1fr) auto auto;
     height: auto;
     min-height: 3.5rem;
   }

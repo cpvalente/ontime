@@ -27,7 +27,7 @@ function EditorOverview({ children }: PropsWithChildren) {
           </div>
         )
       }
-      modeSwitch={<ModeSwitch mode={editorMode} setMode={setEditorMode} runTitle='Operate the show' />}
+      modeSwitch={<ModeSwitch mode={editorMode} setMode={setEditorMode} />}
       className={style.overview}
     >
       {editorMode === AppMode.Edit && <OnScreenNotice />}

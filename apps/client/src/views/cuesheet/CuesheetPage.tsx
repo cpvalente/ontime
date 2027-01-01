@@ -5,7 +5,7 @@ import { IoApps } from 'react-icons/io5';
 import IconButton from '../../common/components/buttons/IconButton';
 import NavigationMenu from '../../common/components/navigation-menu/NavigationMenu';
 import { PresetContext } from '../../common/context/PresetContext';
-import { RundownScopeProvider, useRundownScope } from '../../common/context/RundownScopeContext';
+import { RundownScopeProvider } from '../../common/context/RundownScopeContext';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { getIsNavigationLocked } from '../../externals';
 import { RundownContextMenu } from '../../features/rundown/rundown-context-menu/RundownContextMenu';
@@ -42,8 +42,7 @@ function Cuesheet({ rundownSelection }: CuesheetProps) {
   const [isMenuOpen, menuHandler] = useDisclosure();
   const [optionsSlot, setOptionsSlot] = useState<HTMLDivElement | null>(null);
   const preset = use(PresetContext);
-  const { isLoaded } = useRundownScope();
-  const { cuesheetMode, setCuesheetMode } = useApplyCuesheetPolicy(preset, { canRunMode: isLoaded });
+  const { cuesheetMode, setCuesheetMode } = useApplyCuesheetPolicy(preset);
 
   return (
     <>

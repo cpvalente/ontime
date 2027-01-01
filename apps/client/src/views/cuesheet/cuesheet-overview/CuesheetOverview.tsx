@@ -1,8 +1,9 @@
 import { MaybeString, ProjectRundown } from 'ontime-types';
 import { ReactNode, Ref } from 'react';
+import { IoPencil } from 'react-icons/io5';
 
+import Button from '../../../common/components/buttons/Button';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
-import ModeSwitch from '../../../features/overview/composite/ModeSwitch';
 import OverviewHeader from '../../../features/overview/OverviewHeader';
 import { AppMode } from '../../../ontimeConfig';
 import CuesheetShareModal from '../cuesheet-table/cuesheet-table-settings/CuesheetShareModal';
@@ -40,6 +41,8 @@ export default function CuesheetOverview({
   const canChangeMode = useCuesheetPermissions((state) => state.canChangeMode);
   const canShare = useCuesheetPermissions((state) => state.canShare);
 
+  const isEditing = cuesheetMode === AppMode.Edit;
+
   // until we know which rundown is loaded, none is called a background one
   const isBackground = loadedRundownId !== '' && !isLoaded;
   const rundownTitle = projectRundowns.find(({ id }) => id === rundownId)?.title.trim() ?? '';
@@ -59,7 +62,6 @@ export default function CuesheetOverview({
                 loadedRundownId={loadedRundownId}
                 setSelectedRundownId={setSelectedRundownId}
                 projectRundowns={projectRundowns}
-                disabled={cuesheetMode === AppMode.Run}
               />
             ) : (
               <span className={style.title} title={rundownTitle}>
@@ -69,18 +71,19 @@ export default function CuesheetOverview({
             {isBackground && <span className={style.tag}>Not loaded</span>}
           </div>
         }
-        modeSwitch={
-          canChangeMode && (
-            <ModeSwitch
-              mode={cuesheetMode}
-              setMode={setCuesheetMode}
-              runTitle={isBackground ? 'Only the loaded rundown can run' : 'Follow the show, nothing can be edited'}
-              isRunDisabled={!isLoaded}
-            />
-          )
-        }
       >
         <div className={style.tools}>
+          {canChangeMode && (
+            <Button
+              variant={isEditing ? 'primary' : 'ghosted-white'}
+              className={style.edit}
+              title={isEditing ? 'Stop editing' : 'Edit the rundown'}
+              onClick={() => setCuesheetMode(isEditing ? AppMode.Run : AppMode.Edit)}
+            >
+              <IoPencil />
+              {isEditing ? 'Editing' : 'Edit'}
+            </Button>
+          )}
           <div ref={optionsRef} />
           {canShare && (
             <div className={style.share}>
