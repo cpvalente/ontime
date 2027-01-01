@@ -15,6 +15,10 @@ export function hasTableMenu(type: OntimeEntry['type'], permissions: MenuPermiss
   return permissions.canEditEntries || (permissions.canFlag && type === SupportedEntry.Event);
 }
 
+export function hasMenuColumn(permissions: MenuPermissions): boolean {
+  return hasTableMenu(SupportedEntry.Event, permissions);
+}
+
 interface TableMenuContext {
   entries: Rundown['entries'];
   flatOrder: EntryId[];

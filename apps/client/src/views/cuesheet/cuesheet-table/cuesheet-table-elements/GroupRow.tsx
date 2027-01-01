@@ -4,8 +4,7 @@ import { CSSProperties, memo } from 'react';
 
 import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
 import { cx } from '../../../../common/utils/styleUtils';
-import { AppMode } from '../../../../ontimeConfig';
-import RowMenuButton from '../cuesheet-table-menu/RowMenuButton';
+import RowMenuCell from '../cuesheet-table-menu/RowMenuCell';
 import type { TableMenu } from '../cuesheet-table-menu/useTableMenu';
 import type { CuesheetColumn, CuesheetTable, CuesheetTableMeta } from '../cuesheetTable.features';
 
@@ -35,7 +34,6 @@ function GroupRow({
   ...virtuosoProps
 }: GroupRowProps) {
   const { id: groupId, colour } = entry;
-  const { cuesheetMode } = options;
   const isCopyTarget = useIsEntryCopyTarget(groupId);
 
   const cells = table.getRow(rowId).getAllCellsByColumnId();
@@ -49,11 +47,13 @@ function GroupRow({
       data-entry-id={groupId}
       {...virtuosoProps}
     >
-      {cuesheetMode === AppMode.Edit && (
-        <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <RowMenuButton entryId={groupId} type={SupportedEntry.Group} menu={menu} />
-        </td>
-      )}
+      <RowMenuCell
+        entryId={groupId}
+        type={SupportedEntry.Group}
+        menu={menu}
+        cuesheetMode={options.cuesheetMode}
+        className={style.actionColumn}
+      />
       <td className={style.indexColumn} tabIndex={-1} role='cell' />
       {visibleColumns.map((column) => {
         const cell = cells[column.id];
