@@ -1,8 +1,10 @@
-import { CustomFields } from 'ontime-types';
-import { ImportMap, defaultImportMap } from 'ontime-utils';
+import { CustomFields, TimeOfDay } from 'ontime-types';
+import { ImportMap, MILLIS_PER_HOUR, defaultImportMap } from 'ontime-utils';
 
-import { demoDb } from '../../../models/demoProject.js';
+import { makeDemoProject } from '../../../models/demoProject.js';
 import { getCustomFieldData, rundownToTabular } from '../excel.utils.js';
+
+const demoDb = makeDemoProject((9 * MILLIS_PER_HOUR) as TimeOfDay);
 
 describe('getCustomFieldData()', () => {
   it('generates a list of keys from the given import map', () => {
