@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/override';
 
 const aliasName = 'testing';
@@ -231,5 +233,49 @@ test.describe('Sharing from cuesheet', () => {
 
     // other elements are not there
     await expect(page.getByRole('cell', { name: 'Duration' })).toBeHidden();
+  });
+});
+
+test.describe('A link to a rundown in the cuesheet', () => {
+  let day2: { id: string; title: string };
+  let loadedTitle: string;
+  let alias: string;
+
+  test.beforeEach(async ({ request }) => {
+    alias = `cuesheet-rundown-${Date.now()}`;
+    const title = `Day 2 ${Date.now()}`;
+    const { loaded, rundowns } = await (await request.post('data/rundowns', { data: { title } })).json();
+    day2 = rundowns.find((rundown) => rundown.title === title);
+    loadedTitle = rundowns.find((rundown) => rundown.id === loaded).title;
+    // more rows on screen than the loaded one has, so that picking the loaded one goes to a shorter rundown
+    for (let i = 0; i < 40; i++) {
+      await request.post(`data/rundowns/${day2.id}/entry`, { data: { type: 'event' } });
+    }
+  });
+
+  test.afterEach(async ({ request }) => {
+    await request.delete(`data/url-presets/${alias}`);
+    await request.delete(`data/rundowns/${day2.id}`);
+  });
+
+  const getPicker = (page: Page) => page.getByRole('combobox', { name: 'Rundown:' });
+
+  test('a read only link opens on its rundown, and the reader can pick the loaded one', async ({ page, request }) => {
+    const options = { read: 'full', write: '-' };
+    await request.post('data/url-presets', {
+      data: { target: 'cuesheet', enabled: true, alias, search: '', displayInNav: false, options },
+    });
+    const { loadedProjectId } = await (await request.get('data/projects')).json();
+
+    await page.setViewportSize({ width: 1600, height: 1080 });
+    await page.goto(`preset/${alias}?rundown=${loadedProjectId}.${day2.id}`);
+    await expect(getPicker(page)).toHaveText(day2.title);
+    await expect(page.getByTestId('cuesheet-event').last()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Edit(ing)?$/ })).toHaveCount(0);
+
+    await getPicker(page).click();
+    await page.getByRole('option', { name: `${loadedTitle} (loaded)` }).click();
+    await expect(getPicker(page)).toHaveText(loadedTitle);
+    await expect(page.getByTestId('cuesheet-event').first()).toBeVisible();
   });
 });

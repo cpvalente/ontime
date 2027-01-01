@@ -4,6 +4,13 @@ import { Path, resolvePath } from 'react-router';
 
 import { keepNavigationParams } from '../stores/savedViewParams';
 
+export const rundownParam = 'rundown';
+
+// the ids of rundowns repeat between projects
+export function getRundownParamValue(projectId: string, rundownId: string): string {
+  return `${projectId}.${rundownId}`;
+}
+
 /**
  * Validates a preset against defined parameters
  * Used in the context of form validation
@@ -58,7 +65,7 @@ export function getRouteFromPreset(location: Path, urlPresets: URLPreset[]): str
      */
     if (preset.alias === currentURL || preset.target === currentURL) {
       const newPath = shouldMaskPresetPath(preset)
-        ? generateMaskedPathFromPreset(preset.alias, isLocked, token)
+        ? generateMaskedPathFromPreset(preset.alias, isLocked, token, locationParams.get(rundownParam))
         : generatePathFromPreset(
             preset.target,
             keepNavigationParams(preset.search, location.search),
@@ -137,7 +144,12 @@ export function generatePathFromPreset(
   return `${path.pathname}?${searchParams}`.substring(1);
 }
 
-function generateMaskedPathFromPreset(alias: string, locked: boolean, token: string | null): string {
+function generateMaskedPathFromPreset(
+  alias: string,
+  locked: boolean,
+  token: string | null,
+  rundown: string | null,
+): string {
   const searchParams = new URLSearchParams();
 
   if (locked) {
@@ -146,6 +158,10 @@ function generateMaskedPathFromPreset(alias: string, locked: boolean, token: str
 
   if (token) {
     searchParams.set('token', token);
+  }
+
+  if (rundown) {
+    searchParams.set(rundownParam, rundown);
   }
 
   const path = `preset/${alias}`;
@@ -206,6 +222,10 @@ export function generateUrlPresetOptions(alias: string, userUrl: string): URLPre
 
   // presets never store access tokens, the server would drop them on save
   url.searchParams.delete('token');
+  // the cuesheet reads its rundown from the address, never from a preset
+  if (target === OntimeView.Cuesheet) {
+    url.searchParams.delete(rundownParam);
+  }
 
   return {
     alias,

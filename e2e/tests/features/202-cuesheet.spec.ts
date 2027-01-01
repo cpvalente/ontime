@@ -186,6 +186,37 @@ test('"Edit in cuesheet" opens in Edit, and a rundown which is not loaded can al
   await expect(page.getByTestId('cuesheet-event')).toBeVisible();
 });
 
+test.describe('going to the editor and back', () => {
+  let day2: { id: string; title: string };
+
+  test.beforeEach(async ({ request }) => {
+    const title = `Day 2 ${Date.now()}`;
+    const { rundowns } = await (await request.post('data/rundowns', { data: { title } })).json();
+    day2 = rundowns.find((rundown) => rundown.title === title);
+  });
+
+  test.afterEach(async ({ request }) => {
+    await request.delete(`data/rundowns/${day2.id}`);
+  });
+
+  test('the cuesheet is still on the picked rundown', async ({ page }) => {
+    const picker = page.getByRole('combobox', { name: 'Rundown:' });
+
+    await page.goto('cuesheet');
+    await picker.click();
+    await page.getByRole('option', { name: day2.title }).click();
+    await expect(picker).toHaveText(day2.title);
+
+    await page.getByRole('button', { name: 'Toggle navigation' }).click();
+    await page.getByRole('button', { name: 'Editor' }).click();
+    await expect(page.getByTestId('panel-rundown')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Toggle navigation' }).click();
+    await page.getByRole('button', { name: 'Cuesheet' }).click();
+    await expect(picker).toHaveText(day2.title);
+  });
+});
+
 test('the menu of a cuesheet row changes the rundown on screen, also when it is not the loaded one', async ({
   page,
   request,
