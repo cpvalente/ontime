@@ -34,9 +34,10 @@ import {
   initPersistence,
 } from '../../classes/data-provider/DataProvider.js';
 import { safeMerge, toStoredProject } from '../../classes/data-provider/DataProvider.utils.js';
+import { timeOfDayNow } from '../../lib/time-core/timeCore.js';
 import { InvalidInputError } from '../../middleware/errors.js';
 import { isProjectId, makeNewProject, makeProjectId } from '../../models/dataModel.js';
-import { demoDb } from '../../models/demoProject.js';
+import { makeDemoProject } from '../../models/demoProject.js';
 import { config } from '../../setup/config.js';
 import { srcFiles } from '../../setup/index.js';
 import { isNodeError, removeFileExtension, statIfExists } from '../../utils/fileManagement.js';
@@ -133,7 +134,7 @@ export function loadDemoProject(): Promise<ProjectRef> {
 }
 
 async function loadDemoUnlocked(): Promise<ProjectRef> {
-  const { data: demo } = parseStoredProject(toStoredProject(demoDb));
+  const { data: demo } = parseStoredProject(toStoredProject(makeDemoProject(timeOfDayNow())));
   // the demo shows the Ontime logo, which it carries in its own assets folder
   // a build without the bundled file gets a demo without a logo, rather than no demo
   const assetFiles = (await statIfExists(srcFiles.logo)) ? [srcFiles.logo] : [];

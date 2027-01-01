@@ -2,12 +2,15 @@ import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { CustomFields } from 'ontime-types';
+import type { CustomFields, TimeOfDay } from 'ontime-types';
+import { MILLIS_PER_HOUR } from 'ontime-utils';
 import xlsx from 'xlsx';
 
-import { demoDb } from '../../../models/demoProject.js';
+import { makeDemoProject } from '../../../models/demoProject.js';
 import { InvalidSpreadsheetDataError } from '../excel.errors.js';
 import { generateExcelWorkbook, generateExcelFile, getWorksheetMetadata, readExcelFile } from '../excel.service.js';
+
+const demoDb = makeDemoProject((9 * MILLIS_PER_HOUR) as TimeOfDay);
 
 it('reads an uploaded workbook and returns its worksheet metadata', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'ontime-excel-'));

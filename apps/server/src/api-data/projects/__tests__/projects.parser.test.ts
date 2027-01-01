@@ -1,19 +1,22 @@
 /* eslint-disable no-console --  we are mocking the console */
 
-import { OntimeView, SupportedEntry } from 'ontime-types';
+import { OntimeView, SupportedEntry, TimeOfDay } from 'ontime-types';
+import { MILLIS_PER_HOUR } from 'ontime-utils';
 
 import { stringifyProjectFile } from '../../../classes/data-provider/DataProvider.utils.js';
 import { makeNewProject } from '../../../models/dataModel.js';
-import { demoDb } from '../../../models/demoProject.js';
+import { makeDemoProject } from '../../../models/demoProject.js';
 import { parseDatabaseModel } from '../projects.parser.js';
+
+const demoDb = makeDemoProject((9 * MILLIS_PER_HOUR) as TimeOfDay);
 
 describe('test parseDatabaseModel() with demo project (valid)', () => {
   const filteredDemoProject = structuredClone(demoDb);
   const { data } = parseDatabaseModel(filteredDemoProject);
 
-  it('has 14 entries, with 6 events and 4 top level groups', () => {
-    expect(data.rundowns.default.order.length).toBe(4);
-    expect(Object.keys(data.rundowns.default.entries).length).toBe(14);
+  it('has 21 entries, with 13 events and 5 top level groups', () => {
+    expect(data.rundowns.default.order.length).toBe(5);
+    expect(Object.keys(data.rundowns.default.entries).length).toBe(21);
     let numEntries = 0;
     data.rundowns.default.flatOrder.forEach((entryId) => {
       const entry = data.rundowns.default.entries[entryId];
@@ -21,7 +24,7 @@ describe('test parseDatabaseModel() with demo project (valid)', () => {
         numEntries++;
       }
     });
-    expect(numEntries).toBe(6);
+    expect(numEntries).toBe(13);
   });
 
   it('is the same as the demo project since all data is valid', () => {

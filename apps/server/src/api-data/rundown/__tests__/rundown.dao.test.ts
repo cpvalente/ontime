@@ -8,11 +8,12 @@ import {
   OntimeMilestone,
   SupportedEntry,
   TimeStrategy,
+  TimeOfDay,
 } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, dayInMs } from 'ontime-utils';
 
 import { stringifyProjectFile } from '../../../classes/data-provider/DataProvider.utils.js';
-import { demoDb } from '../../../models/demoProject.js';
+import { makeDemoProject } from '../../../models/demoProject.js';
 import { parseDatabaseModel } from '../../projects/projects.parser.js';
 import {
   makeCustomField,
@@ -33,6 +34,8 @@ import {
   rundownMutation,
 } from '../rundown.dao.js';
 import { type ProcessedRundownMetadata } from '../rundown.parser.js';
+
+const demoDb = makeDemoProject((9 * MILLIS_PER_HOUR) as TimeOfDay);
 
 const setRundownMock = vi.fn();
 const setCustomFieldsMock = vi.fn();
@@ -197,12 +200,12 @@ describe('processRundown()', () => {
   it('generates metadata from given rundown', () => {
     const initResult = processRundown(demoDb.rundowns.default, demoDb.customFields);
 
-    expect(initResult.order.length).toBe(4);
-    expect(initResult.flatEntryOrder.length).toBe(14);
-    expect(initResult.timedEventOrder.length).toBe(6);
-    expect(initResult.playableEventOrder.length).toBe(6);
-    expect(initResult.firstStart).toBe(MILLIS_PER_HOUR * 10);
-    expect(initResult.lastEnd).toBe(MILLIS_PER_HOUR * 14);
+    expect(initResult.order.length).toBe(5);
+    expect(initResult.flatEntryOrder.length).toBe(21);
+    expect(initResult.timedEventOrder.length).toBe(13);
+    expect(initResult.playableEventOrder.length).toBe(12);
+    expect(initResult.firstStart).toBe(MILLIS_PER_HOUR * 9);
+    expect(initResult.lastEnd).toBe(MILLIS_PER_HOUR * 12);
     expect(initResult.totalDays).toBe(0);
     expect(initResult.totalDelay).toBe(0);
   });

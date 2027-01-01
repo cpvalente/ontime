@@ -20,13 +20,14 @@ const viewport = {
 const scale = Number(process.env.CAPTURE_SCALE || 1);
 const data = await mkdtemp(join(tmpdir(), 'ontime-screenshots-'));
 const clockPath = join(data, 'clock.txt');
-const frozen = Date.parse('2026-10-17T11:32:45+02:00');
+const frozen = Date.parse('2026-10-17T09:52:30+02:00');
 const setClock = async (at) => {
   await writeFile(`${clockPath}.tmp`, String(at));
   await rename(`${clockPath}.tmp`, clockPath);
 };
 await mkdir(output, { recursive: true });
-await setClock(frozen);
+// the demo show starts at the next half hour, 09:00
+await setClock(Date.parse('2026-10-17T08:45:00+02:00'));
 
 // Reserve a free port rather than connecting to an existing Ontime instance.
 const reservation = createServer();
@@ -78,14 +79,6 @@ async function request(path, method = 'GET') {
   return response.json();
 }
 
-/** The Script field holds whole presenter scripts, which would stretch every table row */
-async function hideScriptColumn(page) {
-  await page.getByRole('button', { name: 'Table options' }).click();
-  await page.getByRole('checkbox', { name: 'Script', exact: true }).uncheck();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('columnheader', { name: 'Script', exact: true })).toHaveCount(0);
-}
-
 async function poll() {
   return (await request('/api/poll')).payload;
 }
@@ -110,9 +103,9 @@ try {
   const events = order
     .map((id) => entries[id])
     .flatMap((entry) => (entry.type === 'group' ? entry.entries.map((id) => entries[id]) : entry))
-    .filter((entry) => entry.type === 'event');
-  const current = events.find((event) => event.cue === '1.2');
-  assert.ok(current, 'Demo must include the Session 1 event at cue 1.2');
+    .filter((entry) => entry.type === 'event' && !entry.skip);
+  const current = events.find((event) => event.cue === '2.3');
+  assert.ok(current, 'Demo must include the keynote at cue 2.3');
   const upcoming = events.filter((event) => event.timeStart > current.timeStart);
   const nextFlag = upcoming.find((event) => event.flag);
   assert.ok(nextFlag, 'Demo needs an upcoming flagged event');
@@ -138,8 +131,8 @@ try {
     if (index === 1) await request(`/api/auxtimer/${index}/start`);
   }
   await setClock(frozen);
-  await expect.poll(async () => (await poll()).clock).toBe(41565000);
-  await expect.poll(async () => (await poll()).auxtimer1.current).toBe(435000);
+  await expect.poll(async () => (await poll()).clock).toBe(35550000);
+  await expect.poll(async () => (await poll()).auxtimer1.current).toBe(1050000);
   // The shared teleprompter reader starts at the loaded event once the script is first built: build it here
   await request('/data/teleprompter/script');
   const before = await poll();
@@ -151,8 +144,8 @@ try {
   assert.equal(before.message.timer.visible, false);
   assert.equal(before.message.timer.text, '');
 
-  const lunch = events.find((event) => event.cue === '2.1');
-  assert.ok(lunch, 'Demo must include the Lunch event at cue 2.1');
+  const coffee = events.find((event) => event.cue === '3.1');
+  assert.ok(coffee, 'Demo must include the coffee break at cue 3.1');
   const countdown = new URLSearchParams({ 'secondary-src': 'note' });
   for (const event of upcoming) countdown.append('sub', event.id);
   const views = [
@@ -160,7 +153,7 @@ try {
     ['Editor — Edit', '/editor?mode=edit'],
     ['Editor — Run table', '/editor?mode=run'],
     ['Cuesheet', '/cuesheet'],
-    ['Operator', '/op?secondary-src=note&subscribe=Video_Notes&showStart=true'],
+    ['Operator', '/op?secondary-src=note&subscribe=Video&showStart=true'],
     ['Timer', '/timer'],
     ['Backstage', '/backstage'],
     ['Timeline', '/timeline?fixedSize=true&secondary-src=note'],
@@ -170,7 +163,7 @@ try {
     ['Cuesheet — Video department', '/cuesheet'],
     ['Editor — Run delayed', '/editor?mode=run'],
     ['Teleprompter', '/teleprompter?onlyLoaded=true'],
-    ['Countdown — single event', `/countdown?sub=${lunch.id}`],
+    ['Countdown — single event', `/countdown?sub=${coffee.id}`],
   ];
   browser = await chromium.launch();
   const context = await browser.newContext({
@@ -214,7 +207,7 @@ try {
       await expect(page.getByTestId('project-view')).toContainText(demo.project.description);
       await expect(page.locator('.info__image')).toBeVisible();
     } else if (label.startsWith('Countdown')) {
-      await expect(page.getByText(lunch.title).first()).toBeVisible();
+      await expect(page.getByText(coffee.title).first()).toBeVisible();
     } else if (label.startsWith('Cuesheet')) {
       await expect(page.getByText(demo.rundowns.default.title, { exact: true }).first()).toBeVisible();
     } else if (!path.startsWith('/editor')) {
@@ -234,28 +227,25 @@ try {
       if (await welcome.isVisible()) await welcome.click();
       if (table) {
         await page.getByRole('button', { name: 'Table', exact: true }).click();
-        await expect(page.getByRole('columnheader', { name: 'Video Notes', exact: true })).toBeVisible();
-        await hideScriptColumn(page);
+        await expect(page.getByRole('columnheader', { name: 'Video', exact: true })).toBeVisible();
       }
       // the titles count down to the next flag
       await expect(page.getByRole('listitem').filter({ hasText: nextFlag.title }).first()).toContainText(/\d+m/);
     }
     if (label.startsWith('Cuesheet')) {
-      // turning Edit off scrolls to the live event, so the rows get their final height first
-      await hideScriptColumn(page);
       if (!department) await page.getByRole('button', { name: 'Editing', exact: true }).click();
       if (department) {
         await page.getByRole('button', { name: 'Table options' }).click();
-        for (const column of ['Audio Notes', 'PowerPoint Name', 'PowerPoint Slide']) {
+        for (const column of ['Audio', 'Slide', 'Script']) {
           await page.getByRole('checkbox', { name: column, exact: true }).uncheck();
         }
         await page.keyboard.press('Escape');
-        await expect(page.getByRole('columnheader', { name: 'Video Notes', exact: true })).toBeVisible();
-        await expect(page.getByRole('columnheader', { name: 'Audio Notes', exact: true })).toHaveCount(0);
+        await expect(page.getByRole('columnheader', { name: 'Video', exact: true })).toBeVisible();
+        await expect(page.getByRole('columnheader', { name: 'Audio', exact: true })).toHaveCount(0);
         for (const [column, extraWidth] of [
           ['Title', 200],
           ['Note', 200],
-          ['Video Notes', 300],
+          ['Video', 300],
         ]) {
           const header = page.getByRole('columnheader', { name: column, exact: true });
           await header.hover();
@@ -327,15 +317,16 @@ try {
         ),
       )
       .toBe(true);
-    await expect.poll(async () => (await poll()).clock).toBe(41565000);
+    await expect.poll(async () => (await poll()).clock).toBe(35550000);
     if (!['Project Info', 'Teleprompter'].includes(label))
-      await expect(page.getByText('11:32:45', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText('09:52:30', { exact: true }).first()).toBeVisible();
     await expect.poll(async () => (await poll()).auxtimer1.current).toBe(before.auxtimer1.current);
     if (['Editor — Run', 'Editor — Run table', 'Studio Clock'].includes(label)) {
-      await expect(page.getByText('00:07:15', { exact: true }).first()).toBeVisible();
+      const auxTimer = label === 'Studio Clock' ? '17:30' : '00:17:30';
+      await expect(page.getByText(auxTimer, { exact: true }).first()).toBeVisible();
     }
     // Closing a menu can restore focus after its transition; clear it after all waits.
-    if (department || delayed) await page.getByText('11:32:45', { exact: true }).first().click();
+    if (department || delayed) await page.getByText('09:52:30', { exact: true }).first().click();
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       window.getSelection()?.removeAllRanges();
@@ -399,7 +390,7 @@ try {
       {
         viewport: `${viewport.width}x${viewport.height}`,
         scale,
-        frozen: '2026-10-17 11:32:45 Europe/Oslo',
+        frozen: '2026-10-17 09:52:30 Europe/Oslo',
         before,
         after,
         errors,
@@ -409,7 +400,7 @@ try {
       2,
     ),
   );
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Ontime demo screenshots</title><style>body{margin:24px;background:#101114;color:#eee;font:16px system-ui}h1{font-size:24px}main{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}a{color:inherit;text-decoration:none;background:#1b1c20}img{display:block;width:100%}p{margin:12px}</style><h1>Ontime demo · ${viewport.width} × ${viewport.height} · 11:32:45</h1><main>${captures.map(({ name, label }) => `<a href="${name}.png"><img src="${name}.png" alt="${label}"><p>${label}</p></a>`).join('')}</main></html>`;
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Ontime demo screenshots</title><style>body{margin:24px;background:#101114;color:#eee;font:16px system-ui}h1{font-size:24px}main{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}a{color:inherit;text-decoration:none;background:#1b1c20}img{display:block;width:100%}p{margin:12px}</style><h1>Ontime demo · ${viewport.width} × ${viewport.height} · 09:52:30</h1><main>${captures.map(({ name, label }) => `<a href="${name}.png"><img src="${name}.png" alt="${label}"><p>${label}</p></a>`).join('')}</main></html>`;
   await writeFile(join(output, 'index.html'), html);
   const gallery = await context.newPage();
   await gallery.setViewportSize({ width: 1680, height: 1200 });
