@@ -101,6 +101,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   runtimeStore.setState(runtimeStorePlaceholder);
+  useCuesheetPermissions.setState(useCuesheetPermissions.getInitialState());
   vi.unstubAllGlobals();
 });
 
