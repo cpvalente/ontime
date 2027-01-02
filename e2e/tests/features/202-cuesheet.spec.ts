@@ -290,16 +290,22 @@ test('the cell the user is in selects its entry', async ({ page }) => {
   await expect(rows.filter({ has: page.locator('td:focus') })).toHaveAttribute('data-cursor', 'true');
 });
 
-test('turning Edit off keeps the columns in place, and nothing can be selected or changed from a row', async ({
+test('turning Edit off keeps columns and rows in place, and nothing can be selected or changed from a row', async ({
   page,
 }) => {
   await page.goto('cuesheet');
   const title = page.getByRole('columnheader', { name: 'Title', exact: true });
+  const longRow = page.getByTestId('cuesheet-event').first();
+  const titleEditor = longRow.getByTestId('cuesheet-editor-title');
+  await titleEditor.fill('A very long title which does not fit. '.repeat(8));
+  await titleEditor.press('Enter');
   const whileEditing = await title.boundingBox();
+  const rowWhileEditing = await longRow.boundingBox();
   await page.getByRole('button', { name: 'Editing', exact: true }).click();
   expect(await title.boundingBox()).toStrictEqual(whileEditing);
+  expect(await longRow.boundingBox()).toStrictEqual(rowWhileEditing);
 
-  const event = page.getByTestId('cuesheet-event').first();
+  const event = page.getByTestId('cuesheet-event').nth(1);
   await event.getByTestId('cuesheet-cell-title').click({ button: 'right' });
   await expect(page.getByRole('menu')).toBeHidden();
   await event.getByTestId('cuesheet-cell-title').click();
