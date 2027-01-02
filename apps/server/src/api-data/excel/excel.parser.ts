@@ -19,7 +19,6 @@ import {
   isKnownTimerType,
   makeString,
   parsePhaseTimeInput,
-  validateEndAction,
   validateTimerType,
 } from 'ontime-utils';
 import { Prettify } from 'ts-essentials';
@@ -134,8 +133,6 @@ export const parseExcel = (
         entry.skip = parseBooleanString(column);
       } else if (j === indexMap.note) {
         entry.note = makeString(column, '');
-      } else if (j === indexMap.endAction) {
-        entry.endAction = validateEndAction(column);
       } else if (j === indexMap.timeWarning) {
         entry.timeWarning = parsePhaseCell(column);
       } else if (j === indexMap.timeDanger) {

@@ -26,7 +26,6 @@ export const builtInFieldDefs = [
   { label: 'Skip', importKey: 'skip', defaultHeader: 'skip' },
   { label: 'Note', importKey: 'note', defaultHeader: 'notes' },
   { label: 'Colour', importKey: 'colour', defaultHeader: 'colour' },
-  { label: 'End action', importKey: 'endAction', defaultHeader: 'end action' },
   { label: 'Timer type', importKey: 'timerType', defaultHeader: 'timer type' },
   { label: 'Time warning', importKey: 'timeWarning', defaultHeader: 'warning time' },
   { label: 'Time danger', importKey: 'timeDanger', defaultHeader: 'danger time' },

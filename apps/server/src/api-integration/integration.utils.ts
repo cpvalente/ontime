@@ -1,4 +1,4 @@
-import { CustomFields, EndAction, OntimeEntry, TimeStrategy, TimerType, isKeyOfType } from 'ontime-types';
+import { CustomFields, OntimeEntry, TimeStrategy, TimerType, isKeyOfType } from 'ontime-types';
 import { findCustomField, maxDuration } from 'ontime-utils';
 
 import { coerceBoolean, coerceColour, coerceEnum, coerceNumber, coerceString } from '../utils/coerceType.js';
@@ -36,7 +36,6 @@ const propertyConversion: Record<string, (value: unknown) => unknown> = {
   timeWarning: coercePhaseOverride,
   timeDanger: coercePhaseOverride,
 
-  endAction: (value: unknown) => coerceEnum<EndAction>(value, EndAction),
   timerType: (value: unknown) => coerceEnum<TimerType>(value, TimerType),
 
   linkStart: coerceBoolean,

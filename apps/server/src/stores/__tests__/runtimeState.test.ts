@@ -778,7 +778,7 @@ describe('mutation on runtimeState', () => {
         update(timeCore.now());
         const { timer, clock: now } = getState();
         // expected finish moves while paused, which clients do not count
-        expect({ ...countTimer(sent, now - clock, false), expectedFinish: timer.expectedFinish }).toEqual(timer);
+        expect({ ...countTimer(sent, now - clock), expectedFinish: timer.expectedFinish }).toEqual(timer);
       }
     });
   });

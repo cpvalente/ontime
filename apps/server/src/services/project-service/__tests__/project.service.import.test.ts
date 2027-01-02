@@ -178,6 +178,27 @@ describe('createProjectFromJson()', () => {
   });
 
   it.each([
+    { enabledAutomations: false, expected: ['endActions'] },
+    { enabledAutomations: true, expected: [] },
+  ])(
+    'says that end actions do not run if automations are disabled: $enabledAutomations',
+    async ({ enabledAutomations, expected }) => {
+      const project = JSON.parse(JSON.stringify(makeNewProject()));
+      project.settings.version = '4.0.0';
+      project.automation.enabledAutomations = enabledAutomations;
+      project.rundowns.default = {
+        ...project.rundowns.default,
+        order: ['a'],
+        entries: { a: { id: 'a', type: 'event', cue: '1', endAction: 'play-next' } },
+      };
+
+      const { leftOut } = await createProjectFromJson(JSON.stringify(project), 'end-actions.json');
+
+      expect(leftOut).toEqual(expected);
+    },
+  );
+
+  it.each([
     ['is not JSON', '{ not json'],
     ['is not an object', '[]'],
     ['has no settings', '{"rundowns":{}}'],

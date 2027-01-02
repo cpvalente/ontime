@@ -264,7 +264,7 @@ All times are in milliseconds. A time of day counts from midnight where Ontime r
   - \`current\`: time left, negative in overtime. \`elapsed\`, \`duration\`, \`addedTime\`: lengths. \`startedAt\`, \`expectedFinish\`: times of day.
   - \`timeWarning\`, \`timeDanger\`: the time left at which those phases begin.
   - Everything but \`playback\`, \`phase\` and \`addedTime\` is null when nothing is loaded.
-- \`eventNow\`, \`eventNext\`, \`eventFlag\` (the next flagged event): an event or null. All are null while nothing is loaded, also \`eventNext\`: the first event is then in \`rundowns/current\`. \`id\`, \`cue\`, \`title\`, \`note\`, \`colour\` (hex or empty), \`timeStart\`, \`timeEnd\`, \`duration\`, \`delay\`, \`countToEnd\` (it ends at \`timeEnd\`, however late it starts), \`endAction\` (\`none\`, \`load-next\`, \`play-next\`), \`timerType\`, what the timer of the event shows (\`count-down\`: time left, \`count-up\`: \`elapsed\`, \`clock\`: the time of day, \`none\`: nothing), and \`custom\`, the values of the custom fields by key. A field without a value is missing or empty. The keys are in \`ontime://project/custom-fields\`.
+- \`eventNow\`, \`eventNext\`, \`eventFlag\` (the next flagged event): an event or null. All are null while nothing is loaded, also \`eventNext\`: the first event is then in \`rundowns/current\`. \`id\`, \`cue\`, \`title\`, \`note\`, \`colour\` (hex or empty), \`timeStart\`, \`timeEnd\`, \`duration\`, \`delay\`, \`countToEnd\` (it ends at \`timeEnd\`, however late it starts), \`triggers\` (\`{ cycle, automationId }\`, the automations it starts), \`timerType\`, what the timer of the event shows (\`count-down\`: time left, \`count-up\`: \`elapsed\`, \`clock\`: the time of day, \`none\`: nothing), and \`custom\`, the values of the custom fields by key. A field without a value is missing or empty. The keys are in \`ontime://project/custom-fields\`.
 - \`groupNow\`: the group of the live event or null, with \`title\` and \`colour\`.
 - \`offset\`: \`absolute\`, positive is behind schedule. \`expectedRundownEnd\`, \`expectedGroupEnd\`, \`expectedFlagStart\`: times of day or null.
 - \`rundown\`: \`selectedEventIndex\` (from 0, or null), \`numEvents\`, \`plannedStart\`, \`plannedEnd\`, \`actualStart\`.
@@ -279,14 +279,13 @@ Count on from the last \`timer\` you received, also while the socket is disconne
 
 \`\`\`js
 // receivedAt = performance.now(), set whenever a message has \`timer\`
-function timeLeft({ timer, eventNow }, receivedAt) {
+function timeLeft({ timer }, receivedAt) {
   // roll waits: this is the time until eventNow starts
   if (timer.phase === 'pending') return Math.max(timer.secondaryTimer - (performance.now() - receivedAt), 0);
   if (timer.current === null || (timer.playback !== 'play' && timer.playback !== 'roll')) return timer.current;
   const left = timer.current - (performance.now() - receivedAt);
-  // a roll, or an event with an end action, waits at 0 for what comes next
-  const waits = timer.playback === 'roll' || eventNow?.endAction !== 'none';
-  return waits && timer.current >= 0 ? Math.max(left, 0) : left;
+  // roll waits at 0 for what comes next, other events go into overtime
+  return timer.playback === 'roll' && timer.current >= 0 ? Math.max(left, 0) : left;
 }
 \`\`\`
 

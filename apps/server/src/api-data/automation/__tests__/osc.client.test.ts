@@ -39,7 +39,6 @@ describe('emitOSC()', () => {
           delay: 0,
           isPublic: true,
           skip: false,
-          endAction: 'none',
           revision: 0,
           custom: { oscTarget: '192.0.2.10' },
         },

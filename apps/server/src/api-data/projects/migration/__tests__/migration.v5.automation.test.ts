@@ -99,7 +99,7 @@ test('a project with separate triggers is converted with the triggers on its aut
   const project = { ...makeNewProject(), automation: makeLegacySettings() } as object;
   expect(isLegacyProject(project)).toBe(true);
 
-  const converted = migrateLegacyProject(project);
+  const converted = migrateLegacyProject(project).project;
   expect(isLegacyProject(converted)).toBe(false);
 
   const { data } = parseDatabaseModel(converted);

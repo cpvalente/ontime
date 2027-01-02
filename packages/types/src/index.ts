@@ -2,7 +2,6 @@
 export type { DatabaseModel } from './definitions/DataModel.type.js';
 
 // ---> Rundown
-export { EndAction } from './definitions/EndAction.type.js';
 export {
   type EntryId,
   type OntimeBaseEvent,

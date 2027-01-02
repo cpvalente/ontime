@@ -1,15 +1,21 @@
-import { LogOrigin, OntimeAction } from 'ontime-types';
+import { type EntryId, type Instant, LogOrigin, OntimeAction, Playback } from 'ontime-types';
 import { parseUserTime } from 'ontime-utils';
 import { DeepReadonly } from 'ts-essentials';
 
+import * as timeCore from '../../../lib/time-core/timeCore.js';
 import { auxTimerService } from '../../../services/aux-timer-service/auxTimer.service.js';
 import * as messageService from '../../../services/message-service/message.service.js';
 import { runtimeService } from '../../../services/runtime-service/runtime.service.js';
+import { timerConfig } from '../../../setup/config.js';
+import { eventStore } from '../../../stores/EventStore.js';
 import * as logger from '../../logs/logs.service.js';
 import type { AutomationState } from '../automation.state.js';
 import { parseTemplateNested } from '../automation.templates.js';
 
-export function toOntimeAction(action: OntimeAction, store: DeepReadonly<AutomationState>) {
+/**
+ * @param finishedAt - when the event ended, if that is what triggered the action
+ */
+export function toOntimeAction(action: OntimeAction, store: DeepReadonly<AutomationState>, finishedAt?: Instant) {
   const actionType = action.action;
   switch (actionType) {
     // Aux timer actions
@@ -47,6 +53,10 @@ export function toOntimeAction(action: OntimeAction, store: DeepReadonly<Automat
     // Playback actions
     case 'playback-start':
       return runtimeService.start();
+    case 'playback-next':
+      return finishedAt === undefined ? runtimeService.startNext() : playNextOnEnd(store.eventNow?.id, finishedAt);
+    case 'playback-load-next':
+      return finishedAt === undefined ? runtimeService.loadNext() : loadNextOnEnd();
     case 'playback-stop':
       return runtimeService.stop();
     case 'playback-pause':
@@ -93,4 +103,27 @@ export function toOntimeAction(action: OntimeAction, store: DeepReadonly<Automat
       break;
     }
   }
+}
+
+/** Loads the next event once the call which finished this one is done */
+function loadNextOnEnd() {
+  setTimeout(() => runtimeService.loadNext(), 0);
+}
+
+/** Starts the next event when this one ends, which may be a moment after it was detected */
+function playNextOnEnd(finishedId: EntryId | undefined, end: Instant) {
+  setTimeout(
+    () => {
+      // playback may have changed while waiting
+      const { eventNow, timer } = eventStore.poll();
+      if (eventNow?.id !== finishedId || timer.playback !== Playback.Play) return;
+
+      // after a time skip (eg: the system slept) the end is long past, so the next event starts now
+      const firedAt = timeCore.now();
+      const isOnTime = timeCore.timeSince(firedAt, end) <= timerConfig.skipLimit;
+      if (!isOnTime) logger.info(LogOrigin.Automation, 'Next event started late', { reason: 'time-skip' });
+      runtimeService.startNext(isOnTime ? end : firedAt);
+    },
+    Math.max(0, timeCore.timeUntil(timeCore.now(), end)),
+  );
 }
