@@ -272,10 +272,6 @@ function makeSettingsMenu(redirectWindow) {
             label: 'Automations',
             click: () => redirectWindow('/editor?settings=integrations__automations'),
           },
-          {
-            label: 'MCP server',
-            click: () => redirectWindow('/editor?settings=integrations__mcp'),
-          },
         ],
       },
       {
@@ -284,6 +280,10 @@ function makeSettingsMenu(redirectWindow) {
           {
             label: 'Clients',
             click: () => redirectWindow('/editor?settings=server__clients'),
+          },
+          {
+            label: 'MCP server',
+            click: () => redirectWindow('/editor?settings=server__mcp'),
           },
           {
             label: 'Event log',

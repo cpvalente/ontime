@@ -1,4 +1,17 @@
-import { Automation, AutomationDTO, CustomFields, FilterCondition, TimerLifeCycle } from 'ontime-types';
+import {
+  Automation,
+  AutomationDTO,
+  AutomationOutput,
+  AutomationUsage,
+  CustomFields,
+  FilterCondition,
+  FilterRule,
+  isOntimeEvent,
+  OntimeEvent,
+  Rundown,
+  TimerLifeCycle,
+} from 'ontime-types';
+import type { KeyboardEvent } from 'react';
 
 import { lifecycleLabels } from '../../../../common/constants/timerLifecycle';
 
@@ -72,5 +85,78 @@ export function makeFieldList(customFields: CustomFields): SelectableField[] {
       value: `eventNext.custom.${key}`,
       label: `Next custom: ${label}`,
     })),
+    { value: 'rundown.selectedEventIndex', label: 'Event index (from 0)' },
   ];
+}
+
+/** The automation as the editor holds it, a flat shape so the output forms keep their field paths */
+export type AutomationFormValues = {
+  title: string;
+  triggers: TriggerRow[];
+  filterRule: FilterRule;
+  filters: FilterCondition[];
+  outputs: AutomationOutput[];
+};
+
+/** useFieldArray only holds objects */
+export type TriggerRow = { cycle: TimerLifeCycle };
+
+export function toFormValues(automation: Automation | AutomationDTO): AutomationFormValues {
+  return {
+    title: automation.title,
+    triggers: automation.triggers.map((cycle) => ({ cycle })),
+    filterRule: automation.filter.rule,
+    // an imported condition can be null, as an object it gets a row where it can be fixed or removed
+    filters: automation.filter.conditions.map((condition) => ({ ...condition })),
+    outputs: automation.outputs,
+  };
+}
+
+export function toAutomationDTO(values: AutomationFormValues): AutomationDTO {
+  return {
+    title: values.title,
+    triggers: values.triggers.map(({ cycle }) => cycle),
+    filter: { rule: values.filterRule, conditions: values.filters },
+    outputs: values.outputs,
+  };
+}
+
+/** Indexes of rows which repeat a lifecycle of an earlier row */
+export function findRepeatedCycles(rows: TriggerRow[]): Set<number> {
+  const seen = new Set<TimerLifeCycle>();
+  const repeated = new Set<number>();
+  for (const [index, row] of rows.entries()) {
+    if (seen.has(row.cycle)) repeated.add(index);
+    seen.add(row.cycle);
+  }
+  return repeated;
+}
+
+/** Counts the events which start an automation, in the loaded rundown and in all the others */
+export function countEventUsage(usage: AutomationUsage, loadedRundownId: string) {
+  let loaded = 0;
+  let unloaded = 0;
+  for (const { rundownId, eventCount } of usage) {
+    if (rundownId === loadedRundownId) loaded += eventCount;
+    else unloaded += eventCount;
+  }
+  return { loaded, unloaded };
+}
+
+/** Events in rundown order which trigger the automation themselves */
+export function findEventsUsingAutomation(rundown: Rundown, automationId: string): OntimeEvent[] {
+  return rundown.flatOrder
+    .map((entryId) => rundown.entries[entryId])
+    .filter(
+      (entry): entry is OntimeEvent =>
+        isOntimeEvent(entry) && entry.triggers.some((trigger) => trigger.automationId === automationId),
+    );
+}
+
+/** Enter in a text field leaves the field, it would otherwise submit the form, which only its button does */
+export function exitFieldOnEnter(event: KeyboardEvent<HTMLFormElement>) {
+  // prevented when enter picked a suggestion
+  if (event.key !== 'Enter' || event.defaultPrevented || !(event.target instanceof HTMLInputElement)) return;
+  event.preventDefault();
+  event.target.blur();
 }

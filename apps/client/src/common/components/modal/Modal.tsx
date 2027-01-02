@@ -14,7 +14,7 @@ interface ModalProps {
   showBackdrop?: boolean;
   /** for dialogs with nothing to lose, eg: a list to read */
   closeOnClickOutside?: boolean;
-  size?: 'small' | 'compact' | 'default' | 'wide';
+  size?: 'small' | 'compact' | 'default' | 'large' | 'wide';
   bodyElements: ReactNode;
   footerElements?: ReactNode;
   /** the field the user starts in, otherwise the first element which takes focus */
