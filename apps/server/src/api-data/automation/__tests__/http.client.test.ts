@@ -1,7 +1,7 @@
 import { runtimeStorePlaceholder } from 'ontime-types';
 
 import * as logger from '../../logs/logs.service.js';
-import { toAutomationState } from '../automation.utils.js';
+import { toAutomationState } from '../automation.state.js';
 import { emitHTTP } from '../clients/http.client.js';
 
 vi.mock('../../logs/logs.service.js', () => ({

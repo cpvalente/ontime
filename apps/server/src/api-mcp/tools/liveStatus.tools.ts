@@ -1,4 +1,4 @@
-import { toAutomationState } from '../../api-data/automation/automation.utils.js';
+import { toAutomationState } from '../../api-data/automation/automation.state.js';
 import { eventStore } from '../../stores/EventStore.js';
 import { READ, defineTool } from '../mcp.toolkit.js';
 import { getLiveSummary } from './liveStatus.summary.js';

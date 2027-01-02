@@ -4,7 +4,6 @@ import type { PanelBaseProps } from '../../panel-list/PanelList';
 import AutomationSettingsForm from './AutomationSettingsForm';
 import AutomationsList from './AutomationsList';
 import McpSection from './McpSection';
-import TriggersList from './TriggersList';
 
 export default function IntegrationsPanel({ location }: PanelBaseProps) {
   const { data, status } = useAutomationSettings();
@@ -26,13 +25,9 @@ export default function IntegrationsPanel({ location }: PanelBaseProps) {
       <div>
         <AutomationsList
           automations={data.automations}
-          triggers={data.triggers}
           enabledAutomations={data.enabledAutomations}
           isLoading={isLoading}
         />
-      </div>
-      <div>
-        <TriggersList triggers={data.triggers} automations={data.automations} isLoading={isLoading} />
       </div>
       <div ref={mcpRef}>
         <McpSection />

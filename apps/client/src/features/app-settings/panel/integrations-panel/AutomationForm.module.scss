@@ -25,6 +25,18 @@
   gap: 1rem;
 }
 
+.triggerSection {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.5rem;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
 .titleSection,
 .filterSection {
   display: grid;

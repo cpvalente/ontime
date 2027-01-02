@@ -43,7 +43,7 @@ Ontime keeps its data in the user's own folder. Set `ONTIME_DATA` to a temporary
 - New endpoints validate with zod, through `validateBody` and `validateParams` in `apps/server/src/middleware/validation.ts`.
 - Every React `useEffect` has a short comment above it, which says what it keeps in sync.
 - Release builds run with `NODE_ENV` unset or `production`. Flag build variants with their own variable, as `build:docker` does with `IS_DOCKER`.
-- Log what the server did, or held back, when nothing on screen explains it. Values are fields, never part of the message: `logger.info(LogOrigin.Automation, 'Automation skipped', { reason: 'filters', title })`. Paths which run every second log only failures, once until they recover.
+- Log what the server did, or held back, when nothing on screen explains it. Values are fields, never part of the message: `logger.info(LogOrigin.Automation, 'Automation skipped', { reason: 'filters', title })`. Paths which run every second log only failures, once until they recover. Automations are the exception: each one sent or skipped is logged, on every cycle.
 - A rule about which code may call or read what is also a lint rule, like the clock reads in `apps/server/.oxlintrc.json`.
 
 ## Guides

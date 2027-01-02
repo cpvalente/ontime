@@ -1,4 +1,4 @@
-import { AutomationDTO, NormalisedAutomation, Trigger } from 'ontime-types';
+import { AutomationDTO, NormalisedAutomation } from 'ontime-types';
 import { Fragment, useState } from 'react';
 import { IoAdd, IoPencil, IoTrash } from 'react-icons/io5';
 
@@ -7,9 +7,9 @@ import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
 import ConfirmDialog from '../../../../common/components/confirm-dialog/ConfirmDialog';
-import Dialog from '../../../../common/components/dialog/Dialog';
 import Info from '../../../../common/components/info/Info';
 import Tag from '../../../../common/components/tag/Tag';
+import { lifecycleLabels } from '../../../../common/constants/timerLifecycle';
 import useAutomationSettings from '../../../../common/hooks-query/useAutomationSettings';
 import { summariseOutputs } from '../../../../common/utils/automationOutputs';
 import * as Panel from '../../panel-utils/PanelUtils';
@@ -17,24 +17,18 @@ import AutomationForm from './AutomationForm';
 
 const automationPlaceholder: AutomationDTO = {
   title: '',
-  filterRule: 'all',
-  filters: [],
+  triggers: [],
+  filter: { rule: 'all', conditions: [] },
   outputs: [],
 };
 
 interface AutomationsListProps {
   automations: NormalisedAutomation;
-  triggers: Trigger[];
   enabledAutomations: boolean;
   isLoading: boolean;
 }
 
-export default function AutomationsList({
-  automations,
-  triggers,
-  enabledAutomations,
-  isLoading,
-}: AutomationsListProps) {
+export default function AutomationsList({ automations, enabledAutomations, isLoading }: AutomationsListProps) {
   const { refetch } = useAutomationSettings();
   const [automationFormData, setAutomationFormData] = useState<AutomationDTO | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -51,8 +45,6 @@ export default function AutomationsList({
       refetch();
     }
   };
-
-  const usedByCount = deleteId === null ? 0 : triggers.filter((trigger) => trigger.automationId === deleteId).length;
 
   const deleteTitle = deleteId === null ? '' : automations[deleteId]?.title;
 
@@ -80,9 +72,10 @@ export default function AutomationsList({
           <Panel.Table>
             <thead>
               <tr>
-                <th style={{ width: '45%' }}>Title</th>
-                <th style={{ width: '15%' }}>Filter rule</th>
-                <th style={{ width: '15%' }}>Filters</th>
+                <th style={{ width: '30%' }}>Title</th>
+                <th style={{ width: '25%' }}>Triggers</th>
+                <th style={{ width: '10%' }}>Filter rule</th>
+                <th style={{ width: '10%' }}>Filters</th>
                 <th style={{ width: '15%' }}>Sends</th>
                 <th />
               </tr>
@@ -91,7 +84,7 @@ export default function AutomationsList({
               {!isLoading && arrayAutomations.length === 0 && (
                 <Panel.TableEmpty
                   title='No automations yet'
-                  description='Create a reusable definition, then attach it to a global or an event trigger.'
+                  description='Create a reusable definition, then pick its triggers or attach it to events.'
                   action={
                     <Button variant='primary' onClick={() => setAutomationFormData(automationPlaceholder)}>
                       Create automation <IoAdd />
@@ -108,9 +101,14 @@ export default function AutomationsList({
                     <tr>
                       <td>{automations[automationId].title}</td>
                       <td>
-                        <Tag>{automations[automationId].filterRule}</Tag>
+                        {automations[automationId].triggers.map((cycle) => (
+                          <Tag key={cycle}>{lifecycleLabels[cycle]}</Tag>
+                        ))}
                       </td>
-                      <td>{automations[automationId].filters.length}</td>
+                      <td>
+                        <Tag>{automations[automationId].filter.rule}</Tag>
+                      </td>
+                      <td>{automations[automationId].filter.conditions.length}</td>
                       <td>
                         {automations[automationId].outputs.length === 0 ? (
                           <Tag variant='warning'>No outputs</Tag>
@@ -142,7 +140,7 @@ export default function AutomationsList({
               })}
               {deleteError && (
                 <tr>
-                  <td colSpan={5}>
+                  <td colSpan={6}>
                     <Panel.Error>{deleteError}</Panel.Error>
                   </td>
                 </tr>
@@ -151,27 +149,7 @@ export default function AutomationsList({
           </Panel.Table>
         </Panel.Section>
       </Panel.Card>
-      {deleteId !== null && usedByCount > 0 && (
-        <Dialog
-          isOpen
-          onClose={() => setDeleteId(null)}
-          title='Cannot delete automation'
-          showBackdrop
-          showCloseButton
-          bodyElements={
-            <p>
-              <strong>{deleteTitle}</strong> is used by {usedByCount} {usedByCount === 1 ? 'trigger' : 'triggers'}.
-              Remove or reassign them before deleting it.
-            </p>
-          }
-          footerElements={
-            <Button variant='subtle-white' size='large' onClick={() => setDeleteId(null)}>
-              Close
-            </Button>
-          }
-        />
-      )}
-      {deleteId !== null && usedByCount === 0 && (
+      {deleteId !== null && (
         <ConfirmDialog
           isOpen
           onClose={() => setDeleteId(null)}

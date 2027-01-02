@@ -172,3 +172,6 @@ export {
   mixColours,
   CssColours,
 } from './src/colour/colour.utils.js';
+
+// automation utils
+export { evaluateCondition, testConditions } from './src/automation-utils/filterConditions.js';

@@ -1,7 +1,7 @@
 import { runtimeStorePlaceholder } from 'ontime-types';
 
 import * as messageService from '../../../services/message-service/message.service.js';
-import { toAutomationState } from '../automation.utils.js';
+import { toAutomationState } from '../automation.state.js';
 import { toOntimeAction } from '../clients/ontime.client.js';
 
 vi.mock('../../../services/message-service/message.service.js', () => ({

@@ -1,7 +1,7 @@
 import {
-  AutomationSettings,
   type Day,
   EndAction,
+  AutomationTrigger,
   OntimeView,
   ProjectData,
   Rundown,
@@ -15,6 +15,7 @@ import {
 } from 'ontime-types';
 
 import * as v3 from '../db.migration.v3.js';
+import type { LegacyAutomationSettings } from '../db.migration.v5.automation.js';
 
 describe('v3 to v4', () => {
   const oldDb = {
@@ -269,6 +270,13 @@ describe('v3 to v4', () => {
   });
 
   test('migrate rundown', () => {
+    // v3 keeps the event trigger as it was, the v5 automation migration changes its shape
+    const legacyEventTrigger = {
+      id: 'testTrig',
+      title: 'Test trigger',
+      trigger: TimerLifeCycle.onStart,
+      automationId: '1',
+    } as unknown as AutomationTrigger;
     const expectedRundown: Rundown = {
       id: 'default',
       title: 'Default',
@@ -339,7 +347,7 @@ describe('v3 to v4', () => {
             WOW_123: 'http://www.agoodimage.com',
             Artist_and_Host: 'Ib Andersen',
           },
-          triggers: [{ id: 'testTrig', title: 'Test trigger', trigger: TimerLifeCycle.onStart, automationId: '1' }],
+          triggers: [legacyEventTrigger],
           flag: false,
           parent: 'group0',
           revision: -1,
@@ -370,7 +378,7 @@ describe('v3 to v4', () => {
             WOW_123: 'http://www.agoodimage.com',
             Artist_and_Host: 'Ib Andersen',
           },
-          triggers: [{ id: 'testTrig', title: 'Test trigger', trigger: TimerLifeCycle.onStart, automationId: '1' }],
+          triggers: [legacyEventTrigger],
           flag: false,
           parent: 'group0',
           revision: -1,
@@ -432,7 +440,7 @@ describe('v3 to v4', () => {
         ],
       };
 
-      const expectedAutomation: AutomationSettings = {
+      const expectedAutomation: LegacyAutomationSettings = {
         enabledAutomations: true,
         enabledOscIn: true,
         oscPortIn: 8881,
@@ -470,7 +478,7 @@ describe('v3 to v4', () => {
         ],
       };
 
-      const expectedAutomation: AutomationSettings = {
+      const expectedAutomation: LegacyAutomationSettings = {
         enabledAutomations: true,
         enabledOscIn: false,
         oscPortIn: 8888,

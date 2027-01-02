@@ -13,6 +13,7 @@ import {
 import { getErrorMessage, getFirstRundown, isObjectEmpty, withoutUndefinedValues } from 'ontime-utils';
 
 import { socket } from '../../adapters/WebsocketAdapter.js';
+import { parseAutomationSettings } from '../../api-data/automation/automation.parser.js';
 import { parseCustomFields } from '../../api-data/custom-fields/customFields.parser.js';
 import { customViewIndexFilename } from '../../api-data/custom-views/customViews.utils.js';
 import * as logger from '../../api-data/logs/logs.service.js';
@@ -578,6 +579,31 @@ export async function deleteProject(id: string): Promise<void> {
   });
 }
 
+/**
+ * TODO: replace this with a merge which the server does itself, so no project data comes in from outside
+ *
+ * Only the merge dialog of the client uses it: it reads another project from the server, picks sections, and sends
+ * them back. Anyone calling the API can send the same sections in any shape, and each has to be parsed again here.
+ * Project data, settings and view settings are still merged as sent.
+ *
+ * Instead, `POST /data/projects/:id/merge` takes the id of the project to merge from, and the sections to merge:
+ * - The body is `{ sections: ('project' | 'rundowns' | 'viewSettings' | 'urlPresets' | 'automation')[] }`, at least
+ *   one, which are those of the dialog. Put its type in ontime-types.
+ * - The server reads the source with readProject(), which parses it and refuses an older or newer format.
+ *   It refuses to merge the loaded project into itself.
+ * - `rundowns` also merges the custom fields, as makeProjectPatch() in the client does now.
+ * - Keep what patchCurrentProjectUnlocked() does: run in exclusive(), stop playback, leave the logo as it is, only turn
+ *   on the CSS override when there is CSS, merge the custom fields before the rundowns, and refetch everything.
+ *
+ * Then remove:
+ * - Server: `PATCH /data/projects/current` with its controller, validatePatchProject and patchProjectSchema, and the
+ *   handling of settings and teleprompter here, which the dialog never sends.
+ * - Client: patchData() and makeProjectPatch(). ProjectMergeForm sends the id and the sections it has ticked.
+ * - Tests: move those about merging to the new route. Others only use the patch to change the title,
+ *   `POST /data/project-data` does that.
+ *
+ * It breaks anyone who calls the patch, so do it before v5 leaves alpha, and check first that Ontime Cloud does not.
+ */
 export function patchCurrentProject(data: Partial<DatabaseModel>) {
   // queued, so a patch never lands on half of a project switch
   return exclusive(() => patchCurrentProjectUnlocked(data));
@@ -602,6 +628,9 @@ async function patchCurrentProjectUnlocked(data: Partial<DatabaseModel>) {
   }
   if (rest.urlPresets) {
     rest.urlPresets = parseUrlPresets(rest);
+  }
+  if (rest.automation) {
+    rest.automation = parseAutomationSettings(rest);
   }
 
   // we can pass some stuff straight to the data provider

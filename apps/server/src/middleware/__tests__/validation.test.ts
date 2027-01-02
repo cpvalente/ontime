@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 
-import { validateBody, validateParams, validateQuery } from '../validation.js';
+import { paramsWithId, validateBody, validateParams, validateQuery } from '../validation.js';
 
 const schema = z.object({ name: z.string().trim().min(1, 'Name cannot be blank'), size: z.number().optional() });
 
@@ -34,6 +34,22 @@ describe('validateBody()', () => {
     expect(res.json).toHaveBeenCalledWith({
       message: typeof message === 'string' ? message : expect.stringMatching(message),
     });
+    expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe('paramsWithId', () => {
+  it('trims the id and keeps the other params of the route', () => {
+    const { req, next } = run(paramsWithId, { params: { rundownId: 'rundown', id: ' entry ' } });
+
+    expect(next).toHaveBeenCalledOnce();
+    expect(req.params).toStrictEqual({ rundownId: 'rundown', id: 'entry' });
+  });
+
+  it('refuses a blank id', () => {
+    const { res, next } = run(paramsWithId, { params: { id: ' ' } });
+
+    expect(res.status).toHaveBeenCalledWith(422);
     expect(next).not.toHaveBeenCalled();
   });
 });

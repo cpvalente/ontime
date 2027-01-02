@@ -1,4 +1,5 @@
 import {
+  AutomationTrigger,
   OntimeEntry,
   OntimeEvent,
   OntimeGroup,
@@ -7,7 +8,6 @@ import {
   TimeOfDay,
   TimeStrategy,
   TimerLifeCycle,
-  Trigger,
 } from 'ontime-types';
 import { MILLIS_PER_MINUTE, dayInMs, eventDef, groupDef, milestoneDef } from 'ontime-utils';
 
@@ -139,11 +139,10 @@ function makeRundown(id: string, title: string, start: TimeOfDay, groups: DemoGr
   };
 }
 
-function wrapUpTrigger(eventId: string): Trigger {
+function wrapUpTrigger(eventId: string): AutomationTrigger {
   return {
     id: `${eventId}-wrap-up`,
-    title: 'Ask the speaker to wrap up',
-    trigger: TimerLifeCycle.onWarning,
+    cycle: TimerLifeCycle.onWarning,
     automationId: wrapUpAutomationId,
   };
 }

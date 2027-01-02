@@ -1,7 +1,7 @@
 import { type MaybeNumber, type OntimeEvent, Playback, TimerType } from 'ontime-types';
 import { MILLIS_PER_SECOND, millisToString } from 'ontime-utils';
 
-import type { AutomationState } from '../../api-data/automation/automation.utils.js';
+import type { AutomationState } from '../../api-data/automation/automation.state.js';
 import { getOverdueStart } from '../../services/runtime-service/timer.utils.js';
 
 type LiveState = Pick<AutomationState, 'clock' | 'timer' | 'offset' | 'eventNow' | 'eventNext'>;

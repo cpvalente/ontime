@@ -1,12 +1,30 @@
-import { PlayableEvent, RuntimeStore, TimerLifeCycle } from 'ontime-types';
+import {
+  AutomationDTO,
+  AutomationSettings,
+  PlayableEvent,
+  ProjectRundowns,
+  RuntimeStore,
+  TimerLifeCycle,
+} from 'ontime-types';
+import { testConditions } from 'ontime-utils';
 
 import { makeRuntimeStoreData } from '../../../stores/__mocks__/runtimeStore.mocks.js';
 import { eventStore } from '../../../stores/EventStore.js';
 import { RuntimeState } from '../../../stores/runtimeState.js';
 import * as logger from '../../logs/logs.service.js';
-import { makeOntimeEvent } from '../../rundown/__mocks__/rundown.mocks.js';
-import { addAutomation, addTrigger, deleteAllTriggers } from '../automation.dao.js';
-import { testConditions, testOutput, triggerAutomations } from '../automation.service.js';
+import { makeOntimeEvent, makeRundown } from '../../rundown/__mocks__/rundown.mocks.js';
+import * as rundownService from '../../rundown/rundown.service.js';
+import { addAutomation } from '../automation.dao.js';
+import { AutomationUsedByEventError } from '../automation.errors.js';
+import {
+  deleteAutomation,
+  deleteAutomationTriggers,
+  getAllAutomationEventUsage,
+  initAutomations,
+  shutdownAutomations,
+  testOutput,
+  triggerAutomations,
+} from '../automation.service.js';
 import * as httpClient from '../clients/http.client.js';
 import * as oscClient from '../clients/osc.client.js';
 import { makeHTTPAction, makeOSCAction } from './testUtils.js';
@@ -19,36 +37,46 @@ vi.mock('../../../setup/environment.js', async (importOriginal) => ({
   },
 }));
 
+const project = vi.hoisted(() => ({
+  automation: { enabledAutomations: true, enabledOscIn: true, oscPortIn: 8888, automations: {} } as AutomationSettings,
+  rundowns: {} as ProjectRundowns,
+}));
+
 vi.mock('../../logs/logs.service.js', () => ({ info: vi.fn(), warning: vi.fn(), error: vi.fn() }));
 
 vi.mock('../../../classes/data-provider/DataProvider.js', () => {
-  // Create a small mock store
-  let automations = {
-    enabledAutomations: true,
-    enabledOscIn: true,
-    oscPortIn: 8888,
-    triggers: [],
-    automations: {},
-  };
   return {
     getDataProvider: vi.fn().mockImplementation(() => {
       return {
-        getAutomation: vi.fn().mockImplementation(() => automations),
-        setAutomation: vi.fn().mockImplementation((newData) => (automations = newData)),
+        getAutomation: () => project.automation,
+        setAutomation: (newData: AutomationSettings) => (project.automation = newData),
+        getProjectRundowns: () => project.rundowns,
       };
     }),
   };
 });
 
 afterAll(() => {
+  shutdownAutomations();
   vi.clearAllMocks();
 });
+
+function makeAutomation(automation: Partial<AutomationDTO> = {}): AutomationDTO {
+  return {
+    title: 'test',
+    triggers: [],
+    filter: { rule: 'all', conditions: [] },
+    outputs: [makeHTTPAction()],
+    ...automation,
+  };
+}
 
 describe('triggerAction()', () => {
   let oscSpy = vi.spyOn(oscClient, 'emitOSC');
   let httpSpy = vi.spyOn(httpClient, 'emitHTTP');
 
   beforeAll(() => {
+    initAutomations();
     eventStore.init(makeRuntimeStoreData());
   });
 
@@ -56,29 +84,15 @@ describe('triggerAction()', () => {
     oscSpy = vi.spyOn(oscClient, 'emitOSC').mockImplementation(() => {});
     httpSpy = vi.spyOn(httpClient, 'emitHTTP').mockImplementation(() => {});
 
-    await deleteAllTriggers();
-    const oscAutomation = await addAutomation({
-      title: 'test-osc',
-      filterRule: 'all',
-      filters: [],
-      outputs: [makeOSCAction()],
-    });
-    const httpAutomation = await addAutomation({
-      title: 'test-http',
-      filterRule: 'any',
-      filters: [],
-      outputs: [makeHTTPAction()],
-    });
-    await addTrigger({
-      title: 'test-osc',
-      trigger: TimerLifeCycle.onLoad,
-      automationId: oscAutomation.id,
-    });
-    await addTrigger({
-      title: 'test-http',
-      trigger: TimerLifeCycle.onFinish,
-      automationId: httpAutomation.id,
-    });
+    project.automation.automations = {};
+    await addAutomation(
+      makeAutomation({
+        title: 'test-osc',
+        triggers: [TimerLifeCycle.onLoad],
+        outputs: [makeOSCAction()],
+      }),
+    );
+    await addAutomation(makeAutomation({ title: 'test-http', triggers: [TimerLifeCycle.onFinish] }));
   });
 
   it('should trigger automations for a given action', () => {
@@ -105,6 +119,17 @@ describe('triggerAction()', () => {
     expect(httpSpy).not.toBeCalled();
   });
 
+  it('runs an automation the loaded event triggers, once even when it also has the trigger', async () => {
+    const { id } = await addAutomation(makeAutomation({ title: 'from-event', triggers: [TimerLifeCycle.onStart] }));
+    const eventNow = makeOntimeEvent({
+      triggers: [{ id: 'trigger', cycle: TimerLifeCycle.onStart, automationId: id }],
+    });
+
+    triggerAutomations(TimerLifeCycle.onStart, { eventNow });
+
+    expect(httpSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('never sends OSC in Ontime Cloud', () => {
     environment.isOntimeCloud = true;
     onTestFinished(() => {
@@ -126,16 +151,19 @@ describe('triggerAction()', () => {
     );
     onTestFinished(() => eventStore.init(makeRuntimeStoreData()));
 
-    const automation = await addAutomation({
-      title: 'test-carried',
-      filterRule: 'all',
-      filters: [
-        { field: 'eventNow.id', operator: 'equals', value: 'finished' },
-        { field: 'message.timer.text', operator: 'equals', value: 'from the store' },
-      ],
-      outputs: [makeHTTPAction()],
-    });
-    await addTrigger({ title: 'test-carried', trigger: TimerLifeCycle.onStart, automationId: automation.id });
+    await addAutomation(
+      makeAutomation({
+        title: 'test-carried',
+        triggers: [TimerLifeCycle.onStart],
+        filter: {
+          rule: 'all',
+          conditions: [
+            { field: 'eventNow.id', operator: 'equals', value: 'finished' },
+            { field: 'message.timer.text', operator: 'equals', value: 'from the store' },
+          ],
+        },
+      }),
+    );
 
     triggerAutomations(TimerLifeCycle.onStart, { eventNow: makeOntimeEvent({ id: 'finished' }) });
 
@@ -145,11 +173,9 @@ describe('triggerAction()', () => {
 
   describe('logging', () => {
     const infoSpy = vi.mocked(logger.info);
-    const warningSpy = vi.mocked(logger.warning);
 
     beforeEach(() => {
       infoSpy.mockClear();
-      warningSpy.mockClear();
     });
 
     it('says which automation was sent on an event', () => {
@@ -159,13 +185,13 @@ describe('triggerAction()', () => {
     });
 
     it('says when an automation was not sent because its filters were not met', async () => {
-      const filtered = await addAutomation({
-        title: 'test-filtered',
-        filterRule: 'all',
-        filters: [{ field: 'eventNow.title', operator: 'equals', value: 'never this title' }],
-        outputs: [makeHTTPAction()],
-      });
-      await addTrigger({ title: 'test-filtered', trigger: TimerLifeCycle.onStart, automationId: filtered.id });
+      await addAutomation(
+        makeAutomation({
+          title: 'test-filtered',
+          triggers: [TimerLifeCycle.onStart],
+          filter: { rule: 'all', conditions: [{ field: 'eventNow.title', operator: 'equals', value: 'never' }] },
+        }),
+      );
 
       triggerAutomations(TimerLifeCycle.onStart);
 
@@ -176,21 +202,103 @@ describe('triggerAction()', () => {
         trigger: 'onStart',
       });
     });
+  });
+});
 
-    it('logs nothing for automations which fire every second', async () => {
-      const everySecond = await addAutomation({
-        title: 'test-every-second',
-        filterRule: 'all',
-        filters: [],
-        outputs: [makeOSCAction()],
-      });
-      await addTrigger({ title: 'test-every-second', trigger: TimerLifeCycle.onUpdate, automationId: everySecond.id });
-
-      triggerAutomations(TimerLifeCycle.onUpdate);
-
-      expect(infoSpy).not.toBeCalled();
-      expect(warningSpy).not.toBeCalled();
+describe('getAllAutomationEventUsage()', () => {
+  it('counts each event once, however many lifecycles it starts the automation on', () => {
+    const trigger = (cycle: TimerLifeCycle, automationId: string) => ({ id: cycle, cycle, automationId });
+    project.rundowns = {
+      morning: makeRundown({
+        title: 'Morning',
+        entries: {
+          a: makeOntimeEvent({
+            id: 'a',
+            triggers: [trigger(TimerLifeCycle.onStart, 'lights'), trigger(TimerLifeCycle.onFinish, 'lights')],
+          }),
+          b: makeOntimeEvent({
+            id: 'b',
+            triggers: [trigger(TimerLifeCycle.onLoad, 'lights'), trigger(TimerLifeCycle.onLoad, 'sound')],
+          }),
+        },
+      }),
+    };
+    onTestFinished(() => {
+      project.rundowns = {};
     });
+
+    initAutomations();
+
+    expect(getAllAutomationEventUsage()).toStrictEqual({
+      lights: [{ rundownId: 'morning', title: 'Morning', eventCount: 2 }],
+      sound: [{ rundownId: 'morning', title: 'Morning', eventCount: 1 }],
+    });
+  });
+});
+
+describe('removing an automation which events use', () => {
+  let removeSpy = vi.spyOn(rundownService, 'removeAutomationTriggers');
+  let used = '';
+  let unused = '';
+
+  beforeEach(async () => {
+    removeSpy = vi.spyOn(rundownService, 'removeAutomationTriggers').mockResolvedValue();
+    project.automation.automations = {};
+    used = (await addAutomation(makeAutomation({ title: 'used' }))).id;
+    unused = (await addAutomation(makeAutomation({ title: 'unused' }))).id;
+
+    const triggers = [{ id: 'trigger', cycle: TimerLifeCycle.onStart, automationId: used }];
+    project.rundowns = {
+      morning: makeRundown({ title: 'Morning', entries: { a: makeOntimeEvent({ id: 'a', triggers }) } }),
+      noon: makeRundown({ title: 'Noon', entries: { b: makeOntimeEvent({ id: 'b' }) } }),
+      evening: makeRundown({ title: 'Evening', entries: { c: makeOntimeEvent({ id: 'c', triggers }) } }),
+    };
+    initAutomations();
+  });
+
+  afterEach(() => {
+    project.rundowns = {};
+    removeSpy.mockRestore();
+  });
+
+  it('refuses to delete the automation while its triggers are kept', async () => {
+    await expect(deleteAutomation(used, false)).rejects.toThrow(AutomationUsedByEventError);
+
+    expect(removeSpy).not.toHaveBeenCalled();
+    expect(project.automation.automations).toHaveProperty(used);
+  });
+
+  it('deletes the automation with its triggers in every rundown which uses it', async () => {
+    await deleteAutomation(used, true);
+
+    expect(removeSpy).toHaveBeenCalledExactlyOnceWith(used, ['morning', 'evening']);
+    expect(Object.keys(project.automation.automations)).toStrictEqual([unused]);
+  });
+
+  it('keeps the automation when its triggers could not be removed', async () => {
+    removeSpy.mockRejectedValue(new Error('failed to save'));
+
+    await expect(deleteAutomation(used, true)).rejects.toThrow('failed to save');
+
+    expect(project.automation.automations).toHaveProperty(used);
+  });
+
+  it('deletes an automation no event uses without touching the rundowns', async () => {
+    await deleteAutomation(unused, false);
+
+    expect(removeSpy).not.toHaveBeenCalled();
+    expect(Object.keys(project.automation.automations)).toStrictEqual([used]);
+  });
+
+  it.each([
+    { target: undefined, expected: ['morning', 'evening'] },
+    { target: 'evening', expected: ['evening'] },
+    { target: 'noon', expected: [] },
+  ])('removes only the triggers, from rundown $target: $expected', async ({ target, expected }) => {
+    await deleteAutomationTriggers(used, target);
+
+    expect(removeSpy).toHaveBeenCalledExactlyOnceWith(used, expected);
+    expect(project.automation.automations).toHaveProperty(used);
   });
 });
 

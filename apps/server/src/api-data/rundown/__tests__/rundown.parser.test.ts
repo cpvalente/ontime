@@ -1,4 +1,4 @@
-import { CustomFields, OntimeEvent, OntimeGroup, Rundown, SupportedEntry } from 'ontime-types';
+import { CustomFields, OntimeEvent, OntimeGroup, Rundown, SupportedEntry, TimerLifeCycle } from 'ontime-types';
 
 import { makeNewRundown } from '../../../models/dataModel.js';
 import { makeOntimeEvent, makeOntimeGroup, makeOntimeMilestone } from '../__mocks__/rundown.mocks.js';
@@ -439,6 +439,31 @@ describe('repairRundown()', () => {
     expect(repaired.entries.group).toMatchObject({ entries: [] });
     expect(repairs).toStrictEqual([
       { entryId: 'nested', message: 'Groups cannot be nested, removing from group group' },
+    ]);
+  });
+
+  it('drops event triggers which are not in the current shape, in groups too', () => {
+    const valid = { id: 'valid', cycle: TimerLifeCycle.onStart, automationId: 'lights' };
+    const older = { id: 'older', title: 'Lights', trigger: TimerLifeCycle.onStart, automationId: 'lights' };
+    const rundown = {
+      id: 'test',
+      title: '',
+      order: ['1', 'group'],
+      flatOrder: ['1', 'group', '2'],
+      entries: {
+        '1': { ...makeOntimeEvent({ id: '1' }), triggers: [older, valid] },
+        group: makeOntimeGroup({ id: 'group', entries: ['2'] }),
+        '2': { ...makeOntimeEvent({ id: '2', parent: 'group' }), triggers: [older] },
+      },
+      revision: 1,
+    } as unknown as Rundown;
+
+    const { rundown: repaired, repairs } = repairRundown(rundown, []);
+
+    expect(repaired.entries).toMatchObject({ '1': { triggers: [valid] }, '2': { triggers: [] } });
+    expect(repairs).toStrictEqual([
+      { entryId: '1', message: 'Invalid automation trigger, removing' },
+      { entryId: '2', message: 'Invalid automation trigger, removing' },
     ]);
   });
 

@@ -1,7 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { type DatabaseModel, type ProjectListResponse, type ProjectRef, RefetchKey } from 'ontime-types';
+import { type DatabaseModel, type ProjectListResponse, type ProjectRef, RefetchKey, type Rundown } from 'ontime-types';
 
 import { makeNewProject, makeProjectId } from '../models/dataModel.js';
 import { type TestServer, appDataDir, createDataDir, loadedProject, startTestServer } from './testServer.js';
@@ -201,6 +201,50 @@ describe('project api', { timeout: 20_000 }, () => {
 
     await server.send('PATCH', '/data/projects/current', { settings: { version: '99.0.0' } });
 
+    expect((await server.send('POST', `/data/projects/${created.id}/load`)).status).toBe(201);
+  });
+
+  test('a patch with automations in an older shape stores them in the current one', async () => {
+    const { server } = await startWithDataDir();
+    const created: ProjectRef = await (await server.send('POST', '/data/projects', { name: 'show' })).json();
+    const automation = { id: 'lights', title: 'Lights', filterRule: 'all', filters: [], outputs: [] };
+
+    const patched = await server.send('PATCH', '/data/projects/current', {
+      automation: {
+        enabledAutomations: true,
+        enabledOscIn: false,
+        oscPortIn: 8888,
+        automations: { lights: automation },
+      },
+    });
+
+    expect(patched.status).toBe(200);
+    expect((await patched.json()).automation.automations.lights).toMatchObject({
+      triggers: [],
+      filter: { rule: 'all', conditions: [] },
+    });
+    // a project stored in the older shape is refused
+    expect((await server.send('POST', `/data/projects/${created.id}/load`)).status).toBe(201);
+  });
+
+  test('a patch with event triggers in an older shape does not lock the project out', async () => {
+    const { server } = await startWithDataDir();
+    const created: ProjectRef = await (await server.send('POST', '/data/projects', { name: 'show' })).json();
+    const current: Rundown = await (await server.get('/data/rundowns/current')).json();
+    const event = {
+      type: 'event',
+      id: 'opening',
+      triggers: [{ id: 'trigger', title: 'Lights', trigger: 'onStart', automationId: 'lights' }],
+    };
+
+    const patched = await server.send('PATCH', '/data/projects/current', {
+      rundowns: {
+        [current.id]: { ...current, entries: { opening: event }, order: ['opening'], flatOrder: ['opening'] },
+      },
+    });
+
+    expect(patched.status).toBe(200);
+    expect((await patched.json()).rundowns[current.id].entries.opening.triggers).toStrictEqual([]);
     expect((await server.send('POST', `/data/projects/${created.id}/load`)).status).toBe(201);
   });
 });

@@ -1,12 +1,5 @@
 import axios from 'axios';
-import type {
-  Automation,
-  AutomationDTO,
-  AutomationOutput,
-  AutomationSettings,
-  Trigger,
-  TriggerDTO,
-} from 'ontime-types';
+import type { Automation, AutomationDTO, AutomationOutput, AutomationSettings } from 'ontime-types';
 
 import { apiEntryUrl } from './constants';
 import type { RequestOptions } from './requestOptions';
@@ -22,36 +15,13 @@ export async function getAutomationSettings(options?: RequestOptions): Promise<A
 }
 
 /**
- * HTTP request to edit the automations settings
+ * HTTP request to edit the automations settings, without the automations
  */
 export async function editAutomationSettings(
-  automationSettings: Partial<AutomationSettings>,
+  automationSettings: Omit<AutomationSettings, 'automations'>,
 ): Promise<AutomationSettings> {
   const res = await axios.post(automationsPath, automationSettings);
   return res.data;
-}
-
-/**
- * HTTP request to create a new automation trigger
- */
-export async function addTrigger(trigger: TriggerDTO): Promise<Trigger> {
-  const res = await axios.post(`${automationsPath}/trigger`, trigger);
-  return res.data;
-}
-
-/**
- * HTTP request to update an automation trigger
- */
-export async function editTrigger(id: string, trigger: Trigger): Promise<Trigger> {
-  const res = await axios.put(`${automationsPath}/trigger/${id}`, trigger);
-  return res.data;
-}
-
-/**
- * HTTP request to delete an automation trigger
- */
-export function deleteTrigger(id: string): Promise<void> {
-  return axios.delete(`${automationsPath}/trigger/${id}`);
 }
 
 /**

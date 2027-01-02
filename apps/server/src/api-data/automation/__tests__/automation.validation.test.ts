@@ -1,14 +1,49 @@
-import { parseAutomation, parseOutput } from '../automation.validation.js';
+import { TimerLifeCycle } from 'ontime-types';
 
-describe('parseAutomation', () => {
-  it('rejects trigger bindings from definition payloads', () => {
-    expect(() =>
-      parseAutomation({ title: 'Definition', filterRule: 'all', filters: [], outputs: [], triggers: [] }),
-    ).toThrow('Automation definitions cannot include triggers');
+import { automationSchema, automationSettingsSchema } from '../automation.validation.js';
+
+const automation = {
+  title: 'QLab: GO',
+  triggers: [TimerLifeCycle.onStart],
+  filter: { rule: 'all', conditions: [] },
+  outputs: [],
+};
+
+const parseOutput = (output: unknown) => automationSchema.parse({ ...automation, outputs: [output] }).outputs[0];
+
+describe('automationSchema', () => {
+  it('cleans up the outputs it keeps', () => {
+    const output = { type: 'osc', targetIP: ' 127.0.0.1 ', targetPort: 53000, address: '/test', args: '' };
+
+    const withOutput = (outputs: object[]) => ({ ...automation, outputs });
+
+    expect(automationSchema.parse(withOutput([output])).outputs).toStrictEqual([{ ...output, targetIP: '127.0.0.1' }]);
+    expect(automationSchema.safeParse(withOutput([{ ...output, targetPort: 0 }])).success).toBe(false);
+  });
+
+  it('accepts every filter operator, not_contains included', () => {
+    const condition = { field: 'eventNow.title', operator: 'not_contains', value: 'break' };
+    const filter = { rule: 'any', conditions: [condition] };
+
+    expect(automationSchema.parse({ ...automation, filter }).filter).toStrictEqual(filter);
+  });
+
+  it('refuses two triggers on one lifecycle', () => {
+    const triggers = [TimerLifeCycle.onLoad, TimerLifeCycle.onLoad];
+
+    expect(automationSchema.safeParse({ ...automation, triggers }).success).toBe(false);
   });
 });
 
-describe('parseOutput', () => {
+describe('automationSettingsSchema', () => {
+  it('drops automations, which are changed through their own routes', () => {
+    const settings = { enabledAutomations: true, enabledOscIn: false, oscPortIn: 8888 };
+
+    expect(automationSettingsSchema.parse({ ...settings, automations: {} })).toStrictEqual(settings);
+  });
+});
+
+describe('automationSchema outputs', () => {
   describe('handles OSC outputs', () => {
     it('parses a valid payload', () => {
       const payload = {
@@ -30,7 +65,7 @@ describe('parseOutput', () => {
         address: '/test',
         args: 'test',
       };
-      expect(() => parseOutput(payload)).toThrow('Unexpected payload type:');
+      expect(() => parseOutput(payload)).toThrow();
     });
 
     it('rejects invalid targets and ports', () => {
@@ -74,7 +109,7 @@ describe('parseOutput', () => {
       const payload = {
         type: 'http',
       };
-      expect(() => parseOutput(payload)).toThrow('Unexpected payload type:');
+      expect(() => parseOutput(payload)).toThrow();
     });
 
     it('rejects malformed and unsupported URLs', () => {
@@ -136,6 +171,26 @@ describe('parseOutput', () => {
       expect(() => parseOutput(payload)).toThrow('Invalid Ontime action');
     });
 
+    it('sets an aux timer to a time', () => {
+      const setAux = { type: 'ontime', action: 'aux2-set', time: '5m' };
+      expect(parseOutput(setAux)).toStrictEqual(setAux);
+      expect(() => parseOutput({ type: 'ontime', action: 'aux2-set' })).toThrow();
+      expect(() => parseOutput({ ...setAux, time: 300 })).toThrow();
+    });
+
+    it('tells leaving the secondary source alone from clearing it', () => {
+      const secondary = { type: 'ontime', action: 'message-secondary', text: 'hello' };
+      expect(parseOutput(secondary)).toEqual(secondary);
+      expect(parseOutput({ ...secondary, secondarySource: null })).toEqual({
+        ...secondary,
+        secondarySource: null,
+      });
+    });
+
+    it('requires the text of a message-set, which may be empty', () => {
+      expect(() => parseOutput({ type: 'ontime', action: 'message-set', visible: true })).toThrow();
+    });
+
     it('parses message-set', () => {
       expect(
         parseOutput({
@@ -165,9 +220,9 @@ describe('parseOutput', () => {
           action: 'message-set',
           text: '',
         }),
-      ).toMatchObject({
-        text: undefined,
-        visible: undefined,
+      ).toEqual({
+        type: 'ontime',
+        action: 'message-set',
       });
       expect(() =>
         parseOutput({
@@ -176,7 +231,7 @@ describe('parseOutput', () => {
           text: 123,
           visible: '',
         }),
-      ).toThrow('Unexpected payload type:');
+      ).toThrow();
     });
 
     it('parses message-secondary', () => {
@@ -280,7 +335,11 @@ describe('parseOutput', () => {
           secondarySource: 'secondary',
           text: 123,
         }),
-      ).toThrow('Unexpected payload type:');
+      ).toThrow();
     });
+  });
+
+  it.each([null, 'osc', {}, { type: 'midi' }])('refuses %j, which is not an output', (output) => {
+    expect(() => parseOutput(output)).toThrow();
   });
 });
