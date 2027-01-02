@@ -12,6 +12,7 @@ import {
 } from 'ontime-types';
 import { getErrorMessage, getFirstRundown, isObjectEmpty, withoutUndefinedValues } from 'ontime-utils';
 
+import { socket } from '../../adapters/WebsocketAdapter.js';
 import { parseCustomFields } from '../../api-data/custom-fields/customFields.parser.js';
 import { customViewIndexFilename } from '../../api-data/custom-views/customViews.utils.js';
 import * as logger from '../../api-data/logs/logs.service.js';
@@ -95,6 +96,7 @@ async function applyProject(projectData: DatabaseModel, entry: ProjectEntry, run
   await initPersistence(store.paths(entry.id).file, projectData);
   // from here the switch stands: a failure below does not take it back, the file is the one saved to
   logger.info(LogOrigin.Server, 'Project loaded', { project: entry.name });
+  socket.withdrawWelcome();
 
   let rundown: Rundown;
   try {

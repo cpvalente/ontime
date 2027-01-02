@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import { Playback, RuntimeStore } from 'ontime-types';
 
 import { publicFiles } from '../setup/index.js';
-import { appDataDir, createDataDir, editorWelcome, loadedProject, startTestServer } from './testServer.js';
+import {
+  appDataDir,
+  createDataDir,
+  editorWelcome,
+  loadedProject,
+  loadFixtureProject,
+  startTestServer,
+} from './testServer.js';
 
 async function serverPlayback(server: TestServer): Promise<Playback> {
   const { payload }: { payload: RuntimeStore } = await (await server.get('/api/poll')).json();
@@ -35,6 +42,14 @@ describe('welcome dialog', { timeout: 15_000 }, () => {
     const secondRun = await startTestServer({ dataDir });
     onTestFinished(() => secondRun.stop());
     expect(await editorWelcome(secondRun)).toMatchObject({ dialog: 'welcome', reason: 'resumed' });
+  });
+
+  test('a project loaded before the editor opens is not greeted over', async () => {
+    const server = await startTestServer({ dataDir: await createDataDir() });
+    onTestFinished(() => server.stop());
+    await loadFixtureProject(server, 'allEntryTypes');
+
+    expect(await editorWelcome(server)).toBeNull();
   });
 
   test('a first start points at the v4 projects when the folder holds a project file', async () => {
@@ -144,6 +159,21 @@ describe('welcome dialog', { timeout: 15_000 }, () => {
     onTestFinished(() => void vi.unstubAllEnvs());
     const secondRun = await startTestServer({ dataDir });
     onTestFinished(() => secondRun.stop());
+
+    expect(await editorWelcome(secondRun)).toMatchObject({ reason: 'recovered', failedProject: name });
+  });
+
+  test('loading another project still tells the editor that the last one could not be loaded', async () => {
+    const dataDir = await createDataDir();
+    const firstRun = await startTestServer({ dataDir });
+    onTestFinished(() => firstRun.stop());
+    const { id, name } = await loadedProject(firstRun);
+    await firstRun.stop();
+    await writeFile(join(appDataDir(dataDir), 'projects', id, 'project.json'), '{ not json');
+
+    const secondRun = await startTestServer({ dataDir });
+    onTestFinished(() => secondRun.stop());
+    await loadFixtureProject(secondRun, 'allEntryTypes');
 
     expect(await editorWelcome(secondRun)).toMatchObject({ reason: 'recovered', failedProject: name });
   });

@@ -188,6 +188,14 @@ class SocketServer implements IAdapter {
     };
   }
 
+  /**
+   * Someone chose a project before an editor was greeted
+   * The greeting stays for what it will not tell again, as in the client's closeWelcomeOnOpenedProject()
+   */
+  withdrawWelcome() {
+    if (this.welcome?.reason !== 'recovered' && !this.showLegacyHint) this.welcome = null;
+  }
+
   /** importing the v4 projects is for a client which may write */
   private getWelcomePayload(welcome: ProjectStartup, scope: AccessScope) {
     const hasLegacyProjects = scope === Access.write && this.showLegacyHint;
