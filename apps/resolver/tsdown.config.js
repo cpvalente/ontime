@@ -13,7 +13,7 @@ const config = defineConfig({
     eager: true,
   },
   deps: {
-    alwaysBundle: ['ontime-types'],
+    alwaysBundle: ['ontime-types', 'ontime-utils'],
     onlyBundle: ['ontime-types', 'ts-essentials'],
   },
   format: 'esm',

@@ -4,14 +4,16 @@ import { absorbDelay } from '../date-utils/absorbDelay.js';
 import { getTimeFrom } from '../date-utils/getTimeFrom.js';
 import { isNewLatest } from '../date-utils/isNewLatest.js';
 
+type PlaceableEvent = Pick<OntimeEvent, 'timeStart' | 'duration' | 'countToEnd' | 'dayOffset' | 'gap' | 'delay'>;
+
 /** What the events before an event decide about its day, gap and delay */
-export interface RundownPosition {
+export interface RundownPosition<T extends PlaceableEvent = PlayableEvent> {
   totalDays: number;
   totalDelay: number;
-  previousEvent: PlayableEvent | null;
+  previousEvent: T | null;
   /** the last one with a duration */
-  previousTimedEvent: PlayableEvent | null;
-  latestEvent: PlayableEvent | null;
+  previousTimedEvent: T | null;
+  latestEvent: T | null;
 }
 
 export const startPosition: Readonly<RundownPosition> = {
@@ -26,7 +28,7 @@ export const startPosition: Readonly<RundownPosition> = {
  * Works out the day, gap and delay of an event from its planned times, and writes them to the event
  * @returns the position for the event after it
  */
-export function placeEvent(position: RundownPosition, event: PlayableEvent): RundownPosition {
+export function placeEvent<T extends PlaceableEvent>(position: RundownPosition<T>, event: T): RundownPosition<T> {
   const { previousEvent, previousTimedEvent, latestEvent } = position;
 
   const totalDays = position.totalDays + calculateDayOffset(event, previousEvent, previousTimedEvent);

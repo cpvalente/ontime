@@ -36,6 +36,10 @@ export {
   TimeStrategy,
 } from 'ontime-types';
 
+// the times Ontime works out when it loads a rundown, which a project file leaves out
+export { getGroupSpan, placeEvent, startPosition } from 'ontime-utils/rundown-times';
+export type { GroupSpan, RundownPosition } from 'ontime-utils/rundown-times';
+
 // functions
 export { isWsPacketToClient } from './websocket.js';
 export type { SocketSender } from './websocket.js';

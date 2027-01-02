@@ -1,7 +1,11 @@
 {
+  "version": "5.0.0-alpha.0",
   "name": "ontime-utils",
   "type": "module",
-  "exports": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./rundown-times": "./rundownTimes.ts"
+  },
   "private": true,
   "description": "shared logic for ontime",
   "scripts": {
