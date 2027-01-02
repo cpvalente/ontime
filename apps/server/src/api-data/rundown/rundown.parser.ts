@@ -1,4 +1,5 @@
 import {
+  type AutomationTrigger,
   CustomField,
   CustomFieldKey,
   CustomFields,
@@ -6,6 +7,7 @@ import {
   Day,
   EntryId,
   OntimeEntry,
+  OntimeEvent,
   PlayableEvent,
   ProjectRundowns,
   Rundown,
@@ -15,6 +17,7 @@ import {
   isOntimeGroup,
   isOntimeMilestone,
   isPlayableEvent,
+  isTimerLifeCycle,
 } from 'ontime-types';
 import {
   createDelay,
@@ -30,6 +33,7 @@ import {
 } from 'ontime-utils';
 
 import { makeNewRundown } from '../../models/dataModel.js';
+import { is } from '../../utils/is.js';
 import type { ErrorEmitter } from '../../utils/parserUtils.js';
 import { RundownMetadata } from './rundown.types.js';
 import { cleanupCustomFields, cloneEntryData } from './rundown.utils.js';
@@ -141,6 +145,7 @@ export function repairRundown(
       }
 
       newEvent.revision = parseRevision(event.revision);
+      newEvent.triggers = parseTriggers(event, repairs);
       cleanupCustomFields(newEvent.custom, knownFields);
       eventIndex += 1;
     } else if (isOntimeDelay(event)) {
@@ -171,6 +176,7 @@ export function repairRundown(
 
           newNestedEvent.parent = event.id;
           newNestedEvent.revision = parseRevision(nestedEvent.revision);
+          newNestedEvent.triggers = parseTriggers(nestedEvent, repairs);
           cleanupCustomFields(newNestedEvent.custom, knownFields);
           eventIndex += 1;
         } else if (isOntimeDelay(nestedEvent)) {
@@ -222,6 +228,26 @@ export function repairRundown(
 /** A stored revision, an invalid one starts from 0 */
 export function parseRevision(revision: unknown): number {
   return typeof revision === 'number' && Number.isInteger(revision) && revision >= 0 ? revision : 0;
+}
+
+/** The triggers of an event, without those which are not in the current shape */
+function parseTriggers({ id, triggers }: OntimeEvent, repairs: RundownRepair[]): AutomationTrigger[] {
+  const given: unknown[] = is.array(triggers) ? triggers : [];
+  const valid = given.filter(isAutomationTrigger);
+  if (valid.length < given.length) {
+    repairs.push({ entryId: id, message: 'Invalid automation trigger, removing' });
+  }
+  return valid;
+}
+
+function isAutomationTrigger(value: unknown): value is AutomationTrigger {
+  return (
+    is.object(value) &&
+    is.objectWithKeys(value, ['id', 'cycle', 'automationId']) &&
+    is.string(value.id) &&
+    isTimerLifeCycle(value.cycle) &&
+    is.string(value.automationId)
+  );
 }
 
 /** Explains why an entry listed in a group was left out of it */

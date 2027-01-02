@@ -1,7 +1,8 @@
 import { HTTPOutput } from 'ontime-types';
 import { DeepReadonly } from 'ts-essentials';
 
-import { type AutomationState, parseTemplateNested } from '../automation.utils.js';
+import type { AutomationState } from '../automation.state.js';
+import { parseTemplateNested } from '../automation.templates.js';
 import { reportSendFailure, reportSendSuccess } from './sendFailures.js';
 
 /**

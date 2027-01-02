@@ -3,22 +3,21 @@ import express, { Router } from 'express';
 import { paramsWithId } from '../../middleware/validation.js';
 import {
   deleteAutomation,
-  deleteTrigger,
+  deleteAutomationTriggers,
   editAutomation,
+  getAllAutomationUsage,
+  getAutomationUsage,
   getAutomationSettings,
   postAutomation,
   postAutomationSettings,
-  postTrigger,
-  putTrigger,
   testOutput,
 } from './automation.controller.js';
 import {
   validateAutomation,
-  validateAutomationPatch,
   validateAutomationSettings,
+  validateDeleteAutomation,
+  validateRemoveTriggers,
   validateTestPayload,
-  validateTrigger,
-  validateTriggerPatch,
 } from './automation.validation.js';
 
 export const router: Router = express.Router();
@@ -26,12 +25,12 @@ export const router: Router = express.Router();
 router.get('/', getAutomationSettings);
 router.post('/', validateAutomationSettings, postAutomationSettings);
 
-router.post('/trigger', validateTrigger, postTrigger);
-router.put('/trigger/:id', validateTriggerPatch, putTrigger);
-router.delete('/trigger/:id', paramsWithId, deleteTrigger);
+router.get('/usage', getAllAutomationUsage);
 
 router.post('/automation', validateAutomation, postAutomation);
-router.put('/automation/:id', validateAutomationPatch, editAutomation);
-router.delete('/automation/:id', paramsWithId, deleteAutomation);
+router.put('/automation/:id', paramsWithId, validateAutomation, editAutomation);
+router.delete('/automation/:id', paramsWithId, validateDeleteAutomation, deleteAutomation);
+router.get('/automation/:id/usage', paramsWithId, getAutomationUsage);
+router.delete('/automation/:id/triggers', paramsWithId, validateRemoveTriggers, deleteAutomationTriggers);
 
 router.post('/test', validateTestPayload, testOutput);

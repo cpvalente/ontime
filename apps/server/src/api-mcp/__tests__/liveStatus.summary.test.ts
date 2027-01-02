@@ -1,7 +1,7 @@
 import { type OntimeEvent, Playback, type RuntimeStore } from 'ontime-types';
 import { MILLIS_PER_HOUR as hour, MILLIS_PER_MINUTE as minute } from 'ontime-utils';
 
-import { toAutomationState } from '../../api-data/automation/automation.utils.js';
+import { toAutomationState } from '../../api-data/automation/automation.state.js';
 import { makeRuntimeStoreData } from '../../stores/__mocks__/runtimeStore.mocks.js';
 import { getLiveSummary } from '../tools/liveStatus.summary.js';
 

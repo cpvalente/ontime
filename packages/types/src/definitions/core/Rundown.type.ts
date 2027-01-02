@@ -2,7 +2,7 @@ import type { EntryId, OntimeEntry } from './OntimeEntry.js';
 
 export type RundownEntries = Record<EntryId, OntimeEntry>;
 
-type RundownId = string;
+export type RundownId = string;
 export type ProjectRundowns = Record<RundownId, Rundown>;
 
 export type Rundown = {

@@ -1,4 +1,4 @@
-import { Trigger } from 'ontime-types';
+import { AutomationTrigger } from 'ontime-types';
 import { generateId } from 'ontime-utils';
 import { IoAdd, IoTrash } from 'react-icons/io5';
 
@@ -17,7 +17,7 @@ import style from './EventEditorTriggers.module.scss';
 
 interface EventEditorTriggersProps {
   eventId: string;
-  triggers: Trigger[];
+  triggers: AutomationTrigger[];
 }
 
 export default function EventEditorTriggers({ triggers, eventId }: EventEditorTriggersProps) {
@@ -35,7 +35,7 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
   const duplicateIds = new Set<string>();
   const seen = new Map<string, string>();
   for (const trigger of triggers) {
-    const key = `${trigger.trigger}:${trigger.automationId}`;
+    const key = `${trigger.cycle}:${trigger.automationId}`;
     if (seen.has(key)) {
       duplicateIds.add(trigger.id);
     } else {
@@ -49,7 +49,7 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
       id: eventId,
       triggers: [
         ...triggers,
-        { id: generateId(), title: '', trigger: eventTriggerOptions[0], automationId: allAutomationOptions[0].value },
+        { id: generateId(), cycle: eventTriggerOptions[0], automationId: allAutomationOptions[0].value },
       ],
     });
   };
@@ -58,7 +58,7 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
     updateEntry({ id: eventId, triggers: triggers.filter((t) => t.id !== triggerId) });
   };
 
-  const handleChange = (triggerId: string, field: 'trigger' | 'automationId', value: string) => {
+  const handleChange = (triggerId: string, field: 'cycle' | 'automationId', value: string) => {
     const newTriggers = triggers.map((t) => (t.id !== triggerId ? t : { ...t, [field]: value }));
     updateEntry({ id: eventId, triggers: newTriggers });
   };
@@ -77,7 +77,7 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
             const automation = automationSettings.automations[trigger.automationId];
             const isDuplicate = duplicateIds.has(trigger.id);
             const lifecycleOptions = isDuplicate
-              ? triggerOptions.map((opt) => (opt.value === trigger.trigger ? { ...opt, label: `${opt.label} *` } : opt))
+              ? triggerOptions.map((opt) => (opt.value === trigger.cycle ? { ...opt, label: `${opt.label} *` } : opt))
               : triggerOptions;
             const automationOptions = isDuplicate
               ? allAutomationOptions.map((opt) =>
@@ -87,9 +87,9 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
             return (
               <div key={trigger.id} className={style.trigger} data-duplicate={isDuplicate || undefined}>
                 <Select
-                  value={trigger.trigger}
+                  value={trigger.cycle}
                   onValueChange={(value) => {
-                    if (value !== null) handleChange(trigger.id, 'trigger', value);
+                    if (value !== null) handleChange(trigger.id, 'cycle', value);
                   }}
                   options={lifecycleOptions}
                 />

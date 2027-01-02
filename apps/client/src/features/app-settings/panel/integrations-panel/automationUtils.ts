@@ -1,4 +1,4 @@
-import { Automation, AutomationDTO, AutomationFilter, CustomFields, TimerLifeCycle, Trigger } from 'ontime-types';
+import { Automation, AutomationDTO, CustomFields, FilterCondition, TimerLifeCycle } from 'ontime-types';
 
 import { lifecycleLabels } from '../../../../common/constants/timerLifecycle';
 
@@ -22,7 +22,7 @@ export const cycles: CycleLabel[] = [
 
 export type OutputErrors = Partial<Record<string, { message?: string }>>;
 
-export const operators: Array<{ value: AutomationFilter['operator']; label: string }> = [
+export const operators: Array<{ value: FilterCondition['operator']; label: string }> = [
   { value: 'equals', label: 'equals' },
   { value: 'not_equals', label: 'does not equal' },
   { value: 'contains', label: 'contains' },
@@ -73,23 +73,4 @@ export function makeFieldList(customFields: CustomFields): SelectableField[] {
       label: `Next custom: ${label}`,
     })),
   ];
-}
-
-/**
- * We warn the user if they have created multiple links between the same automation and a trigger
- */
-export function checkDuplicates(triggers: Trigger[]) {
-  const seen = new Set<string>();
-  const duplicates: number[] = [];
-
-  for (const [index, trigger] of triggers.entries()) {
-    const key = `${trigger.trigger}:${trigger.automationId}`;
-
-    if (seen.has(key)) {
-      duplicates.push(index);
-    } else {
-      seen.add(key);
-    }
-  }
-  return duplicates.length > 0 ? duplicates : undefined;
 }

@@ -1,7 +1,7 @@
 import {
-  AutomationFilter,
   AutomationOutput,
   DatabaseModel,
+  FilterCondition,
   OntimeView,
   TimeOfDay,
   TimerLifeCycle,
@@ -26,7 +26,7 @@ import {
 const wrapUpMessage = 'Please wrap up';
 
 // a message which someone typed stays
-const wrapUpIsShown: AutomationFilter[] = [
+const wrapUpIsShown: FilterCondition[] = [
   { field: 'message.timer.secondarySource', operator: 'equals', value: 'secondary' },
   { field: 'message.secondary', operator: 'equals', value: wrapUpMessage },
 ];
@@ -135,46 +135,29 @@ export function makeDemoProject(timeOfDay: TimeOfDay): Omit<DatabaseModel, 'proj
       enabledAutomations: true,
       enabledOscIn: false,
       oscPortIn: 8888,
-      triggers: [
-        {
-          id: 'clear-on-load',
-          title: 'Clear the wrap up message',
-          trigger: TimerLifeCycle.onLoad,
-          automationId: 'clear-wrap-up',
-        },
-        {
-          id: 'clear-on-stop',
-          title: 'Clear the wrap up message',
-          trigger: TimerLifeCycle.onStop,
-          automationId: 'clear-wrap-up',
-        },
-        {
-          id: 'clear-on-added-time',
-          title: 'Clear the wrap up message when there is time again',
-          trigger: TimerLifeCycle.onUpdate,
-          automationId: 'clear-added-time',
-        },
-      ],
       automations: {
         [wrapUpAutomationId]: {
           id: wrapUpAutomationId,
           title: 'Ask the speaker to wrap up',
-          filterRule: 'all',
-          filters: [],
+          triggers: [],
+          filter: { rule: 'all', conditions: [] },
           outputs: [{ type: 'ontime', action: 'message-secondary', secondarySource: 'secondary', text: wrapUpMessage }],
         },
         'clear-wrap-up': {
           id: 'clear-wrap-up',
           title: 'Clear the wrap up message',
-          filterRule: 'all',
-          filters: wrapUpIsShown,
+          triggers: [TimerLifeCycle.onLoad, TimerLifeCycle.onStop],
+          filter: { rule: 'all', conditions: wrapUpIsShown },
           outputs: clearSecondary,
         },
         'clear-added-time': {
           id: 'clear-added-time',
           title: 'Clear the wrap up message when there is time again',
-          filterRule: 'all',
-          filters: [...wrapUpIsShown, { field: 'timer.phase', operator: 'equals', value: TimerPhase.Default }],
+          triggers: [TimerLifeCycle.onUpdate],
+          filter: {
+            rule: 'all',
+            conditions: [...wrapUpIsShown, { field: 'timer.phase', operator: 'equals', value: TimerPhase.Default }],
+          },
           outputs: clearSecondary,
         },
       },

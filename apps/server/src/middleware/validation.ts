@@ -1,8 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
-import { param, validationResult } from 'express-validator';
+import { validationResult } from 'express-validator';
 import { z } from 'zod';
 
-export const paramsWithId = [param('id').isString().trim().notEmpty(), requestValidationFunction];
 type RequestWithFile = Request & { file?: unknown };
 
 /**
@@ -43,6 +42,11 @@ export function validateBody(schema: z.ZodType) {
 export function validateParams(schema: z.ZodType) {
   return validate('params', schema);
 }
+
+/** keeps the other params a route has beside the id, eg: /:rundownId/clone/:id */
+const idParamsSchema = z.object({ id: z.string().trim().min(1) }).catchall(z.string());
+export type IdParams = z.output<typeof idParamsSchema>;
+export const paramsWithId = validateParams(idParamsSchema);
 
 /**
  * Validates req.query against a zod schema, replacing it with the parsed value

@@ -1,13 +1,14 @@
-import { CustomFields, RefetchKey, Rundown } from 'ontime-types';
+import { CustomFields, RefetchKey, Rundown, TimerLifeCycle } from 'ontime-types';
 
 import { sendRefetch } from '../../../adapters/WebsocketAdapter.js';
 import { makeOntimeEvent, makeOntimeGroup, makeRundown } from '../__mocks__/rundown.mocks.js';
 import { getCurrentRundown, rundownCache } from '../rundown.dao.js';
-import { InvalidRundownTitleError } from '../rundown.errors.js';
+import { InvalidRundownTitleError, RundownNotFoundError } from '../rundown.errors.js';
 import {
   applyImportToRundown,
   cloneEntry,
   createNewRundown,
+  removeAutomationTriggers,
   renameRundown,
   replaceRundown,
 } from '../rundown.service.js';
@@ -67,6 +68,24 @@ describe('rundown.service', () => {
     rundownCache.init(loaded, []);
 
     vi.clearAllMocks();
+  });
+
+  it('removes an automation from no rundown if one of them does not exist', async () => {
+    const triggers = [{ id: 'trigger', cycle: TimerLifeCycle.onStart, automationId: 'lights' }];
+    for (const id of ['first', 'last']) {
+      seedRundown(
+        makeRundown({ id, entries: { a: makeOntimeEvent({ id: 'a', triggers }) }, order: ['a'], flatOrder: ['a'] }),
+      );
+    }
+    const before = structuredClone(storedRundowns);
+
+    await expect(removeAutomationTriggers('lights', ['first', 'missing', 'last'])).rejects.toThrow(
+      RundownNotFoundError,
+    );
+    await flushSideEffects();
+
+    expect(storedRundowns).toEqual(before);
+    expect(sendRefetch).not.toHaveBeenCalled();
   });
 
   it('places a cloned group beside the group of a nested anchor, groups do not nest', async () => {

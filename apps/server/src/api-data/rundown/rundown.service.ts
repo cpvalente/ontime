@@ -238,6 +238,28 @@ export async function batchEditEntries(
 }
 
 /**
+ * Removes the triggers of an automation from the events of the given rundowns
+ * Every rundown given is committed, so callers leave out those which do not use the automation
+ * @throws RundownNotFoundError if a rundown does not exist
+ */
+export async function removeAutomationTriggers(automationId: string, rundownIds: string[]): Promise<void> {
+  // opened first, so a missing rundown throws before any of them change
+  const transactions = rundownIds.map((rundownId) => createTransaction({ rundownId, mutableRundown: true }));
+
+  await Promise.all(
+    transactions.map(async ({ rundown, commit }) => {
+      for (const entry of Object.values(rundown.entries)) {
+        if (!isOntimeEvent(entry) || !entry.triggers) continue;
+        entry.triggers = entry.triggers.filter((trigger) => trigger.automationId !== automationId);
+      }
+
+      const { revision } = await commit();
+      notifyChange(RefetchKey.Rundown, revision, rundown.id);
+    }),
+  );
+}
+
+/**
  * Option fields take one of their labels, or empty to clear the value; other fields take any value
  * Stored and imported data is never checked, it keeps its values
  * @throws if a value is not an option of its field

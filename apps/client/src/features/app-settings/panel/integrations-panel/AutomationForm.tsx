@@ -7,6 +7,7 @@ import { addAutomation, editAutomation, testOutput } from '../../../../common/ap
 import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
+import Checkbox from '../../../../common/components/checkbox/Checkbox';
 import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import Help from '../../../../common/components/help/Help';
 import Input from '../../../../common/components/input/input/Input';
@@ -17,7 +18,7 @@ import useAutomationSettings from '../../../../common/hooks-query/useAutomationS
 import useCustomFields from '../../../../common/hooks-query/useCustomFields';
 import { capabilities } from '../../../../externals';
 import * as Panel from '../../panel-utils/PanelUtils';
-import { isAutomation, makeFieldList, operators, type OutputErrors } from './automationUtils';
+import { cycles, isAutomation, makeFieldList, operators, type OutputErrors } from './automationUtils';
 import HttpOutputForm from './HttpOutputForm';
 import OntimeActionForm from './OntimeActionForm';
 import OscOutputForm from './OscOutputForm';
@@ -54,8 +55,8 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
     mode: 'onChange',
     defaultValues: {
       title: automation?.title ?? '',
-      filterRule: automation?.filterRule ?? 'all',
-      filters: automation?.filters ?? [],
+      triggers: automation.triggers,
+      filter: automation.filter,
       outputs: automation?.outputs ?? [],
     },
     resetOptions: {
@@ -68,7 +69,7 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
     append: appendFilter,
     remove: removeFilter,
   } = useFieldArray({
-    name: 'filters',
+    name: 'filter.conditions',
     control,
   });
 
@@ -158,6 +159,7 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
     }
   };
 
+  const triggers = watch('triggers');
   const canSubmit = !isSubmitting && isDirty && isValid;
   const addOutputMenu = (
     <DropdownMenu
@@ -216,14 +218,37 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
           </div>
 
           <div className={style.innerColumn}>
+            <h3>Triggers (optional)</h3>
+            <div className={style.triggerSection}>
+              {cycles.map(({ value, label }) => (
+                <label key={value}>
+                  <Checkbox
+                    checked={triggers.includes(value)}
+                    onCheckedChange={(checked) =>
+                      setValue(
+                        'triggers',
+                        checked ? [...triggers, value] : triggers.filter((cycle) => cycle !== value),
+                        {
+                          shouldDirty: true,
+                        },
+                      )
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className={style.innerColumn}>
             <h3>Filters (optional)</h3>
             <div className={style.ruleSection}>
               <label>
                 Trigger outputs if
                 <RadioGroup
                   orientation='horizontal'
-                  value={watch('filterRule')}
-                  onValueChange={(value) => setValue('filterRule', value, { shouldDirty: true })}
+                  value={watch('filter.rule')}
+                  onValueChange={(value) => setValue('filter.rule', value, { shouldDirty: true })}
                   items={[
                     { value: 'all', label: 'All filters pass' },
                     { value: 'any', label: 'Any filter passes' },
@@ -234,17 +259,17 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
                 </Panel.Description>
               </label>
               {fieldFilters.map((field, index) => {
-                const key = `filters.${index}.field.${field.id}`;
+                const key = `filter.conditions.${index}.field.${field.id}`;
                 return (
                   <div key={key} className={style.filterSection}>
                     <label>
                       Runtime data source
                       <Select<string | null>
                         // need to normalize '' to null for the Select to show the placeholder
-                        value={watch(`filters.${index}.field`) || null}
+                        value={watch(`filter.conditions.${index}.field`) || null}
                         onValueChange={(value) => {
                           if (value === null) return;
-                          setValue(`filters.${index}.field`, value, { shouldDirty: true });
+                          setValue(`filter.conditions.${index}.field`, value, { shouldDirty: true });
                         }}
                         options={fieldList.map(({ value, label }) => ({
                           value,
@@ -253,16 +278,16 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
                         }))}
                         aria-label='Event field'
                       />
-                      <Panel.Error>{errors.filters?.[index]?.field?.message}</Panel.Error>
+                      <Panel.Error>{errors.filter?.conditions?.[index]?.field?.message}</Panel.Error>
                     </label>
                     <label>
                       Matching condition
                       <Select
-                        value={watch(`filters.${index}.operator`)}
+                        value={watch(`filter.conditions.${index}.operator`)}
                         onValueChange={(value: string | null) => {
                           if (value === null) return;
                           setValue(
-                            `filters.${index}.operator`,
+                            `filter.conditions.${index}.operator`,
                             value as
                               | 'equals'
                               | 'not_equals'
@@ -276,11 +301,11 @@ export default function AutomationForm({ automation, onClose }: AutomationFormPr
                         options={operators}
                         aria-label='Operator'
                       />
-                      <Panel.Error>{errors.filters?.[index]?.operator?.message}</Panel.Error>
+                      <Panel.Error>{errors.filter?.conditions?.[index]?.operator?.message}</Panel.Error>
                     </label>
                     <label>
                       Value to match
-                      <Input {...register(`filters.${index}.value`)} fluid placeholder='<empty / no value>' />
+                      <Input {...register(`filter.conditions.${index}.value`)} fluid placeholder='<empty / no value>' />
                     </label>
                     <div>
                       <span>&nbsp;</span>

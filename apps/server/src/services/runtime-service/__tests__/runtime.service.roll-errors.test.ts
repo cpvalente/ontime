@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { OntimeEntry, PlayableEvent, Playback, TimerLifeCycle, runtimeStorePlaceholder } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, createEvent } from 'ontime-utils';
 
+import { initAutomations } from '../../../api-data/automation/automation.service.js';
 import * as httpClient from '../../../api-data/automation/clients/http.client.js';
 import * as logger from '../../../api-data/logs/logs.service.js';
 import { makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
@@ -74,23 +75,24 @@ function lifecycleOutputs() {
 
 beforeEach(async () => {
   const project = makeNewProject();
-  for (const cycle of [
+  const cycles = [
     TimerLifeCycle.onLoad,
     TimerLifeCycle.onStart,
     TimerLifeCycle.onPlay,
     TimerLifeCycle.onFinish,
     TimerLifeCycle.onStop,
-  ]) {
+  ];
+  for (const cycle of cycles) {
     project.automation.automations[cycle] = {
       id: cycle,
       title: cycle,
-      filters: [],
-      filterRule: 'all',
+      triggers: [cycle],
+      filter: { rule: 'all', conditions: [] },
       outputs: [{ type: 'http', url: cycle }],
     };
-    project.automation.triggers.push({ id: cycle, title: cycle, trigger: cycle, automationId: cycle });
   }
   await initPersistence(join(process.env.ONTIME_DATA!, 'roll.json'), project);
+  initAutomations();
   vi.useFakeTimers();
   vi.spyOn(httpClient, 'emitHTTP').mockImplementation(() => {});
   vi.spyOn(restoreService, 'save').mockResolvedValue();
