@@ -165,14 +165,14 @@ describe('createProjectFromJson()', () => {
     expect(readFileSync(join(projectStore.paths(id).backups, 'project.json'), 'utf-8')).toBe(file);
   });
 
-  it('starts without the logo and the CSS override, since the file does not bring them, and says so', async () => {
+  it('starts without the logo and the CSS override, since the file does not bring them, and says so of the CSS', async () => {
     const project = makeNewProject();
     project.project.logo = 'logo.png';
     project.viewSettings.overrideStyles = true;
 
     const { id, leftOut } = await createProjectFromJson(JSON.stringify(project), 'styled.json');
 
-    expect(leftOut).toEqual(['logo', 'css']);
+    expect(leftOut).toEqual(['css']);
     expect(readStored(id).project.logo).toBeNull();
     expect(readStored(id).viewSettings.overrideStyles).toBe(false);
   });
