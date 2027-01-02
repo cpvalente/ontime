@@ -174,4 +174,4 @@ export {
 } from './src/colour/colour.utils.js';
 
 // automation utils
-export { evaluateCondition, testConditions } from './src/automation-utils/filterConditions.js';
+export { evaluateCondition, isValidCondition, testConditions } from './src/automation-utils/filterConditions.js';
