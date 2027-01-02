@@ -1,4 +1,4 @@
-import { EndAction, type SettingsPatch, TimeStrategy, TimerType } from 'ontime-types';
+import { type SettingsPatch, TimeStrategy, TimerType } from 'ontime-types';
 import { dayInMs, parsePhaseThresholds, regex, sanitiseAuxTimerNames } from 'ontime-utils';
 import { z } from 'zod';
 
@@ -26,7 +26,6 @@ export const rundownDefaultsSchema = z.object({
   linkPrevious: z.boolean(),
   timeStrategy: z.enum(TimeStrategy),
   timerType: z.enum(TimerType),
-  endAction: z.enum(EndAction),
   inheritGroupColour: z.boolean(),
 });
 

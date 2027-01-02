@@ -5,6 +5,7 @@ import { is } from '../../../utils/is.js';
 import * as logger from '../../logs/logs.service.js';
 import * as v3 from './db.migration.v3.js';
 import * as v5Automation from './db.migration.v5.automation.js';
+import * as v5EndAction from './db.migration.v5.endAction.js';
 import * as v5 from './db.migration.v5.js';
 
 /** a version which cannot be read is NaN, which compares as neither older nor newer */
@@ -39,14 +40,21 @@ export function isLegacyProject(jsonData: Partial<DatabaseModel>): boolean {
 
 /**
  * Converts a project file from v3 or v4 to the current format, the parser checks the result
+ * @returns the project, and whether its events had end actions which wait for automations to be enabled
  * @throws the file cannot be converted
  */
-export function migrateLegacyProject(jsonData: Partial<DatabaseModel>): Partial<DatabaseModel> {
+export function migrateLegacyProject(jsonData: Partial<DatabaseModel>): {
+  project: Partial<DatabaseModel>;
+  hasInactiveEndActions: boolean;
+} {
   if (getVersion(jsonData).major < 3) throw new Error('Projects from before v3 cannot be converted');
   const v4Data = v3.shouldUseThisMigration(jsonData) ? v3.migrateAllData(jsonData) : jsonData;
-  const v5Data = migrateAutomations(v5.shouldMigrateToV5(v4Data) ? v5.migrateToV5(v4Data) : v4Data);
+  const { db, inactive } = v5EndAction.migrateEndActions(
+    migrateAutomations(v5.shouldMigrateToV5(v4Data) ? v5.migrateToV5(v4Data) : v4Data),
+  );
   // the version says which format a file is in, a file without settings is refused by the parser
-  return v5Data.settings ? { ...v5Data, settings: { ...v5Data.settings, version: ONTIME_VERSION } } : v5Data;
+  const project = db.settings ? { ...db, settings: { ...db.settings, version: ONTIME_VERSION } } : db;
+  return { project, hasInactiveEndActions: inactive > 0 };
 }
 
 /** Moves the triggers onto their automations, and gives the event triggers the same shape */

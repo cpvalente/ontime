@@ -1,4 +1,4 @@
-import { EndAction, Settings, TimeStrategy, TimerType } from 'ontime-types';
+import { Settings, TimeStrategy, TimerType } from 'ontime-types';
 import { defaultRundownDefaults, millisToString } from 'ontime-utils';
 
 import PhaseThresholdInput from '../../../../common/components/input/phase-threshold-input/PhaseThresholdInput';
@@ -116,22 +116,6 @@ export default function RundownDefaultSettings() {
                   { value: TimerType.CountUp, label: 'Count up' },
                   { value: TimerType.Clock, label: 'Clock' },
                   { value: TimerType.None, label: 'None' },
-                ]}
-              />
-            </Panel.ListItem>
-            <Panel.ListItem>
-              <Panel.Field title='End action' />
-              <Select
-                triggerClassName={Panel.pendingClass(dirtyFields.rundownDefaults?.endAction)}
-                value={rundownDefaults.endAction}
-                onValueChange={(value: EndAction | null) => {
-                  if (value === null) return;
-                  setValue('rundownDefaults.endAction', value, { shouldDirty: true });
-                }}
-                options={[
-                  { value: EndAction.None, label: 'None' },
-                  { value: EndAction.LoadNext, label: 'Load next' },
-                  { value: EndAction.PlayNext, label: 'Play next' },
                 ]}
               />
             </Panel.ListItem>

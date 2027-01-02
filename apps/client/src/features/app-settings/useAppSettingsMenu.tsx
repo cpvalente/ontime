@@ -72,7 +72,6 @@ export const staticOptions = [
           'new event',
           'duration',
           'timer type',
-          'end action',
           'link',
           'colour',
           'color',

@@ -1,4 +1,4 @@
-import { type CustomFields, EndAction, TimeStrategy, TimerType } from 'ontime-types';
+import { type CustomFields, TimeStrategy, TimerLifeCycle, TimerType } from 'ontime-types';
 import { createDelay, createGroup, createMilestone } from 'ontime-utils';
 
 import { makeFixtureEvent, makeFixtureProject, makeFixtureRundown, timeOfDay } from './fixtureProject.js';
@@ -31,7 +31,7 @@ export const allEntryTypes = makeFixtureProject(
         group: createGroup({ id: 'opening', title: 'Opening', colour: '#3E75E8' }),
         entries: [
           makeFixtureEvent('keynote', 'Keynote', '09:15', 30, {
-            endAction: EndAction.LoadNext,
+            triggers: [{ id: 'keynote-end', cycle: TimerLifeCycle.onFinish, automationId: 'load-next' }],
             custom: { Slide: 'https://example.com/keynote.png', Status: 'Ready' },
           }),
           createMilestone({ id: 'keynote-done', title: 'Keynote done' }),
@@ -47,7 +47,9 @@ export const allEntryTypes = makeFixtureProject(
         entries: [
           makeFixtureEvent('workshop-a', 'Workshop A', '11:00', 50, { countToEnd: true }),
           makeFixtureEvent('workshop-b', 'Workshop B', '11:50', 40, { timerType: TimerType.CountUp }),
-          makeFixtureEvent('workshop-c', 'Workshop C', '12:30', 25, { endAction: EndAction.PlayNext }),
+          makeFixtureEvent('workshop-c', 'Workshop C', '12:30', 25, {
+            triggers: [{ id: 'workshop-end', cycle: TimerLifeCycle.onFinish, automationId: 'start-next' }],
+          }),
           makeFixtureEvent('workshop-wrap', 'Wrap up', '12:55', 5, { linkStart: true }),
         ],
       },

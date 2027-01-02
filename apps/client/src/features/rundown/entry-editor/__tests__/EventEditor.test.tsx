@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { EndAction, OntimeEvent, SupportedEntry, TimerType } from 'ontime-types';
+import { OntimeEvent, SupportedEntry, TimerType } from 'ontime-types';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
@@ -20,7 +20,6 @@ const makeEvent = (patch: Partial<OntimeEvent>) =>
     note: '',
     colour: '',
     flag: false,
-    endAction: EndAction.None,
     countToEnd: false,
     timerType: TimerType.CountDown,
     timeStart: 0,

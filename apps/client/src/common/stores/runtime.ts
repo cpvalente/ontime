@@ -1,4 +1,4 @@
-import { EndAction, Playback, RuntimeStore, SimpleTimerState, TimerState, runtimeStorePlaceholder } from 'ontime-types';
+import { Playback, RuntimeStore, SimpleTimerState, TimerState, runtimeStorePlaceholder } from 'ontime-types';
 import { countAuxTimer, countTimer } from 'ontime-utils';
 import isEqual from 'react-fast-compare';
 import { createWithEqualityFn, useStoreWithEqualityFn } from 'zustand/traditional';
@@ -61,9 +61,7 @@ function countOn(key: CountedKey, sent: TimerState | SimpleTimerState, trueAt: n
   countTimeouts[key] = undefined;
   const now = performance.now();
   const ms = now - trueAt;
-  const { eventNow } = runtimeStore.getState();
-  const hasEndAction = eventNow !== null && eventNow.endAction !== EndAction.None;
-  const counted = 'direction' in sent ? countAuxTimer(sent, ms) : countTimer(sent, ms, hasEndAction);
+  const counted = 'direction' in sent ? countAuxTimer(sent, ms) : countTimer(sent, ms);
   if (counted === sent) return;
 
   runtimeStore.setState({ [key]: counted });

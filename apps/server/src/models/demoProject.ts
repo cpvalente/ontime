@@ -15,6 +15,7 @@ import {
   scriptSourceOfCustomField,
 } from 'ontime-utils';
 
+import { makeDefaultAutomations } from './defaultAutomations.js';
 import {
   holdingSlide,
   lobbyCountdownIds,
@@ -136,6 +137,7 @@ export function makeDemoProject(timeOfDay: TimeOfDay): Omit<DatabaseModel, 'proj
       enabledOscIn: false,
       oscPortIn: 8888,
       automations: {
+        ...makeDefaultAutomations(),
         [wrapUpAutomationId]: {
           id: wrapUpAutomationId,
           title: 'Ask the speaker to wrap up',

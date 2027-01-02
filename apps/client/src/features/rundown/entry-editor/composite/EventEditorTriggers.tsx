@@ -1,4 +1,4 @@
-import { AutomationTrigger } from 'ontime-types';
+import { AutomationTrigger, TimerLifeCycle } from 'ontime-types';
 import { generateId } from 'ontime-utils';
 import { IoAdd, IoTrash } from 'react-icons/io5';
 
@@ -47,7 +47,8 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
       id: eventId,
       triggers: [
         ...triggers,
-        { id: generateId(), cycle: eventTriggerOptions[0], automationId: allAutomationOptions[0].value },
+        // saved before the user picks a cycle, so it must not run on the event loaded now
+        { id: generateId(), cycle: TimerLifeCycle.onFinish, automationId: allAutomationOptions[0].value },
       ],
     });
   };

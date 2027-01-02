@@ -12,6 +12,8 @@ import style from './AutomationForm.module.scss';
 
 const actionOptions: SelectOption<OntimeActionKey>[] = [
   { group: 'Playback', value: 'playback-start', label: 'Start playback' },
+  { group: 'Playback', value: 'playback-next', label: 'Start next event' },
+  { group: 'Playback', value: 'playback-load-next', label: 'Load next event' },
   { group: 'Playback', value: 'playback-pause', label: 'Pause playback' },
   { group: 'Playback', value: 'playback-stop', label: 'Stop playback' },
   { group: 'Playback', value: 'playback-roll', label: 'Roll playback' },

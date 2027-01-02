@@ -1,4 +1,3 @@
-import type { EndAction } from '../EndAction.type.js';
 import type { TimerType } from '../TimerType.type.js';
 import type { TimeStrategy } from '../TimeStrategy.type.js';
 import type { PhaseThresholds } from './PhaseThresholds.type.js';
@@ -26,7 +25,6 @@ export type RundownDefaults = {
   linkPrevious: boolean;
   timeStrategy: TimeStrategy;
   timerType: TimerType;
-  endAction: EndAction;
   /** new events and milestones take the colour of their parent group */
   inheritGroupColour: boolean;
 };

@@ -3,7 +3,7 @@ import { SupportedEntry, TimeStrategy } from 'ontime-types';
 
 import { generateId } from '../generate-id/generateId.js';
 import { parsePhaseOverride } from '../phase-thresholds/phaseThresholds.js';
-import { validateEndAction, validateTimerType } from '../validate-events/validateEvent.js';
+import { validateTimerType } from '../validate-events/validateEvent.js';
 import { validateTimes } from '../validate-times/validateTimes.js';
 import { event as eventDef, group as groupDef, milestone as milestoneDef } from './entryDefinitions.js';
 
@@ -135,7 +135,6 @@ function createEventPatch(originalEvent: OntimeEvent, patchEvent: Partial<Ontime
     duration,
     timeStrategy,
     linkStart: typeof patchEvent.linkStart === 'boolean' ? patchEvent.linkStart : originalEvent.linkStart,
-    endAction: validateEndAction(patchEvent.endAction, originalEvent.endAction),
     timerType: validateTimerType(patchEvent.timerType, originalEvent.timerType),
     countToEnd: typeof patchEvent.countToEnd === 'boolean' ? patchEvent.countToEnd : originalEvent.countToEnd,
     skip: typeof patchEvent.skip === 'boolean' ? patchEvent.skip : originalEvent.skip,

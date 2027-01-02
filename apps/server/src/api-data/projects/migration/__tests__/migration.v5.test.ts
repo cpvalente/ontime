@@ -155,7 +155,7 @@ describe('migrateToV5()', () => {
 
 describe('v4 project files load in v5', () => {
   test('a v4 file loads and is stamped with v5', () => {
-    const { data, errors } = parseDatabaseModel(migrateLegacyProject(readFixture('v4.15.json')));
+    const { data, errors } = parseDatabaseModel(migrateLegacyProject(readFixture('v4.15.json')).project);
 
     expect(errors).toStrictEqual([]);
     expect(data.settings.version).toBe(ONTIME_VERSION);
@@ -167,7 +167,7 @@ describe('v4 project files load in v5', () => {
 
   test('a v4 file keeps its project, entries and custom fields', () => {
     const fixture = readFixture('v4.15.json');
-    const { data } = parseDatabaseModel(migrateLegacyProject(fixture));
+    const { data } = parseDatabaseModel(migrateLegacyProject(fixture).project);
 
     expect(data.project).toMatchObject(fixture.project);
     expect(data.customFields).toStrictEqual(asList(fixture.customFields));
@@ -185,7 +185,7 @@ describe('v4 project files load in v5', () => {
     const fixture = readFixture('v4.15.json');
     expect(isLegacyProject(fixture)).toBe(true);
 
-    const converted = migrateLegacyProject(fixture);
+    const converted = migrateLegacyProject(fixture).project;
     expect(isLegacyProject(converted)).toBe(false);
     const { data } = parseDatabaseModel(converted);
     const saved = JSON.parse(stringifyProjectFile(data));

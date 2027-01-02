@@ -40,8 +40,6 @@ function getBuiltInValue(label: string, entry: OntimeEntry): string {
       return 'note' in entry ? (entry.note ?? '') : '';
     case 'colour':
       return 'colour' in entry ? (entry.colour ?? '') : '';
-    case 'endAction':
-      return isOntimeEvent(entry) ? entry.endAction : '';
     case 'timerType':
       return isOntimeEvent(entry) ? entry.timerType : '';
     case 'timeWarning':

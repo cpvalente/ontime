@@ -1,5 +1,5 @@
 import type { DatabaseModel } from 'ontime-types';
-import { EndAction, OntimeView, SupportedEntry, TimeStrategy, TimerType } from 'ontime-types';
+import { OntimeView, SupportedEntry, TimeStrategy, TimerType } from 'ontime-types';
 
 export const demoDb: DatabaseModel = {
   projectId: 'demo',
@@ -61,7 +61,6 @@ export const demoDb: DatabaseModel = {
           duration: 3600000,
           timeStrategy: TimeStrategy.LockEnd,
           linkStart: false,
-          endAction: EndAction.None,
           timerType: TimerType.CountDown,
           countToEnd: false,
           skip: false,
@@ -104,7 +103,6 @@ export const demoDb: DatabaseModel = {
           duration: 600000,
           timeStrategy: TimeStrategy.LockDuration,
           linkStart: true,
-          endAction: EndAction.None,
           timerType: TimerType.CountDown,
           countToEnd: false,
           skip: false,
@@ -136,7 +134,6 @@ export const demoDb: DatabaseModel = {
           duration: 3000000,
           timeStrategy: TimeStrategy.LockDuration,
           linkStart: true,
-          endAction: EndAction.None,
           timerType: TimerType.CountDown,
           countToEnd: false,
           skip: false,
@@ -194,7 +191,6 @@ export const demoDb: DatabaseModel = {
           duration: 3600000,
           timeStrategy: TimeStrategy.LockDuration,
           linkStart: true,
-          endAction: EndAction.None,
           timerType: TimerType.CountDown,
           countToEnd: false,
           skip: false,
@@ -252,7 +248,6 @@ export const demoDb: DatabaseModel = {
           duration: 3000000,
           timeStrategy: TimeStrategy.LockDuration,
           linkStart: true,
-          endAction: EndAction.None,
           timerType: TimerType.CountDown,
           countToEnd: false,
           skip: false,
@@ -284,7 +279,6 @@ export const demoDb: DatabaseModel = {
           duration: 600000,
           timeStrategy: TimeStrategy.LockDuration,
           linkStart: false,
-          endAction: EndAction.None,
           timerType: TimerType.CountDown,
           countToEnd: false,
           skip: false,

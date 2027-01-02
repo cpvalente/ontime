@@ -165,17 +165,38 @@ describe('createProjectFromJson()', () => {
     expect(readFileSync(join(projectStore.paths(id).backups, 'project.json'), 'utf-8')).toBe(file);
   });
 
-  it('starts without the logo and the CSS override, since the file does not bring them, and says so', async () => {
+  it('starts without the logo and the CSS override, since the file does not bring them, and says so of the CSS', async () => {
     const project = makeNewProject();
     project.project.logo = 'logo.png';
     project.viewSettings.overrideStyles = true;
 
     const { id, leftOut } = await createProjectFromJson(JSON.stringify(project), 'styled.json');
 
-    expect(leftOut).toEqual(['logo', 'css']);
+    expect(leftOut).toEqual(['css']);
     expect(readStored(id).project.logo).toBeNull();
     expect(readStored(id).viewSettings.overrideStyles).toBe(false);
   });
+
+  it.each([
+    { enabledAutomations: false, expected: ['endActions'] },
+    { enabledAutomations: true, expected: [] },
+  ])(
+    'says that end actions do not run if automations are disabled: $enabledAutomations',
+    async ({ enabledAutomations, expected }) => {
+      const project = JSON.parse(JSON.stringify(makeNewProject()));
+      project.settings.version = '4.0.0';
+      project.automation.enabledAutomations = enabledAutomations;
+      project.rundowns.default = {
+        ...project.rundowns.default,
+        order: ['a'],
+        entries: { a: { id: 'a', type: 'event', cue: '1', endAction: 'play-next' } },
+      };
+
+      const { leftOut } = await createProjectFromJson(JSON.stringify(project), 'end-actions.json');
+
+      expect(leftOut).toEqual(expected);
+    },
+  );
 
   it.each([
     ['is not JSON', '{ not json'],

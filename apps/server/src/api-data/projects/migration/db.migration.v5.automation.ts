@@ -109,26 +109,36 @@ export function shouldMigrateEventTriggers(jsonData: Partial<DatabaseModel>): bo
  * Triggers which do not have the legacy shape are left as they are
  */
 export function migrateEventTriggers(jsonData: Partial<DatabaseModel>): Partial<DatabaseModel> {
+  return mapEntries(jsonData, (entry) =>
+    is.objectWithKeys(entry, ['triggers']) && is.array(entry.triggers)
+      ? { ...entry, triggers: entry.triggers.map(toEventTrigger) }
+      : entry,
+  );
+}
+
+/** Changes the entries of every rundown, parts of the file which do not have the expected shape are left as they are */
+export function mapEntries(
+  jsonData: Partial<DatabaseModel>,
+  transform: (entry: object) => object,
+): Partial<DatabaseModel> {
   const rundowns: unknown = jsonData.rundowns;
   if (!is.object(rundowns)) return jsonData;
 
-  const migratedRundowns = Object.fromEntries(
+  const mapped = Object.fromEntries(
     Object.entries(rundowns).map(([rundownId, rundown]) => {
       if (!is.object(rundown) || !is.objectWithKeys(rundown, ['entries']) || !is.object(rundown.entries)) {
         return [rundownId, rundown];
       }
       const entries = Object.fromEntries(
-        Object.entries(rundown.entries).map(([entryId, entry]) => {
-          if (!is.object(entry) || !is.objectWithKeys(entry, ['triggers']) || !is.array(entry.triggers)) {
-            return [entryId, entry];
-          }
-          return [entryId, { ...entry, triggers: entry.triggers.map(toEventTrigger) }];
-        }),
+        Object.entries(rundown.entries).map(([entryId, entry]) => [
+          entryId,
+          is.object(entry) ? transform(entry) : entry,
+        ]),
       );
       return [rundownId, { ...rundown, entries }];
     }),
   );
-  return { ...jsonData, rundowns: migratedRundowns as DatabaseModel['rundowns'] };
+  return { ...jsonData, rundowns: mapped as DatabaseModel['rundowns'] };
 }
 
 function eventTriggerLists(jsonData: Partial<DatabaseModel>): unknown[][] {
