@@ -1,10 +1,19 @@
+// takes the box of the field which replaces it in Edit, so that text stays in place
 .ghostedText {
-  min-height: 2rem;
-  padding: 0;
-  padding-top: 0.25em;
+  box-sizing: border-box;
+  height: 2rem;
   width: 100%;
+  border: 1px solid transparent;
+  line-height: calc(2rem - 2px);
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .multiline {
-  white-space: break-spaces;
+  height: auto;
+  min-height: 2rem;
+  padding-top: 0.25em;
+  line-height: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
