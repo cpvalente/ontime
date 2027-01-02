@@ -62,6 +62,8 @@ interface CuesheetTableProps {
   optionsSlot?: HTMLElement | null;
 }
 
+const liveEventOffset = 50;
+
 export default function CuesheetTable({ columns, cuesheetMode, tableRoot, optionsSlot }: CuesheetTableProps) {
   // entries keep their query cache references and metadata stays apart, so a change re-renders only the rows it touches
   const { data: rundown, status, rundownMetadata } = useRundownWithMetadata();
@@ -138,9 +140,12 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
     ids: rowIds,
     liveId: selectedEventId,
     isRunMode,
-    offset: 50,
+    offset: liveEventOffset,
     behavior: 'auto',
   });
+
+  // a list which has just mounted is not measured yet, and ignores the scroll to the live event
+  const liveIndex = isRunMode && selectedEventId ? rowIds.indexOf(selectedEventId) : -1;
 
   const isInEditor = tableRoot === 'editor';
   const menu = useTableMenu(!isRunMode, isInEditor);
@@ -232,6 +237,7 @@ export default function CuesheetTable({ columns, cuesheetMode, tableRoot, option
             ref={virtuosoRef}
             scrollerRef={scrollerRef}
             data={flatRundown}
+            initialTopMostItemIndex={liveIndex > 0 ? { index: liveIndex, align: 'start', offset: -liveEventOffset } : 0}
             context={virtuosoContext}
             style={isInEditor ? { paddingLeft: '1rem' } : undefined}
             computeItemKey={computeItemKey}

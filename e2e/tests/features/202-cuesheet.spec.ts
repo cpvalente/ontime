@@ -426,6 +426,26 @@ test('the table stays in place while editing, and goes to the live event when Ed
   await page.request.get('api/stop');
 });
 
+test('a cuesheet which opens for reading is on the live event', async ({ page, request }) => {
+  const title = `Long ${Date.now()}`;
+  const { loaded, rundowns } = await (await request.post('data/rundowns', { data: { title } })).json();
+  const { id } = rundowns.find((rundown) => rundown.title === title);
+  for (let i = 0; i < 40; i++) {
+    await request.post(`data/rundowns/${id}/entry`, { data: { type: 'event' } });
+  }
+  await request.post(`data/rundowns/${id}/load`);
+  await request.get('api/load/index/20');
+
+  await page.goto('cuesheet');
+  await page.getByRole('button', { name: 'Editing', exact: true }).click();
+  await page.reload();
+  await expect(page.locator('[data-testid="cuesheet-event"][class*="loaded"]')).toBeInViewport();
+
+  await request.get('api/stop');
+  await request.post(`data/rundowns/${loaded}/load`);
+  await request.delete(`data/rundowns/${id}`);
+});
+
 test('the table of the editor runs the show from its rows, and Run goes back to the live event', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 500 });
   await page.goto('editor');

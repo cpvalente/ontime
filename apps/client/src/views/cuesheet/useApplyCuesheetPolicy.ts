@@ -21,6 +21,8 @@ export function useApplyCuesheetPolicy(preset: URLPreset | undefined): {
   const [storedCuesheetMode, setStoredCuesheetMode] = useSessionStorage({
     key: preset ? `${preset.alias}${sessionKeys.cuesheetMode}` : sessionKeys.cuesheetMode,
     defaultValue: preset ? AppMode.Run : AppMode.Edit,
+    // the table would mount in Edit, and miss the scroll to the live event
+    getInitialValueInEffect: false,
   });
 
   const cuesheetMode = permissions.canChangeMode ? storedCuesheetMode : AppMode.Run;
