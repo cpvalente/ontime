@@ -1,0 +1,29 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 1rem;
+
+  label {
+    min-width: 0;
+  }
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid $gray-1100;
+  border-radius: $component-border-radius-md;
+  background-color: $gray-1350;
+  font-size: calc(1rem - 1px);
+  color: $ui-white;
+}

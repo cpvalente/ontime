@@ -1,5 +1,5 @@
 import { Automation, AutomationDTO, AutomationSettings, AutomationUsage, Filter } from 'ontime-types';
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, type ReactElement, useRef, useState } from 'react';
 import { IoAdd, IoPencil, IoTrash } from 'react-icons/io5';
 
 import { deleteAutomation, getAutomationUsage } from '../../../../common/api/automation';
@@ -7,6 +7,7 @@ import { maybeAxiosError } from '../../../../common/api/utils';
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
 import Dialog from '../../../../common/components/dialog/Dialog';
+import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
 import Info from '../../../../common/components/info/Info';
 import Tag from '../../../../common/components/tag/Tag';
 import { lifecycleLabels } from '../../../../common/constants/timerLifecycle';
@@ -19,6 +20,7 @@ import * as Panel from '../../panel-utils/PanelUtils';
 import AutomationForm from './AutomationForm';
 import AutomationUsageList from './AutomationUsageList';
 import { countEventUsage } from './automationUtils';
+import RecipeEditor from './RecipeEditor';
 
 import style from './AutomationsList.module.scss';
 
@@ -41,6 +43,7 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
   const usage = useAutomationUsage();
   const { data: projectRundowns } = useProjectRundowns();
   const [automationFormData, setAutomationFormData] = useState<Automation | AutomationDTO | null>(null);
+  const [isPickingRecipe, setIsPickingRecipe] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   /** the automation being deleted, with the events of every rundown that still use it */
   const [deleting, setDeleting] = useState<{ id: string; title: string; usage: AutomationUsage } | null>(null);
@@ -81,17 +84,28 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
 
   const arrayAutomations = Object.keys(automations);
 
+  const newAutomationMenu = (trigger: ReactElement, label = 'New') => (
+    <DropdownMenu
+      render={trigger}
+      items={[
+        { type: 'item', label: 'Blank', onClick: () => setAutomationFormData(automationPlaceholder) },
+        { type: 'item', label: 'From a recipe', onClick: () => setIsPickingRecipe(true) },
+      ]}
+    >
+      {label} <IoAdd />
+    </DropdownMenu>
+  );
+
   return (
     <Panel.Section>
       <Panel.Card>
         {automationFormData !== null && (
           <AutomationForm automation={automationFormData} onClose={() => setAutomationFormData(null)} />
         )}
+        {isPickingRecipe && <RecipeEditor onClose={() => setIsPickingRecipe(false)} />}
         <Panel.SubHeader>
           Automations
-          <Button variant='subtle-white' onClick={() => setAutomationFormData(automationPlaceholder)}>
-            New <IoAdd />
-          </Button>
+          {newAutomationMenu(<Button variant='subtle-white' />)}
         </Panel.SubHeader>
         <Panel.Section>
           {!enabledAutomations && arrayAutomations.length > 0 && (
@@ -115,11 +129,7 @@ export default function AutomationsList({ settings, enabledAutomations, isLoadin
                 <Panel.TableEmpty
                   title='No automations yet'
                   description='Create one with its triggers, or start it from events in the rundown.'
-                  action={
-                    <Button variant='primary' onClick={() => setAutomationFormData(automationPlaceholder)}>
-                      Create automation <IoAdd />
-                    </Button>
-                  }
+                  action={newAutomationMenu(<Button variant='primary' />, 'Create automation')}
                 />
               )}
               {arrayAutomations.map((automationId) => {
