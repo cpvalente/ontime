@@ -1,14 +1,10 @@
 import { MouseEvent, PropsWithChildren } from 'react';
 import { IoArrowUp, IoCloseOutline } from 'react-icons/io5';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
 import { useElectronEvent } from '../../../hooks/useElectronEvent';
-import {
-  getNavigationParams,
-  hasCustomParams,
-  reservedParams,
-  useSavedViewParams,
-} from '../../../stores/savedViewParams';
+import { useNavigateToView } from '../../../hooks/useNavigateToView';
+import { hasCustomParams, reservedParams, useSavedViewParams } from '../../../stores/savedViewParams';
 import { handleLinks } from '../../../utils/linkUtils';
 import IconButton from '../../buttons/IconButton';
 import Tooltip from '../../tooltip/Tooltip';
@@ -65,27 +61,14 @@ function ElectronNavigationItem({ current, to, postAction, children }: PropsWith
 }
 
 function BrowserNavigationItem({ current, to, postAction, onPrepare, children }: PropsWithChildren<ClientLinkProps>) {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const navigateToView = useNavigateToView();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { params: savedParams, save, clear } = useSavedViewParams();
-
-  /**
-   * Save the params of the view we are leaving and resolve the destination,
-   * restoring any params previously saved for the target view and keeping those which stay with navigation.
-   */
-  const resolveDestination = () => {
-    const currentView = location.pathname.replace(/^\/|\/$/g, '');
-    const { leaving, destination } = getNavigationParams(location.search, savedParams[to]);
-    save(currentView, leaving);
-    return `${to}${destination ? `?${destination}` : ''}`;
-  };
+  const { params: savedParams, clear } = useSavedViewParams();
 
   const isCustomised = current ? hasCustomParams(searchParams) : Boolean(savedParams[to]);
 
   const navigateToLink = () => {
-    const destination = resolveDestination();
-    navigate(`/${destination}`);
+    navigateToView(to);
     postAction?.();
   };
 

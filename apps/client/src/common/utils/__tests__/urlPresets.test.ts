@@ -187,8 +187,10 @@ describe('getRouteFromPreset()', () => {
     });
 
     it('preserves feature params when redirecting masked cuesheet aliases', () => {
-      const location = resolvePath('/cuesheet-4685d6?n=1&token=123');
-      expect(getRouteFromPreset(location, cuesheetPreset)).toBe('preset/cuesheet-4685d6?n=1&token=123');
+      const location = resolvePath('/cuesheet-4685d6?n=1&token=123&rundown=project.day-2');
+      expect(getRouteFromPreset(location, cuesheetPreset)).toBe(
+        'preset/cuesheet-4685d6?n=1&token=123&rundown=project.day-2',
+      );
     });
 
     it('keeps cuesheet aliases masked even when preset options are absent', () => {
@@ -253,6 +255,11 @@ describe('generateUrlPresetOptions', () => {
     const preset = generateUrlPresetOptions('test', 'https://cloud.getontime.no/timer?user=guest&token=secret');
     expect(preset.search).toBe('user=guest');
     expect(JSON.stringify(preset)).not.toContain('secret');
+  });
+
+  it('leaves out the rundown of a pasted cuesheet address, which the preset would not open', () => {
+    const preset = generateUrlPresetOptions('test', 'http://localhost:4001/cuesheet?rundown=project.day2');
+    expect(preset.search).toBe('');
   });
 
   it.each(['http://localhost:4001', 'https://cloud.getontime.no/client-hash'])(

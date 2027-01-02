@@ -1,29 +1,30 @@
 import { IoLockClosedOutline } from 'react-icons/io5';
-import { matchPath, useLocation, useNavigate } from 'react-router';
+import { matchPath, useLocation } from 'react-router';
 
 import { panelComponents, viewComponents } from '../../../../views/viewComponents';
 import { useIsSmallDevice } from '../../../hooks/useIsSmallDevice';
+import { useNavigateToView } from '../../../hooks/useNavigateToView';
 import NavigationMenuItem from '../navigation-menu-item/NavigationMenuItem';
 
-const editorItems = [{ path: '/editor', label: 'Editor', component: viewComponents.editor }];
+const editorItems = [{ view: 'editor', label: 'Editor', component: viewComponents.editor }];
 
 /** the editor does not fit a small device, which gets its panels instead */
 const panelItems = [
-  { path: '/timercontrol', label: 'Timer controls', component: panelComponents.timercontrol },
-  { path: '/messagecontrol', label: 'Message controls', component: panelComponents.messagecontrol },
-  { path: '/rundown', label: 'Rundown', component: panelComponents.rundown },
+  { view: 'timercontrol', label: 'Timer controls', component: panelComponents.timercontrol },
+  { view: 'messagecontrol', label: 'Message controls', component: panelComponents.messagecontrol },
+  { view: 'rundown', label: 'Rundown', component: panelComponents.rundown },
 ];
 
 export default function EditorNavigation() {
-  const navigate = useNavigate();
+  const navigateToView = useNavigateToView();
   const { pathname } = useLocation();
   const isSmallDevice = useIsSmallDevice();
 
-  return (isSmallDevice ? panelItems : editorItems).map(({ path, label, component }) => (
+  return (isSmallDevice ? panelItems : editorItems).map(({ view, label, component }) => (
     <NavigationMenuItem
-      key={path}
-      active={matchPath(path, pathname) !== null}
-      onClick={() => navigate(path)}
+      key={view}
+      active={matchPath(`/${view}`, pathname) !== null}
+      onClick={() => navigateToView(view)}
       onPrepare={component.preload}
     >
       <IoLockClosedOutline />

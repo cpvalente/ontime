@@ -6,6 +6,8 @@ export const reservedParams = new Set(['token', 'n', 'alias']);
 // params about the person or screen rather than the view, they stay when navigating to another view
 const navigationParams = ['lang'];
 
+export const editorSettingsParam = 'settings';
+
 interface SavedViewParamsStore {
   params: Record<string, string>; // view key (e.g. "timer") -> search string without leading "?"
   save: (view: string, search: string) => void;
@@ -64,15 +66,11 @@ export function keepNavigationParams(search: string, current: string): string {
   return next.toString();
 }
 
-/**
- * The params to save for the view we are leaving, and the search to open the next view with
- * @param current - The search string of the view we are leaving
- * @param saved - What the next view was left with, if it was open before
- */
-export function getNavigationParams(current: string, saved: string = ''): { leaving: string; destination: string } {
-  const leaving = new URLSearchParams(stripReservedParams(current));
-  navigationParams.forEach((key) => leaving.delete(key));
-  return { leaving: leaving.toString(), destination: keepNavigationParams(saved, current) };
+export function getParamsToSave(search: string): string {
+  const params = new URLSearchParams(stripReservedParams(search));
+  navigationParams.forEach((key) => params.delete(key));
+  params.delete(editorSettingsParam);
+  return params.toString();
 }
 
 /**

@@ -1,21 +1,18 @@
 import { useSessionStorage } from '@mantine/hooks';
-import { startTransition, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router';
+import { useSearchParams } from 'react-router';
 
 import { useLoadedProjectId } from '../../common/hooks-query/useProjectList';
 import { useProjectRundowns } from '../../common/hooks-query/useProjectRundowns';
-import { serverURL } from '../../externals';
+import { useNavigateToView } from '../../common/hooks/useNavigateToView';
+import { getRundownParamValue, rundownParam } from '../../common/utils/urlPresets';
 import { AppMode, sessionKeys } from '../../ontimeConfig';
 
 export const FOLLOW_LOADED_RUNDOWN_ID = '__follow-loaded__' as const;
 
-export function getCuesheetRundownStorageKey(server: string, projectId: string) {
-  return `cuesheet-selected-rundown:${server}:${projectId}`;
-}
-
-export function resolveSelectedRundownId(storedSelectedRundownId: string | null, availableRundownIds: Set<string>) {
-  if (storedSelectedRundownId && availableRundownIds.has(storedSelectedRundownId)) return storedSelectedRundownId;
-  return FOLLOW_LOADED_RUNDOWN_ID;
+export function resolveSelectedRundownId(picked: string | null, projectId: string, rundownIds: string[]): string {
+  // while the project loads, following the loaded rundown would show, and let edit, the wrong one
+  if (picked && (!projectId || rundownIds.length === 0)) return picked.slice(picked.indexOf('.') + 1);
+  return rundownIds.find((id) => getRundownParamValue(projectId, id) === picked) ?? FOLLOW_LOADED_RUNDOWN_ID;
 }
 
 export function useCuesheetRundownSelection() {
@@ -23,26 +20,28 @@ export function useCuesheetRundownSelection() {
 
   const { data: projectRundowns } = useProjectRundowns();
   const loadedProjectId = useLoadedProjectId();
-  const storageKey = useMemo(() => getCuesheetRundownStorageKey(serverURL, loadedProjectId), [loadedProjectId]);
-  const [storedSelectedRundownId, setStoredSelectedRundownId] = useSessionStorage<string | null>({
-    key: storageKey,
-    defaultValue: FOLLOW_LOADED_RUNDOWN_ID,
-  });
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const availableRundownIds = new Set(projectRundowns.rundowns.map(({ id }) => id)).add(FOLLOW_LOADED_RUNDOWN_ID);
-  const { loaded: loadedRundownId } = projectRundowns;
-
-  const selectedRundownId = resolveSelectedRundownId(storedSelectedRundownId, availableRundownIds);
+  const selectedRundownId = resolveSelectedRundownId(
+    searchParams.get(rundownParam),
+    loadedProjectId,
+    projectRundowns.rundowns.map(({ id }) => id),
+  );
 
   return {
-    loadedRundownId,
+    loadedRundownId: projectRundowns.loaded,
     selectedRundownId,
     projectRundowns: projectRundowns.rundowns,
     setSelectedRundownId: (rundownId: string) => {
-      // without a loaded project the key is not a project's own, so nothing is persisted
       if (!loadedProjectId) return;
-      startTransition(() => {
-        setStoredSelectedRundownId(rundownId);
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        if (rundownId === FOLLOW_LOADED_RUNDOWN_ID) {
+          next.delete(rundownParam);
+        } else {
+          next.set(rundownParam, getRundownParamValue(loadedProjectId, rundownId));
+        }
+        return next;
       });
     },
   };
@@ -50,18 +49,12 @@ export function useCuesheetRundownSelection() {
 
 export function useDirectLinkToBackgroundEdit() {
   const loadedProjectId = useLoadedProjectId();
-  const navigate = useNavigate();
-  const storageKey = getCuesheetRundownStorageKey(serverURL, loadedProjectId);
-  const [_, setStoredSelectedRundownId] = useSessionStorage<string | null>({ key: storageKey, defaultValue: null });
+  const navigateToView = useNavigateToView();
   const [_mode, setCuesheetMode] = useSessionStorage<AppMode>({ key: sessionKeys.cuesheetMode });
 
-  return useCallback(
-    async (rundownId: string) => {
-      setCuesheetMode(AppMode.Edit);
-      await navigate('/cuesheet');
-      if (!loadedProjectId) return;
-      startTransition(() => setStoredSelectedRundownId(rundownId));
-    },
-    [loadedProjectId, setCuesheetMode, setStoredSelectedRundownId, navigate],
-  );
+  return (rundownId: string) => {
+    setCuesheetMode(AppMode.Edit);
+    const params = new URLSearchParams({ [rundownParam]: getRundownParamValue(loadedProjectId, rundownId) });
+    navigateToView('cuesheet', params.toString());
+  };
 }

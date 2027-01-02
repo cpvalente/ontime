@@ -1,21 +1,25 @@
-import {
-  FOLLOW_LOADED_RUNDOWN_ID,
-  getCuesheetRundownStorageKey,
-  resolveSelectedRundownId,
-} from '../useCuesheetRundownSelection';
+import { getRundownParamValue } from '../../../common/utils/urlPresets';
+import { FOLLOW_LOADED_RUNDOWN_ID, resolveSelectedRundownId } from '../useCuesheetRundownSelection';
 
-describe('useCuesheetRundownSelection helpers', () => {
-  it('builds a project-scoped storage key', () => {
-    expect(getCuesheetRundownStorageKey('http://localhost:4001', 'a0a0a0a0-0000-4000-8000-000000000001')).toBe(
-      'cuesheet-selected-rundown:http://localhost:4001:a0a0a0a0-0000-4000-8000-000000000001',
-    );
+describe('resolveSelectedRundownId()', () => {
+  const picked = getRundownParamValue('project-a', 'day-2');
+
+  it('opens the rundown in the address', () => {
+    expect(resolveSelectedRundownId(picked, 'project-a', ['day-1', 'day-2'])).toBe('day-2');
   });
 
-  it('falls back to the follow loaded rundown when the stored selection is missing', () => {
-    expect(resolveSelectedRundownId('missing', new Set(['loaded', 'other']))).toBe(FOLLOW_LOADED_RUNDOWN_ID);
+  it('follows the loaded rundown when the one in the address was deleted', () => {
+    expect(resolveSelectedRundownId(picked, 'project-a', ['day-1'])).toBe(FOLLOW_LOADED_RUNDOWN_ID);
   });
 
-  it('keeps the stored selection when it still exists in the current project', () => {
-    expect(resolveSelectedRundownId('other', new Set(['loaded', 'other']))).toBe('other');
+  it('follows the loaded rundown when another project has one with the same id', () => {
+    expect(resolveSelectedRundownId(picked, 'project-b', ['day-1', 'day-2'])).toBe(FOLLOW_LOADED_RUNDOWN_ID);
+  });
+
+  it.each([
+    ['project', '', ['day-1', 'day-2']],
+    ['list of rundowns', 'project-a', []],
+  ])('opens the rundown in the address while the %s is not known', (_, projectId, rundownIds) => {
+    expect(resolveSelectedRundownId(picked, projectId, rundownIds)).toBe('day-2');
   });
 });

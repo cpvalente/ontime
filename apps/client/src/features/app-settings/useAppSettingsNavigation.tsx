@@ -1,19 +1,19 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { editorSettingsParam } from '../../common/stores/savedViewParams';
 import { type SettingsOptionId, staticOptions } from './useAppSettingsMenu';
 
-const settingsKey = 'settings';
 const panelIds = new Set<string>(staticOptions.map((option) => option.id));
 
 export default function useAppSettingsNavigation() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const selectedPanel = useMemo(
-    () => (searchParams.get(settingsKey) as SettingsOptionId | null) ?? 'project',
+    () => (searchParams.get(editorSettingsParam) as SettingsOptionId | null) ?? 'project',
     [searchParams],
   );
-  const isOpen = useMemo(() => Boolean(searchParams.get(settingsKey)), [searchParams]);
+  const isOpen = useMemo(() => Boolean(searchParams.get(editorSettingsParam)), [searchParams]);
   const [requestedPanel, requestedLocation] = selectedPanel.split('__');
   // an unknown id, such as a link from an older version, opens the first panel
   const isKnownPanel = panelIds.has(requestedPanel);
@@ -21,13 +21,13 @@ export default function useAppSettingsNavigation() {
   const location = isKnownPanel ? requestedLocation : undefined;
 
   const close = useCallback(() => {
-    searchParams.delete(settingsKey);
+    searchParams.delete(editorSettingsParam);
     setSearchParams(searchParams);
   }, [searchParams, setSearchParams]);
 
   const setLocation = useCallback(
     (panelId: SettingsOptionId) => {
-      searchParams.set(settingsKey, panelId);
+      searchParams.set(editorSettingsParam, panelId);
       setSearchParams(searchParams);
     },
     [searchParams, setSearchParams],

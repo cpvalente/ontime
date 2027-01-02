@@ -55,19 +55,13 @@ export default function CuesheetOverview({
         navElements={navElements}
         rundownTitle={
           <div className={style.rundown}>
-            {canChangeMode ? (
-              <RundownPicker
-                title={rundownTitle}
-                selectedRundownId={selectedRundownId}
-                loadedRundownId={loadedRundownId}
-                setSelectedRundownId={setSelectedRundownId}
-                projectRundowns={projectRundowns}
-              />
-            ) : (
-              <span className={style.title} title={rundownTitle}>
-                {rundownTitle}
-              </span>
-            )}
+            <RundownPicker
+              title={rundownTitle}
+              selectedRundownId={selectedRundownId}
+              loadedRundownId={loadedRundownId}
+              setSelectedRundownId={setSelectedRundownId}
+              projectRundowns={projectRundowns}
+            />
             {isBackground && <span className={style.tag}>Not loaded</span>}
           </div>
         }
