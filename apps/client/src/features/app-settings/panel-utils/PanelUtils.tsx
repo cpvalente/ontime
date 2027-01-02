@@ -93,8 +93,16 @@ export function ListGroup({ className, children }: { className?: string; childre
   return <ul className={cx([style.listGroup, className])}>{children}</ul>;
 }
 
-export function ListItem({ children, interactive = false }: { children: ReactNode; interactive?: boolean }) {
-  return <li className={cx([style.listItem, interactive && style.interactive])}>{children}</li>;
+export function ListItem({
+  children,
+  interactive = false,
+  className,
+}: {
+  children: ReactNode;
+  interactive?: boolean;
+  className?: string;
+}) {
+  return <li className={cx([style.listItem, interactive && style.interactive, className])}>{children}</li>;
 }
 
 export function Field({

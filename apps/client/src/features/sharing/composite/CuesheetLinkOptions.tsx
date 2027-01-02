@@ -144,7 +144,11 @@ export default function CuesheetLinkOptions({ initialRead, initialWrite, onChang
   return (
     <Panel.Indent>
       <div>
-        <Panel.Field title='Access' description='Which columns recipients can view and edit' />
+        <Panel.Field
+          title='Access'
+          description='Which columns recipients can view and edit'
+          error={noReadAccess ? 'Links must contain at least one readable column' : undefined}
+        />
         <div className={style.modes}>
           <RadioGroup
             value={readPermissions}
@@ -167,7 +171,6 @@ export default function CuesheetLinkOptions({ initialRead, initialWrite, onChang
           />
         </div>
       </div>
-      {noReadAccess && <Panel.Error>Links must contain at least one readable column.</Panel.Error>}
       {showColumnPermissions && (
         <div className={style.columnGroups}>
           <div className={style.grid}>

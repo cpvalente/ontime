@@ -163,6 +163,7 @@ test.describe('Sharing from cuesheet', () => {
     await page.getByRole('button', { name: 'Create share link' }).click();
     await expect(page.getByTestId('copy-link')).toContainText(`preset/${alias}`);
     await expect(page.getByTestId('copy-link')).toContainText('n=1');
+    await expect(page.getByTestId('copy-link')).not.toContainText('rundown=');
 
     // verify the preset
     const generatedUrl = await page.getByTestId('copy-link').textContent();
@@ -277,5 +278,19 @@ test.describe('A link to a rundown in the cuesheet', () => {
     await page.getByRole('option', { name: `${loadedTitle} (loaded)` }).click();
     await expect(getPicker(page)).toHaveText(loadedTitle);
     await expect(page.getByTestId('cuesheet-event').first()).toBeVisible();
+  });
+
+  test('a link opens on the rundown it was shared from', async ({ page }) => {
+    await page.goto('cuesheet');
+    await getPicker(page).click();
+    await page.getByRole('option', { name: day2.title }).click();
+    await page.getByRole('button', { name: 'Share...' }).click();
+    await page.locator('input[name="alias"]').fill(alias);
+    await page.getByRole('button', { name: 'Create share link' }).click();
+    await expect(page.getByRole('button', { name: 'Link created' })).toBeVisible();
+
+    await page.goto(await page.getByTestId('copy-link').innerText());
+    await expect(page).toHaveURL(new RegExp(`preset/${alias}`));
+    await expect(getPicker(page)).toHaveText(day2.title);
   });
 });

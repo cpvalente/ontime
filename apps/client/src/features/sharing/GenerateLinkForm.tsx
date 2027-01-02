@@ -1,4 +1,4 @@
-import { OntimeView, URLPreset } from 'ontime-types';
+import { OntimeView, ProjectRundown, URLPreset } from 'ontime-types';
 import { generateId, regex } from 'ontime-utils';
 import { FormEvent, useCallback, useRef, useState } from 'react';
 import { FieldErrors, useForm } from 'react-hook-form';
@@ -8,16 +8,17 @@ import { generateUrl } from '../../common/api/session';
 import { maybeAxiosError } from '../../common/api/utils';
 import Button from '../../common/components/buttons/Button';
 import Help from '../../common/components/help/Help';
-import Info from '../../common/components/info/Info';
 import Input from '../../common/components/input/input/Input';
 import QRCode from '../../common/components/qr-code/QrCode';
 import Select from '../../common/components/select/Select';
 import Switch from '../../common/components/switch/Switch';
+import { useLoadedProjectId } from '../../common/hooks-query/useProjectList';
 import { useUpdateUrlPreset } from '../../common/hooks-query/useUrlPresets';
 import { useCopiedFlag } from '../../common/hooks/useCopiedFlag';
 import { canCopyToClipboard, copyToClipboard, safeCopyPendingToClipboard } from '../../common/utils/copyToClipboard';
 import { isLoopbackAddress } from '../../common/utils/linkUtils';
 import { cx } from '../../common/utils/styleUtils';
+import { getRundownParamValue, rundownParam } from '../../common/utils/urlPresets';
 import { capabilities, serverURL } from '../../externals';
 import * as Panel from '../app-settings/panel-utils/PanelUtils';
 import CuesheetLinkOptions, { CuesheetPermissionValues } from './composite/CuesheetLinkOptions';
@@ -29,6 +30,7 @@ interface GenerateLinkFormProps {
   pathOptions: { value: OntimeView | string; label: string }[];
   presets: URLPreset[];
   isLockedToView?: boolean;
+  pickedRundown?: ProjectRundown;
 }
 
 type GenericLinkOptions = {
@@ -84,7 +86,13 @@ function CopyLinkButton({ url }: { url: string }) {
   );
 }
 
-export default function GenerateLinkForm({ hostOptions, pathOptions, presets, isLockedToView }: GenerateLinkFormProps) {
+export default function GenerateLinkForm({
+  hostOptions,
+  pathOptions,
+  presets,
+  isLockedToView,
+  pickedRundown,
+}: GenerateLinkFormProps) {
   const [formState, setFormState] = useState<GenerateLinkState>('pending');
   const [url, setUrl] = useState('');
   const [cuesheetPermissions, setCuesheetPermissions] = useState<CuesheetPermissionValues>({
@@ -93,6 +101,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
   });
   const generatedAlias = useRef<string>(`cuesheet-${generateId()}`);
 
+  const loadedProjectId = useLoadedProjectId();
   const { addPreset, updatePreset } = useUpdateUrlPreset();
   // Tracks the alias we already created this session so re-generating updates rather than duplicates it
   const createdAlias = useRef<string | null>(null);
@@ -132,7 +141,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
    */
   const createPresetFromOptions = async (
     alias: string,
-    options: Required<CuesheetLinkOptions['options']>,
+    options: CuesheetLinkOptions['options'],
   ): Promise<URLPreset | undefined> => {
     if (options.read === '-') {
       throw new Error('Cannot create a share with no read permissions');
@@ -143,10 +152,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
       alias,
       search: '',
       displayInNav: false,
-      options: {
-        read: options.read,
-        write: options.write,
-      },
+      options,
     } as const;
     // Re-generating with the same name updates the existing preset instead of failing on a duplicate alias
     const presets = createdAlias.current === alias ? await updatePreset(alias, payload) : await addPreset(payload);
@@ -167,16 +173,21 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
           throw new Error('Failed to create URL preset for Cuesheet');
         }
 
-        const url = await generateUrl({
-          baseUrl: options.baseUrl,
-          path: options.path,
-          authenticate: options.authenticate,
-          lockConfig: options.lockConfig,
-          lockNav: options.lockNav,
-          preset: urlPreset.alias,
-        });
-        onUrl(url);
-        setUrl(url);
+        const shareUrl = new URL(
+          await generateUrl({
+            baseUrl: options.baseUrl,
+            path: options.path,
+            authenticate: options.authenticate,
+            lockConfig: options.lockConfig,
+            lockNav: options.lockNav,
+            preset: urlPreset.alias,
+          }),
+        );
+        if (pickedRundown) {
+          shareUrl.searchParams.set(rundownParam, getRundownParamValue(loadedProjectId, pickedRundown.id));
+        }
+        onUrl(shareUrl.href);
+        setUrl(shareUrl.href);
       } else {
         const presetPath = options.path.startsWith('preset-') ? options.path.replace('preset-', '') : undefined;
         const path = presetPath ? presets.find((preset) => preset.alias === presetPath)?.target : options.path;
@@ -217,6 +228,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
     safeCopyPendingToClipboard(pendingUrl);
   };
 
+  const isLoopback = isLoopbackBaseUrl(watch('baseUrl'));
   const noReadAccess = watch('path') === OntimeView.Cuesheet && cuesheetPermissions.read === '-';
   const canSubmit = isDirty || formState !== 'success';
   // the displayed link no longer matches the selected options
@@ -246,8 +258,16 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
               </Panel.ListItem>
             )}
             {capabilities.canListNetworkInterfaces ? (
-              <Panel.ListItem>
-                <Panel.Field title='Host IP' description='The network address recipients use to reach Ontime' />
+              <Panel.ListItem className={style.host}>
+                <Panel.Field
+                  title='Host IP'
+                  description={
+                    isLoopback
+                      ? 'Only works on this computer, select a network address'
+                      : 'The network address recipients use to reach Ontime'
+                  }
+                  descriptionTone={isLoopback ? 'warning' : 'default'}
+                />
                 <Select
                   options={hostOptions}
                   value={watch('baseUrl')}
@@ -259,9 +279,6 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
               </Panel.ListItem>
             ) : (
               <input hidden readOnly name='baseUrl' value={serverURL} />
-            )}
-            {capabilities.canListNetworkInterfaces && isLoopbackBaseUrl(watch('baseUrl')) && (
-              <Info type='warning'>This address only works on this computer. Select a network address to share.</Info>
             )}
 
             {watch('path') === OntimeView.Cuesheet && (
@@ -284,7 +301,12 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
                     })}
                   />
                 </Panel.ListItem>
-                <CuesheetLinkOptions onChange={handlePermissionsChange} />
+                <Panel.ListItem>
+                  <Panel.Field
+                    title={pickedRundown ? `Opens on "${pickedRundown.title}"` : 'Opens on the loaded rundown'}
+                    description='Recipients can pick another rundown'
+                  />
+                </Panel.ListItem>
               </>
             )}
 
@@ -330,6 +352,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
               />
             </Panel.ListItem>
           </Panel.ListGroup>
+          {watch('path') === OntimeView.Cuesheet && <CuesheetLinkOptions onChange={handlePermissionsChange} />}
         </div>
 
         <div className={style.result}>

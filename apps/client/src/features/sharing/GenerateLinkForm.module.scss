@@ -105,4 +105,10 @@ $qr-size: 162px;
   .result {
     position: static;
   }
+
+  // beside its text, a wider address would wrap it and move the rows below
+  .host {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
 }
