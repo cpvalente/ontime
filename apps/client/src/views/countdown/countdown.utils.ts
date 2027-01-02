@@ -1,116 +1,89 @@
 import {
   EntryId,
   MaybeNumber,
-  OffsetMode,
   OntimeEntry,
   OntimeEvent,
   OntimeGroup,
   OntimeReport,
-  Playback,
   PlayableEvent,
   isOntimeEvent,
   isOntimeGroup,
   isPlayableEvent,
 } from 'ontime-types';
-import { MILLIS_PER_MINUTE, getExpectedEnd, getExpectedStart, millisToString, removeLeadingZero } from 'ontime-utils';
 
 import { useCountdownSocket } from '../../common/hooks/useSocket';
+import { EventStatus, getEventStatus } from '../../common/utils/eventStatus';
+import type { ExpectedSchedule } from '../../common/utils/expectedSchedule';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
-import { formatDuration, formatTime } from '../../common/utils/time';
+import { formatScheduleTime, formatTimeUntil } from '../../common/utils/time';
 import { type TranslationKey, useTranslation } from '../../translation/TranslationProvider';
+import { EventTimesData, getExpectedTimes } from '../common/event-times/eventTimes.utils';
 
-/**
- * Parses string as a title
- */
-export function sanitiseTitle(title: string | null) {
-  return title ?? '{no title}';
-}
-
-export const preferredFormat12 = 'h:mm a';
-export const preferredFormat24 = 'HH:mm';
-
-/**
- * Whether the current event is live
- */
-export function getIsLive(currentId: EntryId, selectedId: EntryId | null, playback: Playback): boolean {
-  return currentId === selectedId && playback !== Playback.Armed;
-}
-
-export type ProgressStatus = 'future' | 'due' | 'live' | 'done' | 'pending' | 'loaded' | 'skipped';
+export type ProgressStatus = EventStatus | 'due' | 'skipped';
 type TimerMessage = Record<ProgressStatus, TranslationKey>;
 
 export const timerProgress: TimerMessage = {
   skipped: 'countdown.skipped',
   future: 'countdown.to_start',
   due: 'timeline.due',
-  live: 'countdown.running',
-  pending: 'countdown.waiting',
+  live: 'timeline.live',
   loaded: 'countdown.loaded',
-  done: 'countdown.ended',
+  done: 'timeline.done',
 };
+
+type SubscribedEvent = CountdownTarget & { endedAt: MaybeNumber; expectedStart: number };
+
+export function useSubscriptionDisplayData(subscribedEvent: SubscribedEvent) {
+  const runtime = useCountdownSocket();
+  const { getLocalizedString } = useTranslation();
+
+  return getSubscriptionDisplayData(subscribedEvent, runtime, getLocalizedString);
+}
 
 /**
  * Returns a parsed timer and relevant status message
  * Handles events in different days but disregards whether an event has actually played
  */
-export function useSubscriptionDisplayData(
-  subscribedEvent: CountdownTarget & { endedAt: MaybeNumber; expectedStart: number },
-): { status: ProgressStatus; statusDisplay: string; timeDisplay: string } {
-  const { playback, current, clock } = useCountdownSocket();
-  const { getLocalizedString } = useTranslation();
-
+export function getSubscriptionDisplayData(
+  subscribedEvent: SubscribedEvent,
+  { isLive, current, clock }: ReturnType<typeof useCountdownSocket>,
+  getLocalizedString: (key: TranslationKey) => string,
+): { status: ProgressStatus; statusDisplay: string; timeDisplay: string; timeLabel?: 'timeline.left' } {
   if (subscribedEvent.skip) {
     return { status: 'skipped', statusDisplay: getLocalizedString(timerProgress['skipped']), timeDisplay: '' };
   }
 
-  const bigDuration = (value: number) => {
-    if (value <= 0) return getLocalizedString('countdown.overtime').toUpperCase();
-    if (value < MILLIS_PER_MINUTE * 10) {
-      return removeLeadingZero(millisToString(value));
-    }
+  const timeToStart = subscribedEvent.expectedStart - clock;
+  const isDue = timeToStart <= 0;
+  const status = getEventStatus({ isPast: subscribedEvent.isPast, isLoaded: subscribedEvent.isLoaded, isLive });
 
-    return formatDuration(value, value > MILLIS_PER_MINUTE * 10)
-      .replace('m', `${getLocalizedString('common.minutes')} `)
-      .replace('s', getLocalizedString('common.seconds'));
-  };
-
-  if (subscribedEvent.isLoaded) {
-    if (playback === Playback.Armed) {
-      return {
-        status: 'loaded',
-        statusDisplay: getLocalizedString(timerProgress['loaded']),
-        timeDisplay: bigDuration(subscribedEvent.duration),
-      };
-    }
-
+  if (status === 'live') {
     return {
-      status: 'live',
-      statusDisplay: getLocalizedString(
-        subscribedEvent.parent || (subscribedEvent.isGroup && subscribedEvent.liveEntry)
-          ? 'countdown.group_running'
-          : timerProgress['live'],
-      ),
-      timeDisplay: bigDuration(current ?? 0),
+      status,
+      statusDisplay: getLocalizedString(timerProgress['live']),
+      ...getTimeLeft(current ?? 0, getLocalizedString),
     };
   }
 
-  if (playback === Playback.Stop || playback === Playback.Armed) {
+  if (status === 'loaded') {
     return {
-      status: 'pending',
-      statusDisplay: getLocalizedString(timerProgress['pending']),
-      timeDisplay: ' ',
+      status,
+      statusDisplay: getLocalizedString(timerProgress['loaded']),
+      // the duration would look like the time left
+      timeDisplay: isDue ? '' : formatTimeUntil(timeToStart),
     };
   }
 
-  if (subscribedEvent.isPast) {
+  if (status === 'done') {
     return {
-      status: 'done',
+      status,
       statusDisplay: getLocalizedString(timerProgress['done']),
-      timeDisplay: formatTime(subscribedEvent.endedAt, { format12: preferredFormat12, format24: preferredFormat24 }),
+      // an event which was jumped over never ran, so there is no time to show
+      timeDisplay: subscribedEvent.endedAt === null ? '' : formatScheduleTime(subscribedEvent.endedAt),
     };
   }
 
-  if (subscribedEvent.expectedStart - clock <= 0) {
+  if (isDue) {
     return {
       status: 'due',
       statusDisplay: getLocalizedString(timerProgress['future']), // We use future here on purpose for the look of it
@@ -121,8 +94,13 @@ export function useSubscriptionDisplayData(
   return {
     status: 'future',
     statusDisplay: getLocalizedString(timerProgress['future']),
-    timeDisplay: bigDuration(subscribedEvent.expectedStart - clock),
+    timeDisplay: formatTimeUntil(timeToStart),
   };
+}
+
+function getTimeLeft(timeLeft: number, getLocalizedString: (key: TranslationKey) => string) {
+  if (timeLeft < 0) return { timeDisplay: getLocalizedString('countdown.overtime').toUpperCase() };
+  return { timeDisplay: formatTimeUntil(timeLeft), timeLabel: 'timeline.left' as const };
 }
 
 /**
@@ -149,11 +127,56 @@ export function makeSubscriptionsUrl(urlRef: string, subscriptions: EntryId[]) {
   return url;
 }
 
+type CountdownCandidate = ExtendedEntry<OntimeEvent | OntimeGroup>;
+
+/**
+ * Finds what to choose from by title or cue
+ * A group shows with the events which match, and with all its events when its own title matches
+ */
+export function filterCandidates(candidates: CountdownCandidate[], query: string): CountdownCandidate[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return candidates;
+
+  const matches = (entry: CountdownCandidate) =>
+    entry.title.toLowerCase().includes(needle) || (isOntimeEvent(entry) && entry.cue.toLowerCase().includes(needle));
+
+  const matchedGroups = new Set<EntryId>();
+  const groupsWithMatches = new Set<EntryId>();
+  for (const entry of candidates) {
+    if (!matches(entry)) continue;
+    if (isOntimeGroup(entry)) matchedGroups.add(entry.id);
+    else if (entry.parent) groupsWithMatches.add(entry.parent);
+  }
+
+  return candidates.filter((entry) => {
+    if (isOntimeGroup(entry)) return matchedGroups.has(entry.id) || groupsWithMatches.has(entry.id);
+    return matches(entry) || (entry.parent !== null && matchedGroups.has(entry.parent));
+  });
+}
+
+export function getCandidateSections(candidates: CountdownCandidate[]) {
+  const sections: { group: ExtendedEntry<OntimeGroup> | null; events: ExtendedEntry<OntimeEvent>[] }[] = [];
+
+  for (const entry of candidates) {
+    if (isOntimeGroup(entry)) {
+      sections.push({ group: entry, events: [] });
+      continue;
+    }
+
+    const lastGroup = sections.at(-1)?.group;
+    if (lastGroup && lastGroup.id === entry.parent) {
+      sections.at(-1)?.events.push(entry);
+    } else {
+      sections.push({ group: null, events: [entry] });
+    }
+  }
+
+  return sections;
+}
+
 /** Events remain subscribable when skipped; groups still need a playable countdown target. */
-export function getCountdownCandidates(
-  rundown: ExtendedEntry<OntimeEntry>[],
-): ExtendedEntry<OntimeEvent | OntimeGroup>[] {
-  return rundown.filter((entry): entry is ExtendedEntry<OntimeEvent | OntimeGroup> => {
+export function getCountdownCandidates(rundown: ExtendedEntry<OntimeEntry>[]): CountdownCandidate[] {
+  return rundown.filter((entry): entry is CountdownCandidate => {
     if (isOntimeEvent(entry)) return true;
     return (
       isOntimeGroup(entry) &&
@@ -171,10 +194,6 @@ export function getOrderedSubscriptions<T extends OntimeEntry>(subscriptions: En
   return playableEvents.filter((event) => subscriptions.includes(event.id));
 }
 
-export function isOutsideRange(a: number, b: number): boolean {
-  return Math.abs(a - b) > MILLIS_PER_MINUTE;
-}
-
 /**
  * A subscription target normalised to the event-shaped object the countdown display consumes.
  * For events this is a pass-through; for groups it carries the group identity and display data
@@ -185,9 +204,10 @@ export type CountdownTarget = ExtendedEntry<OntimeEvent> & {
   targetId?: EntryId; // child entry used for countdown/live/armed state checks
   reportId?: EntryId; // entry used for the report lookup (e.g. last child of a group)
   liveEntry?: ExtendedEntry<OntimeEvent> | null; // the running child while a group is live
+  lastEntry?: ExtendedEntry<OntimeEvent>; // the last child of a group
 };
 
-export type CountdownEvent = CountdownTarget & { expectedStart: number; endedAt: MaybeNumber; expectedEnd: number };
+export type CountdownEvent = CountdownTarget & EventTimesData & { endedAt: MaybeNumber };
 
 /**
  * Resolves a subscription (event or group) into an event-shaped countdown target.
@@ -239,6 +259,7 @@ export function resolveSubscriptionTarget(
     targetId: firstChild.id,
     reportId: lastChild.id,
     liveEntry,
+    lastEntry: lastChild,
   };
 }
 
@@ -280,26 +301,19 @@ export function groupSubscriptionTargets(targets: CountdownTarget[]): CountdownS
 
 export function extendEventData(
   event: CountdownTarget,
-  currentDay: number,
-  showStartOffset: number,
-  offset: number,
-  mode: OffsetMode,
+  schedule: ExpectedSchedule,
   reportData: OntimeReport,
+  isLive: boolean,
 ): CountdownEvent {
-  if (event.skip) {
-    return { ...event, expectedStart: event.timeStart, expectedEnd: event.timeEnd, endedAt: null };
+  const status = getEventStatus({ ...event, isLive });
+  const times = getExpectedTimes({ ...event, id: event.targetId ?? event.id }, schedule, status);
+  // gaps and delays inside a group move its events apart, so it ends when its last event does
+  if (event.lastEntry) {
+    const lastStatus = getEventStatus({ ...event.lastEntry, isLive });
+    const { plannedEnd, expectedEnd, endDelay } = getExpectedTimes(event.lastEntry, schedule, lastStatus);
+    Object.assign(times, { plannedEnd, expectedEnd, endDelay });
   }
 
-  const { totalGap, isLinkedToLoaded } = event;
-  const expectedStart = getExpectedStart(event, {
-    currentDay,
-    totalGap,
-    showStartOffset,
-    isLinkedToLoaded,
-    offset,
-    mode,
-  });
-  const expectedEnd = getExpectedEnd(event, expectedStart, currentDay);
   const { endedAt } = reportData[event.reportId ?? event.id] ?? { endedAt: null };
-  return { ...event, expectedStart, endedAt, expectedEnd };
+  return { ...event, ...times, endedAt };
 }

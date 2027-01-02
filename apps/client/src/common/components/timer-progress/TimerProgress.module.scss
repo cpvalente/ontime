@@ -1,0 +1,10 @@
+.track {
+  height: var(--progress-height, 5px);
+  overflow: hidden;
+  background-color: $gray-1000;
+
+  .bar {
+    height: 100%;
+    --progress-bar-br: 0;
+  }
+}

@@ -1,197 +1,133 @@
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { EntryId, OntimeGroup } from 'ontime-types';
+import { EntryId, MaybeNumber, OntimeGroup, SupportedEntry } from 'ontime-types';
 import { MILLIS_PER_MINUTE } from 'ontime-utils';
-import { MouseEvent, useCallback } from 'react';
-import {
-  IoChevronDown,
-  IoChevronUp,
-  IoDuplicateOutline,
-  IoFolderOpenOutline,
-  IoReorderTwo,
-  IoTrash,
-  IoLockClosed,
-} from 'react-icons/io5';
-import { TbClockPin } from 'react-icons/tb';
+import { MouseEvent, ReactNode } from 'react';
+import { IoChevronDown, IoChevronForward, IoLockClosed, IoReorderTwo } from 'react-icons/io5';
 
 import IconButton from '../../../common/components/buttons/IconButton';
-import Tag from '../../../common/components/tag/Tag';
 import Tooltip from '../../../common/components/tooltip/Tooltip';
-import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
-import { useContextMenu } from '../../../common/hooks/useContextMenu';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
-import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
-import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
-import { formatDuration, formatTime } from '../../../common/utils/time';
-import TitleEditor from '../common/TitleEditor';
-import { useEventSelection } from '../useEventSelection';
+import { cx, timerPlaceholder } from '../../../common/utils/styleUtils';
+import { formatDuration } from '../../../common/utils/time';
+import RowText from '../common/RowText';
+import { useSingleSelectRow } from '../common/useRundownRow';
+import { formatRowTime } from '../rundown-event/rundownEvent.utils';
 
 import style from './RundownGroup.module.scss';
 
 interface RundownGroupProps {
   data: OntimeGroup;
+  colour: string;
   hasCursor: boolean;
   collapsed: boolean;
+  isEditMode: boolean;
+  quickAdd?: ReactNode;
   onCollapse: (collapsed: boolean, groupId: EntryId) => void;
+  onEdit: (id: EntryId) => void;
+  onMenu: (event: MouseEvent<HTMLElement>, id: EntryId) => void;
 }
 
 //TODO: the group should maybe include a multiple day indicator
-export default function RundownGroup({ data, hasCursor, collapsed, onCollapse }: RundownGroupProps) {
+export default function RundownGroup({
+  data,
+  colour,
+  hasCursor,
+  collapsed,
+  isEditMode,
+  quickAdd,
+  onCollapse,
+  onEdit,
+  onMenu,
+}: RundownGroupProps) {
   'use memo';
 
-  const { clone, ungroup, deleteEntry, updateEntry } = useEntryActionsContext();
-
-  const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
   const isCopyTarget = useIsEntryCopyTarget(data.id);
-
-  const isDurationMatching = data.targetDuration !== null && data.targetDuration === data.duration;
-
-  const [planOffset, offset] = (() => {
-    if (data.targetDuration === null) {
-      return [null, 0];
-    }
-
-    const offset = data.duration - data.targetDuration;
-    if (offset === 0) {
-      return [null, 0];
-    }
-    const absOffset = Math.abs(offset);
-    return [`${offset < 0 ? '-' : '+'}${formatDuration(absOffset, absOffset > 2 * MILLIS_PER_MINUTE)}`, offset];
-  })();
-
-  const matchDuration = useCallback(() => {
-    updateEntry({ id: data.id, targetDuration: data.duration });
-  }, [data.duration, data.id, updateEntry]);
-
-  const [onContextMenu] = useContextMenu<HTMLDivElement>(() => [
-    {
-      type: 'item',
-      label: 'Clone Group',
-      icon: IoDuplicateOutline,
-      shortcut: `${deviceMod}+D`,
-      onClick: () => clone(data.id),
-    },
-    {
-      type: 'item',
-      label: 'Ungroup',
-      icon: IoFolderOpenOutline,
-      onClick: () => ungroup(data.id),
-      disabled: data.entries.length === 0,
-    },
-    { type: 'divider' },
-    {
-      type: 'item',
-      label: 'Match Content Duration',
-      icon: TbClockPin,
-      onClick: matchDuration,
-      disabled: isDurationMatching,
-      description:
-        offset > 0
-          ? "Increase group target duration to match it's contents"
-          : "Decrease group target duration to match it's contents",
-    },
-    { type: 'divider' },
-    {
-      type: 'item',
-      label: 'Delete Group',
-      icon: IoTrash,
-      shortcut: `${deviceAlt}+Backspace`,
-      onClick: () => deleteEntry([data.id]),
-    },
-  ]);
-
-  const {
-    attributes: dragAttributes,
-    listeners: dragListeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: data.id,
-    data: {
-      type: 'group',
-    },
-    animateLayoutChanges: () => false,
-  });
-
-  const handleFocusClick = (event: MouseEvent) => {
-    event.stopPropagation();
-
-    selectSingleEntry({ id: data.id });
-  };
-
-  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
-    // the menu acts on this entry alone, so the selection should show that
-    selectSingleEntry({ id: data.id });
-    onContextMenu(event);
-  };
-
-  const binderColours = data.colour && getAccessibleColour(data.colour);
-
-  const dragStyle = {
-    zIndex: isDragging ? 2 : 'inherit',
-    opacity: isDragging ? 0.5 : undefined,
-    transform: CSS.Translate.toString(transform),
-    transition,
-  };
+  const { isEditing, setNodeRef, setHandleRef, handleProps, dragStyle, handleClick, handleContextMenu } =
+    useSingleSelectRow({
+      id: data.id,
+      type: SupportedEntry.Group,
+      isEditMode,
+      canType: isEditMode,
+      isOnlySelected: hasCursor,
+      onMenu,
+    });
 
   return (
     <div
       className={cx([
         style.group,
-        hasCursor && style.hasCursor,
+        hasCursor && style.selected,
         !collapsed && style.expanded,
         isCopyTarget && style.copyTarget,
       ])}
       ref={setNodeRef}
-      onClick={handleFocusClick}
+      onClick={handleClick}
+      onDoubleClick={() => onEdit(data.id)}
       onContextMenu={handleContextMenu}
-      style={{
-        ...dragStyle,
-        '--user-bg': data.colour || '#929292',
-      }}
+      style={{ ...dragStyle, '--group-colour': colour }}
       data-testid='rundown-group'
     >
-      <div className={style.binder} style={{ ...binderColours }} {...dragAttributes} {...dragListeners}>
-        <span className={style.drag}>
-          <IoReorderTwo />
-        </span>
-      </div>
-      <div className={style.header}>
-        <div className={style.titleRow}>
-          <TitleEditor title={data.title} entryId={data.id} placeholder='Group title' />
-          <IconButton aria-label='Collapse' variant='subtle-white' onClick={() => onCollapse(!collapsed, data.id)}>
-            {collapsed ? <IoChevronUp /> : <IoChevronDown />}
-          </IconButton>
+      <IconButton
+        aria-label={collapsed ? 'Expand' : 'Collapse'}
+        aria-expanded={!collapsed}
+        variant='ghosted-white'
+        className={style.collapse}
+        onClick={() => onCollapse(!collapsed, data.id)}
+        onDoubleClick={(event) => event.stopPropagation()}
+      >
+        {collapsed ? <IoChevronForward /> : <IoChevronDown />}
+      </IconButton>
+      {isEditMode && (
+        <div className={style.handle} ref={setHandleRef} {...handleProps}>
+          <IoReorderTwo className={style.grip} />
         </div>
-        <div className={style.metaRow}>
-          <div className={style.metaEntry}>
-            <div className={style.metaLabel}>Entries</div>
-            <div>{data.entries.length}</div>
-          </div>
-          <div className={style.metaEntry}>
-            <div className={style.metaLabel}>Start</div>
-            <div>{formatTime(data.timeStart)}</div>
-          </div>
-          <div className={style.metaEntry}>
-            <div className={style.metaLabel}>End</div>
-            <div>{formatTime(data.timeEnd)}</div>
-          </div>
-          <Tooltip text={'Group has target duration'} disabled={data.targetDuration === null}>
-            <div className={style.metaEntry}>
-              <div className={style.metaLabel}>
-                Duration
-                {data.targetDuration !== null && <IoLockClosed className={style.lockIcon} />}
-              </div>
-              <div className={cx([style.duration, planOffset && style.warning])}>
-                <span className={style.strike}>{formatDuration(data.duration)}</span>
-                {planOffset && <Tag className={style.offsetLabel}>{planOffset}</Tag>}
-              </div>
-            </div>
-          </Tooltip>
-        </div>
+      )}
+      <div className={style.title}>
+        <RowText
+          entryId={data.id}
+          field='title'
+          value={data.title}
+          emptyLabel='Untitled group'
+          placeholder='Group title'
+          isEditing={isEditing}
+        />
       </div>
+      <div className={style.time}>{formatGroupTime(data.timeStart)}</div>
+      <div className={style.time}>{formatGroupTime(data.timeEnd)}</div>
+      <GroupDuration duration={data.duration} targetDuration={data.targetDuration} />
+      {/* an open group shows its entries, a collapsed one says how many it holds */}
+      {collapsed && (
+        <div className={style.entries}>
+          {data.entries.length} {data.entries.length === 1 ? 'entry' : 'entries'}
+        </div>
+      )}
+      {quickAdd}
     </div>
   );
+}
+
+function GroupDuration({ duration, targetDuration }: Pick<OntimeGroup, 'duration' | 'targetDuration'>) {
+  if (targetDuration === null) {
+    return <div className={style.duration}>{formatDuration(duration)}</div>;
+  }
+
+  const offset = Math.abs(duration - targetDuration);
+
+  return (
+    <Tooltip text={`Target duration ${formatDuration(targetDuration)}`} render={<div />} className={style.duration}>
+      <span className={style.target}>
+        <IoLockClosed className={style.lockIcon} />
+        {formatDuration(duration)}
+      </span>
+      {offset > 0 && (
+        <span className={style.offset}>
+          {formatDuration(offset, offset > 2 * MILLIS_PER_MINUTE)} {duration > targetDuration ? 'over' : 'under'}
+        </span>
+      )}
+    </Tooltip>
+  );
+}
+
+/** an empty group has no times */
+function formatGroupTime(time: MaybeNumber) {
+  return time === null ? timerPlaceholder : formatRowTime(time);
 }

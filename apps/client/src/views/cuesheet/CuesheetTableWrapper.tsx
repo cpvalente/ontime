@@ -1,104 +1,33 @@
-import { MaybeString, ProjectRundown } from 'ontime-types';
 import { memo, use, useMemo } from 'react';
 
-import Select from '../../common/components/select/Select';
 import { PresetContext } from '../../common/context/PresetContext';
-import { useRundownScope } from '../../common/context/RundownScopeContext';
 import useCustomFields from '../../common/hooks-query/useCustomFields';
+import useSettings from '../../common/hooks-query/useSettings';
 import { AppMode } from '../../ontimeConfig';
 import CuesheetDnd from './cuesheet-dnd/CuesheetDnd';
 import { makeCuesheetColumns } from './cuesheet-table/cuesheet-table-elements/cuesheetColsFactory';
 import CuesheetTable from './cuesheet-table/CuesheetTable';
-import { useApplyCuesheetPolicy } from './useApplyCuesheetPolicy';
-import { FOLLOW_LOADED_RUNDOWN_ID } from './useCuesheetRundownSelection';
-
-import styles from './CuesheetPage.module.scss';
 
 interface CuesheetTableWrapperProps {
-  selectedRundownId: MaybeString;
-  loadedRundownId: string;
-  setSelectedRundownId: (rundownId: string) => void;
-  projectRundowns: ProjectRundown[];
+  cuesheetMode: AppMode;
+  /** element in the header which holds the options of the table */
+  optionsSlot: HTMLElement | null;
 }
 
 export default memo(CuesheetTableWrapper);
-function CuesheetTableWrapper({
-  selectedRundownId,
-  setSelectedRundownId,
-  loadedRundownId,
-  projectRundowns,
-}: CuesheetTableWrapperProps) {
+function CuesheetTableWrapper({ cuesheetMode, optionsSlot }: CuesheetTableWrapperProps) {
   const preset = use(PresetContext);
-  const { isLoaded } = useRundownScope();
-  const { cuesheetMode, setCuesheetMode } = useApplyCuesheetPolicy(preset, { canRunMode: isLoaded });
   const { data: customFields } = useCustomFields();
+  const { timeFormat } = useSettings().data;
 
   const columns = useMemo(
-    () => makeCuesheetColumns(customFields, cuesheetMode, preset),
-    [customFields, cuesheetMode, preset],
+    () => makeCuesheetColumns(customFields, cuesheetMode, preset, timeFormat),
+    [customFields, cuesheetMode, preset, timeFormat],
   );
 
   return (
     <CuesheetDnd columns={columns}>
-      <CuesheetTable
-        columns={columns}
-        cuesheetMode={cuesheetMode}
-        tableRoot='cuesheet'
-        setCuesheetMode={setCuesheetMode}
-        insertElement={
-          <>
-            <RundownSelect
-              cuesheetMode={cuesheetMode}
-              selectedRundownId={selectedRundownId}
-              loadedRundownId={loadedRundownId}
-              setSelectedRundownId={setSelectedRundownId}
-              projectRundowns={projectRundowns}
-            />
-          </>
-        }
-      />
+      <CuesheetTable columns={columns} cuesheetMode={cuesheetMode} tableRoot='cuesheet' optionsSlot={optionsSlot} />
     </CuesheetDnd>
-  );
-}
-
-interface RundownSelectProps {
-  cuesheetMode: AppMode;
-  selectedRundownId: MaybeString;
-  loadedRundownId: string;
-  setSelectedRundownId: (rundownId: string) => void;
-  projectRundowns: ProjectRundown[];
-}
-
-function RundownSelect({
-  cuesheetMode,
-  projectRundowns,
-  loadedRundownId,
-  selectedRundownId,
-  setSelectedRundownId,
-}: RundownSelectProps) {
-  'use memo';
-  const options = projectRundowns.map(({ id, title }) => ({
-    value: id,
-    label: loadedRundownId === id ? `${title} (loaded)` : title,
-  }));
-  options.unshift({
-    value: FOLLOW_LOADED_RUNDOWN_ID,
-    label: 'Follow loaded', // TODO: Better wording and maybe icon? and translation
-  });
-
-  return (
-    <div className={styles.rundownSelect}>
-      <Select
-        value={selectedRundownId ?? undefined}
-        options={options}
-        onValueChange={(value) => {
-          if (value) {
-            setSelectedRundownId(value);
-          }
-        }}
-        disabled={cuesheetMode === AppMode.Run}
-        fluid
-      />
-    </div>
   );
 }

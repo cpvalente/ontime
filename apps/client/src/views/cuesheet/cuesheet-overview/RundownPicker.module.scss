@@ -1,0 +1,32 @@
+.picker {
+  min-width: 0;
+
+  // reads as the title it replaces
+  .trigger {
+    max-width: calc(100% + 0.75rem);
+    height: auto;
+    margin-inline: -0.375rem;
+    padding-inline: 0.375rem;
+    border: 0;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+
+    &:hover:not([data-disabled]),
+    &[data-popup-open] {
+      background-color: $gray-1100;
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+
+    &[data-disabled] {
+      opacity: 1;
+
+      > [aria-hidden] {
+        display: none;
+      }
+    }
+  }
+}

@@ -3,9 +3,11 @@ import {
   EntryId,
   FilterRule,
   MaybeNumber,
+  Offset,
   OntimeAction,
   ProjectRundowns,
   RundownEntries,
+  RuntimeStore,
   isOntimeEvent,
   ontimeActionKeyValues,
 } from 'ontime-types';
@@ -13,6 +15,16 @@ import { getPropertyFromPath, millisToString, removeLeadingZero, splitWhitespace
 import type { OscArgInput, OscArgOrArrayInput } from 'osc-min';
 
 type FilterOperator = AutomationFilter['operator'];
+
+/** The runtime store with the one offset users see, the offset from the plan stays in the runtime */
+export type AutomationState = Omit<RuntimeStore, 'offset'> & {
+  offset: Omit<Offset, 'absolute' | 'relative'> & { current: number };
+};
+
+export function toAutomationState({ offset, ...store }: RuntimeStore): AutomationState {
+  const { relative, expectedGroupEnd, expectedRundownEnd, expectedFlagStart } = offset;
+  return { ...store, offset: { current: relative, expectedGroupEnd, expectedRundownEnd, expectedFlagStart } };
+}
 
 const hostnameRegex = /^(?=.{1,253}$)[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)*$/i;
 
@@ -124,11 +136,14 @@ function formatDisplayFromString(value: string, hideZero = false): string {
       valueInNumber = parsedValue;
     }
   }
-  let formatted = millisToString(valueInNumber, { fallback: hideZero ? '00:00' : '00:00:00' });
-  if (hideZero) {
-    formatted = removeLeadingZero(formatted);
+  // zero is a real time, so a missing one is a placeholder
+  // in plain hyphens, as OSC strings are limited to ASCII
+  if (valueInNumber === null) {
+    return hideZero ? '--:--' : '--:--:--';
   }
-  return formatted;
+
+  const formatted = millisToString(valueInNumber);
+  return hideZero ? removeLeadingZero(formatted) : formatted;
 }
 
 type AliasesDefinition = Record<string, { key: string; cb: (value: string) => string }>;

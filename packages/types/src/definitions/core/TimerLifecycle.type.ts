@@ -1,6 +1,7 @@
 export enum TimerLifeCycle {
   onLoad = 'onLoad',
   onStart = 'onStart',
+  onPlay = 'onPlay',
   onPause = 'onPause',
   onStop = 'onStop',
   onClock = 'onClock',

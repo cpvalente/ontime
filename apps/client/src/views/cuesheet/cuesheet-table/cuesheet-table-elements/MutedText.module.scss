@@ -1,6 +1,11 @@
 .muted {
-  opacity: 0.4; // same as the time input with muted text
+  display: block;
+  color: var(--quiet-text);
   line-height: 2rem; // input height
+}
+
+.set {
+  color: inherit;
 }
 
 .numeric {

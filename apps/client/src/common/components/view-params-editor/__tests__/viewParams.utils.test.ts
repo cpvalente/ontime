@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 
 import { OptionTitle } from '../constants';
 import type { ViewOption } from '../viewParams.types';
-import { getURLSearchParamsFromObj, makeOptionsFromCustomFields } from '../viewParams.utils';
+import { getPreservedSearchParams, getURLSearchParamsFromObj, makeOptionsFromCustomFields } from '../viewParams.utils';
 
 describe('makeOptionsFromCustomFields()', () => {
-  const testCustomFields: CustomFields = {
-    field1: { label: 'Field 1', colour: 'red', type: 'text' },
-    field2: { label: 'Field 2', colour: 'blue', type: 'text' },
-  };
+  const testCustomFields: CustomFields = [
+    { key: 'field1', label: 'Field 1', colour: 'red', type: 'text' },
+    { key: 'field2', label: 'Field 2', colour: 'blue', type: 'text' },
+  ];
 
   it('creates an array of options to use in a select', () => {
     const result = makeOptionsFromCustomFields(testCustomFields);
@@ -34,10 +34,10 @@ describe('makeOptionsFromCustomFields()', () => {
   });
 
   it('filtersImageTypes', () => {
-    const customFieldsWIthImage: CustomFields = {
+    const customFieldsWIthImage: CustomFields = [
       ...testCustomFields,
-      field3: { label: 'Field 3', colour: 'green', type: 'image' },
-    };
+      { key: 'field3', label: 'Field 3', colour: 'green', type: 'image' },
+    ];
 
     const result = makeOptionsFromCustomFields(customFieldsWIthImage);
     expect(result).toStrictEqual([
@@ -72,12 +72,11 @@ describe('getURLSearchParamsFromObj()', () => {
           id: 'multi-select',
           title: 'Multi Select',
           description: 'A multi-select field',
-          type: 'option',
+          type: 'multi-option',
           values: [
-            { value: 'value1', label: 'Value 1' },
-            { value: 'value2', label: 'Value 2' },
+            { value: 'value1', label: 'Value 1', colour: '' },
+            { value: 'value2', label: 'Value 2', colour: '' },
           ],
-          defaultValue: '',
         },
       ],
     },
@@ -123,6 +122,11 @@ describe('getURLSearchParamsFromObj()', () => {
     expect(values).toEqual(['value1', 'value2', 'value3']);
   });
 
+  it('keeps a comma in a text field', () => {
+    const result = getURLSearchParamsFromObj({ message: 'Thanks, see you soon' }, mockViewOptions);
+    expect(result.getAll('message')).toEqual(['Thanks, see you soon']);
+  });
+
   it('should not include empty string values', () => {
     const params = {
       'empty-param': '',
@@ -157,30 +161,10 @@ describe('getURLSearchParamsFromObj()', () => {
     expect(values).toStrictEqual(['value1', 'value2', 'value3']);
   });
 
-  it('should allow adding multiple values for any field', () => {
-    const params = {
-      'regular-field': 'value1,value2,value3',
-    };
-    const result = getURLSearchParamsFromObj(params, mockViewOptions);
-
-    const values = result.getAll('regular-field');
-    expect(values).toHaveLength(3);
-    expect(values).toEqual(['value1', 'value2', 'value3']);
-  });
-
   it('should deduplicate repeated key-value pairs', () => {
-    const params = {
-      multiValue: 'value1,value1,value2,value2,value3',
-      repeatedField: 'same,same,same',
-    };
-
+    const params = { 'multi-select': 'value1,value1,value2,value2,value3' };
     const result = getURLSearchParamsFromObj(params, mockViewOptions);
-
-    // Check multiValue field has unique values
-    expect(result.getAll('multiValue')).toEqual(['value1', 'value2', 'value3']);
-
-    // Check repeatedField has only one instance of the value
-    expect(result.getAll('repeatedField')).toEqual(['same']);
+    expect(result.getAll('multi-select')).toEqual(['value1', 'value2', 'value3']);
   });
 
   it('should deduplicate persisted values while maintaining order', () => {
@@ -234,5 +218,16 @@ describe('getURLSearchParamsFromObj()', () => {
     const result = getURLSearchParamsFromObj(params, mockOptionsWithBooleans);
     expect(result.get('bool1')).toBe('false');
     expect(result.get('bool2')).toBe('true');
+  });
+});
+
+describe('getPreservedSearchParams()', () => {
+  const options: ViewOption[] = [
+    { title: 'Test', options: [{ id: 'hideClock', title: 'Hide clock', type: 'boolean', defaultValue: false }] },
+  ];
+
+  it('keeps params the editor does not manage, except the preset alias', () => {
+    const current = new URLSearchParams('hideClock=true&token=secret&n=1&alias=stage');
+    expect(getPreservedSearchParams(current, options).toString()).toBe('token=secret&n=1');
   });
 });

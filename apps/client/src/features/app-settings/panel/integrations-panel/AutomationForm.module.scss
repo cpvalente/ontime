@@ -1,0 +1,138 @@
+.outerColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  font-size: $text-body-size;
+  color: $ui-white;
+
+  padding-block: 0.5rem;
+  padding-right: 0.5rem;
+
+  h3 {
+    font-size: $text-body-size;
+  }
+}
+
+.innerColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ruleSection {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.titleSection,
+.filterSection {
+  display: grid;
+  gap: 0.5rem;
+
+  button {
+    align-self: flex-end;
+  }
+}
+
+.titleSection,
+.ruleSection,
+.filterSection {
+  label,
+  div {
+    // we use the div as non-interactive placeholder for button cells
+    // it needs to match the size of the label element
+    font-size: $text-caption-size;
+  }
+  label {
+    color: $label-gray;
+  }
+}
+
+.titleSection {
+  grid-template-columns: 1fr;
+}
+
+.filterSection {
+  grid-template-columns: minmax(11rem, 1.25fr) minmax(10rem, 1fr) minmax(13rem, 1.75fr) auto;
+  align-items: end;
+}
+
+@media (max-width: $min-tablet) {
+  .filterSection {
+    grid-template-columns: 1fr 1fr auto;
+
+    label:last-of-type {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.card {
+  border: 1px solid $white-10;
+  border-left: 0.25rem solid $gray-1200;
+  border-radius: $component-border-radius-md;
+  background-color: $black-10;
+
+  label {
+    display: block;
+    font-size: $text-caption-size;
+    color: $label-gray;
+  }
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid $white-10;
+}
+
+.cardSummary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: $secondary-text-gray;
+  font-size: $text-caption-size;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardBody {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem;
+}
+
+.spanFull {
+  grid-column: 1 / -1;
+}
+
+.testOk {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: $green-400;
+  font-size: $text-caption-size;
+}
+
+.testError {
+  padding: 0 0.75rem 0.5rem;
+}
+
+.tagOsc {
+  background-color: $blue-1000;
+  color: $blue-300;
+}
+
+.tagHttp {
+  background-color: $green-1000;
+  color: $green-300;
+}
+
+.tagOntime {
+  background-color: $gray-1000;
+  color: $gray-200;
+}

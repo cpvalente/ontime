@@ -6,7 +6,7 @@
   /* Reset and base styles */
   appearance: none;
   border: 1px solid transparent;
-  border-radius: 99px;
+  border-radius: $component-border-radius-full;
   background-color: $gray-1100;
 
   /* Transitions */
@@ -48,11 +48,16 @@
 .thumb {
   aspect-ratio: 1;
   height: 100%;
-  border-radius: 99px;
+  border-radius: $component-border-radius-full;
   background-color: $ui-white;
   transition: translate 150ms ease;
 
   &[data-checked] {
     translate: calc(var(--width) - var(--height)) 0;
   }
+}
+
+.indeterminate .thumb {
+  translate: calc((var(--width) - var(--height)) / 2) 0;
+  background-color: $gray-700;
 }

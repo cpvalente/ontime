@@ -1,12 +1,10 @@
-import { type EntryId, type OntimeEntry, type Rundown, SupportedEntry } from 'ontime-types';
+import type { EntryId, Rundown } from 'ontime-types';
 import { getNextGroupNormal, getNextNormal, getPreviousGroupNormal, getPreviousNormal } from 'ontime-utils';
 import { useCallback } from 'react';
 
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import type { EntryActions } from '../../../common/hooks/useEntryAction';
-import { useEntryCopy } from '../../../common/stores/entryCopyStore';
-import { getSelectionIndex } from '../../../common/stores/eventSelectionStore';
-import { SelectionMode } from '../useEventSelection';
+import { pasteClipboard } from '../rundownClipboard';
 
 const PAGE_SIZE = 5;
 
@@ -14,7 +12,6 @@ interface UseRundownCommandsOptions {
   entries: Rundown['entries'];
   flatOrder: EntryId[];
   entryActions: EntryActions;
-  selectEntry: (selection: { id: EntryId; selectMode: SelectionMode; index: number }) => void;
   handleCollapseGroup: (collapsed: boolean, groupId: EntryId) => void;
 }
 
@@ -25,19 +22,12 @@ export function useRundownCommands({
   entries,
   flatOrder,
   entryActions,
-  selectEntry: applySelection,
   handleCollapseGroup,
 }: UseRundownCommandsOptions) {
-  const { rundownId } = useRundownScope();
-  const { addEntry, clone, deleteEntry, move, reorderEntry } = entryActions;
+  const { rundownId, selectionStore } = useRundownScope();
+  const { clone, deleteEntry, move } = entryActions;
 
-  // positions found in the flat order count every entry, the selection counts events only
-  const selectById = useCallback(
-    (id: EntryId) => {
-      applySelection({ id, selectMode: 'click', index: getSelectionIndex(entries, flatOrder, id) });
-    },
-    [entries, flatOrder, applySelection],
-  );
+  const selectById = useCallback((id: EntryId) => selectionStore.getState().select(id), [selectionStore]);
 
   const deleteAtCursor = useCallback(
     (cursor: string | null) => {
@@ -55,64 +45,12 @@ export function useRundownCommands({
 
   const insertCopyAtId = useCallback(
     (atId: EntryId | null, above = false) => {
-      // lazily get the value from the store
-      const { entryCopyId, entryCopyRundownId, entryCopyMode, setEntryCopyId } = useEntryCopy.getState();
-      // nothing to paste, or it was copied from another rundown: the server clones within a rundown
-      if (entryCopyId === null || entryCopyRundownId !== rundownId || !entries[entryCopyId]) {
-        return;
-      }
-
-      let normalisedAtId = atId;
-
-      const elementToCopy = entries[entryCopyId];
-      const refElement = atId ? entries[atId] : undefined;
-
-      if (refElement && 'parent' in refElement && refElement.parent && elementToCopy.type === SupportedEntry.Group) {
-        normalisedAtId = refElement.parent;
-      }
-
-      if (entryCopyMode === 'cut') {
-        if (!normalisedAtId) {
-          const firstId = flatOrder[0];
-          if (!firstId || firstId === entryCopyId) {
-            return;
-          }
-          reorderEntry(entryCopyId, firstId, 'before')
-            .then(() => setEntryCopyId(null, null))
-            .catch(() => {});
-          return;
-        }
-        if (normalisedAtId === entryCopyId) {
-          return;
-        }
-        const placement = above ? 'before' : 'after';
-        reorderEntry(entryCopyId, normalisedAtId, placement)
-          .then(() => setEntryCopyId(null, null))
-          .catch(() => {});
-        return;
-      }
-
-      clone(entryCopyId, {
-        after: above ? undefined : (normalisedAtId ?? undefined),
-        // if we don't have a cursor add the new event on top
-        before: above ? (normalisedAtId ?? undefined) : undefined,
-      });
+      // beside the whole selection, the cursor stays on its first entry
+      const selected = selectionStore.getState().getCopyIds();
+      const besideId = (above ? selected.at(0) : selected.at(-1)) ?? atId;
+      return pasteClipboard(besideId, { rundownId, selectionStore }, entryActions, { above, firstId: flatOrder[0] });
     },
-    [entries, flatOrder, clone, reorderEntry, rundownId],
-  );
-
-  /**
-   * Add a new item referring to an existing one
-   */
-  const insertAtId = useCallback(
-    (patch: Partial<OntimeEntry> & { type: SupportedEntry }, id: EntryId | null, above = false) => {
-      addEntry(patch, {
-        after: id && !above ? id : undefined,
-        before: id && above ? id : undefined,
-        lastEventId: id && !above ? id : undefined,
-      });
-    },
-    [addEntry],
+    [entryActions, flatOrder, rundownId, selectionStore],
   );
 
   const selectGroup = useCallback(
@@ -231,7 +169,6 @@ export function useRundownCommands({
     cloneEntry,
     deleteAtCursor,
     insertCopyAtId,
-    insertAtId,
     selectGroup,
     selectEntry,
     moveEntry,

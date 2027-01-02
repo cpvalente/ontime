@@ -1,9 +1,9 @@
 import {
-  CustomFields,
+  CustomField,
+  CustomFieldKey,
   EntryCustomFields,
   EntryId,
   ImportedFields,
-  Maybe,
   OntimeBaseEvent,
   OntimeDelay,
   OntimeEntry,
@@ -13,6 +13,7 @@ import {
   ProjectRundown,
   ProjectRundowns,
   Rundown,
+  RundownDefaults,
   RundownEntries,
   SupportedEntry,
   TimeStrategy,
@@ -27,18 +28,73 @@ import {
   createEvent,
   createGroup,
   createMilestone,
-  dayInMs,
   generateId,
   getCueCandidate,
   makeString,
-  maxDuration,
   validateEndAction,
+  parsePhaseOverride,
   validateTimerType,
   validateTimes,
 } from 'ontime-utils';
 
 import { InvalidEntryOperationError } from './rundown.errors.js';
 import { RundownMetadata } from './rundown.types.js';
+
+export function getEventBeforeInsert(
+  rundown: Rundown,
+  afterId: EntryId | null,
+  parent: OntimeGroup | null,
+): OntimeEvent | null {
+  let index: number;
+  if (afterId !== null) {
+    // after a group means after its last child
+    const anchor = rundown.entries[afterId];
+    const lastId = isOntimeGroup(anchor) && anchor.entries.length > 0 ? anchor.entries.at(-1)! : afterId;
+    index = rundown.flatOrder.indexOf(lastId);
+  } else if (parent) {
+    index = rundown.flatOrder.indexOf(parent.id) - 1;
+  } else {
+    return null;
+  }
+
+  for (let i = index; i >= 0; i--) {
+    const entry = rundown.entries[rundown.flatOrder[i]];
+    if (isOntimeEvent(entry)) return entry;
+  }
+  return null;
+}
+
+/**
+ * An event without a start or end begins where the previous event ends, and links to it if the defaults say so
+ * An event given a start keeps it, unless the payload asks to link
+ */
+export function applyRundownDefaults<T extends Partial<OntimeEntry>>(
+  eventData: T,
+  defaults: RundownDefaults,
+  parent: OntimeGroup | null,
+  previousEvent: OntimeEvent | null,
+): T {
+  const entry = { ...eventData };
+
+  if (isOntimeEvent(entry)) {
+    if (entry.timeStart === undefined && entry.timeEnd === undefined && previousEvent) {
+      entry.timeStart = previousEvent.timeEnd;
+      entry.linkStart ??= defaults.linkPrevious;
+    }
+    entry.timerType ??= defaults.timerType;
+    entry.endAction ??= defaults.endAction;
+    entry.timeStrategy ??= defaults.timeStrategy;
+    if (entry.duration === undefined && entry.timeEnd === undefined) {
+      entry.duration = defaults.duration;
+    }
+  }
+
+  if (defaults.inheritGroupColour && parent && (isOntimeEvent(entry) || isOntimeMilestone(entry)) && !entry.colour) {
+    entry.colour = parent.colour;
+  }
+
+  return entry;
+}
 
 /**
  * Generates a fully formed RundownEntry of the patch type
@@ -152,8 +208,8 @@ export function createEventPatch(originalEvent: OntimeEvent, patchEvent: Partial
     cue: makeString(patchEvent.cue ?? null, originalEvent.cue),
     parent: originalEvent.parent,
     revision: originalEvent.revision,
-    timeWarning: patchEvent.timeWarning ?? originalEvent.timeWarning,
-    timeDanger: patchEvent.timeDanger ?? originalEvent.timeDanger,
+    timeWarning: parsePhaseOverride(patchEvent.timeWarning, originalEvent.timeWarning),
+    timeDanger: parsePhaseOverride(patchEvent.timeDanger, originalEvent.timeDanger),
     custom: { ...originalEvent.custom, ...patchEvent.custom },
     triggers: patchEvent.triggers ?? originalEvent.triggers,
   };
@@ -276,6 +332,14 @@ export function getUniqueId(rundown: Rundown): EntryId {
 }
 
 /**
+ * An entry keeps its ID in another rundown, so what refers to it finds the copy too
+ * It gets a new one where the ID is taken, eg: when it is pasted twice
+ */
+export function getCloneId(entryId: EntryId, rundown: Rundown): EntryId {
+  return hasId(rundown, entryId) ? getUniqueId(rundown) : entryId;
+}
+
+/**
  * Builds an entry patch containing exactly the fields the spreadsheet supplied, for both built-in
  * and custom fields. Everything the sheet did not map is left out, so applying the patch keeps the
  * existing value for those fields.
@@ -324,7 +388,9 @@ export function mergeRundownPreservingFields(
 
     // merge the sheet's data onto the existing entry through the canonical patch function, which
     // keeps every unmapped field and infers an event's time strategy from the provided times
-    const merged = applyPatchToEntry(existingEntry, buildImportPatch(incomingEntry, providedFields));
+    // patch a copy: with nothing to patch, applyPatchToEntry returns its input and would bump the
+    // revision of the live entry before the merged rundown is committed
+    const merged = applyPatchToEntry(cloneEntryData(existingEntry), buildImportPatch(incomingEntry, providedFields));
     // grouping comes from the sheet structure, not a data column: a group owns its children, every
     // other entry knows its parent
     const structure = isOntimeGroup(incomingEntry)
@@ -350,37 +416,6 @@ export function mergeRundownPreservingFields(
 export function isLoadedPlayable(loadedEventId: EntryId, rundown: Readonly<Rundown>): boolean {
   const entry = rundown.entries[loadedEventId];
   return entry !== undefined && isOntimeEvent(entry) && isPlayableEvent(entry);
-}
-
-/** List of event properties which do not need the rundown to be regenerated */
-enum RegenerateWhitelist {
-  id, // adding it for completeness, users cannot change ID
-  type, // adding it for completeness, users cannot change ID
-  cue,
-  title,
-  note,
-  endAction,
-  timerType,
-  countToEnd,
-  colour,
-  timeWarning,
-  timeDanger,
-  custom,
-  triggers,
-}
-
-/**
- * given a patch, returns whether it invalidates the rundown metadata
- */
-export function doesInvalidateMetadata(patch: Partial<OntimeEntry>): boolean {
-  return Object.keys(patch).some(willCauseRegeneration);
-}
-
-/**
- * given a key, returns whether it is whitelisted
- */
-export function willCauseRegeneration(key: string): boolean {
-  return !(key in RegenerateWhitelist);
 }
 
 /**
@@ -457,21 +492,27 @@ export function cloneGroup(entry: OntimeGroup, newId: EntryId): OntimeGroup {
 export function makeDeepClone(
   group: OntimeGroup,
   rundown: Rundown,
+  // the nested entries are read from the rundown the group comes from
+  source: Readonly<Rundown> = rundown,
 ): { newGroup: OntimeGroup; nestedEntries: OntimeEntry[] } {
-  const newGroupId = getUniqueId(rundown);
+  const newGroupId = getCloneId(group.id, rundown);
   const newGroup = cloneGroup(group, newGroupId);
+  // the copy marker tells a group from its original, a group pasted into another rundown has no original beside it
+  if (source !== rundown) {
+    newGroup.title = group.title;
+  }
   const nestedEntries: OntimeEntry[] = [];
   const nestedEntryIds: EntryId[] = [];
 
   for (let i = 0; i < group.entries.length; i++) {
     const nestedEntryId = group.entries[i];
-    const nestedEntry = rundown.entries[nestedEntryId];
+    const nestedEntry = source.entries[nestedEntryId];
     if (!nestedEntry) {
       continue;
     }
 
     // clone the event and assign it to the new group
-    const nestedEntryNewId = getUniqueId(rundown);
+    const nestedEntryNewId = getCloneId(nestedEntryId, rundown);
     const newNestedEntry = cloneSimpleRundownEntry(nestedEntry, nestedEntryNewId);
     (newNestedEntry as OntimeEvent | OntimeDelay | OntimeMilestone).parent = newGroup.id;
 
@@ -561,36 +602,30 @@ export function cloneRundown(rundown: Readonly<Rundown>): Rundown {
 }
 
 /**
- * Utility for calculating if the current events should have a day offset
- * @param current the current event under test
- * @param previous the previous event
- * @returns 0 or 1 for easy accumulation with the total days
+ * Entry fields which processing derives from the rundown, the project file does not store them
+ * The rundown's flatOrder is derived as well
  */
-export function calculateDayOffset(
-  current: Pick<OntimeEvent, 'timeStart'>,
-  previous: Pick<OntimeEvent, 'timeStart' | 'duration'> | null,
-) {
-  // if there is no previous there can't be a day offset
-  if (!previous) {
-    return 0;
-  }
+const derivedEntryFields: Record<SupportedEntry, readonly string[]> = {
+  [SupportedEntry.Event]: ['parent', 'delay', 'dayOffset', 'gap'],
+  [SupportedEntry.Delay]: ['parent'],
+  [SupportedEntry.Milestone]: ['parent'],
+  [SupportedEntry.Group]: ['timeStart', 'timeEnd', 'duration', 'isFirstLinked'],
+};
 
-  // if the previous events duration is zero it will push the current event to next day
-  if (previous.duration === 0) {
-    return 0;
-  }
-
-  // if the previous event crossed midnight then the current event is in the next day
-  if (previous.timeStart + previous.duration >= dayInMs) {
-    return 1;
-  }
-
-  // if the current events starts at the same time or before the previous event then it is the next day
-  if (current.timeStart <= previous.timeStart) {
-    return 1;
-  }
-
-  return 0;
+/**
+ * A rundown as the project file stores it: only the user input, processing derives the rest when it loads
+ */
+export function toStoredRundown(rundown: Readonly<Rundown>) {
+  const entries = Object.fromEntries(
+    Object.entries(rundown.entries).map(([id, entry]) => {
+      const stored: Partial<OntimeEntry> = { ...entry };
+      for (const field of derivedEntryFields[entry.type]) {
+        delete stored[field as keyof OntimeEntry];
+      }
+      return [id, stored];
+    }),
+  );
+  return { id: rundown.id, title: rundown.title, order: rundown.order, entries, revision: rundown.revision };
 }
 
 /**
@@ -599,9 +634,12 @@ export function calculateDayOffset(
  * - if the value is empty string
  * Mutates the entryCustomFields object
  */
-export function cleanupCustomFields(entryCustomFields: EntryCustomFields, projectCustomFields: CustomFields) {
+export function cleanupCustomFields(
+  entryCustomFields: EntryCustomFields,
+  knownFields: ReadonlyMap<CustomFieldKey, CustomField>,
+) {
   for (const field in entryCustomFields) {
-    if (!Object.hasOwn(projectCustomFields, field)) {
+    if (!knownFields.has(field)) {
       delete entryCustomFields[field];
     } else if (entryCustomFields[field] === '') {
       delete entryCustomFields[field];
@@ -617,16 +655,6 @@ export function getPlayableIndexFromTimedIndex(metadata: RundownMetadata, index:
   const timedId = metadata.timedEventOrder[index];
   const playableIndex = metadata.playableEventOrder.findIndex((id) => id === timedId);
   return playableIndex < 0 ? null : playableIndex;
-}
-
-/**
- * converts an index from the playableEventOrder to an index in the timedEventOrder
- * all indexes in playableEventOrder must also exist in timedEventOrder, otherwise the app is broken
- */
-export function getTimedIndexFromPlayableIndex(metadata: RundownMetadata, index: number): number {
-  const playableId = metadata.playableEventOrder[index];
-  const timedIndex = metadata.timedEventOrder.findIndex((id) => id === playableId);
-  return timedIndex;
 }
 
 /**
@@ -663,28 +691,4 @@ export function getIntegerAndFraction(value: string): IncrementNumber {
     faction,
     precision,
   };
-}
-
-/**
- * Adjusts an event's duration to fit inside the group target
- * @param targetDuration - The desired total duration for the group, or null
- * @param groupDuration - The current total duration of all events in the group
- * @param eventDuration - The current duration of the event being adjusted
- * @returns The adjusted event duration, or null if targetDuration is null or
- *          the result would be negative
- */
-export function eventDurationMatchGroupTarget({
-  targetDuration,
-  groupDuration,
-  eventDuration,
-}: {
-  targetDuration: Maybe<number>;
-  groupDuration: number;
-  eventDuration: number;
-}): Maybe<number> {
-  if (targetDuration === null) return null;
-  if (targetDuration === groupDuration) return null;
-  const durationDiff = targetDuration - groupDuration;
-  const newDuration = eventDuration + durationDiff;
-  return newDuration < 0 || newDuration > maxDuration ? null : newDuration;
 }

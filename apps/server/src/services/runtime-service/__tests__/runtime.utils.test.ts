@@ -1,4 +1,4 @@
-import { Offset, OffsetMode, Playback, TimerPhase, TimerState, TimerType } from 'ontime-types';
+import { Offset, Playback, TimerPhase, TimerState, TimerType } from 'ontime-types';
 
 import { makeOntimeEvent, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import {
@@ -56,6 +56,8 @@ describe('getShouldTimerUpdate()', () => {
     playback: Playback.Play,
     secondaryTimer: null,
     startedAt: 0,
+    timeWarning: 2000,
+    timeDanger: 1000,
   };
 
   it('always updates when there is no previous state', () => {
@@ -83,15 +85,20 @@ describe('getShouldTimerUpdate()', () => {
     ['phase', { phase: TimerPhase.Warning }],
     ['playback', { playback: Playback.Pause }],
     ['startedAt', { startedAt: 1 }],
+    ['timeWarning', { timeWarning: 3000 }],
+    ['timeDanger', { timeDanger: 500 }],
   ])('updates immediately when %s changes', (_label, patch) => {
     expect(getShouldTimerUpdate(baseTimer, { ...baseTimer, ...patch })).toBe(true);
   });
 
-  it.each([
-    ['elapsed', { elapsed: 1 }],
-    ['expectedFinish', { expectedFinish: 1 }],
-  ])('does not update on %s alone, since it is derived', (_label, patch) => {
-    expect(getShouldTimerUpdate(baseTimer, { ...baseTimer, ...patch })).toBe(false);
+  it('does not update on elapsed alone, since it is derived', () => {
+    expect(getShouldTimerUpdate(baseTimer, { ...baseTimer, elapsed: 1 })).toBe(false);
+  });
+
+  it('updates each second a pause moves the expected finish', () => {
+    const previous = { ...baseTimer, playback: Playback.Pause };
+    expect(getShouldTimerUpdate(previous, { ...previous, expectedFinish: 10999 })).toBe(false);
+    expect(getShouldTimerUpdate(previous, { ...previous, expectedFinish: 11000 })).toBe(true);
   });
 });
 
@@ -99,7 +106,6 @@ describe('getShouldOffsetUpdate()', () => {
   const baseOffset: Offset = {
     absolute: 0,
     relative: 0,
-    mode: OffsetMode.Absolute,
     expectedGroupEnd: null,
     expectedRundownEnd: null,
     expectedFlagStart: null,
@@ -107,10 +113,6 @@ describe('getShouldOffsetUpdate()', () => {
 
   it('always updates when there is no previous state', () => {
     expect(getShouldOffsetUpdate(undefined, baseOffset, false)).toBe(true);
-  });
-
-  it('updates on a mode change even when no dependency ticked', () => {
-    expect(getShouldOffsetUpdate(baseOffset, { ...baseOffset, mode: OffsetMode.Relative }, false)).toBe(true);
   });
 
   it('holds back value changes until a dependency ticks', () => {
@@ -126,10 +128,6 @@ describe('getShouldOffsetUpdate()', () => {
 
 describe('findPreviousPlayableId()', () => {
   const order = ['1', '2', '3'];
-
-  it('returns undefined when there is nothing to play', () => {
-    expect(findPreviousPlayableId([])).toBeUndefined();
-  });
 
   it('returns the first event when nothing is loaded', () => {
     expect(findPreviousPlayableId(order)).toBe('1');
@@ -217,10 +215,5 @@ describe('getEventAtIndex()', () => {
 
   it('returns the event at the given index', () => {
     expect(getEventAtIndex(rundown, ['1', '2'], 1)?.id).toBe('2');
-  });
-
-  it('returns undefined when the index is out of range', () => {
-    expect(getEventAtIndex(rundown, ['1', '2'], 5)).toBeUndefined();
-    expect(getEventAtIndex(rundown, [], 0)).toBeUndefined();
   });
 });

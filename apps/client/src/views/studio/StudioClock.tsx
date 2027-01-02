@@ -1,10 +1,9 @@
-import { Playback } from 'ontime-types';
-
 import { useIsSmallScreen } from '../../common/hooks/useIsSmallScreen';
-import { useStudioClockSocket } from '../../common/hooks/useSocket';
+import { useIsLive } from '../../common/hooks/useSocket';
 import { useAutoTickingClock } from '../../common/stores/clockStore';
 import { cx } from '../../common/utils/styleUtils';
 import { formatTime } from '../../common/utils/time';
+import { useTranslation } from '../../translation/TranslationProvider';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
 import { useStudioOptions } from './studio.options';
 import { getLargeClockData } from './studioClock.utils';
@@ -19,11 +18,11 @@ interface StudioClockProps {
 }
 
 export default function StudioClock({ hideCards }: StudioClockProps) {
+  const { getLocalizedString } = useTranslation();
   const { timeformat } = useStudioOptions();
   const isSmallScreen = useIsSmallScreen();
   const clock = useAutoTickingClock();
-  const { playback } = useStudioClockSocket();
-  const onAir = playback !== Playback.Stop;
+  const onAir = useIsLive();
 
   // if we are on mobile and have to show the cards
   if (isSmallScreen && !hideCards) {
@@ -55,7 +54,9 @@ export default function StudioClock({ hideCards }: StudioClockProps) {
         ))}
         <div className={cx(['ampm', Boolean(meridian) && 'ampm--active'])}>{meridian}</div>
         <div className='time time--large'>{display}</div>
-        <div className={cx(['on-air', onAir && 'on-air--active'])}>ON AIR</div>
+        <div className={cx(['on-air', onAir && 'on-air--active'])}>
+          {getLocalizedString('studio.on_air').toUpperCase()}
+        </div>
       </div>
     </div>
   );
@@ -68,12 +69,15 @@ interface StudioClockMobileProps {
 }
 
 function StudioClockMobile({ clock, onAir, timeformat }: StudioClockMobileProps) {
+  const { getLocalizedString } = useTranslation();
   const displayClock = formatTime(clock, { override: timeformat });
 
   return (
     <div className='studio__clock studio__clock--small'>
       <SuperscriptTime className='time time--small' time={displayClock} />
-      <div className={cx(['on-air', onAir && 'on-air--active'])}>ON AIR</div>
+      <div className={cx(['on-air', onAir && 'on-air--active'])}>
+        {getLocalizedString('studio.on_air').toUpperCase()}
+      </div>
     </div>
   );
 }

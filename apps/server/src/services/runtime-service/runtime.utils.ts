@@ -31,10 +31,9 @@ export function getShouldClockUpdate(previousUpdate: number, now: number): boole
 
 /**
  * Checks whether we should update the timer values
- * - `current` and `secondaryTimer` trigger on seconds roll over
+ * - `current`, `secondaryTimer` and `expectedFinish` trigger on seconds roll over
  * - the rest trigger on any change
  * - `elapsed` changes alongside `current`
- * - `expectedFinish` is not checked
  */
 export function getShouldTimerUpdate(previousValue: TimerState | undefined, currentValue: TimerState): boolean {
   if (previousValue === undefined) return true;
@@ -43,20 +42,22 @@ export function getShouldTimerUpdate(previousValue: TimerState | undefined, curr
     isNewSecond(previousValue.current, currentValue.current) ||
     //secondary timer value, when in pre-roll
     isNewSecond(previousValue.secondaryTimer, currentValue.secondaryTimer) ||
+    // moves on its own while paused
+    isNewSecond(previousValue.expectedFinish, currentValue.expectedFinish, TimerType.CountUp) ||
     // other timer values that could have changed
     previousValue.addedTime !== currentValue.addedTime ||
     previousValue.duration !== currentValue.duration ||
     previousValue.phase !== currentValue.phase ||
     previousValue.playback !== currentValue.playback ||
-    previousValue.startedAt !== currentValue.startedAt
+    previousValue.startedAt !== currentValue.startedAt ||
+    previousValue.timeWarning !== currentValue.timeWarning ||
+    previousValue.timeDanger !== currentValue.timeDanger
     // elapsed - this is derived from current / duration / addedTime, so the fields above cover it
-    // expectedFinish - this will be moved out by the current value going into over time, no need to check
   );
 }
 
 /**
  * Checks whether we should update the offset values
- * - `mode` triggers update
  * - `absolute`, `relative`, `expected**End` are ticked with `didDependencyUpdate`
  */
 export function getShouldOffsetUpdate(
@@ -65,7 +66,6 @@ export function getShouldOffsetUpdate(
   didDependencyUpdate: boolean,
 ): boolean {
   if (previousValue === undefined) return true;
-  if (previousValue.mode !== currentValue.mode) return true;
   return didDependencyUpdate && !deepEqual(previousValue, currentValue);
 }
 

@@ -15,7 +15,7 @@ export default function QRCode({ value, size }: QRCodeProps) {
   const svgPromise = toString(value, {
     width: size,
     margin: 2,
-    color: { dark: '#101010', light: '#cfcfcf' },
+    color: { dark: '#101010', light: '#ffffff' },
   });
 
   return (

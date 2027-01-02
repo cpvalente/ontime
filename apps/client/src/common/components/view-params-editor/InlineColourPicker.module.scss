@@ -14,10 +14,10 @@
 .input {
   color: $gray-200;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: $component-border-radius-md;
   background-color: $gray-1200;
   padding: 0 1rem;
-  font-size: 1rem;
+  font-size: $text-body-size;
   height: 2.5rem;
   outline: none;
 

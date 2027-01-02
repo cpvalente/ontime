@@ -1,7 +1,7 @@
 @use './cuesheetRows' as rows;
 
-$table-font-size: 1rem;
-$table-header-font-size: calc(1rem - 2px);
+$table-font-size: $text-body-size;
+$table-header-font-size: $text-caption-size;
 
 @include rows.cuesheet-row-columns($table-header-font-size);
 
@@ -9,7 +9,16 @@ $table-header-font-size: calc(1rem - 2px);
   grid-area: table;
 }
 
+.tableContainer {
+  position: relative; // holds the follow button
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
+
 .cuesheet {
+  --quiet-text: #{rgba($ui-white, 0.6)}; // past and loaded rows have their own
+
   font-size: $table-font-size;
   font-weight: 400;
   color: $ui-white;
@@ -56,6 +65,10 @@ $table-header-font-size: calc(1rem - 2px);
     padding: 0.25rem;
   }
 
+  td {
+    scroll-margin: 3rem 0.25rem 0.25rem; // stay clear of the sticky header
+  }
+
   th:focus,
   td:focus {
     outline: 2px solid $ui-white;
@@ -77,6 +90,49 @@ $table-header-font-size: calc(1rem - 2px);
   .indexColumn {
     width: 3.5em;
   }
+
+  // the field colour is an edge over a tint which stays dark enough for white text, whichever the colour
+  .customField {
+    background-color: color-mix(in srgb, var(--field-colour) 26%, $gray-1300);
+    box-shadow: inset 0 -4px 0 var(--field-colour);
+  }
+
+  .lock {
+    float: right; // the label wraps beside it when the column is narrow
+    height: 2rem;
+    margin-inline: 0.125rem -0.125rem;
+    font-size: 0.625rem;
+    color: $secondary-text-gray;
+  }
+}
+
+// the button is the label itself, so that all of it takes a click
+.columnLabel {
+  display: block;
+  position: relative;
+  width: 100%;
+  background: inherit;
+  cursor: pointer;
+
+  &:hover .menuArrow,
+  &:focus-visible .menuArrow {
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+  }
+}
+
+// over the end of the label, narrow columns have no room to keep for it
+.menuArrow {
+  position: absolute;
+  right: 0.25rem;
+  top: 0;
+  height: 2rem;
+  padding-left: 0.25rem;
+  background: inherit;
+  opacity: 0;
 }
 
 .resizer {

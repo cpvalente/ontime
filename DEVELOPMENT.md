@@ -10,7 +10,7 @@ The steps below will assume you have locally installed the necessary dependencie
 Other dependencies will be installed as part of the setup
 
 - **node** (~24)
-- **pnpm** (~10)
+- **pnpm** (~12)
 - **docker** (only necessary to run and build docker images)
 
 ## LOCAL DEVELOPMENT
@@ -35,7 +35,7 @@ We do that by creating two terminals an running
 - **Run the React UI** by running `pnpm dev --filter=ontime-ui`
 - **Run the nodejs server** by running `pnpm dev --filter=ontime-server`
 
-- If you need to set breakpoints and inspect the code execution, enable Node.js inspect mode by running `pnpm dev:inspect --filter=ontime-server`.
+- If you need to set breakpoints and inspect the code execution, enable Node.js inspect mode by running `pnpm --filter ontime-server dev:inspect`.
 
 ## TESTING
 
@@ -48,23 +48,20 @@ Generally we have 2 types of tests.
 
 Unit tests are contained in mostly all the apps and packages (client, server and utils)
 
-You can run unit tests by running `pnpm test:pipeline` from the project root.
+You can run unit tests by running `pnpm test` from the project root.
 This will run all tests and close test runner.
 
 Alternatively you can navigate to an app or project and run `pnpm test` to run those tests in watch mode
 
 ### E2E tests
 
-E2E tests are in a separate package. On running, [playwright](https://playwright.dev/) will spin up an instance of the
-webserver to test against
-These tests also run against a separate version of the DB (test-db)
-
-Before running the E2E, you should first build the project with `pnpm build:local`.
+E2E tests are in the `e2e` folder. On running, [playwright](https://playwright.dev/) will spin up an instance of the
+webserver to test against, with its data in a temporary folder
 
 You can run playwright tests from project root with `pnpm e2e`
 
 When writing tests, it can be handy to run playwright in interactive mode with `pnpm e2e:i`. You would need to manually
-start the webserver with `pnpm dev:server`
+start the webserver with `pnpm dev --filter=ontime-server`
 
 Some other useful commands
 

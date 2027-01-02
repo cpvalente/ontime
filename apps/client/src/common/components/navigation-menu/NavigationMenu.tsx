@@ -1,17 +1,20 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { useDisclosure, useFullscreenDocument } from '@mantine/hooks';
+import { OntimeView } from 'ontime-types';
 import { memo, PropsWithChildren, useRef } from 'react';
 import { IoArrowBack, IoClose, IoExpand, IoLockClosedOutline, IoPencilOutline, IoSwapVertical } from 'react-icons/io5';
 import { LuCoffee } from 'react-icons/lu';
-import { useLocation } from 'react-router';
+import { matchPath, useLocation, useMatch } from 'react-router';
 
 import { dashboardUrl, isLocalhost, supportsFullscreen } from '../../../externals';
 import { canUseWakeLock, useKeepAwakeOptions } from '../../../features/keep-awake/useWakeLock';
 import { navigatorConstants } from '../../../viewerConfig';
+import { presetComponents, viewComponents } from '../../../views/viewComponents';
 import useUrlPresets from '../../hooks-query/useUrlPresets';
 import { useIsSmallScreen } from '../../hooks/useIsSmallScreen';
 import { useClientStore } from '../../stores/clientStore';
 import { useViewOptionsStore } from '../../stores/viewOptions';
+import { parseUrlPresetAlias } from '../../utils/urlPresets';
 import IconButton from '../buttons/IconButton';
 import { RenameClientModal } from '../client-modal/RenameClientModal';
 import Eyebrow from '../eyebrow/Eyebrow';
@@ -39,6 +42,8 @@ function NavigationMenu({ isOpen, onClose }: NavigationMenuProps) {
   const { mirror, toggleMirror } = useViewOptionsStore();
   const { keepAwake, toggleKeepAwake } = useKeepAwakeOptions();
   const location = useLocation();
+  // matchPath tolerates the trailing slash a direct load leaves in the URL
+  const isCurrent = (path: string) => matchPath(path, location.pathname) !== null;
   // keyboard focus opens on the close button, so a repeated Enter never follows a link out of the app
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -85,20 +90,20 @@ function NavigationMenu({ isOpen, onClose }: NavigationMenuProps) {
               <NavigationMenuToggle
                 checked={mirror}
                 icon={<IoSwapVertical />}
-                label='Flip Screen'
+                label='Flip screen'
                 onToggle={() => toggleMirror()}
               />
               {canUseWakeLock && (
                 <NavigationMenuToggle
                   checked={keepAwake}
                   icon={<LuCoffee />}
-                  label='Keep Awake'
+                  label='Keep awake'
                   onToggle={toggleKeepAwake}
                 />
               )}
               <NavigationMenuItem onClick={handlers.open}>
                 <IoPencilOutline />
-                Rename Client
+                Rename client
               </NavigationMenuItem>
             </MenuGroup>
 
@@ -106,7 +111,8 @@ function NavigationMenu({ isOpen, onClose }: NavigationMenuProps) {
               <EditorNavigation />
               <ClientLink
                 to='cuesheet'
-                current={location.pathname === '/cuesheet'}
+                current={isCurrent('/cuesheet')}
+                onPrepare={viewComponents[OntimeView.Cuesheet].preload}
                 postAction={isSmallScreen ? onClose : undefined}
               >
                 <IoLockClosedOutline />
@@ -114,7 +120,8 @@ function NavigationMenu({ isOpen, onClose }: NavigationMenuProps) {
               </ClientLink>
               <ClientLink
                 to='op'
-                current={location.pathname === '/op'}
+                current={isCurrent('/op')}
+                onPrepare={viewComponents[OntimeView.Operator].preload}
                 postAction={isSmallScreen ? onClose : undefined}
               >
                 <IoLockClosedOutline />
@@ -127,7 +134,8 @@ function NavigationMenu({ isOpen, onClose }: NavigationMenuProps) {
                 <ClientLink
                   key={route.url}
                   to={route.url}
-                  current={location.pathname === `/${route.url}`}
+                  current={isCurrent(`/${route.url}`)}
+                  onPrepare={viewComponents[route.url].preload}
                   postAction={isSmallScreen ? onClose : undefined}
                 >
                   {route.label}
@@ -157,7 +165,7 @@ function MenuGroup({ label, children }: PropsWithChildren<{ label: string }>) {
 }
 
 function PresetNavigation({ isSmallScreen, onClose }: { isSmallScreen: boolean; onClose: () => void }) {
-  const location = useLocation();
+  const alias = parseUrlPresetAlias(useMatch('/preset/:alias')?.params.alias);
   const { data: urlPresets } = useUrlPresets();
   const navPresets = urlPresets.filter((preset) => preset.enabled && preset.displayInNav);
 
@@ -169,7 +177,8 @@ function PresetNavigation({ isSmallScreen, onClose }: { isSmallScreen: boolean; 
         <ClientLink
           key={preset.alias}
           to={`preset/${preset.alias}`}
-          current={location.pathname === `/preset/${preset.alias}`}
+          current={alias === preset.alias}
+          onPrepare={presetComponents[preset.target]?.preload}
           postAction={isSmallScreen ? onClose : undefined}
         >
           {preset.alias}

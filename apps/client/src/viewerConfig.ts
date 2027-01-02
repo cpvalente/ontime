@@ -8,10 +8,10 @@ export const viewLabels: Record<OntimeView, string> = {
   [OntimeView.Timer]: 'Timer',
   [OntimeView.Backstage]: 'Backstage',
   [OntimeView.Timeline]: 'Timeline',
-  [OntimeView.StudioClock]: 'Studio Clock',
+  [OntimeView.StudioClock]: 'Studio clock',
   [OntimeView.Countdown]: 'Countdown',
   [OntimeView.Teleprompter]: 'Teleprompter',
-  [OntimeView.ProjectInfo]: 'Project Info',
+  [OntimeView.ProjectInfo]: 'Project info',
 };
 
 /** Views offered in the navigation menu, in the order they are shown. Their value is also their route */

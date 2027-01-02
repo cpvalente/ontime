@@ -10,22 +10,24 @@ $viewer-transition-time: 0.5s;
 $viewer-font-family: 'Open Sans', 'Segoe UI', sans-serif; // --font-family-override
 $viewer-opacity-disabled: 0.6;
 
-$timer-label-size: clamp(12px, 1.25vw, 20px);
-$base-font-size: clamp(15px, 1.5vw, 28px);
-$title-font-size: clamp(18px, 2.25vw, 42px);
-$timer-value-size: clamp(24px, 2.5vw, 48px);
-$header-font-size: clamp(24px, 2.5vw, 48px);
+$timer-label-size: var(--viewer-label-size, clamp(12px, 1.25vw, 20px));
+$base-font-size: var(--viewer-body-size, clamp(15px, 1.5vw, 28px));
+$title-font-size: var(--viewer-title-size, clamp(18px, 2.25vw, 42px));
+$timer-value-size: var(--viewer-timer-size, clamp(24px, 2.5vw, 48px));
+$header-font-size: var(--viewer-header-size, clamp(24px, 2.5vw, 48px));
 
 // General styling
-$accent-color: $red-500; // --accent-color-override
-$viewer-label-color: rgba(white, 25%);
+$viewer-label-color: rgba(white, 45%);
 
 // Main Properties of a viewer
 $viewer-background-color: $ui-black; // --background-color-override
 $viewer-color: rgba(white, 80%); // --color-override
 $viewer-secondary-color: rgba(white, 45%); // --secondary-color-override
 $viewer-card-bg-color: rgba(white, 5%); // --card-background-color-override
-$element-border-radius: 4px;
+// the card colour without transparency, for what covers other content
+$viewer-opaque-card-bg-color: color-mix(in srgb, white 5%, var(--background-color-override, $viewer-background-color)); // --card-background-color-override
+$viewer-live-color: $active-green; // --live-color-override
+$viewer-live-text-color: rgba(white, 95%);
 
 // Generic element sizes
 $view-element-gap: min(2vh, 16px);
@@ -44,3 +46,11 @@ $external-color: rgba(white, 85%); // --external-color-override
 
 // properties related to the studio clock
 $studio-breakpoint: 1300px;
+
+@mixin live-tag {
+  padding: 0 0.5em;
+  background-color: var(--live-color-override, $viewer-live-color);
+  color: $viewer-live-text-color;
+  font-weight: 600;
+  line-height: 1.4;
+}

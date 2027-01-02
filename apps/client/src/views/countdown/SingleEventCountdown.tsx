@@ -1,13 +1,16 @@
 import { IoPencil } from 'react-icons/io5';
 
 import Button from '../../common/components/buttons/Button';
+import { useLoadedRundown } from '../../common/hooks-query/useLoadedRundown';
 import useReport from '../../common/hooks-query/useReport';
+import { useExpectedSchedule } from '../../common/hooks/useExpectedSchedule';
 import { useFadeOutOnInactivity } from '../../common/hooks/useFadeOutOnInactivity';
-import { useExpectedScheduleData } from '../../common/hooks/useSocket';
+import { useIsLive } from '../../common/hooks/useSocket';
 import { cx } from '../../common/utils/styleUtils';
 import { useTranslation } from '../../translation/TranslationProvider';
 import SuperscriptTime from '../common/superscript-time/SuperscriptTime';
-import { getPropertyValue } from '../common/viewUtils';
+import TranslatedTimeSpan from '../common/time-span/TranslatedTimeSpan';
+import { getMainText, getPropertyValue } from '../common/viewUtils';
 import { useCountdownOptions } from './countdown.options';
 import { CountdownEvent, CountdownTarget, extendEventData, useSubscriptionDisplayData } from './countdown.utils';
 import { ScheduleTime } from './CountdownSubscriptions';
@@ -21,34 +24,43 @@ interface SingleEventCountdownProps {
 
 export default function SingleEventCountdown({ subscribedEvent, goToEditMode }: SingleEventCountdownProps) {
   const { getLocalizedString } = useTranslation();
-  const { mainSource, secondarySource, showExpected } = useCountdownOptions();
+  const { mainSource, secondarySource, showExpected, canChoose } = useCountdownOptions();
   const showFab = useFadeOutOnInactivity(true);
+  const { data: rundown } = useLoadedRundown();
   const { data: reportData } = useReport();
+  const isShowLive = useIsLive();
+  const isLive = isShowLive && subscribedEvent.isLoaded && !subscribedEvent.skip;
 
-  const { offset, currentDay, showStartOffset, mode } = useExpectedScheduleData();
-  const countdownEvent = extendEventData(subscribedEvent, currentDay, showStartOffset, offset, mode, reportData);
-  const titleTmp = getPropertyValue(subscribedEvent, mainSource ?? 'title');
+  const schedule = useExpectedSchedule();
+  const countdownEvent = extendEventData(subscribedEvent, schedule, reportData, isShowLive);
+  const titleTmp = getMainText(subscribedEvent, mainSource);
   const title = titleTmp?.length ? titleTmp : ' '; // insert utf-8 empty space to avoid the line collapsing;
   // while a group is live, surface the running event's title as the secondary line
   const liveTitle = subscribedEvent.isGroup && subscribedEvent.liveEntry ? subscribedEvent.liveEntry.title : undefined;
-  const secondaryData = liveTitle ?? getPropertyValue(subscribedEvent, secondarySource);
+  const secondaryData = liveTitle ?? getPropertyValue(subscribedEvent, secondarySource, rundown.entries);
 
   return (
     <div className='single-container' data-testid='countdown-event'>
       <SubscriptionStatus event={countdownEvent} />
       <div
-        className={cx(['event__title', subscribedEvent.skip && 'event__title--skipped'])}
+        className={cx([
+          'event__title',
+          subscribedEvent.skip && 'event__title--skipped',
+          isLive && 'event__title--live',
+        ])}
         style={{ borderColor: countdownEvent.colour }}
       >
         {!subscribedEvent.skip && <ScheduleTime event={countdownEvent} showExpected={showExpected} />}
         {title}
         {secondaryData && <div className='secondary'>{secondaryData}</div>}
       </div>
-      <div className={cx(['fab-container', !showFab && 'fab-container--hidden'])}>
-        <Button variant='primary' size='large' onClick={goToEditMode}>
-          <IoPencil /> {getLocalizedString('countdown.edit')}
-        </Button>
-      </div>
+      {canChoose && (
+        <div className={cx(['fab-container', !showFab && 'fab-container--hidden'])}>
+          <Button variant='primary' size='large' onClick={goToEditMode}>
+            <IoPencil /> {getLocalizedString('countdown.edit')}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -58,7 +70,7 @@ interface SubscriptionStatusProps {
 }
 
 function SubscriptionStatus({ event }: SubscriptionStatusProps) {
-  const { status, statusDisplay, timeDisplay } = useSubscriptionDisplayData(event);
+  const { status, statusDisplay, timeDisplay, timeLabel } = useSubscriptionDisplayData(event);
 
   if (status === 'skipped') {
     return <div className='event__status'>{statusDisplay}</div>;
@@ -70,7 +82,9 @@ function SubscriptionStatus({ event }: SubscriptionStatusProps) {
       {status === 'done' ? (
         <SuperscriptTime className='event__timer' time={timeDisplay} />
       ) : (
-        <div className='event__timer'>{timeDisplay}</div>
+        <div className='event__timer'>
+          <TranslatedTimeSpan text={timeDisplay} label={timeLabel} />
+        </div>
       )}
     </>
   );

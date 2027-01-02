@@ -1,8 +1,10 @@
 export enum RefetchKey {
   All = 'all',
   Automation = 'automation',
+  CloudWarning = 'cloud-warning',
   CustomFields = 'custom-fields',
   ProjectData = 'project-data',
+  ProjectList = 'project-list',
   ProjectRundowns = 'project-rundowns',
   Report = 'report',
   Rundown = 'rundown',

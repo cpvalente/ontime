@@ -29,6 +29,7 @@ describe('clockStore', () => {
     vi.clearAllTimers();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('keeps the published clock ticking if updates stop before the first Pong', async () => {
@@ -64,11 +65,19 @@ describe('clockStore', () => {
     expect(container.textContent).toBe('20000');
   });
 
-  it('reports a published clock which disagrees with the measured one by more than its delay', () => {
+  it('shows the time of day of the server to a browser in another timezone', async () => {
+    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-60);
+    await act(async () => root.render(createElement(Clock)));
+    await act(async () => setMeasuredClockOffset(20000));
+
+    expect(container.textContent).toBe('20000');
+  });
+
+  it('returns how long ago a clock was published once measured', () => {
+    expect(setPublishedClock(10000)).toBe(0);
     setMeasuredClockOffset(20000);
 
-    expect(setPublishedClock(20000 + performance.now() - 1500)).toBe(false);
-    expect(setPublishedClock(20000 + performance.now() + 3600000)).toBe(true);
+    expect(setPublishedClock(20000 + performance.now() - 1500)).toBe(1500);
   });
 
   it('shares one ticking schedule which keeps advancing while no readers are mounted', async () => {

@@ -1,24 +1,19 @@
-import { Playback, TimerPhase, ViewSettings } from 'ontime-types';
-import { millisToString } from 'ontime-utils';
+import { Playback, TimerPhase } from 'ontime-types';
+import { millisToString, removeLeadingZero } from 'ontime-utils';
 
 import { useLoadedRundown } from '../../common/hooks-query/useLoadedRundown';
-import { useAuxTimersName, useAuxTimersTime, useStudioTimersSocket } from '../../common/hooks/useSocket';
+import { useAuxTimersName, useAuxTimersTime, useIsLive, useStudioTimersSocket } from '../../common/hooks/useSocket';
 import { getAuxTimerLabel } from '../../common/utils/auxTimerUtils';
 import { getOffsetState } from '../../common/utils/offset';
 import { cx } from '../../common/utils/styleUtils';
 import { useTranslation } from '../../translation/TranslationProvider';
-import { getPropertyValue } from '../common/viewUtils';
-import { getTimerColour } from '../utils/presentation.utils';
+import { getMainText, getPropertyValue } from '../common/viewUtils';
 import { useStudioOptions } from './studio.options';
 import { getFormattedEventData, getFormattedScheduleTimes } from './studioTimers.utils';
 
 import './StudioTimers.scss';
 
-interface StudioTimersProps {
-  viewSettings: ViewSettings;
-}
-
-export default function StudioTimers({ viewSettings }: StudioTimersProps) {
+export default function StudioTimers() {
   const { getLocalizedString } = useTranslation();
   const { mainSource, secondarySource } = useStudioOptions();
   const { eventNow, eventNext, message, time, offset, rundown, expectedRundownEnd } = useStudioTimersSocket();
@@ -30,20 +25,13 @@ export default function StudioTimers({ viewSettings }: StudioTimersProps) {
     expectedEnd: expectedRundownEnd,
   });
   const event = getFormattedEventData(eventNow, time, mainSource);
-  const eventNextTitle = getPropertyValue(eventNext, mainSource ?? 'title') || '-';
+  const eventNextTitle = getMainText(eventNext, mainSource) || '-';
   const eventNowSecondary = getPropertyValue(eventNow, secondarySource, loadedRundown.entries);
   const eventNextSecondary = getPropertyValue(eventNext, secondarySource, loadedRundown.entries);
-  const formattedTimerMessage = (message.timer.visible && message.timer.text) || '-';
-  const formattedSecondaryMessage = message.timer.secondarySource === 'secondary' ? message.secondary || '-' : '-';
+  const formattedTimerMessage = (message.timer.visible && message.timer.text) || '';
+  const formattedSecondaryMessage = message.timer.secondarySource === 'secondary' ? message.secondary : '';
 
-  // gather presentation styles
-  const timerColour = getTimerColour(
-    viewSettings,
-    undefined,
-    time.phase === TimerPhase.Warning,
-    time.phase === TimerPhase.Danger,
-  );
-
+  const isLive = useIsLive();
   const offsetState = getOffsetState(offset);
 
   return (
@@ -55,7 +43,7 @@ export default function StudioTimers({ viewSettings }: StudioTimersProps) {
             <div className='runtime-timer'>{schedule.actualStart}</div>
           </div>
           <div>
-            <div className='label center'>Over / under</div>
+            <div className='label center'>{getLocalizedString('studio.over_under')}</div>
             <div className={cx(['runtime-timer', 'center', !eventNow && 'muted', offsetState])}>{schedule.offset}</div>
           </div>
           <div>
@@ -68,13 +56,21 @@ export default function StudioTimers({ viewSettings }: StudioTimersProps) {
       <div className='card' id='card-event-now'>
         <div className='card__row card__row--event-text'>
           <div>
-            <div className='label'>{getLocalizedString('common.now')}</div>
-            <div className='title'>{event.title}</div>
+            <div className='label'>
+              <span className={cx([isLive && 'label--live'])}>{getLocalizedString('common.now')}</span>
+            </div>
+            <div className='title title--now'>
+              <EventColour colour={eventNow?.colour} />
+              {event.title}
+            </div>
             {eventNowSecondary && <div className='secondary'>{eventNowSecondary}</div>}
           </div>
           <div>
             <div className='label right'>{getLocalizedString('common.next')}</div>
-            <div className='title right'>{eventNextTitle}</div>
+            <div className='title right'>
+              <EventColour colour={eventNext?.colour} />
+              {eventNextTitle}
+            </div>
             {eventNextSecondary && <div className='secondary right'>{eventNextSecondary}</div>}
           </div>
         </div>
@@ -92,9 +88,6 @@ export default function StudioTimers({ viewSettings }: StudioTimersProps) {
                 time.phase === TimerPhase.Overtime && 'event-timer--finished',
                 time.playback === Playback.Pause && 'event-timer--paused',
               ])}
-              style={{
-                '--phase-color': timerColour,
-              }}
               data-phase={time.phase}
             >
               {event.timer}
@@ -102,7 +95,7 @@ export default function StudioTimers({ viewSettings }: StudioTimersProps) {
           </div>
           <div>
             <div className='label right'>{getLocalizedString('common.expected_end')}</div>
-            <div className='runtime-timer right'>{event.expectedEnd}</div>
+            <div className='runtime-timer right'>{event.expectedEnd ?? getLocalizedString('countdown.overtime')}</div>
           </div>
         </div>
       </div>
@@ -112,18 +105,23 @@ export default function StudioTimers({ viewSettings }: StudioTimersProps) {
       <div className='card' id='card-timer-message'>
         <div>
           <div className='label'>{getLocalizedString('common.timer_message')}</div>
-          <div className={cx(['extra', !formattedTimerMessage && 'muted'])}>{formattedTimerMessage}</div>
+          <div className='extra'>{formattedTimerMessage}</div>
         </div>
       </div>
 
       <div className='card' id='card-secondary-message'>
         <div>
           <div className='label'>{getLocalizedString('common.secondary_message')}</div>
-          <div className={cx(['extra', !formattedSecondaryMessage && 'muted'])}>{formattedSecondaryMessage}</div>
+          <div className='extra'>{formattedSecondaryMessage}</div>
         </div>
       </div>
     </div>
   );
+}
+
+function EventColour({ colour }: { colour?: string }) {
+  if (!colour) return null;
+  return <span className='title__colour' style={{ backgroundColor: colour }} />;
 }
 
 function StudioTimersAux() {
@@ -135,17 +133,17 @@ function StudioTimersAux() {
       <div className='card__row'>
         <div>
           <div className='label'>{getAuxTimerLabel(auxName.aux1, 1)}</div>
-          <div className='extra'>{millisToString(auxTimer.aux1)}</div>
+          <div className='extra'>{removeLeadingZero(millisToString(auxTimer.aux1))}</div>
         </div>
 
         <div>
           <div className='label center'>{getAuxTimerLabel(auxName.aux2, 2)}</div>
-          <div className='extra center'>{millisToString(auxTimer.aux2)}</div>
+          <div className='extra center'>{removeLeadingZero(millisToString(auxTimer.aux2))}</div>
         </div>
 
         <div>
           <div className='label right'>{getAuxTimerLabel(auxName.aux3, 3)}</div>
-          <div className='extra right'>{millisToString(auxTimer.aux3)}</div>
+          <div className='extra right'>{removeLeadingZero(millisToString(auxTimer.aux3))}</div>
         </div>
       </div>
     </div>

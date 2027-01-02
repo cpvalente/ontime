@@ -1,4 +1,4 @@
-import { RenumberCues } from 'ontime-types';
+import { RenumberCues, isOntimeEvent } from 'ontime-types';
 import { useForm } from 'react-hook-form';
 import { create } from 'zustand';
 
@@ -7,6 +7,7 @@ import Button from '../../../common/components/buttons/Button';
 import Dialog from '../../../common/components/dialog/Dialog';
 import Input from '../../../common/components/input/input/Input';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
+import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import useRundown from '../../../common/hooks-query/useRundown';
 import { orderEntries } from '../rundown.utils';
 import { useEventSelection } from '../useEventSelection';
@@ -19,7 +20,9 @@ export default function RenumberCuesDialog() {
   'use memo';
   const { data } = useRundown();
   const { flatOrder } = data;
-  const { onClose, isOpen } = useRenumberCuesDialogStore();
+  const { scopeId } = useRundownScope();
+  const onClose = useRenumberCuesDialogStore((state) => state.onClose);
+  const isOpen = useRenumberCuesDialogStore((state) => state.openScopeId === scopeId);
   const { renumberCues } = useEntryActionsContext();
   const selectedEvents = useEventSelection((state) => state.selectedEvents);
 
@@ -31,11 +34,15 @@ export default function RenumberCuesDialog() {
     formState: { errors, isSubmitting },
   } = useForm<RenumberCueData>();
 
-  const onSubmit = async (data: RenumberCueData) => {
+  const onSubmit = async (form: RenumberCueData) => {
     clearErrors();
     try {
-      const { prefix, start, increment } = data;
-      const orderedEvents = orderEntries(Array.from(selectedEvents), flatOrder);
+      const { prefix, start, increment } = form;
+      // without a selection of several, the whole rundown is renumbered
+      const orderedEvents =
+        selectedEvents.size > 1
+          ? orderEntries(Array.from(selectedEvents), flatOrder)
+          : flatOrder.filter((id) => isOntimeEvent(data.entries[id]));
       await renumberCues(orderedEvents, prefix, start, increment);
       onClose();
     } catch (error) {
@@ -115,17 +122,18 @@ export default function RenumberCuesDialog() {
 }
 
 interface RenumberCuesDialogState {
-  isOpen: boolean;
+  /** the scope which opened the dialog, each rundown on screen mounts its own */
+  openScopeId: string | null;
   onClose: () => void;
-  onOpen: () => void;
+  onOpen: (scopeId: string) => void;
 }
 
 export const useRenumberCuesDialogStore = create<RenumberCuesDialogState>()((set) => ({
-  isOpen: false,
+  openScopeId: null,
   onClose: () => {
-    set({ isOpen: false });
+    set({ openScopeId: null });
   },
-  onOpen: () => {
-    set({ isOpen: true });
+  onOpen: (scopeId) => {
+    set({ openScopeId: scopeId });
   },
 }));

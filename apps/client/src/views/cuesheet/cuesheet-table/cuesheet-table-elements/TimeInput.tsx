@@ -1,119 +1,79 @@
-import { parseUserTime } from 'ontime-utils';
-import { PropsWithChildren, memo, useCallback, useEffect, useRef, useState } from 'react';
+import { MaybeNumber } from 'ontime-types';
+import { KeyboardEvent, PropsWithChildren, memo, useEffect, useRef, useState } from 'react';
 
-import { formatTime } from '../../../../common/utils/time';
-import SingleLineCell from './SingleLineCell';
+import TimeField from '../../../../common/components/input/time-input/TimeInput';
 import TextLikeInput from './TextLikeInput';
 
-interface TimeInputDurationProps {
+import style from './TimeInput.module.scss';
+
+interface TimeInputProps {
   initialValue: number;
   lockedValue: boolean;
-  delayed?: boolean;
-  onSubmit: (value: string) => void;
+  /** a time of day follows the 12 or 24 hour format */
+  isDuration?: boolean;
+  /** null when the user clears the time */
+  onSubmit: (value: MaybeNumber) => void;
+  /** says what else a time changes while it is typed */
+  getNote?: (value: MaybeNumber) => string | null;
 }
 
-interface ParentFocusableInput extends HTMLInputElement {
-  focusParentElement: () => void;
-}
+export default memo(TimeInput);
 
-export default memo(TimeInputDuration);
-
-function TimeInputDuration({
+/** Shows a time as the table formats it, which turns into a field once it is opened */
+function TimeInput({
   initialValue,
   lockedValue,
-  delayed,
+  isDuration,
   onSubmit,
+  getNote,
   children,
-}: PropsWithChildren<TimeInputDurationProps>) {
+}: PropsWithChildren<TimeInputProps>) {
   const [isEditing, setIsEditing] = useState(false);
-  const [value, setValue] = useState(initialValue);
-  const inputRef = useRef<ParentFocusableInput>(null);
-  const textRef = useRef<ParentFocusableInput>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
 
-  // when we go into edit mode, set focus to the input
+  // the field takes the focus once it is opened
   useEffect(() => {
-    if (isEditing && inputRef.current) {
-      inputRef.current.focus();
-      inputRef.current.select();
-    }
+    if (isEditing) fieldRef.current?.querySelector('input')?.focus();
   }, [isEditing]);
 
-  // reset value when initialValue changes, avoiding interrupting the user if we are in edit mode
-  useEffect(() => {
-    if (!isEditing) {
-      setValue(initialValue);
+  /** Runs after the field handled the key, and gives the arrow keys back to the cells */
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key.startsWith('Arrow')) {
+      // move in the text
+      event.stopPropagation();
+      return;
     }
-  }, [initialValue, isEditing]);
-
-  const handleFakeFocus = () => setIsEditing(true);
-  const handleFakeBlur = () => {
-    setIsEditing(false);
-    setTimeout(() => textRef.current?.focusParentElement()); // Immediate timeout to ensure state change takes place first
+    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    event.stopPropagation();
+    event.currentTarget.closest('td')?.focus();
   };
-  const handleTabOut = useCallback(() => {
-    setIsEditing(false);
-    // Tab moves focus naturally; do not steal it back to parent
-  }, []);
 
-  const handleUpdate = useCallback(
-    (newValue: string) => {
-      setIsEditing(false);
+  if (!isEditing) {
+    return (
+      <TextLikeInput
+        // Tab stops at the cell, which opens this with Enter, F2 or typing
+        tabIndex={-1}
+        data-opens-field
+        onFocus={() => setIsEditing(true)}
+        muted={!lockedValue}
+      >
+        {children}
+      </TextLikeInput>
+    );
+  }
 
-      // if the user sends an empty string, we want to clear the value
-      if (newValue === '') {
-        onSubmit(newValue);
-        inputRef.current?.focusParentElement();
-        return;
-      }
-
-      // we dont know the values in the rundown, escalate to handler
-      if (newValue.startsWith('p') || newValue.startsWith('+')) {
-        onSubmit(newValue);
-        inputRef.current?.focusParentElement();
-        return;
-      }
-
-      const valueInMillis = parseUserTime(newValue);
-      if (valueInMillis < 0 || isNaN(valueInMillis)) {
-        setValue(initialValue);
-        setTimeout(() => textRef.current?.focusParentElement()); // Immediate timeout to ensure state change takes place first
-        return;
-      }
-
-      // if the value is the same, we may still want to push the lock change
-      if (valueInMillis === initialValue && lockedValue) {
-        inputRef.current?.focusParentElement();
-        return;
-      }
-
-      onSubmit(newValue);
-      setValue(Number(newValue));
-      setTimeout(() => textRef.current?.focusParentElement()); // Immediate timeout to ensure state change takes place first
-    },
-    [initialValue, lockedValue, onSubmit],
-  );
-
-  const timeString = formatTime(value);
-
-  return isEditing ? (
-    <SingleLineCell
-      ref={inputRef}
-      initialValue={timeString}
-      allowSubmitSameValue={!lockedValue} // if the value is not locked, submitting will lock the value
-      submitOnTab={false}
-      handleUpdate={handleUpdate}
-      handleCancelUpdate={handleFakeBlur}
-      handleTabCancel={handleTabOut}
-    />
-  ) : (
-    <TextLikeInput
-      onClick={handleFakeFocus}
-      onFocus={handleFakeFocus}
-      muted={!lockedValue}
-      offset={delayed ? 'over' : undefined}
-      ref={textRef}
-    >
-      {children}
-    </TextLikeInput>
+  return (
+    <div ref={fieldRef} onKeyDown={handleKeyDown} onBlur={() => setIsEditing(false)}>
+      <TimeField
+        name='cuesheet'
+        time={initialValue}
+        submitHandler={(_field, value) => onSubmit(value)}
+        onClear={() => onSubmit(null)}
+        getNote={getNote}
+        shouldFormat={!isDuration}
+        align='left'
+        className={style.field}
+      />
+    </div>
   );
 }

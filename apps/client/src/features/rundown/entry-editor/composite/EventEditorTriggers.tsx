@@ -4,7 +4,7 @@ import { IoAdd, IoTrash } from 'react-icons/io5';
 
 import Button from '../../../../common/components/buttons/Button';
 import IconButton from '../../../../common/components/buttons/IconButton';
-import Info from '../../../../common/components/info/Info';
+import Help from '../../../../common/components/help/Help';
 import Select from '../../../../common/components/select/Select';
 import Tag from '../../../../common/components/tag/Tag';
 import { getLifecycleLabel } from '../../../../common/constants/timerLifecycle';
@@ -66,21 +66,13 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
   return (
     <div className={style.triggers}>
       {automationsEnabled === false && (
-        <Info>Automations are disabled. Event triggers stay configured, but they will not run until enabled.</Info>
+        <Help>Automations are disabled. Event triggers stay configured, but they will not run until enabled.</Help>
       )}
       {automationsEnabled && !hasAutomationOptions && (
-        <Info>
-          <Info.Title>No automations available</Info.Title>
-          <Info.Body>Create an automation before attaching it to this event.</Info.Body>
-        </Info>
+        <Help>No automations available. Create an automation before attaching it to this event.</Help>
       )}
       {triggers.length > 0 && (
         <div className={style.triggerList}>
-          <div className={style.triggerHeader}>
-            <span>Lifecycle</span>
-            <span>Automation</span>
-            <span>Sends</span>
-          </div>
           {triggers.map((trigger) => {
             const automation = automationSettings.automations[trigger.automationId];
             const isDuplicate = duplicateIds.has(trigger.id);
@@ -108,6 +100,14 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
                   }}
                   options={automationOptions}
                 />
+                <IconButton
+                  variant='ghosted-destructive'
+                  size='small'
+                  aria-label='Remove automation'
+                  onClick={() => handleDelete(trigger.id)}
+                >
+                  <IoTrash />
+                </IconButton>
                 <div className={style.outputTags}>
                   {automation ? (
                     summariseOutputs(automation.outputs).map(({ type, label, count }) => (
@@ -117,9 +117,6 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
                     <Tag variant='warning'>Missing automation</Tag>
                   )}
                 </div>
-                <IconButton variant='ghosted-destructive' onClick={() => handleDelete(trigger.id)}>
-                  <IoTrash />
-                </IconButton>
               </div>
             );
           })}
@@ -131,7 +128,7 @@ export default function EventEditorTriggers({ triggers, eventId }: EventEditorTr
         </span>
       )}
       {hasAutomationOptions && (
-        <Button variant='ghosted' onClick={handleAdd}>
+        <Button variant='ghosted' size='small' className={style.add} onClick={handleAdd}>
           <IoAdd /> Add automation
         </Button>
       )}

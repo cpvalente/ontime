@@ -2,44 +2,36 @@
   transform: rotate(-45deg);
 }
 
-.timerNote {
-  width: 1.25em;
-  flex: 0 0 1.25em;
-  color: $blue-500;
-  font-size: 1.5em;
-}
-
-.timerNotePlaceholder {
-  visibility: hidden;
-}
-
 .inactive {
   color: $muted-gray;
 }
 
 .active {
-  color: $active-indicator;
+  color: $blue-400;
 }
 
 .inputWrapper {
   position: relative;
+
+  // grey is a time Ontime works out, from the link or the locked strategy
+  input.worked,
+  input:disabled {
+    opacity: 1;
+    color: $muted-gray;
+  }
+
+  input.worked:focus {
+    color: inherit;
+  }
+
+  // disabled counts as read only, which hides the placeholder of several events
+  input:disabled::placeholder {
+    opacity: 1;
+  }
 }
 
-.hoverLabel {
-  position: absolute;
-  top: -1.5rem;
-  background-color: $ui-white;
-  padding: 0.125rem 0.5rem;
-  color: $ui-black;
-  left: 0;
-  opacity: 0;
-  border-radius: $component-border-radius-md;
-  transition: opacity 0.15s ease; // no delay on fade out
-  pointer-events: none;
-  z-index: $zindex-floating;
-
-  &.visible {
-    opacity: 1;
-    transition: opacity 0.15s 0.5s ease; // small delay before fade in
-  }
+.warningText {
+  grid-column: 1 / -1;
+  font-size: $text-caption-size;
+  color: $blue-500;
 }

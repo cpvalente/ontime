@@ -1,109 +1,96 @@
-import { MaybeNumber, Playback, TimerPhase } from 'ontime-types';
-import { millisToString } from 'ontime-utils';
-import { PropsWithChildren } from 'react';
+import { MaybeNumber } from 'ontime-types';
 
-import AppLink from '../../../../common/components/link/app-link/AppLink';
-import Tooltip from '../../../../common/components/tooltip/Tooltip';
+import Button from '../../../../common/components/buttons/Button';
+import TimerProgress from '../../../../common/components/timer-progress/TimerProgress';
 import useReport from '../../../../common/hooks-query/useReport';
-import { useTimerProgress } from '../../../../common/hooks/useSocket';
-import { cx } from '../../../../common/utils/styleUtils';
-import { formatDuration, normaliseWallClock } from '../../../../common/utils/time';
-import TimerDisplay from '../timer-display/TimerDisplay';
+import { useTimerEvent, useTimerProgress } from '../../../../common/hooks/useSocket';
+import { getOffsetText } from '../../../../common/utils/offset';
+import { enDash } from '../../../../common/utils/styleUtils';
+import { formatTime, normaliseWallClock } from '../../../../common/utils/time';
+import { getEndLabel, getStateLabel, getTimerState } from '../../../../common/utils/timerState';
+import SuperscriptPeriod from '../../../../views/common/superscript-time/SuperscriptPeriod';
+import useAppSettingsNavigation from '../../../app-settings/useAppSettingsNavigation';
+import ExtractButton from '../../control-section/ExtractButton';
+import TimerDigits from './TimerDigits';
 
 import style from './PlaybackTimer.module.scss';
 
-function resolveAddedTimeLabel(addedTime: number) {
-  if (addedTime > 0) {
-    return `Added ${formatDuration(addedTime, false)}`;
-  }
+/** which run it was, the seconds are in the report */
+const shortTime = { format12: 'h:mm a', format24: 'HH:mm' };
 
-  if (addedTime < 0) {
-    return `Removed ${formatDuration(Math.abs(addedTime), false)}`;
-  }
-
-  return '';
-}
-
-export default function PlaybackTimer({ children }: PropsWithChildren) {
+/** The running event: what it is, its timer and its times. It keeps its size in every state */
+export default function PlaybackTimer() {
   'use memo';
   const timer = useTimerProgress();
+  const eventNow = useTimerEvent();
 
-  const isRolling = timer.playback === Playback.Roll;
-  const isWaiting = timer.phase === TimerPhase.Pending;
-  const isOvertime = timer.phase === TimerPhase.Overtime;
-  const hasAddedTime = Boolean(timer.addedTime);
-  const rollLabel = isRolling ? 'Roll mode active' : '';
-  const addedTimeLabel = resolveAddedTimeLabel(timer.addedTime);
-
-  return (
-    <div className={style.timeContainer}>
-      <div className={style.indicators}>
-        <Tooltip text={rollLabel} render={<div />} className={style.indicatorRoll} data-active={isRolling} />
-        <div className={style.indicatorNegative} data-active={isOvertime} />
-        <Tooltip text={addedTimeLabel} render={<div />} className={style.indicatorDelay} data-active={hasAddedTime} />
-      </div>
-      <TimerDisplay
-        className={style.timerDisplay}
-        time={isWaiting ? timer.secondaryTimer : timer.current}
-        phase={timer.phase}
-      />
-      <div className={style.status}>
-        {isWaiting ? (
-          <span className={style.rolltag}>Roll: Countdown to start</span>
-        ) : (
-          <RunningStatus
-            startedAt={timer.startedAt}
-            expectedFinish={timer.expectedFinish}
-            isStopped={timer.playback === Playback.Stop}
-            isCountToEnd={timer.isCountToEnd}
-            isOvertime={isOvertime}
-          />
-        )}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-interface RunningStatusProps {
-  startedAt: MaybeNumber;
-  expectedFinish: MaybeNumber;
-  isStopped: boolean;
-  isCountToEnd: boolean;
-  isOvertime: boolean;
-}
-
-function RunningStatus({ startedAt, expectedFinish, isStopped, isCountToEnd, isOvertime }: RunningStatusProps) {
-  if (isStopped) {
-    return <StoppedStatus />;
-  }
-
-  const started = millisToString(startedAt);
-  const finish = millisToString(expectedFinish === null ? null : normaliseWallClock(expectedFinish));
+  const state = getTimerState(timer.playback, timer.phase);
+  const isWaiting = state === 'waiting';
+  const isIdle = state === 'stopped' || state === 'loaded';
+  const isExtracted = window.location.pathname.includes('/timercontrol');
+  const title = eventNow ? eventNow.title || 'Untitled' : 'Nothing loaded';
 
   return (
     <>
-      <span className={style.start}>
-        <span className={style.tag}>Started at</span>
-        <span className={style.time}>{started}</span>
-      </span>
-      <span className={style.finish}>
-        <span className={cx([style.tag, isOvertime && style.tagOvertime])}>
-          {isCountToEnd ? 'Scheduled end' : 'Expected end'}
-        </span>
-        <span className={style.time}>{finish}</span>
-      </span>
+      <div className={style.running} data-state={state}>
+        <div className={style.heading}>
+          <span className={style.title} title={title}>
+            {title}
+          </span>
+          <span className={style.state}>{getStateLabel(timer.playback, timer.phase)}</span>
+          {!isExtracted && <ExtractButton subject='playback' location='timercontrol' />}
+        </div>
+        <TimerDigits time={isWaiting ? timer.secondaryTimer : timer.current} className={style.digits} />
+      </div>
+      <TimerProgress hasZones={!isWaiting} />
+      <div className={style.times}>
+        {isWaiting && eventNow ? (
+          <>
+            <TimeField label='Starts' time={eventNow.scheduledStart} />
+            <TimeField label='Scheduled end' time={eventNow.scheduledStart + eventNow.duration} />
+          </>
+        ) : (
+          <>
+            <TimeField label='Started' time={isIdle ? null : timer.startedAt} />
+            <TimeField label={getEndLabel(state, timer.isCountToEnd)} time={isIdle ? null : timer.expectedFinish} />
+          </>
+        )}
+        <Field label='Added' value={isIdle ? null : timer.addedTime === 0 ? '0:00' : getOffsetText(timer.addedTime)} />
+        {state === 'stopped' && <LastRun isExtracted={isExtracted} />}
+      </div>
     </>
   );
 }
 
-function StoppedStatus() {
-  const { data } = useReport();
-  const hasReport = Object.keys(data).length > 0;
+function TimeField({ label, time }: { label: string; time: MaybeNumber }) {
+  return <Field label={label} value={time === null ? null : formatTime(normaliseWallClock(time))} />;
+}
 
-  if (hasReport) {
-    return <AppLink search='settings=sharing__report'>Go to report management</AppLink>;
-  }
+function Field({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className={style.field}>
+      <span className={style.label}>{label}</span>
+      {value === null ? <span className={style.none}>{enDash}</span> : <SuperscriptPeriod time={value} />}
+    </div>
+  );
+}
 
-  return null;
+/** After a run, the empty times make place for its report */
+function LastRun({ isExtracted }: { isExtracted: boolean }) {
+  const { data, report } = useReport();
+  const { setLocation } = useAppSettingsNavigation();
+  if (Object.keys(data).length === 0) return null;
+
+  const { actualStart, actualEnd } = report.show;
+
+  return (
+    <div className={style.lastRun}>
+      <div className={style.field}>
+        <span className={style.label}>Last run</span>
+        {formatTime(actualStart, shortTime)} {enDash} {formatTime(actualEnd, shortTime)}
+      </div>
+      {/* the settings open in the editor, not in the window of the timer */}
+      {!isExtracted && <Button onClick={() => setLocation('rundown__report')}>View report</Button>}
+    </div>
+  );
 }

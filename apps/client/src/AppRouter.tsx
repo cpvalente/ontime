@@ -1,36 +1,23 @@
-import { OntimeView, OntimeViewPresettable, URLPreset } from 'ontime-types';
-import { ComponentType, Suspense, lazy, useEffect, useMemo } from 'react';
+import { OntimeView, URLPreset } from 'ontime-types';
+import { getCustomViewSlug, isCustomViewTarget } from 'ontime-utils';
+import { Suspense, useEffect, useMemo } from 'react';
 import { Navigate, Route, useLocation, useNavigate, useParams } from 'react-router';
 
 import ViewNavigationMenu from './common/components/navigation-menu/ViewNavigationMenu';
 import { PresetContext } from './common/context/PresetContext';
-import { RundownScopeProvider } from './common/context/RundownScopeContext';
 import useUrlPresets from './common/hooks-query/useUrlPresets';
 import { useClientPath } from './common/hooks/useClientPath';
-import { getRouteFromPreset } from './common/utils/urlPresets';
+import { getRouteFromPreset, parseUrlPresetAlias } from './common/utils/urlPresets';
 import { getIsNavigationLocked, sessionScope } from './externals';
+import EditorFeatureWrapper from './features/EditorFeatureWrapper';
 import Log from './features/log/Log';
 import { initializeSentry } from './sentry.config';
+import { TranslationProvider } from './translation/TranslationProvider';
 import Loader from './views/common/loader/Loader';
 import NotFound from './views/common/not-found/NotFound';
+import CustomView from './views/custom-view/CustomView';
+import { panelComponents, presetComponents, viewComponents } from './views/viewComponents';
 import ViewLoader from './views/ViewLoader';
-
-const Timer = lazy(() => import('./views/timer/Timer'));
-const Countdown = lazy(() => import('./views/countdown/Countdown'));
-const Backstage = lazy(() => import('./views/backstage/Backstage'));
-const StudioClock = lazy(() => import('./views/studio/Studio'));
-const Timeline = lazy(() => import('./views/timeline/TimelinePage'));
-const ProjectInfo = lazy(() => import('./views/project-info/ProjectInfo'));
-const Teleprompter = lazy(() => import('./views/teleprompter/Teleprompter'));
-
-const Editor = lazy(() => import('./views/editor/ProtectedEditor'));
-const Cuesheet = lazy(() => import('./views/cuesheet/ProtectedCuesheet'));
-const Operator = lazy(() => import('./features/operator/OperatorExport'));
-
-const EditorFeatureWrapper = lazy(() => import('./features/EditorFeatureWrapper'));
-const RundownPanel = lazy(() => import('./features/rundown/RundownExport'));
-const TimerControl = lazy(() => import('./features/control/playback/TimerControlExport'));
-const MessageControl = lazy(() => import('./features/control/message/MessageControlExport'));
 
 // Initialize Sentry with our configuration
 const SentryRouter = initializeSentry();
@@ -48,7 +35,7 @@ export default function AppRouter() {
           element={
             <ViewLoader>
               <ViewNavigationMenu isNavigationLocked={getIsNavigationLocked()} />
-              <Timer />
+              <viewComponents.timer />
             </ViewLoader>
           }
         />
@@ -57,7 +44,7 @@ export default function AppRouter() {
           element={
             <ViewLoader>
               <ViewNavigationMenu isNavigationLocked={getIsNavigationLocked()} />
-              <Countdown />
+              <viewComponents.countdown />
             </ViewLoader>
           }
         />
@@ -66,7 +53,7 @@ export default function AppRouter() {
           element={
             <ViewLoader>
               <ViewNavigationMenu isNavigationLocked={getIsNavigationLocked()} />
-              <Backstage />
+              <viewComponents.backstage />
             </ViewLoader>
           }
         />
@@ -75,7 +62,7 @@ export default function AppRouter() {
           element={
             <ViewLoader>
               <ViewNavigationMenu isNavigationLocked={getIsNavigationLocked()} />
-              <StudioClock />
+              <viewComponents.studio />
             </ViewLoader>
           }
         />
@@ -84,7 +71,7 @@ export default function AppRouter() {
           element={
             <ViewLoader>
               <ViewNavigationMenu isNavigationLocked={getIsNavigationLocked()} />
-              <Timeline />
+              <viewComponents.timeline />
             </ViewLoader>
           }
         />
@@ -93,7 +80,7 @@ export default function AppRouter() {
           element={
             <ViewLoader>
               <ViewNavigationMenu suppressSettings isNavigationLocked={getIsNavigationLocked()} />
-              <ProjectInfo />
+              <viewComponents.info />
             </ViewLoader>
           }
         />
@@ -102,19 +89,19 @@ export default function AppRouter() {
           element={
             <ViewLoader>
               <ViewNavigationMenu isNavigationLocked={getIsNavigationLocked()} suppressSpaceHotkey />
-              <Teleprompter />
+              <viewComponents.teleprompter />
             </ViewLoader>
           }
         />
         {/*/!* Protected Routes *!/*/}
-        <Route path='editor' element={<Editor />} />
-        <Route path='cuesheet' element={<Cuesheet />} />
+        <Route path='editor' element={<viewComponents.editor />} />
+        <Route path='cuesheet' element={<viewComponents.cuesheet />} />
         <Route
           path='op'
           element={
             <ViewLoader>
               <ViewNavigationMenu isNavigationLocked={getIsNavigationLocked()} />
-              <Operator />
+              <viewComponents.op />
             </ViewLoader>
           }
         />
@@ -123,9 +110,7 @@ export default function AppRouter() {
           path='rundown'
           element={
             <EditorFeatureWrapper>
-              <RundownScopeProvider rundownId={null}>
-                <RundownPanel />
-              </RundownScopeProvider>
+              <panelComponents.rundown />
             </EditorFeatureWrapper>
           }
         />
@@ -133,7 +118,7 @@ export default function AppRouter() {
           path='timercontrol'
           element={
             <EditorFeatureWrapper>
-              <TimerControl />
+              <panelComponents.timercontrol />
             </EditorFeatureWrapper>
           }
         />
@@ -141,7 +126,7 @@ export default function AppRouter() {
           path='messagecontrol'
           element={
             <EditorFeatureWrapper>
-              <MessageControl />
+              <panelComponents.messagecontrol />
             </EditorFeatureWrapper>
           }
         />
@@ -169,18 +154,6 @@ export default function AppRouter() {
   );
 }
 
-const PresetViewMap: Record<OntimeViewPresettable, ComponentType> = {
-  [OntimeView.Cuesheet]: Cuesheet,
-  [OntimeView.Operator]: Operator,
-  [OntimeView.Timer]: Timer,
-  [OntimeView.Backstage]: Backstage,
-  [OntimeView.Timeline]: Timeline,
-  [OntimeView.StudioClock]: StudioClock,
-  [OntimeView.Countdown]: Countdown,
-  [OntimeView.ProjectInfo]: ProjectInfo,
-  [OntimeView.Teleprompter]: Teleprompter,
-};
-
 /**
  * This view will mask a configured canonical route
  * and inject the preset search parameters to context
@@ -188,7 +161,7 @@ const PresetViewMap: Record<OntimeViewPresettable, ComponentType> = {
  */
 function PresetView() {
   const { data, status } = useUrlPresets();
-  const { alias } = useParams();
+  const alias = parseUrlPresetAlias(useParams().alias);
 
   const preset: URLPreset | undefined = useMemo(() => {
     if (status === 'pending' || !alias) return;
@@ -225,20 +198,35 @@ function PresetView() {
    *
    * We inject the preset to the context value for the view to consume
    */
-  const Component = PresetViewMap[preset.target as OntimeViewPresettable];
+  const Component = presetComponents[preset.target];
+  const isCuesheet = preset.target === OntimeView.Cuesheet;
+  const isNavigationLocked = getIsNavigationLocked();
   const view = (
     <>
-      <ViewNavigationMenu
-        isNavigationLocked={getIsNavigationLocked()}
-        suppressSettings
-        suppressSpaceHotkey={preset.target === OntimeView.Teleprompter}
-      />
-      {Component ? <Component /> : <NotFound />}
+      {/* the cuesheet has the menu in its header */}
+      {!isCuesheet && (
+        <ViewNavigationMenu
+          isNavigationLocked={isNavigationLocked}
+          suppressSettings
+          suppressSpaceHotkey={preset.target === OntimeView.Teleprompter}
+        />
+      )}
+      {isCustomViewTarget(preset.target) ? (
+        <CustomView
+          slug={getCustomViewSlug(preset.target)}
+          search={preset.search}
+          isNavigationLocked={isNavigationLocked}
+        />
+      ) : Component ? (
+        <Component />
+      ) : (
+        <NotFound />
+      )}
     </>
   );
   return (
     <PresetContext value={preset}>
-      {preset.target === OntimeView.Cuesheet ? view : <ViewLoader>{view}</ViewLoader>}
+      <TranslationProvider>{isCuesheet ? view : <ViewLoader>{view}</ViewLoader>}</TranslationProvider>
     </PresetContext>
   );
 }

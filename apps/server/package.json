@@ -2,7 +2,7 @@
   "name": "ontime-server",
   "type": "module",
   "main": "src/index.ts",
-  "version": "4.16.1",
+  "version": "5.0.0-alpha.0",
   "exports": "./src/index.js",
   "dependencies": {
     "@googleapis/sheets": "^18.1.2",
@@ -24,7 +24,10 @@
     "osc-min": "2.1.2",
     "sanitize-filename": "^1.6.3",
     "ws": "^8.23.0",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/compression": "1.8.1",
@@ -34,6 +37,8 @@
     "@types/multer": "2.1.0",
     "@types/node": "catalog:",
     "@types/ws": "^8.18.2",
+    "@types/yauzl": "2.10.3",
+    "@types/yazl": "2.4.6",
     "esbuild": "^0.28.0",
     "ontime-types": "workspace:*",
     "server-timing": "^3.3.3",
@@ -50,7 +55,6 @@
     "dev:inspect": "cross-env NODE_ENV=development tsx watch --tsconfig tsconfig.app.json --inspect ./src/index.ts",
     "lint": "oxlint --quiet --type-aware",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
-    "prebuild": "tsx --tsconfig tsconfig.app.json ./scripts/bundleDefaults.ts",
     "build": "node esbuild.js",
     "test": "cross-env IS_TEST=true vitest watch",
     "test:inspect": "cross-env IS_TEST=true vitest --inspect --no-file-parallelism",

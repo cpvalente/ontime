@@ -1,17 +1,23 @@
+/** the name the demo view is served under, /external/demo/ */
+export const demoViewSlug = 'demo';
+
 export const defaultDemoHtml = `<!doctype html>
 <html lang="en">
   <head>
-    <!-- For detailed explanations and examples, refer to the README.md file in this directory -->
+    <!-- For detailed explanations and examples, see https://docs.getontime.no/features/custom-views/ -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="X-UA-Compatible" content="ie=edge" />
     <title>ontime demo</title>
     <style>
+      html {
+        /* keep the space of the scrollbar, so the page does not shift when a panel makes it appear */
+        scrollbar-gutter: stable;
+      }
+
       body {
         margin: 0;
         padding: 0;
-        max-width: 100vw;
-        overflow-x: hidden;
         font-family: 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
         font-size: 14px;
         line-height: 1.4;
@@ -20,14 +26,15 @@ export const defaultDemoHtml = `<!doctype html>
       }
 
       .container {
-        display: flex;
-        flex-direction: row;
+        display: grid;
+        /* the columns share the width equally whatever is in them, so opening a panel does not resize the others */
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
         gap: 12px;
         padding: 10px 12px;
       }
 
       .container .column {
-        flex: 1;
+        min-width: 0;
         display: flex;
         flex-direction: column;
         gap: 10px;
@@ -83,9 +90,9 @@ export const defaultDemoHtml = `<!doctype html>
         background: #f4f4f4;
         border-radius: 4px;
         padding: 1.5px 3px;
-        display: inline-block;
-        white-space: pre;
-        width: 100%;
+        display: block;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
       }
 
       figure {
@@ -116,7 +123,7 @@ export const defaultDemoHtml = `<!doctype html>
         <span id="clock">-</span>
       </div>
       <nav>
-        <a href="https://docs.getontime.no/api/data/runtime-data" target="_blank">Help? See docs</a>
+        <a href="https://docs.getontime.no/api/data/runtime-data">Help? See docs</a>
       </nav>
     </header>
 
@@ -185,6 +192,13 @@ export const defaultDemoHtml = `<!doctype html>
           </figure>
         </details>
         <details class="card" open>
+          <summary class="title">Teleprompter</summary>
+          <figure>
+            <figcaption class="description">State of the shared teleprompter</figcaption>
+            <code id="teleprompter">-</code>
+          </figure>
+        </details>
+        <details class="card" open>
           <summary class="title">Aux timers</summary>
           <figure>
             <figcaption class="description">Auxiliary Timer 1</figcaption>
@@ -203,8 +217,12 @@ export const defaultDemoHtml = `<!doctype html>
     </main>
 
     <script>
+      // custom views are sandboxed: the page cannot read the cookie, so Ontime gives it a token
+      // add it to the socket, and to any request to Ontime (eg: fetch(url, { headers: { Authorization: \`Bearer \${token}\` } }))
+      const token = window.ontimeToken;
       const isSecure = window.location.protocol === 'https:';
-      const userProvidedSocketUrl = \`\${isSecure ? 'wss' : 'ws'}://\${window.location.host}\${getStageHash()}/ws\`;
+      const basePath = window.location.pathname.split('/external/')[0]; // Ontime may be served under a path, as in Ontime Cloud
+      const userProvidedSocketUrl = \`\${isSecure ? 'wss' : 'ws'}://\${window.location.host}\${basePath}/ws?token=\${token}\`;
 
       connectSocket();
 
@@ -240,6 +258,10 @@ export const defaultDemoHtml = `<!doctype html>
           if (tag === 'runtime-data') {
             handleOntimePayload(payload);
           }
+          // another project or rundown was loaded, a project may have its own version of this view
+          if (tag === 'refetch' && payload.target === 'all') {
+            window.location.reload();
+          }
         };
       }
 
@@ -256,6 +278,7 @@ export const defaultDemoHtml = `<!doctype html>
         if ('eventFlag' in payload) updateDOM('eventFlag', formatObject(payload.eventFlag));
         if ('groupNow' in payload) updateDOM('groupNow', formatObject(payload.groupNow));
         if ('message' in payload) updateDOM('message', formatObject(payload.message));
+        if ('teleprompter' in payload) updateDOM('teleprompter', formatObject(payload.teleprompter));
         if ('auxtimer1' in payload) updateDOM('auxtimer1', formatObject(payload.auxtimer1));
         if ('auxtimer2' in payload) updateDOM('auxtimer2', formatObject(payload.auxtimer2));
         if ('auxtimer3' in payload) updateDOM('auxtimer3', formatObject(payload.auxtimer3));
@@ -289,16 +312,6 @@ export const defaultDemoHtml = `<!doctype html>
 
       function formatObject(data) {
         return JSON.stringify(data, null, 2);
-      }
-
-      function getStageHash() {
-        const href = window.location.href;
-        if (!href.includes('getontime.no')) {
-          return '';
-        }
-        const hash = href.split('/');
-        const stageHash = hash.at(3);
-        return stageHash ? \`/\${stageHash}\` : '';
       }
     </script>
   </body>

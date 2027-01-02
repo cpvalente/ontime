@@ -1,0 +1,55 @@
+import { PropsWithChildren, ReactNode } from 'react';
+
+import ConnectionIndicator from '../../common/components/connection-indicator/ConnectionIndicator';
+import ErrorBoundary from '../../common/components/error-boundary/ErrorBoundary';
+import useProjectData from '../../common/hooks-query/useProjectData';
+import { cx } from '../../common/utils/styleUtils';
+import { ClockOverview } from './composite/TimeElements';
+
+import style from './OverviewHeader.module.scss';
+
+interface OverviewHeaderProps {
+  navElements: ReactNode;
+  /** the rundown on screen, under the name of the project */
+  rundownTitle: ReactNode;
+  modeSwitch?: ReactNode;
+  /** phones show their own time */
+  hideClockOnPhones?: boolean;
+  className?: string;
+}
+
+export default function OverviewHeader({
+  navElements,
+  rundownTitle,
+  modeSwitch,
+  hideClockOnPhones,
+  className,
+  children,
+}: PropsWithChildren<OverviewHeaderProps>) {
+  const { data: projectData } = useProjectData();
+  const projectTitle = projectData.title.trim();
+
+  return (
+    <div className={cx([style.overview, className])}>
+      <ErrorBoundary>
+        <ConnectionIndicator />
+        <div className={style.left}>
+          <div className={style.nav}>{navElements}</div>
+          <div className={style.titles}>
+            {projectTitle && (
+              <div className={style.project} title={projectTitle}>
+                {projectTitle}
+              </div>
+            )}
+            {rundownTitle && <div className={style.rundown}>{rundownTitle}</div>}
+          </div>
+        </div>
+        {modeSwitch}
+        <div className={style.right}>
+          {children}
+          <ClockOverview className={cx([style.clock, hideClockOnPhones && style.notOnPhones])} />
+        </div>
+      </ErrorBoundary>
+    </div>
+  );
+}

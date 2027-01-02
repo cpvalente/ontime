@@ -1,18 +1,30 @@
-import { CustomFields, OntimeEntry, TimeStrategy, URLPreset, isOntimeDelay, isOntimeEvent } from 'ontime-types';
-import { millisToString } from 'ontime-utils';
+import {
+  CustomFieldType,
+  CustomFields,
+  MaybeNumber,
+  OntimeEntry,
+  TimeFormat,
+  TimeStrategy,
+  URLPreset,
+  isOntimeDelay,
+  isOntimeEvent,
+} from 'ontime-types';
+import { getDelayedEnd, getDelayedStart } from 'ontime-utils';
 import { useCallback } from 'react';
 
-import DelayIndicator from '../../../../common/components/delay-indicator/DelayIndicator';
-import { formatDuration, formatTime } from '../../../../common/utils/time';
+import { getStrategyNote } from '../../../../common/components/input/time-input/timeInput.utils';
+import { timerPlaceholder } from '../../../../common/utils/styleUtils';
+import { formatDuration, formatTime, normaliseWallClock } from '../../../../common/utils/time';
 import { AppMode } from '../../../../ontimeConfig';
 import { getCuesheetColumnAccessPolicy } from '../../cuesheet.policies';
-import type { CuesheetCellContext, CuesheetColumnDef } from '../cuesheetTable.features';
-import DurationInput from './DurationInput';
+import type { CuesheetCellContext, CuesheetColumnDef, CuesheetTableMeta } from '../cuesheetTable.features';
+import DelayedTime from './DelayedTime';
 import EditableImage from './EditableImage';
 import FlagCell from './FlagCell';
 import GhostedText from './GhostedText';
 import MultiLineCell from './MultiLineCell';
 import MutedText from './MutedText';
+import OptionCell from './OptionCell';
 import SingleLineCell from './SingleLineCell';
 import TimeInput from './TimeInput';
 
@@ -20,40 +32,72 @@ function getColumnLabel(column: CuesheetCellContext['column']): string {
   return typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id;
 }
 
+const figureSpace = '\u2007';
+
+/** A time of day, an hour with one digit takes the space of two so that the times of a column line up */
+function formatCellTime(time: MaybeNumber, options: CuesheetTableMeta['options']): string {
+  // an empty group has no times
+  if (time === null) return timerPlaceholder;
+  const formatted = formatTime(time, options.hideTableSeconds ? { format12: 'h:mm a', format24: 'HH:mm' } : undefined);
+  return /^\d:/.test(formatted) ? `${figureSpace}${formatted}` : formatted;
+}
+
+interface EventTimeProps {
+  plannedTime: number;
+  delayedTime: number;
+  /** the user set this time, the others follow from it */
+  isSet: boolean;
+  canWrite?: boolean;
+  options: CuesheetTableMeta['options'];
+  onSubmit: (newValue: MaybeNumber) => void;
+  /** says what else a new time changes while it is typed */
+  getNote?: (value: MaybeNumber) => string | null;
+}
+
+/** The planned time stays in place, the delayed time goes under it */
+function EventTime({ plannedTime, delayedTime, isSet, canWrite, options, onSubmit, getNote }: EventTimeProps) {
+  const delay = delayedTime - plannedTime;
+
+  const planned = formatCellTime(plannedTime, options);
+
+  return (
+    <>
+      {canWrite ? (
+        <TimeInput initialValue={plannedTime} onSubmit={onSubmit} getNote={getNote} lockedValue={isSet}>
+          {planned}
+        </TimeInput>
+      ) : (
+        <MutedText numeric isSet={isSet}>
+          {planned}
+        </MutedText>
+      )}
+      {delay !== 0 && (
+        <DelayedTime delay={delay}>{formatCellTime(normaliseWallClock(delayedTime), options)}</DelayedTime>
+      )}
+    </>
+  );
+}
+
 function MakeStart({ getValue, row, table, column }: CuesheetCellContext) {
   if (!table.options.meta) {
     return null;
   }
 
-  const { showDelayedTimes, hideTableSeconds } = table.options.meta.options;
-  const formatOpts = hideTableSeconds ? { format12: 'h:mm a', format24: 'HH:mm' } : undefined;
-
+  const { options } = table.options.meta;
   const event = row.original;
   if (!isOntimeEvent(event)) {
-    return <MutedText numeric>{formatTime(getValue() as number, formatOpts)}</MutedText>;
+    return <MutedText numeric>{formatCellTime(getValue() as MaybeNumber, options)}</MutedText>;
   }
 
-  const update = (newValue: string) => table.options.meta?.handleUpdateTimer(row.original.id, 'timeStart', newValue);
-
-  const startTime = getValue() as number;
-  const isStartLocked = !event.linkStart;
-  const displayTime = showDelayedTimes ? startTime + event.delay : startTime;
-  const formattedTime = formatTime(displayTime, formatOpts);
-
-  const canWrite = column.columnDef.meta?.canWrite;
-  if (!canWrite) {
-    return (
-      <MutedText numeric>
-        {formattedTime}
-        <DelayIndicator delayValue={event.delay} tooltipPrefix={millisToString(startTime)} />
-      </MutedText>
-    );
-  }
   return (
-    <TimeInput initialValue={startTime} onSubmit={update} lockedValue={isStartLocked} delayed={event.delay !== 0}>
-      {formattedTime}
-      <DelayIndicator delayValue={event.delay} tooltipPrefix={millisToString(startTime)} />
-    </TimeInput>
+    <EventTime
+      plannedTime={event.timeStart}
+      delayedTime={getDelayedStart(event)}
+      isSet={!event.linkStart}
+      canWrite={column.columnDef.meta?.canWrite}
+      options={options}
+      onSubmit={(newValue) => table.options.meta?.handleUpdateTimer(event.id, 'timeStart', newValue)}
+    />
   );
 }
 
@@ -62,36 +106,22 @@ function MakeEnd({ getValue, row, table, column }: CuesheetCellContext) {
     return null;
   }
 
-  const { showDelayedTimes, hideTableSeconds } = table.options.meta.options;
-  const formatOpts = hideTableSeconds ? { format12: 'h:mm a', format24: 'HH:mm' } : undefined;
-
+  const { options } = table.options.meta;
   const event = row.original;
   if (!isOntimeEvent(event)) {
-    return <MutedText numeric>{formatTime(getValue() as number, formatOpts)}</MutedText>;
-  }
-
-  const update = (newValue: string) => table.options.meta?.handleUpdateTimer(row.original.id, 'timeEnd', newValue);
-
-  const endTime = getValue() as number;
-  const isEndLocked = event.timeStrategy === TimeStrategy.LockEnd;
-  const displayTime = showDelayedTimes ? endTime + event.delay : endTime;
-  const formattedTime = formatTime(displayTime, formatOpts);
-
-  const canWrite = column.columnDef.meta?.canWrite;
-  if (!canWrite) {
-    return (
-      <MutedText numeric>
-        {formattedTime}
-        <DelayIndicator delayValue={event.delay} tooltipPrefix={millisToString(endTime)} />
-      </MutedText>
-    );
+    return <MutedText numeric>{formatCellTime(getValue() as MaybeNumber, options)}</MutedText>;
   }
 
   return (
-    <TimeInput initialValue={endTime} onSubmit={update} lockedValue={isEndLocked} delayed={event.delay !== 0}>
-      {formattedTime}
-      <DelayIndicator delayValue={event.delay} tooltipPrefix={millisToString(endTime)} />
-    </TimeInput>
+    <EventTime
+      plannedTime={event.timeEnd}
+      delayedTime={getDelayedEnd(event)}
+      isSet={event.timeStrategy === TimeStrategy.LockEnd}
+      canWrite={column.columnDef.meta?.canWrite}
+      options={options}
+      onSubmit={(newValue) => table.options.meta?.handleUpdateTimer(event.id, 'timeEnd', newValue)}
+      getNote={(value) => getStrategyNote(event, 'timeEnd', value)}
+    />
   );
 }
 
@@ -103,10 +133,12 @@ function MakeDuration({ getValue, row, table, column }: CuesheetCellContext) {
   const event = row.original;
   if (!isOntimeEvent(event)) {
     const duration = getValue() as number;
-    return <MutedText numeric>{formatDuration(duration, false)}</MutedText>;
+    // as in the rundown list, with seconds a long one does not fit in the column
+    return <MutedText numeric>{formatDuration(duration)}</MutedText>;
   }
 
-  const update = (newValue: string) => table.options.meta?.handleUpdateTimer(row.original.id, 'duration', newValue);
+  const update = (newValue: MaybeNumber) =>
+    table.options.meta?.handleUpdateTimer(row.original.id, 'duration', newValue);
 
   const duration = getValue() as number;
   const isDurationLocked = event.timeStrategy === TimeStrategy.LockDuration;
@@ -114,13 +146,23 @@ function MakeDuration({ getValue, row, table, column }: CuesheetCellContext) {
 
   const canWrite = column.columnDef.meta?.canWrite;
   if (!canWrite) {
-    return <MutedText numeric>{formattedDuration}</MutedText>;
+    return (
+      <MutedText numeric isSet={isDurationLocked}>
+        {formattedDuration}
+      </MutedText>
+    );
   }
 
   return (
-    <DurationInput initialValue={duration} onSubmit={update} lockedValue={isDurationLocked}>
+    <TimeInput
+      isDuration
+      initialValue={duration}
+      onSubmit={update}
+      getNote={(value) => getStrategyNote(event, 'duration', value)}
+      lockedValue={isDurationLocked}
+    >
       {formattedDuration}
-    </DurationInput>
+    </TimeInput>
   );
 }
 
@@ -167,8 +209,11 @@ function LazyImage({ row, column, table }: CuesheetCellContext) {
   }
 
   const canWrite = column.columnDef.meta?.canWrite;
-  const initialValue = event.custom[column.id];
-  return <EditableImage initialValue={initialValue} updateValue={update} readOnly={!canWrite} />;
+  // entries only carry the fields which were filled
+  const initialValue = event.custom[column.id] ?? '';
+  const { header } = column.columnDef;
+  const title = typeof header === 'string' ? header : 'Image';
+  return <EditableImage initialValue={initialValue} title={title} updateValue={update} readOnly={!canWrite} />;
 }
 
 function MakeSingleLineField({ row, column, table }: CuesheetCellContext) {
@@ -240,6 +285,41 @@ function MakeCustomField({ row, column, table }: CuesheetCellContext) {
   );
 }
 
+function MakeOptionField({ row, column, table }: CuesheetCellContext) {
+  const update = useCallback(
+    (newValue: string) => {
+      table.options.meta?.handleUpdate(row.original.id, column.id, newValue, true);
+    },
+    [column.id, row.original.id, table],
+  );
+
+  const event = row.original;
+  const field = column.columnDef.meta?.customField;
+  if (isOntimeDelay(event) || field?.type !== 'option') {
+    return null;
+  }
+
+  return (
+    <OptionCell
+      field={field}
+      value={event.custom[column.id] ?? ''}
+      readOnly={!column.columnDef.meta?.canWrite}
+      handleUpdate={update}
+    />
+  );
+}
+
+function getCustomFieldCell(type: CustomFieldType) {
+  switch (type) {
+    case 'text':
+      return MakeCustomField;
+    case 'image':
+      return LazyImage;
+    case 'option':
+      return MakeOptionField;
+  }
+}
+
 /**
  * we cant use the createColumnHelper() because we have custom logic for rendering the cells
  * This means that the display columns: index and action are added inline by the row components
@@ -248,8 +328,11 @@ export function makeCuesheetColumns(
   customFields: CustomFields,
   cuesheetMode: AppMode,
   preset: URLPreset | undefined,
+  timeFormat: TimeFormat,
 ): CuesheetColumnDef[] {
   const columnsDef: CuesheetColumnDef[] = [];
+  // AM and PM need the room, also in a column which was saved with less
+  const timeOfDaySize = timeFormat === '12' ? 100 : 75;
   const { canRead, canWrite } = getCuesheetColumnAccessPolicy(preset, cuesheetMode);
 
   if (canRead('flag')) {
@@ -282,8 +365,8 @@ export function makeCuesheetColumns(
       id: 'timeStart',
       header: 'Start',
       cell: MakeStart,
-      size: 75,
-      minSize: 75,
+      size: timeOfDaySize,
+      minSize: timeOfDaySize,
       meta: { canWrite: canWrite('timeStart') },
     });
   }
@@ -294,8 +377,8 @@ export function makeCuesheetColumns(
       id: 'timeEnd',
       header: 'End',
       cell: MakeEnd,
-      size: 75,
-      minSize: 75,
+      size: timeOfDaySize,
+      minSize: timeOfDaySize,
       meta: { canWrite: canWrite('timeEnd') },
     });
   }
@@ -336,23 +419,21 @@ export function makeCuesheetColumns(
     });
   }
 
-  // custom fields at the end
-  const customFieldKeys = Object.keys(customFields);
-
-  for (let i = 0; i < customFieldKeys.length; i++) {
-    const key = customFieldKeys[i];
-    const permissionKey = `custom-${key}`;
+  // custom fields at the end, in the project order
+  for (const field of customFields) {
+    const permissionKey = `custom-${field.key}`;
     if (!canRead(permissionKey)) continue;
     columnsDef.push({
-      accessorKey: key,
-      id: key,
-      header: customFields[key].label,
-      cell: customFields[key].type === 'text' ? MakeCustomField : LazyImage,
+      accessorKey: field.key,
+      id: field.key,
+      header: field.label,
+      cell: getCustomFieldCell(field.type),
       size: 250,
       minSize: 75,
       meta: {
-        colour: customFields[key].colour,
+        colour: field.colour,
         canWrite: canWrite(permissionKey),
+        customField: field,
       },
     });
   }

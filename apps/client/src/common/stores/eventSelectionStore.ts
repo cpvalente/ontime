@@ -14,13 +14,19 @@ export interface EventSelectionStore {
   cursor: EntryId | null;
   entryMode: 'event' | 'single' | null;
   scrollHandler: ((id: EntryId) => void) | null;
+  /** whether the rows of the list are on screen: the table and the settings take their place */
+  isListShown: boolean;
   setSingleEntrySelection: (selectionArgs: { id: EntryId }) => void;
   setSelectedEvents: (selectionArgs: { id: EntryId; index: number; selectMode: SelectionMode }) => void;
   clearSelectedEvents: () => void;
   clearMultiSelect: () => void;
   unselect: (id: EntryId) => void;
+  setIsListShown: (isListShown: boolean) => void;
   setScrollHandler: (handler: ((id: EntryId) => void) | null) => void;
   scrollToEntry: (id: EntryId) => void;
+  select: (id: EntryId) => void;
+  selectAndReveal: (id: EntryId) => void;
+  getCopyIds: () => EntryId[];
 }
 
 export type EventSelectionStoreApi = StoreApi<EventSelectionStore>;
@@ -40,6 +46,7 @@ export function createEventSelectionStore(getRundown: () => Rundown | undefined)
     cursor: null,
     entryMode: null,
     scrollHandler: null,
+    isListShown: false,
     setSingleEntrySelection: ({ id }) => {
       set({ selectedEvents: new Set([id]), anchoredIndex: null, cursor: id, entryMode: 'single' });
     },
@@ -129,6 +136,7 @@ export function createEventSelectionStore(getRundown: () => Rundown | undefined)
         entryMode: remaining.size === 0 ? null : entryMode,
       });
     },
+    setIsListShown: (isListShown) => set({ isListShown }),
     // Sets the scroll handler for programmatic scrolling to entries
     setScrollHandler: (handler) => set({ scrollHandler: handler }),
     // Scrolls to the specified entry using the registered scroll handler
@@ -137,6 +145,36 @@ export function createEventSelectionStore(getRundown: () => Rundown | undefined)
       if (handler) {
         handler(id);
       }
+    },
+    select: (id) => {
+      const rundownData = getRundown();
+      // the scope may have moved to another rundown while the entry was on its way
+      if (!rundownData?.entries[id]) return;
+      // only events take part in a multiple selection
+      if (!isOntimeEvent(rundownData.entries[id])) {
+        get().setSingleEntrySelection({ id });
+        return;
+      }
+      const index = getSelectionIndex(rundownData.entries, rundownData.flatOrder, id);
+      get().setSelectedEvents({ id, index, selectMode: 'click' });
+    },
+    selectAndReveal: (id) => {
+      if (!getRundown()?.entries[id]) return;
+      get().select(id);
+      get().scrollToEntry(id);
+    },
+    // What a copy takes: the selected entries in rundown order, or the entry with the cursor
+    getCopyIds: () => {
+      const { selectedEvents, cursor } = get();
+      const rundownData = getRundown();
+      if (!rundownData || selectedEvents.size < 2) return cursor ? [cursor] : [];
+
+      return rundownData.flatOrder.filter((id) => {
+        if (!selectedEvents.has(id)) return false;
+        // a group brings its entries
+        const entry = rundownData.entries[id];
+        return !('parent' in entry && entry.parent && selectedEvents.has(entry.parent));
+      });
     },
   }));
 }

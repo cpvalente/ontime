@@ -11,11 +11,18 @@ async function startOntime() {
     console.log('\n');
     consoleHighlight('Request: Start server...');
     await startServer();
+  } catch (error) {
+    consoleError(`Request failed: ${error}`);
+    // a server which did not start must not look alive to the container
+    process.exit(1);
+  }
 
+  try {
     console.log('\n');
     consoleHighlight('Request: Start integrations...');
     await startIntegrations();
   } catch (error) {
+    // the server is up and answering, so this does not stop it
     consoleError(`Request failed: ${error}`);
   }
 }

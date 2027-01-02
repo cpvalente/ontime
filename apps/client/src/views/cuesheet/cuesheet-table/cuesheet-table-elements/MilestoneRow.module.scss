@@ -5,7 +5,7 @@
   background: color-mix(in srgb, transparent 98%, var(--user-bg, $gray-500) 2%);
   border-left: 4px solid var(--user-bg, $gray-500);
 
-  font-style: italic;
+  --milestone: #{$violet-400};
 
   &:hover {
     outline: 1px solid $blue-500;
@@ -21,10 +21,42 @@
 
   td {
     background-color: $gray-1250;
-    border-radius: 2px;
+  }
+
+  .actionColumn {
+    background-color: transparent;
+  }
+
+  // the colour of the user, light enough to read, as in the rundown list
+  td:is([data-column-id='cue'], [data-column-id='title']) {
+    font-weight: 600;
+    color: color-mix(in srgb, var(--milestone) 60%, $ui-white);
+
+    :is(input, textarea):not(:focus) {
+      color: inherit;
+      font-weight: inherit;
+    }
+  }
+
+  &.past {
+    @include rows.past-row;
+
+    td:not(.actionColumn) {
+      background-color: $gray-1300;
+    }
   }
 
   .indexColumn {
-    color: $label-gray;
+    justify-content: center;
   }
+
+  .diamond {
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-top: 0.6875rem; // in the middle of the first line, which has the height of an input
+    rotate: 45deg;
+    background-color: var(--milestone);
+  }
+
+  @include rows.copy-target;
 }

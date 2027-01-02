@@ -1,252 +1,245 @@
 @use '../blockMixins' as *;
 
-$skip-opacity: 0.2;
+// a title and one line below it, a note with more lines makes the row taller
+$lines-height: 2.375rem;
+$row-padding: calc(($row-height - $lines-height) / 2);
+
+@mixin on-live-fill() {
+  box-shadow: none;
+  --row-muted: #{$ui-white};
+  --row-text: #{$ui-white};
+  --row-worked: #{$gray-200};
+  // orange is hard to read on the fill
+  --row-delay-label: #{$ui-black};
+  --row-field: #{$black-60};
+  --row-lock: #{$ui-white};
+  --row-flag: #{$ui-white};
+}
 
 .rundownEvent {
-  @include block-styling;
-  background-color: $block-bg;
-  margin-block: 0.25rem;
-  overflow: initial;
-  position: relative;
+  @include row;
+  @include row-outlines;
 
-  display: grid;
-  grid-template-areas:
-    'binder ...        ...     ...'
-    'binder pb-actions times   chip'
-    'binder pb-actions title   title'
-    'binder pb-actions estatus estatus'
-    'binder ...        ...     ...';
+  min-height: $row-height;
+  // everything stays beside the title when the row grows
+  align-items: start;
+  padding-block: $row-padding;
+  box-shadow: inset 0 -1px $white-5;
 
-  grid-template-columns: $block-binder-width 3rem minmax(0, 1fr) 3rem;
-  grid-template-rows: 0.125rem 2rem 2rem auto 0.125rem;
-  align-items: center;
-  padding-right: $block-clearance;
-  gap: 2px;
-  row-gap: 0.25rem;
+  &.past,
+  &.skip {
+    color: $gray-600;
+    --row-set: #{$gray-600};
+    --row-worked: #{$gray-600};
+    --row-text: #{$gray-600};
 
-  transition-property: background-color;
-  transition-duration: $transition-time-feedback;
-
-  @mixin declare-overrides() {
-    --status-color-override: #{$gray-200};
-    --status-color-active-override: #{$green-400};
-  }
-
-  &.loaded {
-    background-color: $gray-1325;
-  }
-
-  &.play {
-    background-color: $active-green;
-    @include declare-overrides;
-  }
-
-  &.roll {
-    background-color: $blue-700;
-    @include declare-overrides;
-  }
-
-  &.pause {
-    background-color: rgba($ontime-paused, 0.6);
-    @include declare-overrides;
-  }
-
-  &.selected {
-    outline: 1px solid $block-selected-color;
-    outline-offset: -1px;
-  }
-
-  &.hasCursor {
-    outline: 1px solid $block-cursor-color;
-    outline-offset: -1px;
-  }
-
-  &.copyTarget {
-    outline: 2px dashed $block-cursor-color;
-    outline-offset: -2px;
-  }
-
-  &.past:not(.skip) {
-    .timerNote,
-    .statusElements,
-    .eventTitle,
-    .eventNote,
-    .eventTimers,
-    .eventStatus,
-    .playbackActions,
-    .binder {
-      opacity: 0.4;
+    .cue {
+      background-color: color-mix(in srgb, var(--cue-bg, #{$gray-1050}) 30%, #{$gray-1250});
+      color: $gray-400;
     }
   }
 
   &.skip {
-    border: 1px solid $white-3;
+    @include skipped-stripes;
 
-    .timerNote,
-    .eventTitle,
-    .eventNote,
-    .binder,
-    .eventTimers,
-    .eventStatus {
-      opacity: $skip-opacity;
+    .title {
+      text-decoration: line-through;
+    }
+
+    .cue {
+      background-color: $gray-1050;
+      color: $gray-600;
     }
   }
+
+  &.loaded {
+    background-color: $gray-1050;
+    --row-field: #{$black-60};
+    // a cue without a colour stands out from the row, the colour of the user is set inline
+    --cue-bg: #{$gray-900};
+  }
+
+  &.play {
+    background-color: $active-green;
+    @include on-live-fill;
+  }
+
+  &.roll {
+    background-color: $active-roll;
+    @include on-live-fill;
+  }
+
+  &.pause {
+    background-color: rgba($ontime-paused, 0.65);
+    @include on-live-fill;
+  }
+
+  &.play.selected,
+  &.roll.selected,
+  &.pause.selected {
+    outline-color: $blue-300;
+  }
+
+  &:hover,
+  &.selected {
+    @include row-handle-shown;
+  }
 }
 
-.binder {
-  @include drag-surface;
+.handle {
+  @include row-handle;
+  grid-template-rows: $lines-height;
+  align-content: start;
+  padding-block: $row-padding;
+  margin-block: calc(-1 * $row-padding);
+}
 
-  grid-area: binder;
-  height: 100%;
+.cue {
+  @include cue-cell;
+  // stays beside the title when the row grows
+  line-height: $lines-height;
+  padding-block: $row-padding;
+  // leaves the line below the row visible
+  margin-block: calc(-1 * $row-padding) calc(1px - $row-padding);
+}
+
+.titles {
   display: grid;
-  place-content: center;
-  position: relative;
-
-  background-color: $gray-1050; // to override inline
-  color: $section-white; // to override inline
-  font-size: 1rem;
-  border-radius: 3px 0 0 3px;
-
-  .drag {
-    @include drag-style;
-    position: absolute;
-    margin-top: 0.25rem;
-  }
-
-  .cue {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    width: 5.5rem;
-    text-align: center;
-
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.5px;
-    rotate: -90deg;
-  }
-}
-
-.playbackActions {
-  grid-area: pb-actions;
-  align-self: flex-start;
-  display: flex;
-  flex-direction: column;
-  margin: 0 0.5rem;
-  gap: 0.25rem;
-}
-
-.eventTimers {
-  grid-area: times;
-  display: flex;
-  align-items: center;
-  gap: $block-clearance;
-  height: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
   min-width: 0;
 }
 
-.eventTimers.editMode:hover {
-  [class*='hoverLabel'] {
-    opacity: 1;
-    transition: opacity 0.15s 0.5s ease;
-  }
+.titleLine {
+  position: relative;
+  min-width: 0;
+  line-height: 1.25rem;
 }
 
-.chipSection {
-  grid-area: chip;
+.title {
+  font-weight: 600;
 }
 
-.titleSection {
-  grid-area: title;
+.flag {
+  color: var(--row-flag, #{$active-indicator});
+  font-size: 1.125rem;
+}
+
+.note {
+  @include ellipsis-overflow;
+  grid-column: 1 / -1;
+  font-size: $text-caption-size;
+  line-height: 1.125rem;
+  color: var(--row-text, #{$gray-500});
+  // keeps the line breaks of the note, each line is cut where it does not fit
+  white-space: pre;
+}
+
+// icons at the end of the title, in line with the times
+.settings {
+  height: 1.25rem;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-
-  .warningMeta {
-    font-size: 1rem;
-    color: $orange-500;
-    letter-spacing: 0.03px;
-    font-weight: 600;
-  }
-
-  .eventTitle {
-    overflow: hidden;
-    max-height: calc(2.5em + 2px);
-    line-height: 1.25em;
-    flex: 1;
-  }
+  gap: 0.375rem;
+  // the blue of an active link or lock
+  color: var(--row-lock, #{$blue-400});
 }
 
-.progressBg {
-  grid-area: progb;
-  border-radius: 1px;
-  background-color: $gray-1100;
-  opacity: 1;
-  height: 100%;
-  overflow: hidden; /* clip foreground border radius*/
+.turnedOff {
+  opacity: $opacity-disabled;
 }
 
-.progressBg.hidden {
+.progress {
+  position: absolute;
+  inset: auto 0 0;
+  --progress-height: 3px;
+}
+
+.state {
+  position: relative;
+  height: $lines-height;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  font-size: $text-caption-size;
+  font-weight: 600;
+}
+
+.timeUntil {
+  color: $gray-400;
+  font-weight: 400;
+}
+
+.overtime {
+  padding-inline: 0.375rem;
+  background-color: $red-800;
+}
+
+.actions {
+  position: absolute;
+  inset: 0 -0.25rem 0 auto;
+  display: flex;
+  align-items: center;
   opacity: 0;
+
+  button {
+    width: 1.875rem;
+    height: 2rem;
+    aspect-ratio: auto;
+    font-size: $text-body-size;
+  }
+
+  .play {
+    background-color: $white-13;
+  }
 }
 
 .flip {
   transform: rotateY(180deg);
 }
 
-.statusElements {
-  grid-area: estatus;
-  display: grid;
-  grid-template-areas:
-    'notes status'
-    'progb progb';
-  gap: 2px;
-  grid-template-rows: auto 0.25rem;
-  align-items: center;
-  height: 100%;
-  padding: 2px 0;
+@mixin show-actions() {
+  .actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  // it stays where there are no actions to take its place
+  .word:has(~ .actions) {
+    visibility: hidden;
+  }
 }
 
-.eventNote {
-  grid-area: notes;
-  display: block;
-  font-size: calc(1rem - 3px);
-  line-height: 1em;
-  color: $block-text-color;
-
-  max-width: 35rem;
-
-  // allow multi-line text but trim before
-  white-space: pre-line;
+.rundownEvent.selected,
+.rundownEvent:has(.actions :focus-visible) {
+  @include show-actions;
 }
 
-.eventStatus {
-  grid-area: status;
-  align-self: flex-end;
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-end;
-  gap: 0.5rem;
-  color: var(--status-color-override, $gray-500);
+@media (hover: hover) {
+  .rundownEvent:hover {
+    @include show-actions;
+  }
+}
 
-  .statusIcon {
-    width: 1rem;
-    height: 1rem;
+// a tap on a row which hides its actions must not land on them
+@media (hover: none) {
+  .actions {
+    pointer-events: none;
+  }
+}
+
+// a skipped event keeps its skip button, the other actions show as in any row
+// a loaded event says its state there
+.rundownEvent.skip:not(.loaded) {
+  .actions {
+    opacity: 1;
   }
 
-  .statusIcon.active {
-    color: var(--status-color-active-override, $active-indicator);
+  .toggleSkip {
+    pointer-events: auto;
   }
 
-  .statusIcon.countToEndStatus {
-    color: $orange-400;
-  }
-
-  .statusIcon.warning {
-    color: $orange-500;
-  }
-
-  .statusIcon.disabled {
-    color: $gray-1000;
+  &:not(.selected, :hover, :has(.actions :focus-visible)) .actions button:not(.toggleSkip) {
+    visibility: hidden;
   }
 }

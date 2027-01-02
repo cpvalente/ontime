@@ -1,11 +1,15 @@
+// fits the longest label, the rest of the width goes to the panels
+$nav-width: min(30vw, 14rem);
+
 .container {
-  width: min(30vw, 300px);
-  flex: 0 0 min(30vw, 300px);
-  min-width: min(30vw, 300px);
+  flex: 0 0 $nav-width;
+  width: $nav-width;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  overflow-y: auto;
+  // the search stays in place, only the list scrolls
+  min-height: 0;
+  overflow: hidden;
 }
 
 .tabs,
@@ -18,68 +22,52 @@ ul {
 .tabs {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .primary,
 .secondary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: calc(100% - 1rem);
   padding: 0.25rem 1rem;
-  margin-right: 1rem;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $white-3;
+  }
 
   &:focus-visible {
-    background-color: $gray-1000;
     outline: 2px solid $blue-500;
     outline-offset: -2px;
   }
 
-  &:hover {
-    background-color: $gray-1000;
-    cursor: pointer;
+  &.active {
+    background-color: $bg-current;
+    color: $ui-white;
+    font-weight: 600;
   }
 }
 
 .primary {
-  font-size: 1rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  border-left: 3px solid transparent;
+  color: $ui-white;
 
-  &.groupActive {
-    color: $blue-400;
-    font-weight: 600;
-  }
-
-  &.active {
-    color: $ui-white;
-    border-left-color: $blue-400;
-    background-color: $bg-active;
-    font-weight: 600;
-  }
-
-  &.highlight {
-    color: $red-400;
-
-    &::before {
-      content: '';
-      width: 0.5em;
-      height: 0.5em;
-      border-radius: 99px;
-      background-color: $red-400;
-    }
+  &.highlight::before {
+    content: '';
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: $component-border-radius-full;
+    background-color: $info-blue;
   }
 }
 
 .secondary {
-  margin-left: 1rem;
-  color: $secondary-text-gray;
-  border-left: 1px solid $white-10;
-  font-size: $inner-section-text-size;
-
-  &.active {
-    color: $ui-white;
-    border-left-color: $blue-400;
-    background-color: $bg-active;
-    font-weight: 600;
-  }
+  padding-left: 1.75rem;
+  color: $gray-400;
 }

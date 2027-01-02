@@ -1,43 +1,5 @@
-.tableSettings {
-  margin-top: 1rem;
-  grid-area: settings;
-  background-color: $gray-1250;
-  padding: 0.5rem 1rem;
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  font-size: $inner-section-text-size;
-  border-radius: 3px 3px 0 0;
-
-  transition: background-color 0.2s ease-in-out;
-
-  &[data-background-rundown='true'] {
-    background-color: $bg-active;
-
-    .apart::before {
-      content: 'BACKGROUND EDIT';
-      order: 1;
-      color: $ui-white;
-      animation: blinker 2s ease-in-out infinite;
-    }
-  }
-}
-
-@keyframes blinker {
-  50% {
-    color: transparent;
-  }
-}
-
 .sectionTitle {
   text-transform: uppercase;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 1rem;
-  row-gap: 0.25em;
 }
 
 .option {
@@ -52,6 +14,13 @@
   flex-direction: column;
   gap: 0.5rem;
   align-self: start;
+}
+
+// the list of columns is long, on a phone it would push these out of sight
+.actions {
+  @media (max-width: $min-tablet) {
+    order: -1;
+  }
 }
 
 .inline {
@@ -69,94 +38,20 @@
   }
 }
 
-.optionsLabel {
+.optionsLabel,
+.optionsArrow {
   @media (max-width: $min-tablet) {
     display: none;
   }
 }
 
-// sharing lives in the toolbar, and moves into the options menu on small screens
-.shareToolbar {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-
-  @media (max-width: $min-tablet) {
-    display: none;
-  }
-}
-
+// sharing lives in the header, and moves into the options on small screens, see CuesheetOverview
 .shareMenu {
   display: none;
   flex-direction: column;
   gap: 0.5rem;
 
-  @media (max-width: $min-tablet) {
+  @media (max-width: $small-screen) {
     display: flex;
-  }
-}
-
-.apart {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 1rem;
-  row-gap: 0.5rem;
-}
-
-/** styles should match RundownHeader.module.scss */
-.group {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding-inline: 2px;
-  background: $gray-1100;
-  border-radius: $component-border-radius-md;
-  height: 2rem;
-}
-
-/** styles should match RundownHeader.module.scss */
-.radioButton {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: calc(2rem - 4px); // padding inline * 2
-  padding-inline: 1em;
-  border: 1px solid transparent;
-  border-radius: $component-border-radius-md;
-  color: $gray-400;
-  font-size: calc(1rem - 2px);
-  font-weight: 600;
-
-  &[data-disabled] {
-    cursor: not-allowed;
-    opacity: 0.4;
-  }
-
-  &:focus-visible {
-    background: transparent;
-    outline: 1px solid $blue-500;
-  }
-
-  &:hover:not([data-disabled]):not(:active) {
-    background: $gray-1000;
-  }
-
-  &:active {
-    background: $gray-1100;
-  }
-
-  &[data-pressed] {
-    background: $blue-700;
-    color: $ui-white;
-
-    &:hover:not([data-disabled]):not(:active) {
-      background: $blue-600;
-    }
   }
 }

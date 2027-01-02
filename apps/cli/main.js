@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// NOTE: for now the following needs to be in place: ./server/index.cjs, ./client, ./external
+// NOTE: for now the following needs to be in place: ./server/index.cjs, ./client
 
 const ontimeServer = require('./server/index.cjs');
 const { initAssets, startServer, startIntegrations, shutdown } = ontimeServer;

@@ -14,7 +14,7 @@ import { useCallback, useMemo } from 'react';
 
 import useCustomFields from '../../../common/hooks-query/useCustomFields';
 import { useFlatRundown } from '../../../common/hooks-query/useRundown';
-import { useSelectAndRevealEntry } from '../../../features/rundown/useSelectAndRevealEntry';
+import { useEventSelection } from '../../../features/rundown/useEventSelection';
 
 /** How many results we render, the total number of matches is reported separately */
 const maxResults = 50;
@@ -44,11 +44,6 @@ type FinderMatch = { key: string; label: string; excerpt: string };
 
 export type FinderResult = {
   id: EntryId;
-  /**
-   * 0-based position among events, which is how the selection store anchors ranges.
-   * Groups and milestones take the position of the next event.
-   */
-  index: number;
   /** 1-based position among events, null for groups and milestones */
   eventIndex: MaybeNumber;
   title: string;
@@ -64,10 +59,9 @@ type SearchOutcome = { results: FinderResult[]; error: MaybeString; total: numbe
 const noResults: SearchOutcome = { results: [], error: null, total: 0 };
 
 /** Groups are the only searchable entry with neither a cue nor a parent */
-function toResult(entry: SearchableEntry, index: number, eventIndex: MaybeNumber, match: FinderMatch | null) {
+function toResult(entry: SearchableEntry, eventIndex: MaybeNumber, match: FinderMatch | null) {
   return {
     id: entry.id,
-    index,
     eventIndex,
     title: entry.title,
     cue: 'cue' in entry ? entry.cue : '',
@@ -112,12 +106,12 @@ function findMatch(
   }
 
   // custom fields are named by the project, so these can only be reached generically
-  for (const [key, value] of Object.entries(entry.custom)) {
-    const definition = customFields[key];
-    if (definition?.type !== 'text') {
+  for (const field of customFields) {
+    // image values are links, the other types hold text
+    if (field.type === 'image') {
       continue;
     }
-    const custom = check(key, definition.label || key, value);
+    const custom = check(field.key, field.label || field.key, entry.custom[field.key]);
     if (custom) return custom;
   }
 
@@ -156,7 +150,7 @@ export function searchByIndex(data: OntimeEntry[], indexString: string): SearchO
     }
     eventIndex++;
     if (eventIndex === target) {
-      return { results: [toResult(entry, eventIndex - 1, eventIndex, null)], error: null, total: 1 };
+      return { results: [toResult(entry, eventIndex, null)], error: null, total: 1 };
     }
   }
 
@@ -194,8 +188,7 @@ export function searchByText(
 
     total++;
     if (results.length < maxResults) {
-      const index = isEvent ? eventIndex - 1 : eventIndex;
-      results.push(toResult(entry, index, isEvent ? eventIndex : null, match));
+      results.push(toResult(entry, isEvent ? eventIndex : null, match));
     }
   }
 
@@ -210,13 +203,13 @@ export default function useFinder(searchValue: string, activeFilter: MaybeString
   const { data } = useFlatRundown();
   const { data: customFields } = useCustomFields();
 
-  const selectAndRevealEntry = useSelectAndRevealEntry();
+  const selectAndReveal = useEventSelection((state) => state.selectAndReveal);
 
   /** The filters offered to the user: the fixed fields plus whatever the project defines */
   const filters = useMemo<FinderFilter[]>(() => {
-    const customFilters = Object.entries(customFields)
-      .filter(([_key, field]) => field.type === 'text')
-      .map(([key, field]) => ({ key, label: field.label || key }));
+    const customFilters = customFields
+      .filter((field) => field.type !== 'image')
+      .map((field) => ({ key: field.key, label: field.label || field.key }));
     return [...staticFilters, ...customFilters];
   }, [customFields]);
 
@@ -248,12 +241,7 @@ export default function useFinder(searchValue: string, activeFilter: MaybeString
     return { ...searchByText(data, customFields, filterKey, searchString), appliedFilter: filterKey };
   }, [data, customFields, filters, searchValue, activeFilter]);
 
-  const select = useCallback(
-    (result: FinderResult) => {
-      selectAndRevealEntry({ id: result.id, index: result.index });
-    },
-    [selectAndRevealEntry],
-  );
+  const select = useCallback((result: FinderResult) => selectAndReveal(result.id), [selectAndReveal]);
 
   return { select, results, error, total, filters, appliedFilter };
 }

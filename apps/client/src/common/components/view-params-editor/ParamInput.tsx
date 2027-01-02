@@ -40,13 +40,10 @@ export default function ParamInput({ paramField }: ParamInputProps) {
 
   if (type === 'multi-option') {
     const optionFromParams = searchParams.getAll(id);
+    const options = optionFromParams.length ? optionFromParams : (paramField.defaultValue ?? []);
 
-    return (
-      <MultiOption
-        paramField={paramField}
-        options={optionFromParams.length ? optionFromParams : (paramField.defaultValue ?? [''])}
-      />
-    );
+    // the key follows the URL, a new list with the same options keeps what the user chose
+    return <MultiOption key={options.join()} paramField={paramField} options={options} />;
   }
 
   if (type === 'boolean') {
@@ -55,17 +52,10 @@ export default function ParamInput({ paramField }: ParamInputProps) {
 
   if (type === 'number') {
     const { placeholder } = paramField;
-    const defaultNumberValue = searchParams.get(id) ?? defaultValue;
+    const defaultNumberValue = searchParams.get(id) ?? defaultValue ?? '';
 
     return (
-      <Input
-        height='large'
-        type='number'
-        step='any'
-        name={id}
-        defaultValue={defaultNumberValue}
-        placeholder={placeholder}
-      />
+      <ControlledInput id={id} initialValue={defaultNumberValue} type='number' step='any' placeholder={placeholder} />
     );
   }
 
@@ -87,11 +77,6 @@ interface EditFormMultiOptionProps {
 function MultiOption({ paramField, options }: EditFormMultiOptionProps) {
   const { id, values } = paramField;
   const [paramState, setParamState] = useState<string[]>(options);
-
-  // synchronise options
-  useEffect(() => {
-    setParamState(options);
-  }, [options]);
 
   const toggleValue = (value: string, checked: boolean) => {
     if (checked) {

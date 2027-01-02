@@ -1,4 +1,4 @@
-import { CustomFields, Playback, RefetchKey, Rundown } from 'ontime-types';
+import { CustomFields, OntimeEvent, OntimeGroup, Playback, RefetchKey, Rundown } from 'ontime-types';
 import { MILLIS_PER_MINUTE } from 'ontime-utils';
 
 import { sendRefetch } from '../../../adapters/WebsocketAdapter.js';
@@ -11,6 +11,7 @@ import {
   makeOntimeGroup,
   makeRundown,
 } from '../__mocks__/rundown.mocks.js';
+import { getCurrentRundown } from '../rundown.dao.js';
 import {
   cloneEntry,
   deleteCustomField,
@@ -18,6 +19,7 @@ import {
   editCustomField,
   editEntry,
   initRundown,
+  pasteEntries,
   replaceRundown,
   ungroupEntries,
 } from '../rundown.service.js';
@@ -48,18 +50,24 @@ vi.mock('../../../stores/EventStore.js', () => ({
 
 const stored = vi.hoisted(() => ({ rundowns: {} as Record<string, Rundown> }));
 
-vi.mock('../../../classes/data-provider/DataProvider.js', () => ({
-  getDataProvider: () => ({
-    getRundown: (id: string) => stored.rundowns[id],
-    setRundown: vi.fn<(id: string, rundown: Rundown) => Promise<void>>(async (id, rundown) => {
-      stored.rundowns[id] = rundown;
+vi.mock('../../../classes/data-provider/DataProvider.js', async () => {
+  const { defaultPhaseThresholds } = await import('ontime-utils');
+  return {
+    getDataProvider: () => ({
+      getRundown: (id: string) => stored.rundowns[id],
+      setRundown: vi.fn<(id: string, rundown: Rundown) => Promise<void>>(async (id, rundown) => {
+        stored.rundowns[id] = rundown;
+      }),
+      getProjectRundowns: () => stored.rundowns,
+      getCustomFields: () => [],
+      getSettings: () => ({ phaseThresholds: defaultPhaseThresholds }),
+      getTeleprompterSettings: () => ({ script: 'note', charsPerLine: 32, heading: 'title' }),
+      setCustomFields: vi.fn<(customFields: CustomFields) => Promise<CustomFields>>(
+        async (customFields) => customFields,
+      ),
     }),
-    getProjectRundowns: () => stored.rundowns,
-    getCustomFields: () => ({}),
-    getTeleprompterSettings: () => ({ script: 'note', charsPerLine: 32, heading: 'title' }),
-    setCustomFields: vi.fn<(customFields: CustomFields) => Promise<CustomFields>>(async (customFields) => customFields),
-  }),
-}));
+  };
+});
 
 // the timer owns a setInterval, we drive the runtime state without it
 vi.mock('../../../services/runtime-service/tickingTimer.js', () => ({
@@ -76,7 +84,7 @@ vi.mock('../../../services/restore-service/restore.service.js', () => ({
 vi.mock('../../automation/automation.service.js', () => ({ triggerAutomations: vi.fn<() => void>() }));
 vi.mock('../../report/report.service.js', () => ({ triggerReportEntry: vi.fn<() => void>() }));
 
-async function playRundown(rundown: Rundown, customFields: CustomFields = {}) {
+async function playRundown(rundown: Rundown, customFields: CustomFields = []) {
   await initRundown(rundown, customFields);
   runtimeService.startById('a');
   expect(getState().timer.playback).toBe(Playback.Play);
@@ -167,7 +175,7 @@ describe('rundown changes update the runtime', () => {
         id: 'loaded',
         entries: {
           group: makeOntimeGroup({ id: 'group', entries: ['a', 'b'] }),
-          a: makeOntimeEvent({ ...eventA, parent: 'group' }),
+          a: makeOntimeEvent({ ...eventA, cue: 'a', parent: 'group' }),
           b: makeOntimeEvent({ ...eventB, parent: 'group' }),
         },
         order: ['group'],
@@ -190,7 +198,7 @@ describe('rundown changes update the runtime', () => {
         entries: { a: makeOntimeEvent({ ...eventA, custom: { old: 'value' } }), b: makeOntimeEvent(eventB) },
         order: ['a', 'b'],
       }),
-      { old: makeCustomField({ label: 'old' }) },
+      [makeCustomField({ label: 'old' })],
     );
 
     await editCustomField('old', { label: 'renamed' });
@@ -281,5 +289,73 @@ describe('rundown changes update the runtime', () => {
     expect(getState().timer.playback).toBe(Playback.Play);
     expect(getState().eventNow?.title).not.toBe('Other');
     expect(broadcast.sent).toEqual([]);
+  });
+});
+
+describe('pasting from another rundown', () => {
+  beforeEach(() => {
+    stored.rundowns.source = makeRundown({
+      id: 'source',
+      entries: {
+        late: makeOntimeEvent({
+          id: 'late',
+          cue: 'late',
+          timeStart: 80 * MILLIS_PER_MINUTE,
+          timeEnd: 81 * MILLIS_PER_MINUTE,
+          duration: MILLIS_PER_MINUTE,
+        }),
+        copied: makeOntimeGroup({ id: 'copied', title: 'copied', entries: ['inside'] }),
+        inside: makeOntimeEvent({ id: 'inside', cue: 'inside', parent: 'copied' }),
+      },
+      order: ['late', 'copied'],
+    });
+  });
+
+  it('keeps the given order, a group lands beside the group of a nested anchor', async () => {
+    await playRundown(
+      makeRundown({
+        id: 'loaded',
+        entries: {
+          group: makeOntimeGroup({ id: 'group', entries: ['a'] }),
+          a: makeOntimeEvent({ ...eventA, cue: 'a', parent: 'group' }),
+        },
+        order: ['group'],
+      }),
+    );
+
+    const { rundown, pastedIds } = await pasteEntries('loaded', {
+      fromRundownId: 'source',
+      ids: ['late', 'copied'],
+      after: 'a',
+    });
+
+    const [groupId, pastedGroupId] = rundown.order;
+    expect(rundown.order).toHaveLength(2);
+    const cuesIn = (id: string) =>
+      (rundown.entries[id] as OntimeGroup).entries.map((entryId) => (rundown.entries[entryId] as OntimeEvent).cue);
+    expect(groupId).toBe('group');
+    expect(cuesIn(groupId)).toStrictEqual(['a', 'late']);
+    expect(rundown.entries[pastedGroupId]).toMatchObject({ title: 'copied' });
+    expect(cuesIn(pastedGroupId)).toStrictEqual(['inside']);
+    expect(pastedIds).toStrictEqual([(rundown.entries[groupId] as OntimeGroup).entries[1], pastedGroupId]);
+    expect(stored.rundowns.source.order).toStrictEqual(['late', 'copied']);
+  });
+
+  it('without an anchor goes to the end, so the running event stays on its day', async () => {
+    await playRundown(makeRundown({ id: 'loaded', entries: { a: makeOntimeEvent(eventA) }, order: ['a'] }));
+
+    const { rundown } = await pasteEntries('loaded', { fromRundownId: 'source', ids: ['late'] });
+
+    expect(rundown.order[0]).toBe('a');
+    expect(rundown.entries[rundown.order[1]]).toMatchObject({ cue: 'late' });
+    expect(getState().eventNow?.dayOffset).toBe(0);
+  });
+
+  it('pastes nothing when one of the entries is gone', async () => {
+    await playRundown(makeRundown({ id: 'loaded', entries: { a: makeOntimeEvent(eventA) }, order: ['a'] }));
+
+    await expect(pasteEntries('loaded', { fromRundownId: 'source', ids: ['late', 'gone'] })).rejects.toThrow('gone');
+
+    expect(getCurrentRundown().order).toStrictEqual(['a']);
   });
 });

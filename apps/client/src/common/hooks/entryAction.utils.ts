@@ -1,4 +1,37 @@
-import { EntryId, OntimeEntry, Rundown, isOntimeEvent, isOntimeGroup, isOntimeMilestone } from 'ontime-types';
+import {
+  EntryId,
+  MaybeNumber,
+  OntimeEntry,
+  OntimeEvent,
+  PlayableEvent,
+  Rundown,
+  TimeField,
+  TimeStrategy,
+  isOntimeEvent,
+  isOntimeGroup,
+  isOntimeMilestone,
+  isPlayableEvent,
+} from 'ontime-types';
+import { MILLIS_PER_SECOND, dayInMs, getDelayedStart } from 'ontime-utils';
+
+import { normaliseWallClock } from '../utils/time';
+
+/**
+ * What changes in an event when the user sets one of its times
+ * Setting a time locks it, null leaves it for Ontime to work out
+ */
+export function getTimePatch(field: TimeField, value: MaybeNumber): Partial<OntimeEvent> {
+  if (value === null) {
+    if (field === 'timeStart') return { linkStart: true };
+    return { timeStrategy: field === 'timeEnd' ? TimeStrategy.LockDuration : TimeStrategy.LockEnd };
+  }
+
+  // times go up to 23:59:59
+  const time = Math.min(value, dayInMs - MILLIS_PER_SECOND);
+  if (field === 'timeStart') return { linkStart: false, timeStart: time };
+  if (field === 'timeEnd') return { timeStrategy: TimeStrategy.LockEnd, timeEnd: time };
+  return { timeStrategy: TimeStrategy.LockDuration, duration: time };
+}
 
 /**
  * Applies a patch the way the server does, revision included,
@@ -63,4 +96,20 @@ export function optimisticDeleteEntries(entryIds: EntryId[], rundown: Rundown) {
   const flatOrder = rundown.flatOrder.filter((id) => !removed.has(id));
 
   return { entries, order, flatOrder };
+}
+
+export type AnnouncedChange = { before: PlayableEvent; after: PlayableEvent };
+
+/** The events which start at another time than the one they were announced at */
+export function getAnnouncedChanges(before: Rundown, after: Rundown): AnnouncedChange[] {
+  const changes: AnnouncedChange[] = [];
+  for (const id of after.flatOrder) {
+    const from = before.entries[id];
+    const to = after.entries[id];
+    if (!from || !isOntimeEvent(from) || !isPlayableEvent(from) || !isOntimeEvent(to) || !isPlayableEvent(to)) continue;
+    if (normaliseWallClock(getDelayedStart(from)) !== normaliseWallClock(getDelayedStart(to))) {
+      changes.push({ before: from, after: to });
+    }
+  }
+  return changes;
 }

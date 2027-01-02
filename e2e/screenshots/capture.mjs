@@ -17,15 +17,17 @@ const viewport = {
   width: Number(process.env.CAPTURE_WIDTH || 1920),
   height: Number(process.env.CAPTURE_HEIGHT || 1080),
 };
+const scale = Number(process.env.CAPTURE_SCALE || 1);
 const data = await mkdtemp(join(tmpdir(), 'ontime-screenshots-'));
 const clockPath = join(data, 'clock.txt');
-const frozen = Date.parse('2026-10-17T11:32:45+02:00');
+const frozen = Date.parse('2026-10-17T09:52:30+02:00');
 const setClock = async (at) => {
   await writeFile(`${clockPath}.tmp`, String(at));
   await rename(`${clockPath}.tmp`, clockPath);
 };
 await mkdir(output, { recursive: true });
-await setClock(frozen);
+// the demo show starts at the next half hour, 09:00
+await setClock(Date.parse('2026-10-17T08:45:00+02:00'));
 
 // Reserve a free port rather than connecting to an existing Ontime instance.
 const reservation = createServer();
@@ -79,10 +81,16 @@ async function request(path, method = 'GET') {
 
 /** The Script field holds whole presenter scripts, which would stretch every table row */
 async function hideScriptColumn(page) {
-  await page.getByRole('button', { name: 'Table options' }).click();
-  await page.getByRole('checkbox', { name: 'Script', exact: true }).uncheck();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('columnheader', { name: 'Script', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Video', exact: true })).toBeVisible();
+  const script = page.getByRole('columnheader', { name: 'Script', exact: true });
+  // the browser remembers the columns of each table, so a later capture finds it hidden
+  if ((await script.count()) === 0) return;
+  await script.getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Hide column' }).click();
+  await expect(script).toHaveCount(0);
+  // the rows changed height: the table opens at the live event again
+  await page.reload();
+  await expect(page.getByRole('columnheader', { name: 'Video', exact: true })).toBeVisible();
 }
 
 async function poll() {
@@ -103,22 +111,24 @@ try {
       { timeout: 30000, message: 'Screenshot server did not start' },
     )
     .toBe(true);
-  await request('/data/db/demo', 'POST');
-  const demo = await request('/data/db');
-  const events = demo.rundowns.default.flatOrder
-    .map((id) => demo.rundowns.default.entries[id])
-    .filter((entry) => entry.type === 'event');
-  const current = events.find((event) => event.cue === '1.2');
-  assert.ok(current, 'Demo must include the Session 1 event at cue 1.2');
+  await request('/data/projects/demo', 'POST');
+  const demo = await request('/data/projects/current');
+  const { order, entries } = demo.rundowns.default;
+  const events = order
+    .map((id) => entries[id])
+    .flatMap((entry) => (entry.type === 'group' ? entry.entries.map((id) => entries[id]) : entry))
+    .filter((entry) => entry.type === 'event' && !entry.skip);
+  const current = events.find((event) => event.cue === '2.3');
+  assert.ok(current, 'Demo must include the keynote at cue 2.3');
   const upcoming = events.filter((event) => event.timeStart > current.timeStart);
-  assert.ok(
-    upcoming.some((event) => event.flag),
-    'Demo needs an upcoming flagged event',
-  );
+  const nextFlag = upcoming.find((event) => event.flag);
+  assert.ok(nextFlag, 'Demo needs an upcoming flagged event');
 
   // Stage real playback history without changing any of the demo project or rundown data.
   for (const event of events.slice(0, events.indexOf(current) + 1)) {
     await setClock(Date.parse('2026-10-17T00:00:00+02:00') + event.timeStart);
+    // the event which ends is reported with the clock of the last tick
+    await expect.poll(async () => (await poll()).clock).toBe(event.timeStart);
     await request(`/api/start/id/${event.id}`);
   }
   const message = new URLSearchParams({
@@ -127,7 +137,7 @@ try {
     secondarySource: 'secondary',
   });
   await request(`/api/message/timer?${message}`);
-  await request(`/api/message/secondary/${encodeURI('Please slow down for the interpreters')}`);
+  await request(`/api/message/secondary/${encodeURI('Please slow down')}`);
   for (const [index, duration] of [
     [1, 1800000],
     [2, 900000],
@@ -137,10 +147,12 @@ try {
     if (index === 1) await request(`/api/auxtimer/${index}/start`);
   }
   await setClock(frozen);
-  await expect.poll(async () => (await poll()).clock).toBe(41565000);
-  await expect.poll(async () => (await poll()).auxtimer1.current).toBe(435000);
+  await expect.poll(async () => (await poll()).clock).toBe(35550000);
+  await expect.poll(async () => (await poll()).auxtimer1.current).toBe(1050000);
+  // The shared teleprompter reader starts at the loaded event once the script is first built: build it here
+  await request('/data/teleprompter/script');
   const before = await poll();
-  assert.equal(before.eventFlag?.id, upcoming.find((event) => event.flag).id);
+  assert.equal(before.eventFlag?.id, nextFlag.id);
   assert.deepEqual(
     [before.auxtimer1.playback, before.auxtimer2.playback, before.auxtimer3.playback],
     ['start', 'stop', 'stop'],
@@ -148,14 +160,16 @@ try {
   assert.equal(before.message.timer.visible, false);
   assert.equal(before.message.timer.text, '');
 
+  const coffee = events.find((event) => event.cue === '3.1');
+  assert.ok(coffee, 'Demo must include the coffee break at cue 3.1');
   const countdown = new URLSearchParams({ 'secondary-src': 'note' });
   for (const event of upcoming) countdown.append('sub', event.id);
   const views = [
-    ['Editor — Control', '/editor?layout=control'],
-    ['Editor — Planning', '/editor?layout=planning'],
-    ['Editor — Tracking', '/editor?layout=tracking'],
+    ['Editor — Run', '/editor?mode=run'],
+    ['Editor — Edit', '/editor?mode=edit'],
+    ['Editor — Run table', '/editor?mode=run'],
     ['Cuesheet', '/cuesheet'],
-    ['Operator', '/op?secondary-src=note&subscribe=Video_Notes&showStart=true'],
+    ['Operator', '/op?secondary-src=note&subscribe=Video&showStart=true'],
     ['Timer', '/timer'],
     ['Backstage', '/backstage'],
     ['Timeline', '/timeline?fixedSize=true&secondary-src=note'],
@@ -163,12 +177,14 @@ try {
     ['Countdown', `/countdown?${countdown}`],
     ['Project Info', '/info'],
     ['Cuesheet — Video department', '/cuesheet'],
-    ['Editor — Tracking delayed', '/editor?layout=tracking'],
+    ['Editor — Run delayed', '/editor?mode=run'],
+    ['Teleprompter', '/teleprompter?onlyLoaded=true'],
+    ['Countdown — single event', `/countdown?sub=${coffee.id}`],
   ];
   browser = await chromium.launch();
   const context = await browser.newContext({
     viewport,
-    deviceScaleFactor: 1,
+    deviceScaleFactor: scale,
     timezoneId: 'Europe/Oslo',
     locale: 'en-GB',
     colorScheme: 'dark',
@@ -177,7 +193,8 @@ try {
   const captures = [];
   for (const [index, [label, path]] of views.entries()) {
     const name = `${String(index + 1).padStart(2, '0')}-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`;
-    const delayed = label === 'Editor — Tracking delayed';
+    const delayed = label === 'Editor — Run delayed';
+    const table = delayed || label === 'Editor — Run table';
     const department = label === 'Cuesheet — Video department';
     if (delayed) {
       await request('/api/addtime/add/300000');
@@ -187,54 +204,66 @@ try {
     page.setDefaultTimeout(10000);
     page.on('pageerror', (error) => errors.push({ label, message: error.message }));
     await page.clock.setFixedTime(frozen);
+    // The client shows the server clock as a measured offset plus performance.now(), which keeps running
+    // while setFixedTime only fixes Date. Freeze it for the app, so the clock and animated progress never drift.
+    // React's scheduler lives in the entry chunk and needs real time: a frozen one stalls Suspense, such as the
+    // Backstage QR code. Register after setFixedTime and per page: an earlier or context-level script freezes
+    // the page clock's own timers too, and the app never leaves its loading spinner.
+    await page.addInitScript(() => {
+      const realNow = performance.now.bind(performance);
+      const frozenNow = realNow();
+      Object.defineProperty(performance, 'now', {
+        configurable: true,
+        value: () =>
+          /\/assets\/index-[^/]*\.js/.test(new Error().stack?.split('\n')[2] ?? '') ? realNow() : frozenNow,
+      });
+    });
     await page.goto(base + path);
     if (label === 'Project Info') {
       await expect(page.getByTestId('project-view')).toContainText(demo.project.description);
       await expect(page.locator('.info__image')).toBeVisible();
-    } else if (label === 'Countdown') {
-      await expect(page.getByText(upcoming[0].title, { exact: true }).first()).toBeVisible();
+    } else if (label.startsWith('Countdown')) {
+      await expect(page.getByText(coffee.title).first()).toBeVisible();
     } else if (label.startsWith('Cuesheet')) {
       await expect(page.getByText(demo.rundowns.default.title, { exact: true }).first()).toBeVisible();
     } else if (!path.startsWith('/editor')) {
       await expect(page.locator('body')).toContainText(current.title);
+    }
+    if (label === 'Teleprompter') {
+      // the script comes from the demo's Script field, set as the project's teleprompter source
+      await expect(page.getByTestId('teleprompter-view')).toBeVisible();
+      await expect(page.getByTestId('teleprompter-view')).toContainText(current.title);
     }
     if (label === 'Backstage') await expect(page.locator('.info-card svg')).toBeVisible();
     if (label === 'Timeline') await expect(page.getByText(current.note, { exact: true }).first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     if (path.startsWith('/editor')) {
       await expect(page.getByTestId('rundown-event').first()).toBeVisible();
-      const welcome = page.getByRole('button', { name: 'close welcome modal' });
+      const welcome = page.getByRole('button', { name: 'Close welcome screen' });
       if (await welcome.isVisible()) await welcome.click();
-      if (path.includes('control')) {
-        await page.getByRole('button', { name: 'Run', exact: true }).click();
-        await page
-          .getByTestId('rundown-event')
-          .filter({ has: page.locator(`input[value="${current.title}"]`) })
-          .click();
-      } else {
+      if (table) {
         await page.getByRole('button', { name: 'Table', exact: true }).click();
-        await expect(page.getByRole('columnheader', { name: 'Video Notes', exact: true })).toBeVisible();
         await hideScriptColumn(page);
       }
-      if (!path.includes('planning')) {
-        await expect(page.getByTestId('flag-plannedStart')).not.toContainText('––');
-      }
+      // the titles count down to the next flag
+      await expect(page.getByRole('listitem').filter({ hasText: nextFlag.title }).first()).toContainText(/\d+m/);
     }
     if (label.startsWith('Cuesheet')) {
-      await page.getByRole('button', { name: department ? 'Edit' : 'Run', exact: true }).click();
+      // turning Edit off scrolls to the live event, so the rows get their final height first
       await hideScriptColumn(page);
+      if (!department) await page.getByRole('button', { name: 'Editing', exact: true }).click();
       if (department) {
         await page.getByRole('button', { name: 'Table options' }).click();
-        for (const column of ['Audio Notes', 'PowerPoint Name', 'PowerPoint Slide']) {
+        for (const column of ['Audio', 'Slide']) {
           await page.getByRole('checkbox', { name: column, exact: true }).uncheck();
         }
         await page.keyboard.press('Escape');
-        await expect(page.getByRole('columnheader', { name: 'Video Notes', exact: true })).toBeVisible();
-        await expect(page.getByRole('columnheader', { name: 'Audio Notes', exact: true })).toHaveCount(0);
+        await expect(page.getByRole('columnheader', { name: 'Video', exact: true })).toBeVisible();
+        await expect(page.getByRole('columnheader', { name: 'Audio', exact: true })).toHaveCount(0);
         for (const [column, extraWidth] of [
           ['Title', 200],
           ['Note', 200],
-          ['Video Notes', 300],
+          ['Video', 300],
         ]) {
           const header = page.getByRole('columnheader', { name: column, exact: true });
           await header.hover();
@@ -255,27 +284,40 @@ try {
       }
     }
     if (delayed) {
-      await page.getByRole('button', { name: 'Table options' }).click();
-      await page.getByRole('checkbox', { name: 'Show delayed times', exact: true }).check();
-      await page.keyboard.press('Escape');
-      await expect(page.getByTestId('flag-expectedStart')).not.toHaveText(
-        await page.getByTestId('flag-plannedStart').innerText(),
-      );
+      await expect(page.getByTestId('panel-timer-control')).toContainText('+5:00');
     }
     if (path.startsWith('/editor')) {
-      if (path.includes('control')) {
-        await page.evaluate(() => document.activeElement?.blur());
-        await page.keyboard.press('Alt+KeyL');
-      } else {
+      const currentRow = table
+        ? page.locator(`[data-testid="cuesheet-event"][data-entry-id="${current.id}"]`)
+        : page.getByTestId(`entry-${events.indexOf(current) + 1}`).getByTestId('rundown-event');
+      if (path.includes('mode=edit')) {
         await page
           .getByRole('listitem')
           .filter({ has: page.getByText(current.title, { exact: true }) })
           .click();
+        // navigation leaves a row which is already in view where it is, so the list is scrolled to bring it near the top
+        const { y } = await currentRow.boundingBox();
+        await currentRow.hover();
+        await page.mouse.wheel(0, y - 250);
       }
-      const currentRow = path.includes('control')
-        ? page.getByTestId('rundown-event').filter({ has: page.locator(`input[value="${current.title}"]`) })
-        : page.locator(`[data-testid="cuesheet-event"][data-entry-id="${current.id}"]`);
       await expect.poll(async () => (await currentRow.boundingBox())?.y ?? Infinity).toBeLessThan(320);
+      // The scroll is animated: wait until the row stops moving, not just until it passes the threshold
+      let previousY;
+      await expect
+        .poll(
+          async () => {
+            const y = (await currentRow.boundingBox())?.y;
+            const settled = y === previousY;
+            previousY = y;
+            return settled;
+          },
+          { intervals: [150] },
+        )
+        .toBe(true);
+      await expect(page.getByRole('button', { name: 'Follow' })).toHaveCount(0);
+      if (!path.includes('mode=edit')) {
+        await expect(page.getByRole('listitem').filter({ hasText: events[0].title }).first()).toContainText('On time');
+      }
     }
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -297,19 +339,16 @@ try {
         ),
       )
       .toBe(true);
-    // Refresh the baseline before capture: the client extrapolates stale server clocks.
-    await setClock(frozen + 1000);
-    await expect.poll(async () => (await poll()).clock).toBe(41566000);
-    if (label !== 'Project Info') await expect(page.getByText('11:32:46', { exact: true }).first()).toBeVisible();
-    await setClock(frozen);
-    await expect.poll(async () => (await poll()).clock).toBe(41565000);
-    if (label !== 'Project Info') await expect(page.getByText('11:32:45', { exact: true }).first()).toBeVisible();
+    await expect.poll(async () => (await poll()).clock).toBe(35550000);
+    if (!['Project Info', 'Teleprompter'].includes(label))
+      await expect(page.getByText('09:52:30', { exact: true }).first()).toBeVisible();
     await expect.poll(async () => (await poll()).auxtimer1.current).toBe(before.auxtimer1.current);
-    if (['Editor — Control', 'Editor — Tracking', 'Studio Clock'].includes(label)) {
-      await expect(page.getByText('00:07:15', { exact: true }).first()).toBeVisible();
+    if (['Editor — Run', 'Editor — Run table', 'Studio Clock'].includes(label)) {
+      const auxTimer = label === 'Studio Clock' ? '17:30' : '00:17:30';
+      await expect(page.getByText(auxTimer, { exact: true }).first()).toBeVisible();
     }
     // Closing a menu can restore focus after its transition; clear it after all waits.
-    if (department || delayed) await page.getByText('11:32:45', { exact: true }).first().click();
+    if (department || delayed) await page.getByText('09:52:30', { exact: true }).first().click();
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       window.getSelection()?.removeAllRanges();
@@ -366,13 +405,14 @@ try {
   const after = await poll();
   assert.deepEqual(after, before, 'Runtime changed across screenshots');
   assert.deepEqual(errors, [], 'Uncaught browser errors');
-  assert.deepEqual(await request('/data/db'), demo, 'Capture changed the demo project');
+  assert.deepEqual(await request('/data/projects/current'), demo, 'Capture changed the demo project');
   await writeFile(
     join(output, 'capture-report.json'),
     JSON.stringify(
       {
         viewport: `${viewport.width}x${viewport.height}`,
-        frozen: '2026-10-17 11:32:45 Europe/Oslo',
+        scale,
+        frozen: '2026-10-17 09:52:30 Europe/Oslo',
         before,
         after,
         errors,
@@ -382,7 +422,7 @@ try {
       2,
     ),
   );
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Ontime demo screenshots</title><style>body{margin:24px;background:#101114;color:#eee;font:16px system-ui}h1{font-size:24px}main{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}a{color:inherit;text-decoration:none;background:#1b1c20}img{display:block;width:100%}p{margin:12px}</style><h1>Ontime demo · ${viewport.width} × ${viewport.height} · 11:32:45</h1><main>${captures.map(({ name, label }) => `<a href="${name}.png"><img src="${name}.png" alt="${label}"><p>${label}</p></a>`).join('')}</main></html>`;
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Ontime demo screenshots</title><style>body{margin:24px;background:#101114;color:#eee;font:16px system-ui}h1{font-size:24px}main{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}a{color:inherit;text-decoration:none;background:#1b1c20}img{display:block;width:100%}p{margin:12px}</style><h1>Ontime demo · ${viewport.width} × ${viewport.height} · 09:52:30</h1><main>${captures.map(({ name, label }) => `<a href="${name}.png"><img src="${name}.png" alt="${label}"><p>${label}</p></a>`).join('')}</main></html>`;
   await writeFile(join(output, 'index.html'), html);
   const gallery = await context.newPage();
   await gallery.setViewportSize({ width: 1680, height: 1200 });

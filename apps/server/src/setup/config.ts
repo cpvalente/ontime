@@ -9,18 +9,14 @@ export const timerConfig = {
 
 export const config = {
   appState: 'app-state.json',
-  corrupt: 'corrupt files',
-  migrate: 'migrated files',
   crash: 'crash logs',
-  demoProject: 'demo project.json',
-  newProject: 'new project.json',
+  demoProject: 'demo project',
+  newProject: 'new project',
   defaultServerPort: 4001,
   database: {
     directory: 'db',
     filename: 'db.json',
   },
-  external: 'external',
-  demo: 'demo',
   projects: 'projects',
   sheets: {
     directory: 'sheets',
@@ -32,14 +28,6 @@ export const config = {
     previous: 'ontime.previous.log',
   },
   user: 'user',
-  styles: {
-    directory: 'styles',
-    filename: 'override.css',
-  },
   uploads: 'uploads',
   logo: 'logo',
-  translations: {
-    directory: 'translations',
-    filename: 'translations.json',
-  },
 };

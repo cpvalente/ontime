@@ -1,41 +1,49 @@
 import { useSessionStorage } from '@mantine/hooks';
 import { memo } from 'react';
 
-import * as Editor from '../../common/components/editor-utils/EditorUtils';
 import ErrorBoundary from '../../common/components/error-boundary/ErrorBoundary';
 import ViewNavigationMenu from '../../common/components/navigation-menu/ViewNavigationMenu';
 import ProtectRoute from '../../common/components/protect-route/ProtectRoute';
+import {
+  useActivateRundownScopeProps,
+  useIsActiveRundownScope,
+  useRundownScope,
+} from '../../common/context/RundownScopeContext';
 import { useIsSmallDevice } from '../../common/hooks/useIsSmallDevice';
-import { handleLinks } from '../../common/utils/linkUtils';
 import { cx } from '../../common/utils/styleUtils';
 import { getIsNavigationLocked } from '../../externals';
 import { AppMode } from '../../ontimeConfig';
-import EntryEditModal from '../../views/cuesheet/cuesheet-edit-modal/EntryEditModal';
-import { EditorLayoutMode, useEditorLayout } from '../../views/editor/useEditorLayout';
+import RundownDndSide from './dnd/RundownDndSide';
 import RundownEntryEditor from './entry-editor/RundownEntryEditor';
 import FinderPlacement from './placements/FinderPlacement';
-import RenumberCuesDialog from './renumber-cues-dialog/RenumberCuesDialog';
-import { RundownContextMenu } from './rundown-context-menu/RundownContextMenu';
 import RundownHeader from './rundown-header/RundownHeader';
-import RundownHeaderMobile from './rundown-header/RundownHeaderMobile';
+import RundownSummary from './rundown-header/RundownSummary';
 import RundownTable from './rundown-table/RundownTable';
 import { RundownViewMode } from './rundown.options';
+import RundownColumns from './RundownColumns';
 import RundownList from './RundownList';
+import RundownOverlays from './RundownOverlays';
 import { useEditorFollowMode } from './useEditorFollowMode';
 
 import style from './RundownExport.module.scss';
 
 export default memo(RundownExport);
 
-function RundownExport() {
+interface RundownExportProps {
+  isSplit?: boolean;
+}
+
+function RundownExport({ isSplit }: RundownExportProps) {
   const isExtracted = window.location.pathname.includes('/rundown');
   const { editorMode } = useEditorFollowMode();
-  const { layoutMode } = useEditorLayout();
+  const { followsLoaded } = useRundownScope();
   const [viewMode, setViewMode] = useSessionStorage<RundownViewMode>({
-    key: 'rundown-view-mode',
+    key: followsLoaded ? 'rundown-view-mode' : 'rundown-view-mode-split',
     defaultValue: RundownViewMode.List,
   });
   const isSmallDevice = useIsSmallDevice();
+  const activateProps = useActivateRundownScopeProps();
+  const isActiveScope = useIsActiveRundownScope();
 
   if (isSmallDevice && isExtracted) {
     return (
@@ -44,13 +52,14 @@ function RundownExport() {
           className={cx([style.rundownExport, style.extracted])}
           data-target='small-device'
           data-testid='panel-rundown'
+          {...activateProps}
         >
           <FinderPlacement />
           <ViewNavigationMenu suppressSettings />
           <div className={style.rundown}>
             <ErrorBoundary>
               <RundownRoot isSmallDevice isExtracted viewMode={viewMode} setViewMode={setViewMode} />
-              <RundownContextMenu />
+              <RundownOverlays />
             </ErrorBoundary>
           </div>
         </div>
@@ -58,25 +67,27 @@ function RundownExport() {
     );
   }
 
-  const hideSideBar =
-    layoutMode === EditorLayoutMode.TRACKING ||
-    (isExtracted && editorMode === AppMode.Run) ||
-    viewMode === RundownViewMode.Table;
+  // inside the editor, the side belongs to the editor. In its own window the rundown brings the entry editor along
+  const showSide = isExtracted && editorMode === AppMode.Edit && viewMode === RundownViewMode.List;
 
   return (
     <ProtectRoute permission='editor'>
-      <div className={cx([style.rundownExport, isExtracted && style.extracted])} data-testid='panel-rundown'>
+      <div
+        className={cx([style.rundownExport, isExtracted && style.extracted])}
+        data-testid='panel-rundown'
+        data-keyboard={isSplit && isActiveScope ? 'active' : undefined}
+        {...activateProps}
+      >
         <FinderPlacement />
         {isExtracted && <ViewNavigationMenu suppressSettings isNavigationLocked={getIsNavigationLocked()} />}
         <div className={style.rundown}>
-          <Editor.Panel className={style.list}>
+          <div className={style.list}>
             <ErrorBoundary>
-              {!isExtracted && <Editor.CornerExtract onClick={(event) => handleLinks('rundown', event)} />}
               <RundownRoot isExtracted={isExtracted} viewMode={viewMode} setViewMode={setViewMode} />
-              <RundownContextMenu />
+              {isExtracted && <RundownOverlays />}
             </ErrorBoundary>
-          </Editor.Panel>
-          {!hideSideBar && (
+          </div>
+          {showSide && (
             <div className={style.side}>
               <ErrorBoundary>
                 <RundownEntryEditor />
@@ -97,16 +108,24 @@ interface RundownRootProps {
 }
 
 function RundownRoot({ isSmallDevice, isExtracted, viewMode, setViewMode }: RundownRootProps) {
+  const isTable = viewMode === RundownViewMode.Table;
+
   return (
-    <div className={style.rundownRoot}>
-      {isSmallDevice ? (
-        <RundownHeaderMobile viewMode={viewMode} setViewMode={setViewMode} />
-      ) : (
-        <RundownHeader isExtracted={isExtracted} viewMode={viewMode} setViewMode={setViewMode} />
+    <RundownDndSide className={style.rundownRoot} kind={isTable ? 'table' : 'list'}>
+      <RundownHeader
+        isSmallDevice={isSmallDevice}
+        isExtracted={isExtracted}
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+      />
+      {/* a phone has no room for the columns */}
+      {isSmallDevice && <RundownSummary />}
+      {isTable && !isSmallDevice && (
+        <div className={style.tableSummary}>
+          <RundownColumns showSummary />
+        </div>
       )}
-      {viewMode === RundownViewMode.List ? <RundownList /> : <RundownTable />}
-      {viewMode === RundownViewMode.Table && <EntryEditModal />}
-      <RenumberCuesDialog />
-    </div>
+      {isTable ? <RundownTable /> : <RundownList showSummary={!isSmallDevice} />}
+    </RundownDndSide>
   );
 }

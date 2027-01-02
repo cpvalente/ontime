@@ -10,10 +10,10 @@ test.describe('URL Preset', () => {
 
     // Create the preset that will be used by other tests
     await page.getByRole('button', { name: 'Toggle settings' }).click();
-    await page.getByRole('button', { name: 'URL Presets' }).click();
+    await page.getByRole('button', { name: 'URL presets' }).click();
 
-    await page.getByRole('heading', { name: 'URL Presets New' }).getByRole('button').scrollIntoViewIfNeeded();
-    await page.getByRole('heading', { name: 'URL Presets New' }).getByRole('button').click();
+    await page.getByRole('heading', { name: 'URL presets New' }).getByRole('button').scrollIntoViewIfNeeded();
+    await page.getByRole('heading', { name: 'URL presets New' }).getByRole('button').click();
 
     await page.locator('input[name="alias"]').click();
     await page.locator('input[name="alias"]').fill(aliasName);
@@ -36,12 +36,8 @@ test.describe('URL Preset', () => {
 
     // open settings
     await page.getByRole('button', { name: 'Toggle settings' }).click();
-    await page
-      .locator('div')
-      .filter({ hasText: /^testingApply$/ })
-      .getByRole('button')
-      .click();
-    await expect(page.getByText('Current')).toBeVisible();
+    await page.getByRole('button', { name: aliasName, exact: true }).click();
+    await expect(page.getByRole('button', { name: aliasName, exact: true })).toHaveAttribute('aria-current', 'true');
 
     // 2. the URL contains the preset
     expect(page.url().includes('hideTimerSeconds=true')).toBeTruthy();
@@ -53,11 +49,11 @@ test.describe('URL Preset', () => {
 
     // open settings
     await page.getByRole('button', { name: 'Toggle settings' }).click();
-    await page.getByRole('button', { name: 'Share link' }).click();
+    await page.getByRole('button', { name: 'Share view', exact: true }).click();
 
     // select options
     await page.getByRole('combobox').filter({ hasText: 'Timer' }).click();
-    await page.getByText('URL Preset: testing').click();
+    await page.getByText('URL preset: testing').click();
 
     // create and verify link
     await page.getByRole('button', { name: 'Create share link' }).click();
@@ -84,11 +80,11 @@ test.describe('URL Preset', () => {
 
     // open settings
     await page.getByRole('button', { name: 'Toggle settings' }).click();
-    await page.getByRole('button', { name: 'Share link' }).click();
+    await page.getByRole('button', { name: 'Share view', exact: true }).click();
 
     // select options
     await page.getByRole('combobox').filter({ hasText: 'Timer' }).click();
-    await page.getByText('URL Preset: testing').click();
+    await page.getByText('URL preset: testing').click();
     await page.getByTestId('lockNav').click();
     await page.getByTestId('lockConfig').click();
 
@@ -120,9 +116,9 @@ test.describe('Sharing from cuesheet', () => {
 
     // we create some elements to test with
     await page.getByRole('button', { name: 'Rundown menu' }).click();
-    await page.getByRole('menuitem', { name: 'Clear all' }).click();
-    await page.getByRole('button', { name: 'Delete all' }).click();
-    await page.getByRole('button', { name: 'Create Event' }).click();
+    await page.getByRole('menuitem', { name: 'Clear rundown' }).click();
+    await page.getByRole('button', { name: 'Clear rundown' }).click();
+    await page.getByRole('button', { name: 'Create event' }).click();
     await page.getByTestId('entry-1').getByTestId('entry__title').click();
     await page.getByTestId('entry-1').getByTestId('entry__title').fill('title 1');
     // closing the page before the request completes would drop the title
@@ -175,9 +171,7 @@ test.describe('Sharing from cuesheet', () => {
     await expect(page.getByTestId('navigation__toggle-settings')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Share...' })).toBeHidden();
 
-    // mode toggle should not be rendered for readonly users
-    await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Run' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Edit(ing)?$/ })).toHaveCount(0);
 
     // Verify that the title is visible but not editable
     await expect(page.getByTestId('cuesheet-event').getByText('title 1')).toBeVisible();
@@ -227,8 +221,7 @@ test.describe('Sharing from cuesheet', () => {
     await expect(page.getByTestId('navigation__toggle-settings')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Share...' })).toBeHidden();
 
-    // check that we are locked and cannot edit
-    await page.getByRole('button', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
 
     // Verify that the title is visible and editable
     await expect(page.getByTestId('cuesheet-event').getByRole('cell', { name: 'title' })).toBeVisible();

@@ -34,6 +34,7 @@ jobs:
       - name: Build project packages
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         run: pnpm build:docker
 
       - name: Docker Login

@@ -7,7 +7,7 @@ import useUrlPresets from '../../hooks-query/useUrlPresets';
 import { setClientRemote } from '../../hooks/useSocket';
 import Button from '../buttons/Button';
 import Dialog from '../dialog/Dialog';
-import Info from '../info/Info';
+import Help from '../help/Help';
 import Input from '../input/input/Input';
 import ExternalLink from '../link/external-link/ExternalLink';
 import Select from '../select/Select';
@@ -35,13 +35,8 @@ export function RedirectClientModal({ id, isOpen, name, currentPath, origin, onC
       return;
     }
 
-    if (newPath.startsWith('preset-')) {
-      setRedirect({ target: id, redirect: newPath.slice(7) });
-    } else {
-      setRedirect({ target: id, redirect: newPath });
-    }
-
-    onClose();
+    const redirect = newPath.startsWith('preset-') ? newPath.slice(7) : newPath;
+    if (setRedirect({ target: id, redirect })) onClose();
   };
 
   const enabledPresets = data.filter((preset) => preset.enabled);
@@ -54,7 +49,7 @@ export function RedirectClientModal({ id, isOpen, name, currentPath, origin, onC
     })),
     ...enabledPresets.map((preset) => ({
       value: `preset-${preset.alias}`,
-      label: `URL Preset: ${preset.alias}`,
+      label: `URL preset: ${preset.alias}`,
     })),
   ];
 
@@ -67,14 +62,12 @@ export function RedirectClientModal({ id, isOpen, name, currentPath, origin, onC
       title={`Redirect: ${name}`}
       bodyElements={
         <>
-          <Info>
-            <Info.Body>
-              Remotely redirect the client to a different URL. Choose a custom path or select a URL Preset.
-            </Info.Body>
-            <Info.Footer>
-              <ExternalLink href={settingsUrl}>Manage URL Presets</ExternalLink>
-            </Info.Footer>
-          </Info>
+          <Help>
+            Remotely redirect the client to a different URL. Choose a custom path or select a URL preset.{' '}
+            <ExternalLink href={settingsUrl} inline>
+              Manage URL presets
+            </ExternalLink>
+          </Help>
           <section className={style.section}>
             <div className={style.sectionHeader}>
               <span className={style.label}>Enter custom path</span>
@@ -102,7 +95,7 @@ export function RedirectClientModal({ id, isOpen, name, currentPath, origin, onC
           </div>
           <section className={style.section}>
             <div className={style.sectionHeader}>
-              <span className={style.label}>Select view or URL Preset</span>
+              <span className={style.label}>Select view or URL preset</span>
               <span className={style.description}>Choose from the available destinations.</span>
             </div>
             <div className={style.inlineEntry}>

@@ -1,0 +1,20 @@
+.overview {
+  border-bottom: 1px solid $white-7;
+}
+
+.rundown {
+  @include ellipsis-text;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  // as tall as the buttons and the switch
+  height: 2.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid $ui-white;
+  border-radius: $component-border-radius-md;
+  color: $ui-white;
+  font-size: $text-caption-size;
+  font-weight: 600;
+}

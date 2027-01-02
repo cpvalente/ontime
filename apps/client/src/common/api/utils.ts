@@ -28,25 +28,15 @@ export function maybeAxiosError(error: unknown) {
     if (!error.response) {
       return error.message;
     }
-    const statusText = (error as AxiosError).response?.statusText ?? '';
-    let data = (error as AxiosError).response?.data ?? '';
-    if (typeof data === 'object') {
-      if ('message' in data) {
-        data = JSON.stringify(data.message);
-      } else if ('errors' in data && Array.isArray(data.errors)) {
-        const firstError = data.errors.at(0);
-        data =
-          typeof firstError === 'object' &&
-          firstError !== null &&
-          'msg' in firstError &&
-          typeof firstError.msg === 'string'
-            ? firstError.msg
-            : JSON.stringify(data);
-      } else {
-        data = JSON.stringify(data);
-      }
+    const { statusText, data } = error.response;
+    // the messages of the server are written to be read as they are
+    if (typeof data?.message === 'string') {
+      return data.message;
     }
-    return `${statusText}: ${data}`;
+    if (typeof data?.errors?.[0]?.msg === 'string') {
+      return data.errors[0].msg;
+    }
+    return `${statusText}: ${typeof data === 'object' ? JSON.stringify(data) : (data ?? '')}`;
   } else if (error instanceof Error) {
     return error.message;
   } else {

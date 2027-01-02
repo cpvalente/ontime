@@ -29,6 +29,7 @@ $info-blue: $blue-500;
 $opacity-disabled: 0.4;
 $active-red: $red-700;
 $active-green: $green-700;
+$active-roll: #0e6f96;
 
 // playback colours
 $playback-start: $green-600;
@@ -45,10 +46,15 @@ $text-black: $gray-1350;
 $playback-over: #f57c13;
 $playback-under: $green-500;
 
+$timer-warning-color: #ffa528; // --timer-warning-color-override
+$timer-danger-color: #ff7300; // --timer-danger-color-override
+
 // interface panels
 $bg-container-l1: $gray-1350;
 $bg-container-l2: $gray-1300;
 $bg-active: rgba($action-blue, 0.16);
+// where you are, what is loaded or what Enter chooses from a search, a blue outline is for what is selected to act on
+$bg-current: rgba(255, 255, 255, 0.08);
 
 $backdrop-color: rgba(0, 0, 0, 0.7);
 $box-shadow-l1: rgba(0, 0, 0, 0.15) 0 3px 3px 0;
@@ -72,9 +78,12 @@ $label-gray: $gray-600;
 $secondary-text-gray: $gray-400;
 $muted-gray: $gray-600;
 $section-white: $ui-white;
-$inner-section-text-size: calc(1rem - 2px);
-$text-body-size: calc(1rem - 1px);
-$aux-text-size: calc(1rem - 3px);
+// type scale for the editor interface, keep to these four sizes
+// large display numbers (timers, clocks) are the only exception
+$text-caption-size: 0.875rem; // labels, help text, table headers, badges
+$text-body-size: 1rem; // default text, navigation, inputs, buttons
+$text-heading-size: 1.25rem; // section and dialog headings
+$text-title-size: 1.5rem; // panel titles
 
 // media queries
 $min-tablet: 500px;
@@ -99,4 +108,15 @@ $small-desktop: 1440px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/** Stripes mean skipped, in every view and nowhere else */
+@mixin skipped-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.03),
+    rgba(255, 255, 255, 0.03) 10px,
+    rgba(255, 255, 255, 0.08) 10px,
+    rgba(255, 255, 255, 0.08) 20px
+  );
 }

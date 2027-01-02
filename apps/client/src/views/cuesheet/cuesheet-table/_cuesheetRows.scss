@@ -1,6 +1,7 @@
+@use 'sass:color';
 @use '@/theme/themeTokens' as *;
 
-@mixin cuesheet-row-columns($header-font-size: calc(1rem - 2px)) {
+@mixin cuesheet-row-columns($header-font-size: $text-caption-size) {
   .actionColumn {
     padding-inline: 0.5rem;
     padding-top: 0.5rem !important; // fighting the table styles
@@ -20,5 +21,34 @@
     line-height: 2rem; // match input height
     background-color: $gray-1300; // will be overridden inline
     font-weight: 600;
+  }
+}
+
+/** Cells of an entry with a colour, from --entry-colour */
+@mixin entry-tint {
+  background-color: color-mix(in srgb, var(--entry-colour) 25%, transparent);
+}
+
+/**
+ * Rows which are over recede but stay readable: grey text on a quieter cell
+ * the content which brings its own colours, eg images, reads --content-opacity
+ */
+@mixin past-row {
+  --quiet-text: #{$gray-600};
+  --delayed-time: #{color.mix($ontime-delay, $gray-1300, 70%)};
+  --content-opacity: 0.6;
+  color: $gray-400;
+
+  // the text fields have a colour of their own
+  td :is(input, textarea):not(:focus) {
+    color: inherit;
+  }
+}
+
+/** An entry on the clipboard, as in the rundown list */
+@mixin copy-target {
+  &.copyTarget {
+    outline: 2px dashed $blue-500;
+    outline-offset: -2px;
   }
 }

@@ -1,4 +1,3 @@
-import { Toolbar } from '@base-ui/react/toolbar';
 import { useDisclosure } from '@mantine/hooks';
 import { OntimeView } from 'ontime-types';
 
@@ -10,11 +9,11 @@ import useUrlPresets from '../../../../common/hooks-query/useUrlPresets';
 import GenerateLinkFormExport from '../../../../features/sharing/GenerateLinkFormExport';
 
 interface CuesheetShareModalProps {
-  /** renders the trigger as a toolbar item instead of a menu button */
-  inToolbar?: boolean;
+  /** the trigger is an item of the options */
+  inMenu?: boolean;
 }
 
-function CuesheetShareModal({ inToolbar }: CuesheetShareModalProps) {
+function CuesheetShareModal({ inMenu }: CuesheetShareModalProps) {
   const { data: infoData } = useInfo();
   const { data: urlPresetData } = useUrlPresets();
   const [isOpen, handler] = useDisclosure();
@@ -24,17 +23,15 @@ function CuesheetShareModal({ inToolbar }: CuesheetShareModalProps) {
 
   return (
     <>
-      {inToolbar ? (
-        <Toolbar.Button onClick={handler.open} render={<Button />}>
-          <RotatedLink />
-          Share...
-        </Toolbar.Button>
-      ) : (
-        <Button size='small' fluid onClick={handler.open}>
-          <RotatedLink />
-          Share...
-        </Button>
-      )}
+      <Button
+        variant={inMenu ? 'subtle' : 'ghosted-white'}
+        size={inMenu ? 'small' : 'medium'}
+        fluid={inMenu}
+        onClick={handler.open}
+      >
+        <RotatedLink />
+        Share...
+      </Button>
       <Modal
         isOpen={isOpen}
         onClose={handler.close}

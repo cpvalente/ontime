@@ -1,41 +1,6 @@
-.buttonContainer {
-  padding-top: $element-spacing;
-  display: grid;
-  grid-template-areas:
-    'go playback'
-    'go transport'
-    'extra extra';
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: repeat(3, 2rem);
-  gap: $element-spacing;
-}
-
 .go {
-  grid-area: go;
-  font-size: 5rem;
-}
-
-@mixin spaced-flex {
-  display: flex;
-  justify-content: space-evenly;
-  gap: $element-spacing;
-}
-
-.playbackContainer {
-  grid-area: playback;
-  @include spaced-flex;
-}
-
-.transportContainer {
-  grid-area: transport;
-  @include spaced-flex;
-}
-
-.extra {
-  grid-area: extra;
-  @include spaced-flex;
-}
-
-.invertX {
-  transform: rotateY(180deg);
+  grid-column: span 2;
+  grid-auto-flow: column;
+  gap: 0.5rem;
+  align-items: center;
 }

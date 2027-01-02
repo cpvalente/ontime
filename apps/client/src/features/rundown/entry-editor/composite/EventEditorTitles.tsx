@@ -1,65 +1,70 @@
-import { memo } from 'react';
+import { OntimeEvent } from 'ontime-types';
+import { ReactNode } from 'react';
 
 import * as Editor from '../../../../common/components/editor-utils/EditorUtils';
-import SwatchSelect from '../../../../common/components/input/colour-input/SwatchSelect';
-import Input from '../../../../common/components/input/input/Input';
 import Switch from '../../../../common/components/switch/Switch';
-import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
+import { getSharedValue, getSwitchLabel, multipleLabel } from '../entryEditor.utils';
+import type { EventEditorSubmit } from '../EventEditor';
+import ColourSelect from './ColourSelect';
+import EditorSection from './EditorSection';
 import EventTextArea from './EventTextArea';
 import EntryEditorTextInput from './EventTextInput';
 
 import style from '../EntryEditor.module.scss';
 
 interface EventEditorTitlesProps {
-  eventId: string;
-  cue: string;
-  flag: boolean;
-  title: string;
-  note: string;
-  colour: string;
+  events: OntimeEvent[];
+  handleSubmit: EventEditorSubmit;
+  menu?: ReactNode;
 }
 
-export default memo(EventEditorTitles);
-function EventEditorTitles({ eventId, cue, flag, title, note, colour }: EventEditorTitlesProps) {
-  const { updateEntry } = useEntryActionsContext();
-
-  const flagSubmitHandler = (newValue: boolean) => {
-    updateEntry({ id: eventId, flag: newValue });
-  };
-
-  const textSubmitHandler = (field: string, newValue: string) => {
-    updateEntry({ id: eventId, [field]: newValue });
-  };
+export default function EventEditorTitles({ events, handleSubmit, menu }: EventEditorTitlesProps) {
+  const cue = getSharedValue(events, (event) => event.cue);
+  const flag = getSharedValue(events, (event) => event.flag);
+  const colour = getSharedValue(events, (event) => event.colour);
+  const title = getSharedValue(events, (event) => event.title);
+  const note = getSharedValue(events, (event) => event.note);
 
   return (
-    <div className={style.column}>
-      <Editor.Title>Event Data</Editor.Title>
-      <div className={style.splitThree}>
-        <div>
-          <Editor.Label htmlFor='eventId'>Event ID (read only)</Editor.Label>
-          <Input id='eventId' data-testid='input-textfield' value={eventId} readOnly fluid />
-        </div>
+    <EditorSection title={events.length > 1 ? `${events.length} events` : 'Event'} action={menu}>
+      <EntryEditorTextInput
+        field='title'
+        label='Title'
+        initialValue={title ?? ''}
+        placeholder={title === undefined ? multipleLabel : undefined}
+        submitHandler={handleSubmit}
+      />
+      <div className={style.row3}>
         <EntryEditorTextInput
           field='cue'
           label='Cue'
-          initialValue={cue}
-          submitHandler={textSubmitHandler}
+          initialValue={events.length > 1 ? '' : (cue ?? '')}
+          placeholder={events.length > 1 ? multipleLabel : undefined}
+          submitHandler={handleSubmit}
+          disabled={events.length > 1}
           maxLength={10}
         />
+        <ColourSelect value={colour} handleChange={handleSubmit} />
         <div>
           <Editor.Label htmlFor='flag'>Flag</Editor.Label>
           <Editor.Label className={style.switchLabel}>
-            <Switch id='flag' checked={flag} onCheckedChange={flagSubmitHandler} />
-            {flag ? 'On' : 'Off'}
+            <Switch
+              id='flag'
+              checked={flag ?? false}
+              indeterminate={flag === undefined}
+              onCheckedChange={(value) => handleSubmit('flag', value)}
+            />
+            {getSwitchLabel(flag)}
           </Editor.Label>
         </div>
       </div>
-      <div>
-        <Editor.Label>Colour</Editor.Label>
-        <SwatchSelect name='colour' value={colour} handleChange={textSubmitHandler} />
-      </div>
-      <EntryEditorTextInput field='title' label='Title' initialValue={title} submitHandler={textSubmitHandler} />
-      <EventTextArea field='note' label='Note' initialValue={note} submitHandler={textSubmitHandler} />
-    </div>
+      <EventTextArea
+        field='note'
+        label='Note'
+        initialValue={note ?? ''}
+        placeholder={note === undefined ? multipleLabel : undefined}
+        submitHandler={handleSubmit}
+      />
+    </EditorSection>
   );
 }

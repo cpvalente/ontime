@@ -1,4 +1,12 @@
-import { EntryId, RundownEntries, SupportedEntry, isOntimeGroup } from 'ontime-types';
+import {
+  EntryId,
+  MaybeString,
+  Rundown,
+  RundownEntries,
+  SupportedEntry,
+  isOntimeEvent,
+  isOntimeGroup,
+} from 'ontime-types';
 import type { CalculateViewLocation } from 'react-virtuoso';
 
 /**
@@ -69,34 +77,6 @@ export function filterVisibleEntries(
 
     return true;
   });
-}
-
-/**
- * Checks whether a drop operation is valid
- * Currently only used for validating dropping groups
- */
-export function canDrop(
-  targetType: SupportedEntry | 'end-group',
-  targetParent: EntryId | null,
-  order?: 'after' | 'before',
-  isTargetCollapsed?: boolean,
-): boolean {
-  // inserting before would mean adding a group inside another
-  if (targetType === 'end-group') {
-    return order === 'after';
-  }
-
-  // this means swapping places with another group
-  // !!! if the user is dragging down, they could be inserting into a group depending on whether the group is collapsed
-  if (targetType === 'group') {
-    if (order !== undefined && order === 'after' && !isTargetCollapsed) {
-      return false;
-    }
-    return true;
-  }
-
-  // for all other cases, we just need to check if we are inside a group
-  return targetParent === null;
 }
 
 /**
@@ -274,4 +254,49 @@ export function makeRevealLocation(margin: number): CalculateViewLocation {
     }
     return null;
   };
+}
+
+/**
+ * Builds a Virtuoso calculateViewLocation which pins an entry `margin` pixels below the top
+ * - an entry fully in view does not scroll
+ */
+export function makePinLocation(margin: number): CalculateViewLocation {
+  return ({ itemTop, itemBottom, viewportTop, viewportBottom, locationParams }) => {
+    if (itemTop >= viewportTop && itemBottom <= viewportBottom) {
+      return null;
+    }
+    return { ...locationParams, align: 'start', offset: -margin };
+  };
+}
+
+/**
+ * Finds the first events of the days before and after a day, in a single pass
+ * Relies on dayOffset only increasing along the rundown order
+ */
+export function getAdjacentDayStarts(rundown: Pick<Rundown, 'entries' | 'flatOrder'>, dayOffset: number) {
+  let previous: EntryId | null = null;
+  for (const id of rundown.flatOrder) {
+    const entry = rundown.entries[id];
+    if (!isOntimeEvent(entry)) {
+      continue;
+    }
+    if (previous === null && entry.dayOffset === dayOffset - 1) {
+      previous = id;
+    }
+    if (entry.dayOffset > dayOffset) {
+      return { previous, next: id };
+    }
+  }
+  return { previous, next: null };
+}
+
+/** The entry to add beside. Groups do not nest, a new group goes beside the group of the entry */
+export function getInsertAnchor(
+  type: SupportedEntry,
+  anchorId: MaybeString | undefined,
+  entries: Rundown['entries'],
+): EntryId | undefined {
+  const anchor = anchorId ? entries[anchorId] : undefined;
+  if (type !== SupportedEntry.Group || !anchor || !('parent' in anchor)) return anchorId ?? undefined;
+  return anchor.parent ?? anchor.id;
 }

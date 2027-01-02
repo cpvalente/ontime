@@ -1,10 +1,14 @@
 import { useHotkeys } from '@mantine/hooks';
-import { EntryId, type OntimeEntry, SupportedEntry } from 'ontime-types';
+import { EntryId, SupportedEntry } from 'ontime-types';
 
 import { useEntryCopy } from '../../../common/stores/entryCopyStore';
+import { AppMode } from '../../../ontimeConfig';
+import { useEditorFollowMode } from '../useEditorFollowMode';
 import { useEventSelection } from '../useEventSelection';
 
 interface UseRundownKeyboardOptions {
+  /** with two rundowns on screen, only the one the user works in handles the keyboard */
+  enabled: boolean;
   cursor: EntryId | null;
   commands: {
     selectEntry: (cursor: EntryId | null, direction: 'up' | 'down') => EntryId | null;
@@ -14,13 +18,19 @@ interface UseRundownKeyboardOptions {
     cloneEntry: (cursor: EntryId | null) => void;
     moveEntry: (cursor: EntryId | null, direction: 'up' | 'down') => Promise<void>;
     deleteAtCursor: (cursor: EntryId | null) => EntryId | null;
-    insertAtId: (patch: Partial<OntimeEntry> & { type: SupportedEntry }, id: EntryId | null, above?: boolean) => void;
     insertCopyAtId: (atId: EntryId | null, above?: boolean) => void;
   };
+  /** adds an entry beside the cursor and selects it */
+  insertEntry: (type: SupportedEntry, cursor: EntryId | null, above?: boolean) => void;
+  delayFromHere: (eventId: EntryId) => void;
   clearSelectedEvents: () => void;
-  setEntryCopyId: (id: EntryId | null, mode?: 'copy' | 'cut') => void;
+  setEntryCopyIds: (ids: EntryId[], mode?: 'copy' | 'cut') => void;
   jumpToCurrent: () => void;
   followMove: (cursor: EntryId | null, move: Promise<void>) => void;
+  /** types in the row in Edit, opens the entry in Run */
+  editEntry: (id: EntryId) => void;
+  /** @returns whether the title of the entry has the focus */
+  typeInTitle: (id: EntryId) => boolean;
 }
 
 /**
@@ -37,21 +47,32 @@ function isEditableElement(target: EventTarget | null): boolean {
   return tagName === 'input' || tagName === 'textarea';
 }
 
+/** controls and popups which use Enter and Tab themselves */
+const ownsKeys =
+  'button, a, [role="menu"], [role="dialog"], [role="listbox"], [role="switch"], [role="checkbox"], [role="radio"]';
+
 export function useRundownKeyboard({
+  enabled,
   cursor,
   commands,
+  insertEntry,
+  delayFromHere,
   clearSelectedEvents,
-  setEntryCopyId,
+  setEntryCopyIds,
   jumpToCurrent,
   followMove,
+  editEntry,
+  typeInTitle,
 }: UseRundownKeyboardOptions) {
   const scrollToEntry = useEventSelection((state) => state.scrollToEntry);
+  const getCopyIds = useEventSelection((state) => state.getCopyIds);
+  const { editorMode } = useEditorFollowMode();
 
   const moveAndFollow = (direction: 'up' | 'down') => {
     followMove(cursor, commands.moveEntry(cursor, direction));
   };
 
-  useHotkeys([
+  const followingKeys: Parameters<typeof useHotkeys>[0] = [
     [
       'alt + ArrowDown',
       () => {
@@ -137,9 +158,6 @@ export function useRundownKeyboard({
 
     ['alt + L', () => jumpToCurrent(), { preventDefault: true, usePhysicalKeys: true }],
 
-    ['alt + mod + ArrowDown', () => moveAndFollow('down'), { preventDefault: true, usePhysicalKeys: true }],
-    ['alt + mod + ArrowUp', () => moveAndFollow('up'), { preventDefault: true, usePhysicalKeys: true }],
-
     [
       'Escape',
       (event) => {
@@ -148,10 +166,41 @@ export function useRundownKeyboard({
         }
         event.preventDefault();
         clearSelectedEvents();
-        setEntryCopyId(null);
+        setEntryCopyIds([]);
       },
       { usePhysicalKeys: true },
     ],
+
+    [
+      'Enter',
+      (event) => {
+        // a focused control or an open popup keeps its Enter
+        if (event.target instanceof Element && event.target.closest(ownsKeys)) return;
+        if (cursor === null || event.defaultPrevented) return;
+        event.preventDefault();
+        editEntry(cursor);
+      },
+      { usePhysicalKeys: true },
+    ],
+
+    [
+      'mod + C',
+      (event) => {
+        const copyIds = getCopyIds();
+        if (copyIds.length === 0 || isEditableElement(event.target)) {
+          return;
+        }
+        event.preventDefault();
+        setEntryCopyIds(copyIds);
+      },
+      { usePhysicalKeys: true },
+    ],
+  ];
+
+  /** arranging the rundown happens in Edit only */
+  const arrangingKeys: Parameters<typeof useHotkeys>[0] = [
+    ['alt + mod + ArrowDown', () => moveAndFollow('down'), { preventDefault: true, usePhysicalKeys: true }],
+    ['alt + mod + ArrowUp', () => moveAndFollow('up'), { preventDefault: true, usePhysicalKeys: true }],
 
     [
       'alt + Backspace',
@@ -164,61 +213,45 @@ export function useRundownKeyboard({
       { preventDefault: true, usePhysicalKeys: true },
     ],
 
-    [
-      'alt + E',
-      () => commands.insertAtId({ type: SupportedEntry.Event }, cursor),
-      { preventDefault: true, usePhysicalKeys: true },
-    ],
+    ['alt + E', () => insertEntry(SupportedEntry.Event, cursor), { preventDefault: true, usePhysicalKeys: true }],
     [
       'alt + shift + E',
-      () => commands.insertAtId({ type: SupportedEntry.Event }, cursor, true),
+      () => insertEntry(SupportedEntry.Event, cursor, true),
       { preventDefault: true, usePhysicalKeys: true },
     ],
 
-    [
-      'alt + G',
-      () => commands.insertAtId({ type: SupportedEntry.Group }, cursor),
-      { preventDefault: true, usePhysicalKeys: true },
-    ],
+    ['alt + G', () => insertEntry(SupportedEntry.Group, cursor), { preventDefault: true, usePhysicalKeys: true }],
     [
       'alt + shift + G',
-      () => commands.insertAtId({ type: SupportedEntry.Group }, cursor, true),
+      () => insertEntry(SupportedEntry.Group, cursor, true),
       { preventDefault: true, usePhysicalKeys: true },
     ],
 
-    [
-      'alt + D',
-      () => commands.insertAtId({ type: SupportedEntry.Delay }, cursor),
-      { preventDefault: true, usePhysicalKeys: true },
-    ],
+    ['alt + D', () => insertEntry(SupportedEntry.Delay, cursor), { preventDefault: true, usePhysicalKeys: true }],
     [
       'alt + shift + D',
-      () => commands.insertAtId({ type: SupportedEntry.Delay }, cursor, true),
+      () => insertEntry(SupportedEntry.Delay, cursor, true),
       { preventDefault: true, usePhysicalKeys: true },
     ],
 
-    [
-      'alt + M',
-      () => commands.insertAtId({ type: SupportedEntry.Milestone }, cursor),
-      { preventDefault: true, usePhysicalKeys: true },
-    ],
+    ['alt + M', () => insertEntry(SupportedEntry.Milestone, cursor), { preventDefault: true, usePhysicalKeys: true }],
     [
       'alt + shift + M',
-      () => commands.insertAtId({ type: SupportedEntry.Milestone }, cursor, true),
+      () => insertEntry(SupportedEntry.Milestone, cursor, true),
       { preventDefault: true, usePhysicalKeys: true },
     ],
 
     [
-      'mod + C',
+      'Tab',
       (event) => {
-        if (cursor === null || isEditableElement(event.target)) {
-          return;
-        }
-        event.preventDefault();
-        setEntryCopyId(cursor);
+        // from a control, Tab follows the page. A click on a row leaves the focus on the list
+        if (event.target instanceof Element && event.target.closest(ownsKeys)) return;
+        if (cursor === null || event.defaultPrevented) return;
+        if (typeInTitle(cursor)) event.preventDefault();
       },
       { usePhysicalKeys: true },
     ],
+
     [
       'mod + X',
       (event) => {
@@ -226,14 +259,14 @@ export function useRundownKeyboard({
           return;
         }
         event.preventDefault();
-        setEntryCopyId(cursor, 'cut');
+        setEntryCopyIds([cursor], 'cut');
       },
       { usePhysicalKeys: true },
     ],
     [
       'mod + V',
       (event) => {
-        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyId === null) {
+        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyIds.length === 0) {
           return;
         }
         event.preventDefault();
@@ -245,7 +278,7 @@ export function useRundownKeyboard({
     [
       'mod + shift + V',
       (event) => {
-        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyId === null) {
+        if (isEditableElement(event.target) || useEntryCopy.getState().entryCopyIds.length === 0) {
           return;
         }
         event.preventDefault();
@@ -253,5 +286,27 @@ export function useRundownKeyboard({
       },
       { usePhysicalKeys: true },
     ],
-  ]);
+  ];
+
+  /** the same keys add a delay above the cursor in Edit */
+  const runningKeys: Parameters<typeof useHotkeys>[0] = [
+    ['alt + shift + D', () => cursor && delayFromHere(cursor), { preventDefault: true, usePhysicalKeys: true }],
+  ];
+
+  const hotkeys = [...followingKeys, ...(editorMode === AppMode.Edit ? arrangingKeys : runningKeys)];
+
+  useHotkeys(
+    enabled
+      ? hotkeys.map(([keys, handler, options]) => [
+          keys,
+          (event) => {
+            // behind a dialog, a shortcut would change the rundown out of sight
+            if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="alertdialog"]'))
+              return;
+            handler(event);
+          },
+          options,
+        ])
+      : [],
+  );
 }

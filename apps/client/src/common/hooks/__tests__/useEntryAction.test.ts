@@ -57,6 +57,8 @@ describe('useEntryActions()', () => {
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    // never resolves: the hook only needs a settings query it can read the placeholder from
+    vi.spyOn(axios, 'get').mockReturnValue(new Promise(() => {}));
   });
 
   afterEach(async () => {
@@ -113,6 +115,70 @@ describe('useEntryActions()', () => {
     expect(queryClient.getQueryData<Rundown>(getRundownQueryKey('rundown'))?.entries.event).toMatchObject({
       title: 'second edit',
       revision: 3,
+    });
+  });
+
+  it('sends nothing for an entry which was deleted', async () => {
+    const event = makeEvent(1, 'original');
+    const put = vi.spyOn(axios, 'put').mockResolvedValue({ data: event });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(getRundownQueryKey('rundown'), makeRundown(event));
+    root = createRoot(document.createElement('div'));
+    let actions: EntryActions | undefined;
+    await act(async () => {
+      root?.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(EntryActionsReader, { onActions: (value) => (actions = value) }),
+        ),
+      );
+    });
+
+    await act(async () => actions?.updateEntry({ id: 'deleted', title: 'typed' }));
+    await act(async () => actions?.updateTimer('deleted', 'timeStart', 120_000));
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('sends an edit after the entry it changes is saved, and refetches once both are', async () => {
+    const addResponse = deferred<{ data: OntimeEntry }>();
+    const post = vi.spyOn(axios, 'post').mockReturnValue(addResponse.promise as ReturnType<typeof axios.post>);
+    const editResponse = deferred<{ data: OntimeEntry }>();
+    const put = vi.spyOn(axios, 'put').mockReturnValue(editResponse.promise as ReturnType<typeof axios.put>);
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(getRundownQueryKey('rundown'), makeRundown(makeEvent(1, 'original')));
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    root = createRoot(document.createElement('div'));
+    let actions: EntryActions | undefined;
+    await act(async () => {
+      root?.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(EntryActionsReader, { onActions: (value) => (actions = value) }),
+        ),
+      );
+    });
+
+    await act(async () => {
+      void actions?.addEntry({ id: 'new', type: SupportedEntry.Event });
+      await vi.waitFor(() => expect(post).toHaveBeenCalledOnce());
+      void actions?.updateEntry({ id: 'new', title: 'typed' });
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+    // shown at once, but not sent
+    expect(queryClient.getQueryData<Rundown>(getRundownQueryKey('rundown'))?.entries.new).toMatchObject({
+      title: 'typed',
+    });
+    expect(put).not.toHaveBeenCalled();
+
+    await act(async () => {
+      addResponse.resolve({ data: { ...makeEvent(1, ''), id: 'new' } });
+      await vi.waitFor(() => expect(put).toHaveBeenCalledOnce());
+      expect(invalidate).not.toHaveBeenCalled();
+      editResponse.resolve({ data: { ...makeEvent(2, 'typed'), id: 'new' } });
+      await vi.waitFor(() => expect(invalidate).toHaveBeenCalledOnce());
     });
   });
 

@@ -1,0 +1,9 @@
+.fields > li {
+  grid-template-columns: minmax(0, 1fr) 12rem;
+}
+
+@media (max-width: 600px) {
+  .fields > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

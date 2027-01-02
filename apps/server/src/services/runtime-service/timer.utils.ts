@@ -1,34 +1,19 @@
 import {
   Day,
   Duration,
+  Instant,
   Maybe,
-  MaybeNumber,
+  MaybeString,
   Offset,
-  OffsetMode,
   OntimeEvent,
+  PlayableEvent,
   Playback,
   TimeOfDay,
-  TimerPhase,
 } from 'ontime-types';
-import { MILLIS_PER_HOUR, checkIsNow, dayInMs, getExpectedEnd, getExpectedStart, isPlaybackActive } from 'ontime-utils';
+import { MILLIS_PER_HOUR, dayInMs, getDelayedStart, getExpectedSchedule } from 'ontime-utils';
 
 import * as timeCore from '../../lib/time-core/timeCore.js';
-import type { RuntimeState } from '../../stores/runtimeState.js';
-
-/**
- * handle events that span over midnight
- */
-export const normaliseEndTime = (start: number, end: number) => (end < start ? end + dayInMs : end);
-
-/**
- * Checks whether the local wall clock wrapped into a new day
- * Uses a threshold to distinguish midnight wrap (~23h backward jump)
- * from DST fall back (~1h backward jump)
- */
-export function hasCrossedMidnight(previous: TimeOfDay, current: TimeOfDay): boolean {
-  const backwardJump = previous - current;
-  return backwardJump > 12 * MILLIS_PER_HOUR;
-}
+import { memoizeLast } from '../../utils/memoizeLast.js';
 
 export type TimeToBoundaryInput = {
   playback: Playback;
@@ -63,267 +48,90 @@ export function getTimeToBoundary(input: TimeToBoundaryInput): Maybe<Duration> {
   return (current - triggerAhead) as Duration;
 }
 
-export type ExpectedFinishInput = {
-  clock: TimeOfDay;
-  event: Maybe<{ countToEnd: boolean; timeEnd: TimeOfDay }>;
-  startedAt: Maybe<TimeOfDay>;
-  duration: Maybe<Duration>;
-  addedTime: Duration;
-  pausedAt: Maybe<TimeOfDay>;
-};
-
-/**
- * Calculates expected finish time of a running timer
- * @returns time the timer should finish, or null if nothing is running
- * not wrapped to a time of day for count to end events
- */
-export function getExpectedFinish(input: ExpectedFinishInput): MaybeNumber {
-  const { clock, event, startedAt, duration, addedTime, pausedAt } = input;
-
-  if (event === null) {
-    return null;
-  }
-
-  if (startedAt === null) {
-    return null;
-  }
-
-  const pausedTime = pausedAt != null ? timeCore.elapsedTime(clock, pausedAt) : 0;
-
-  if (event.countToEnd) {
-    return event.timeEnd + addedTime + pausedTime;
-  }
-
-  // handle events that finish the day after
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- duration exists if there is a timer
-  const expectedFinish = startedAt + duration! + addedTime + pausedTime;
-  if (expectedFinish > dayInMs) {
-    return expectedFinish - dayInMs;
-  }
-
-  // an event cannot finish before it started (user added too much negative time)
-  return Math.max(expectedFinish, startedAt);
-}
-
-export type CurrentInput = {
-  clock: TimeOfDay;
-  event: { countToEnd: boolean; timeStart: TimeOfDay; timeEnd: TimeOfDay };
-  startedAt: Maybe<TimeOfDay>;
-  duration: Duration;
-  addedTime: Duration;
-  pausedAt: Maybe<TimeOfDay>;
-};
-
-/**
- * Calculates running countdown
- * @returns time remaining in the timer, negative when in overtime
- */
-export function getCurrent(input: CurrentInput): Duration {
-  const { clock, event, startedAt, duration, addedTime, pausedAt } = input;
-  const { countToEnd, timeStart, timeEnd } = event;
-
-  if (countToEnd) {
-    const isEventOverMidnight = timeStart > timeEnd;
-    const correctDay = isEventOverMidnight ? dayInMs : 0;
-    return (correctDay - clock + timeEnd + addedTime) as Duration;
-  }
-
-  if (startedAt === null) {
-    return duration;
-  }
-
-  if (pausedAt != null) {
-    return (duration + addedTime - timeCore.elapsedTime(pausedAt, startedAt)) as Duration;
-  }
-
-  const hasPassedMidnight = startedAt > clock;
-  const correctDay = hasPassedMidnight ? dayInMs : 0;
-  return (startedAt + duration + addedTime - clock - correctDay) as Duration;
-}
-
-export type ElapsedInput = {
-  clock: TimeOfDay;
-  startedAt: Maybe<TimeOfDay>;
-  pausedAt: Maybe<TimeOfDay>;
+export type TimingInput = {
+  event: Pick<OntimeEvent, 'timeStart' | 'dayOffset' | 'delay' | 'duration' | 'countToEnd'>;
+  now: Instant;
+  /** null before the run starts, the event is then planned for today */
+  dayZero: Maybe<Instant>;
+  startedAt: Maybe<Instant>;
+  pausedAt: Maybe<Instant>;
   /** time spent in pauses which have been resumed */
   pausedDuration: Duration;
-};
-
-/**
- * Calculates active time elapsed since the timer started.
- */
-export function getElapsed(input: ElapsedInput): Maybe<Duration> {
-  const { clock, startedAt, pausedAt, pausedDuration } = input;
-
-  if (startedAt === null) {
-    return null;
-  }
-
-  const referenceClock = pausedAt ?? clock;
-  const elapsedSinceStart = timeCore.elapsedTime(referenceClock, startedAt);
-  const activeElapsed = elapsedSinceStart - pausedDuration;
-
-  return Math.max(0, activeElapsed) as Duration;
-}
-
-/**
- * Checks whether we have skipped out of the event
- * @param {RuntimeState} state runtime state
- * @param {number} previousTime previous clock
- * @param {number} skipLimit how much time can we skip
- * @returns {boolean}
- */
-export function skippedOutOfEvent(state: RuntimeState, previousTime: number, skipLimit: number): boolean {
-  // we cant have skipped if we havent started
-  if (state.timer.expectedFinish === null || state.timer.startedAt === null) {
-    return false;
-  }
-
-  const { startedAt, expectedFinish } = state.timer;
-  const { clock } = state;
-
-  const isInsideEvent = checkIsNow(startedAt, expectedFinish, clock);
-  if (isInsideEvent) return false;
-
-  // we are outside the event, but we need to check if we skipped or just finished normally
-  const timeFromPrevious = Math.abs(previousTime - clock);
-  // account for midnight when checking skips
-  const hasSkipped = Math.min(timeFromPrevious, dayInMs - timeFromPrevious) > skipLimit;
-
-  return hasSkipped;
-}
-
-export type RuntimeOffsetInput = {
-  clock: TimeOfDay;
-  event: Maybe<{ countToEnd: boolean; timeStart: TimeOfDay }>;
-  startedAt: Maybe<TimeOfDay>;
-  current: Maybe<Duration>;
   addedTime: Duration;
-  pausedAt: Maybe<TimeOfDay>;
-  /** day the rundown started on, relative to its first event */
-  startDayOffset: Maybe<Day>;
-  plannedStart: Maybe<TimeOfDay>;
-  actualStart: Maybe<TimeOfDay>;
 };
 
 /**
- * Calculates difference between the runtime and the schedule of an event
- * Positive offset is over time / behind schedule
- * Negative offset is under time / ahead of schedule
+ * Everything about a timer follows from when its event ends: it counts to the end, and the offset is how far the end is
+ * from the planned one. An event ends its duration after it started, a count to end event after its planned start
+ * All is measured on the rundown's clock, which starts on day zero
  */
-export function getRuntimeOffset(input: RuntimeOffsetInput): { absolute: Duration; relative: Duration } {
-  const { clock, event, startedAt, current, addedTime, pausedAt, startDayOffset, plannedStart, actualStart } = input;
-  // nothing to calculate if there are no loaded events or if we havent started
-  if (event === null || startedAt === null || startDayOffset === null) {
-    return { absolute: 0 as Duration, relative: 0 as Duration };
-  }
+export function getTiming(input: TimingInput) {
+  const { event, now, startedAt, pausedAt, pausedDuration, addedTime } = input;
+  const dayZero = input.dayZero ?? timeCore.instantOnDay(now, -event.dayOffset as Day, 0 as TimeOfDay);
 
-  const { countToEnd, timeStart } = event;
+  const clock = timeCore.wallTimeSince(now, dayZero);
+  const start = startedAt === null ? clock : timeCore.wallTimeSince(startedAt, dayZero);
+  const paused = pausedAt === null ? 0 : timeCore.wallTimeSince(now, pausedAt);
 
-  // eslint-disable-next-line no-unused-labels -- dev code path
-  DEV: {
-    // we know current exists as long as eventNow exists
-    if (current === null) throw new Error('timerUtils.getRuntimeOffset: current must be set');
-    if (plannedStart === null) throw new Error('timerUtils.getRuntimeOffset: plannedStart must be set');
-    if (actualStart === null) throw new Error('timerUtils.getRuntimeOffset: actualStart must be set');
-  }
-
-  // difference between planned event start and actual event start (will be positive if we started behind)
-  // the event started on the day nearest its schedule, not necessarily the day playback started
-  const eventStartOffset = startedAt + findDayOffset(timeStart, startedAt) * dayInMs - timeStart;
-
-  // how long has the event been running over (is a negative number when in over timer so inverted before adding to offset)
-  const overtime = Math.abs(Math.min(current, 0));
-
-  // time the playback was paused is added to the offset
-  const pausedTime = pausedAt === null ? 0 : timeCore.elapsedTime(clock, pausedAt);
-
-  // absolute offset is difference between schedule and playback time
-  // in case of count to end, the absolute offset is overtime and added time
-  const absolute = countToEnd ? overtime + addedTime : eventStartOffset + overtime + pausedTime + addedTime;
-
-  // the relative offset is the same as the absolute but adjusted relative to the actual start time
-  const relative = absolute + plannedStart - actualStart - startDayOffset * dayInMs;
-
-  return { absolute: absolute as Duration, relative: relative as Duration };
-}
-
-export type TimerPhaseInput = {
-  playback: Playback;
-  current: Maybe<Duration>;
-  secondaryTimer: Maybe<Duration>;
-  event: Maybe<{ timeDanger: Duration; timeWarning: Duration }>;
-};
-
-/**
- * Checks running timer to see which phase it currently is in
- */
-export function getTimerPhase(input: TimerPhaseInput): TimerPhase {
-  const { playback, current, secondaryTimer, event } = input;
-
-  if (!isPlaybackActive(playback)) {
-    return TimerPhase.None;
-  }
-
-  if (current === null || event === null || secondaryTimer != null) {
-    return TimerPhase.Pending;
-  }
-
-  if (current < 0) {
-    return TimerPhase.Overtime;
-  }
-
-  if (current <= event.timeDanger) {
-    return TimerPhase.Danger;
-  }
-
-  if (current <= event.timeWarning) {
-    return TimerPhase.Warning;
-  }
-
-  return TimerPhase.Default;
-}
-
-/** An event after the loaded one, with what is needed to calculate when it is expected */
-export type ExpectedMetadata = {
-  event: OntimeEvent;
-  accumulatedGap: number;
-  isLinkedToLoaded: boolean;
-};
-
-export type ExpectedTimesInput = {
-  mode: OffsetMode;
-  offset: { absolute: Duration; relative: Duration };
-  currentDay: Day;
-  group: Maybe<ExpectedMetadata>;
-  flag: Maybe<ExpectedMetadata>;
-  end: Maybe<ExpectedMetadata>;
-};
-
-/**
- * Calculates when the current group ends, the next flag starts and the rundown ends
- */
-export function getExpectedTimes(
-  input: ExpectedTimesInput,
-): Pick<Offset, 'expectedGroupEnd' | 'expectedFlagStart' | 'expectedRundownEnd'> {
-  const { mode, offset, currentDay, group, flag, end } = input;
-
-  const getLookaheadStart = ({ event, accumulatedGap, isLinkedToLoaded }: ExpectedMetadata) =>
-    getExpectedStart(event, {
-      currentDay,
-      mode,
-      offset: mode === OffsetMode.Absolute ? offset.absolute : offset.relative,
-      showStartOffset: offset.absolute - offset.relative,
-      totalGap: accumulatedGap,
-      isLinkedToLoaded,
-    });
+  // a delay never moves the deadline of a count to end event
+  const plannedStart = event.dayOffset * dayInMs + (event.countToEnd ? event.timeStart : getDelayedStart(event));
+  const end = (event.countToEnd ? plannedStart : start) + event.duration + addedTime + paused;
+  const current = (end - clock) as Duration;
+  if (startedAt === null) return { current, elapsed: null, expectedFinish: null, offset: 0 as Duration };
 
   return {
-    expectedGroupEnd: group === null ? null : getExpectedEnd(group.event, getLookaheadStart(group), currentDay),
-    expectedFlagStart: flag === null ? null : getLookaheadStart(flag),
-    expectedRundownEnd: end === null ? null : getExpectedEnd(end.event, getLookaheadStart(end), currentDay),
+    current,
+    elapsed: Math.max(0, clock - start - paused - pausedDuration) as Duration,
+    // taking time away never finishes an event before it started, but a deadline can have passed by then
+    expectedFinish: getFinishTime(event.countToEnd ? end : Math.max(end, start), start),
+    offset: (Math.max(end, clock) - plannedStart - event.duration) as Duration,
   };
 }
+
+function getFinishTime(finish: number, start: number): TimeOfDay {
+  const timeOfDay = ((finish % dayInMs) + dayInMs) % dayInMs;
+  // a finish at midnight is the end of the day, 0 would read as before the start
+  return (timeOfDay === 0 && finish > start ? dayInMs : timeOfDay) as TimeOfDay;
+}
+
+/** How long ago an event which has not started was due, 0 when it still has time. Counts to the closest day, as starting it does */
+export function getOverdueStart(event: Pick<OntimeEvent, 'timeStart' | 'delay'>, clock: number): number {
+  const delayedStart = getDelayedStart(event);
+  return Math.max(0, clock + findDayOffset(delayedStart, clock) * dayInMs - delayedStart);
+}
+
+/**
+ * When the current group ends, the next flag starts and the rundown ends
+ * Ticks reuse the last times for as long as the plan, the day, the playback and the offset stay the same
+ * @param upcoming - the loaded event and the playable events after it
+ */
+export const getExpectedTimes = memoizeLast(
+  (
+    upcoming: readonly PlayableEvent[],
+    groupId: MaybeString,
+    flagId: MaybeString,
+    currentDay: number,
+    playback: Playback,
+    absolute: number,
+    relative: number,
+  ): Pick<Offset, 'expectedGroupEnd' | 'expectedFlagStart' | 'expectedRundownEnd'> => {
+    const schedule = getExpectedSchedule(upcoming, {
+      loadedId: upcoming[0]?.id ?? null,
+      currentDay,
+      playback,
+      absolute,
+      relative,
+    });
+    const lastInGroup = groupId === null ? undefined : upcoming.findLast((event) => event.parent === groupId);
+    const timesOf = (id: string | null | undefined) => (id ? schedule.get(id) : undefined);
+
+    return {
+      expectedGroupEnd: timesOf(lastInGroup?.id)?.end ?? null,
+      expectedFlagStart: timesOf(flagId)?.start ?? null,
+      expectedRundownEnd: timesOf(upcoming.at(-1)?.id)?.end ?? null,
+    };
+  },
+);
 
 /**
  * Finds the day offset relative to an event start

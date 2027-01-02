@@ -9,22 +9,29 @@ $content-max-width: 1280px;
   position: relative;
 }
 
-.corner {
+.header {
   flex: 0 0 auto;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   // width is needed so the button can align to the right of the capped
   // column, auto margins alone would shrink this to fit and centre it
   width: 100%;
   max-width: $content-max-width;
   margin-inline: auto;
-  padding: 0 1rem 0.5rem;
+  padding: 0 1rem 0.75rem;
   box-sizing: border-box;
+}
+
+.title {
+  font-size: $text-title-size;
+  font-weight: 600;
 }
 
 .content {
   box-sizing: border-box;
-  // as with .corner, the width is needed to fill the capped column, otherwise
+  // as with .header, the width is needed to fill the capped column, otherwise
   // auto margins shrink this to fit and each panel ends up its own width
   width: 100%;
   max-width: $content-max-width;

@@ -1,6 +1,9 @@
-import { OffsetMode, RuntimeStore, SimpleDirection, SimplePlayback, TimerMessage, TimerType } from 'ontime-types';
+import { RuntimeStore, SimpleDirection, SimplePlayback, TimerMessage, TimerType } from 'ontime-types';
+import { getDelayedStart } from 'ontime-utils';
 
+import { hasTimerPhases } from '../../views/common/viewUtils';
 import { useRuntimeStore } from '../stores/runtime';
+import { getIsLive } from '../utils/eventStatus';
 import { sendSocket } from '../utils/socket';
 
 const createSelector =
@@ -10,22 +13,20 @@ const createSelector =
 
 export const setClientRemote = {
   setIdentify: (payload: { target: string; identify: boolean }) => sendSocket('client', payload),
-  setRedirect: (payload: { target: string; redirect: string }) => {
-    sendSocket('client', payload);
-  },
+  setRedirect: (payload: { target: string; redirect: string }) => sendSocket('client', payload),
   setClientName: (payload: { target: string; rename: string }) => sendSocket('client', payload),
 };
 
 export const useRundownEditor = createSelector((state: RuntimeStore) => ({
   playback: state.timer.playback,
   selectedEventId: state.eventNow?.id ?? null,
-  nextEventId: state.eventNext?.id ?? null,
 }));
 
 export const useTimerViewControl = createSelector((state: RuntimeStore) => ({
   blackout: state.message.timer.blackout,
   blink: state.message.timer.blink,
-  secondarySource: state.message.timer.secondarySource,
+  swap: state.message.timer.swap,
+  hasSecondary: state.message.timer.secondarySource !== null,
 }));
 
 export const useTimerMessageInput = createSelector((state: RuntimeStore) => ({
@@ -33,29 +34,28 @@ export const useTimerMessageInput = createSelector((state: RuntimeStore) => ({
   visible: state.message.timer.visible,
 }));
 
-export const useExternalMessageInput = createSelector((state: RuntimeStore) => ({
+export const useSecondaryInput = createSelector((state: RuntimeStore) => ({
   text: state.message.secondary,
-  visible: state.message.timer.secondarySource === 'secondary',
+  source: state.message.timer.secondarySource,
 }));
 
 export const useMessagePreview = createSelector((state: RuntimeStore) => ({
-  blink: state.message.timer.blink,
-  blackout: state.message.timer.blackout,
-  phase: state.timer.phase,
-  secondarySource: state.message.timer.secondarySource,
-  showTimerMessage: state.message.timer.visible && Boolean(state.message.timer.text),
   timerType: state.eventNow?.timerType ?? null,
   countToEnd: state.eventNow?.countToEnd ?? false,
 }));
 
 export const setMessage = {
-  timerText: (payload: string) => sendSocket('message', { timer: { text: payload } }),
   timerVisible: (payload: boolean) => sendSocket('message', { timer: { visible: payload } }),
-  secondaryMessage: (payload: string) => sendSocket('message', { secondary: payload }),
   timerBlink: (payload: boolean) => sendSocket('message', { timer: { blink: payload } }),
   timerBlackout: (payload: boolean) => sendSocket('message', { timer: { blackout: payload } }),
+  timerSwap: (payload: boolean) => sendSocket('message', { timer: { swap: payload } }),
   timerSecondarySource: (payload: TimerMessage['secondarySource']) =>
     sendSocket('message', { timer: { secondarySource: payload } }),
+  /** one patch, so a screen never shows the previous text */
+  showTimerMessage: (text: string) => sendSocket('message', { timer: { text, visible: true } }),
+  /** one patch, so a screen never shows the previous text */
+  showSecondary: (source: NonNullable<TimerMessage['secondarySource']>, text: string) =>
+    sendSocket('message', { secondary: text, timer: { secondarySource: source } }),
 };
 
 export const usePlaybackControl = createSelector((state: RuntimeStore) => ({
@@ -103,14 +103,6 @@ export const useAuxTimersName = createSelector((state: RuntimeStore) => {
   };
 });
 
-export const useAuxTimersActive = createSelector((state: RuntimeStore) => {
-  return (
-    state.auxtimer1.playback === SimplePlayback.Start ||
-    state.auxtimer2.playback === SimplePlayback.Start ||
-    state.auxtimer3.playback === SimplePlayback.Start
-  );
-});
-
 export const useAuxTimerTime = (index: number) =>
   createSelector((state: RuntimeStore) => {
     if (index === 1) return state.auxtimer1.current;
@@ -149,7 +141,7 @@ export const setAuxTimer = {
 
 export const useSelectedEventId = createSelector((state: RuntimeStore) => state.eventNow?.id ?? null);
 
-export const useCurrentGroupId = createSelector((state: RuntimeStore) => state.groupNow?.id ?? null);
+export const useIsLive = createSelector((state: RuntimeStore) => getIsLive(state.timer.playback, state.timer.phase));
 
 export const setEventPlayback = {
   loadEvent: (id: string) => sendSocket('load', { id }),
@@ -169,38 +161,49 @@ export const useTimerProgress = createSelector((state: RuntimeStore) => ({
   isCountToEnd: state.eventNow?.countToEnd ?? false,
 }));
 
+export const useTimerEvent = createSelector((state: RuntimeStore) =>
+  state.eventNow === null
+    ? null
+    : {
+        title: state.eventNow.title,
+        plannedStart: state.eventNow.timeStart,
+        scheduledStart: getDelayedStart(state.eventNow),
+        duration: state.eventNow.duration,
+      },
+);
+
 export const useTimer = createSelector((state: RuntimeStore) => ({
   ...state.timer,
 }));
 
 export const useNextFlag = createSelector((state: RuntimeStore) => ({
   id: state.eventFlag?.id ?? null,
+  title: state.eventFlag?.title ?? null,
+  plannedStart: state.eventFlag?.timeStart ?? null,
   expectedStart: state.offset.expectedFlagStart,
 }));
 
 /** Used by the progress bar components */
-export const useProgressData = createSelector((state: RuntimeStore) => ({
-  current: state.timer.current,
-  duration: state.timer.duration,
-  eventId: state.eventNow?.id ?? null,
-  timeWarning: state.eventNow?.timeWarning ?? null,
-  timeDanger: state.eventNow?.timeDanger ?? null,
-}));
-
-const selectExpectedScheduleData = (state: RuntimeStore) => ({
-  offset: state.offset.mode === OffsetMode.Absolute ? state.offset.absolute : state.offset.relative,
-  mode: state.offset.mode,
-  currentDay: state.rundown.currentDay ?? 0,
-  showStartOffset: state.offset.absolute - state.offset.relative,
+export const useProgressData = createSelector((state: RuntimeStore) => {
+  const hasPhases = state.eventNow !== null && hasTimerPhases(state.eventNow.timerType, state.eventNow.countToEnd);
+  return {
+    current: state.timer.current,
+    duration: state.timer.duration,
+    timeWarning: hasPhases ? state.timer.timeWarning : null,
+    timeDanger: hasPhases ? state.timer.timeDanger : null,
+  };
 });
 
-/** Expected schedule times change with the offset, independently of clock ticks. */
-export const useExpectedScheduleData = createSelector(selectExpectedScheduleData);
-
-export const useExpectedStartData = createSelector((state: RuntimeStore) => ({
-  ...selectExpectedScheduleData(state),
-  clock: state.clock,
+/** What the expected times follow from, which changes with the offset and not with the clock */
+export const useExpectedScheduleData = createSelector((state: RuntimeStore) => ({
+  loadedId: state.eventNow?.id ?? null,
+  currentDay: state.rundown.currentDay ?? 0,
+  playback: state.timer.playback,
+  absolute: state.offset.absolute,
+  relative: state.offset.relative,
 }));
+
+export const useClock = createSelector((state: RuntimeStore) => state.clock);
 
 export const useTeleprompterState = createSelector((state: RuntimeStore) => state.teleprompter);
 
@@ -209,12 +212,11 @@ export const useTeleprompterSync = createSelector((state: RuntimeStore) => state
 
 export const usePing = createSelector((state: RuntimeStore) => state.ping);
 
-/** convert ping into a derived value which changes less often */
-export const useIsOnline = createSelector((state: RuntimeStore) => state.ping > 0);
+/** measures the offset from now */
+export const resetOffset = () => sendSocket('offset', 'reset');
 
-export const useOffsetMode = createSelector((state: RuntimeStore) => state.offset.mode);
-
-export const setOffsetMode = (payload: OffsetMode) => sendSocket('offsetmode', payload);
+/** measures the offset from the plan again */
+export const clearOffsetReset = () => sendSocket('offset', 'plan');
 
 export const usePlayback = createSelector((state: RuntimeStore) => state.timer.playback);
 
@@ -234,28 +236,15 @@ export const useProgressOverview = createSelector((state: RuntimeStore) => ({
 }));
 
 export const useOffsetOverview = createSelector((state: RuntimeStore) => ({
-  offset: state.offset.mode === OffsetMode.Absolute ? state.offset.absolute : state.offset.relative,
+  offset: state.offset.relative,
+  /** the offset counts from a reset, not from the plan */
+  isReset: state.offset.relative !== state.offset.absolute,
   playback: state.timer.playback,
 }));
 
 export const useGroupTimerOverView = createSelector((state: RuntimeStore) => ({
-  clock: state.clock,
-  mode: state.offset.mode,
-  groupExpectedEnd: state.offset.expectedGroupEnd,
-  actualGroupStart: state.rundown.actualGroupStart,
-  currentDay: state.rundown.currentDay ?? 0,
-  playback: state.timer.playback,
-  phase: state.timer.phase,
-}));
-
-export const useFlagTimerOverView = createSelector((state: RuntimeStore) => ({
-  clock: state.clock,
-  mode: state.offset.mode,
-  actualStart: state.rundown.actualStart,
-  plannedStart: state.rundown.plannedStart,
-  currentDay: state.rundown.currentDay ?? 0,
-  playback: state.timer.playback,
-  phase: state.timer.phase,
+  title: state.groupNow?.title ?? null,
+  timeToEnd: state.offset.expectedGroupEnd === null ? null : state.offset.expectedGroupEnd - state.clock,
 }));
 
 /* ======================= View specific subscriptions ======================= */
@@ -275,7 +264,7 @@ export const useTimerSocket = createSelector((state: RuntimeStore) => ({
 }));
 
 export const useCountdownSocket = createSelector((state: RuntimeStore) => ({
-  playback: state.timer.playback,
+  isLive: getIsLive(state.timer.playback, state.timer.phase),
   current: state.timer.current,
   clock: state.clock,
 }));
@@ -288,17 +277,12 @@ export const useBackstageSocket = createSelector((state: RuntimeStore) => ({
   time: state.timer,
 }));
 
-export const useStudioClockSocket = createSelector((state: RuntimeStore) => ({
-  clock: state.clock,
-  playback: state.timer.playback,
-}));
-
 export const useStudioTimersSocket = createSelector((state: RuntimeStore) => ({
   eventNext: state.eventNext,
   eventNow: state.eventNow,
   message: state.message,
   time: state.timer,
-  offset: state.offset.mode === OffsetMode.Absolute ? state.offset.absolute : state.offset.relative,
+  offset: state.offset.relative,
   rundown: state.rundown,
   expectedRundownEnd: state.offset.expectedRundownEnd,
 }));

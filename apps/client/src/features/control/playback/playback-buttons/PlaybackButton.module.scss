@@ -1,0 +1,91 @@
+$button-bg-gray: $gray-1050;
+$button-color-white: $gray-50;
+
+@mixin playback-theme($theme-color, $active-color: $theme-color) {
+  background-color: $button-bg-gray;
+  color: $theme-color;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: $opacity-disabled;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+    outline-offset: 2px;
+  }
+
+  &:hover:not(:disabled) {
+    color: $button-color-white;
+    background-color: $theme-color;
+  }
+
+  &:active:not(:disabled) {
+    color: $button-bg-gray;
+    background-color: $button-color-white;
+    transition-property: color, background-color;
+    transition-duration: $transition-time-action;
+  }
+
+  &.active {
+    background-color: $active-color;
+    color: $button-color-white;
+
+    // a running mode can lock its own button, but the state must stay readable
+    &:disabled {
+      opacity: 1;
+    }
+  }
+}
+
+.playbackButton {
+  font-family: $ontime-font-family;
+  font-size: $text-body-size;
+  font-weight: 600;
+  border-radius: $component-border-radius-md;
+  width: 100%;
+  transition-property: color, background-color;
+  transition-duration: $transition-time-feedback;
+  display: grid;
+  place-content: center;
+
+  svg {
+    font-size: $text-heading-size;
+  }
+}
+
+.playbackButton.start {
+  @include playback-theme($gray-50);
+  background-color: $playback-start;
+
+  &:hover:not(:disabled) {
+    background-color: $green-500;
+  }
+}
+
+.playbackButton.next {
+  @include playback-theme($gray-50);
+  background-color: $gray-50;
+  color: $text-black;
+
+  &:hover:not(:disabled) {
+    background-color: $gray-300;
+    color: $text-black;
+  }
+}
+
+.playbackButton.play {
+  @include playback-theme($playback-start);
+}
+
+.playbackButton.roll {
+  @include playback-theme($ontime-roll, $active-roll);
+}
+
+.playbackButton.pause {
+  @include playback-theme($ontime-paused);
+}
+
+.playbackButton.stop {
+  @include playback-theme($ontime-stop);
+}

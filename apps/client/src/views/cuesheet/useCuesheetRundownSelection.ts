@@ -2,14 +2,15 @@ import { useSessionStorage } from '@mantine/hooks';
 import { startTransition, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 
-import { useOrderedProjectList } from '../../common/hooks-query/useProjectList';
+import { useLoadedProjectId } from '../../common/hooks-query/useProjectList';
 import { useProjectRundowns } from '../../common/hooks-query/useProjectRundowns';
 import { serverURL } from '../../externals';
+import { AppMode, sessionKeys } from '../../ontimeConfig';
 
 export const FOLLOW_LOADED_RUNDOWN_ID = '__follow-loaded__' as const;
 
-export function getCuesheetRundownStorageKey(server: string, projectFilename: string) {
-  return `cuesheet-selected-rundown:${server}:${projectFilename}`;
+export function getCuesheetRundownStorageKey(server: string, projectId: string) {
+  return `cuesheet-selected-rundown:${server}:${projectId}`;
 }
 
 export function resolveSelectedRundownId(storedSelectedRundownId: string | null, availableRundownIds: Set<string>) {
@@ -21,10 +22,8 @@ export function useCuesheetRundownSelection() {
   'use memo';
 
   const { data: projectRundowns } = useProjectRundowns();
-  const {
-    data: { lastLoadedProject },
-  } = useOrderedProjectList();
-  const storageKey = useMemo(() => getCuesheetRundownStorageKey(serverURL, lastLoadedProject), [lastLoadedProject]);
+  const loadedProjectId = useLoadedProjectId();
+  const storageKey = useMemo(() => getCuesheetRundownStorageKey(serverURL, loadedProjectId), [loadedProjectId]);
   const [storedSelectedRundownId, setStoredSelectedRundownId] = useSessionStorage<string | null>({
     key: storageKey,
     defaultValue: FOLLOW_LOADED_RUNDOWN_ID,
@@ -40,6 +39,8 @@ export function useCuesheetRundownSelection() {
     selectedRundownId,
     projectRundowns: projectRundowns.rundowns,
     setSelectedRundownId: (rundownId: string) => {
+      // without a loaded project the key is not a project's own, so nothing is persisted
+      if (!loadedProjectId) return;
       startTransition(() => {
         setStoredSelectedRundownId(rundownId);
       });
@@ -48,18 +49,19 @@ export function useCuesheetRundownSelection() {
 }
 
 export function useDirectLinkToBackgroundEdit() {
-  const {
-    data: { lastLoadedProject },
-  } = useOrderedProjectList();
+  const loadedProjectId = useLoadedProjectId();
   const navigate = useNavigate();
-  const storageKey = getCuesheetRundownStorageKey(serverURL, lastLoadedProject);
+  const storageKey = getCuesheetRundownStorageKey(serverURL, loadedProjectId);
   const [_, setStoredSelectedRundownId] = useSessionStorage<string | null>({ key: storageKey, defaultValue: null });
+  const [_mode, setCuesheetMode] = useSessionStorage<AppMode>({ key: sessionKeys.cuesheetMode });
 
   return useCallback(
     async (rundownId: string) => {
+      setCuesheetMode(AppMode.Edit);
       await navigate('/cuesheet');
+      if (!loadedProjectId) return;
       startTransition(() => setStoredSelectedRundownId(rundownId));
     },
-    [setStoredSelectedRundownId, navigate],
+    [loadedProjectId, setCuesheetMode, setStoredSelectedRundownId, navigate],
   );
 }

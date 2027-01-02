@@ -1,43 +1,71 @@
-import type { TeleprompterSettings } from 'ontime-types';
+import { OntimeView, type TeleprompterSettings } from 'ontime-types';
 import { Mock } from 'vitest';
 
-import { parseDatabaseModel } from '../../../api-data/db/db.parser.js';
-import { makeOntimeEvent, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
+import { parseDatabaseModel } from '../../../api-data/projects/projects.parser.js';
+import { makeOntimeDelay, makeOntimeEvent, makeRundown } from '../../../api-data/rundown/__mocks__/rundown.mocks.js';
 import { rundownCache } from '../../../api-data/rundown/rundown.dao.js';
 import { initRundown } from '../../../api-data/rundown/rundown.service.js';
-import { getDataProvider, getFileToRead } from '../../../classes/data-provider/DataProvider.js';
+import {
+  getDataProvider,
+  getFileToRead,
+  getLoadedProjectId,
+  initPersistence,
+} from '../../../classes/data-provider/DataProvider.js';
+import { InvalidInputError } from '../../../middleware/errors.js';
 import { makeNewProject } from '../../../models/dataModel.js';
-import { isLastLoadedProject } from '../../app-state-service/appState.service.js';
+import { statIfExists } from '../../../utils/fileManagement.js';
 import { auxTimerService } from '../../aux-timer-service/auxTimer.service.js';
 import { applyTeleprompterSettings } from '../../teleprompter-service/teleprompter.service.js';
+import { ProjectNotFound } from '../project.errors.js';
 import {
-  deleteProjectFile,
-  duplicateProjectFile,
-  loadProjectFile,
+  deleteProject,
+  getProjectFileToRead,
+  loadProject,
   patchCurrentProject,
-  renameProjectFile,
+  readProject,
 } from '../project.service.js';
-import { doesProjectExist, parseJsonFile } from '../project.utils.js';
-
-// stop the database loading from initiating
-vi.mock('../../../setup/loadDb.js', () => {
-  return {
-    switchDb: vi.fn(),
-  };
-});
+import { projectStore } from '../project.store.js';
+import { parseJsonFile } from '../project.utils.js';
 
 vi.mock('../../app-state-service/appState.service.js', () => ({
-  isLastLoadedProject: vi.fn(),
+  getLastLoaded: vi.fn(),
   setLastLoaded: vi.fn(),
 }));
 
-vi.mock('../project.utils.js', () => ({
-  doesProjectExist: vi.fn(),
-  getPathToProject: vi.fn(),
+vi.mock('../../../utils/fileManagement.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../utils/fileManagement.js')>()),
+  statIfExists: vi.fn(),
+}));
+
+vi.mock('../project.utils.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../project.utils.js')>()),
   parseJsonFile: vi.fn(),
 }));
 
-vi.mock('../../../api-data/db/db.parser.js', () => ({
+vi.mock('../project.store.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../project.store.js')>()),
+  projectStore: {
+    paths: vi.fn((id: string) => ({ file: `/projects/${id}/project.json` })),
+    get: vi.fn(),
+    add: vi.fn(),
+    rename: vi.fn(),
+    remove: vi.fn(),
+    forget: vi.fn(),
+    backUp: vi.fn(),
+    scan: vi.fn(),
+    list: vi.fn(() => []),
+  },
+}));
+
+const showEntry = {
+  id: 'a0a0a0a0-0000-4000-8000-000000000001',
+  name: 'show',
+  title: '',
+  revision: 0,
+  updatedAt: '',
+};
+
+vi.mock('../../../api-data/projects/projects.parser.js', () => ({
   parseDatabaseModel: vi.fn(),
 }));
 
@@ -49,6 +77,7 @@ vi.mock('../../../classes/data-provider/DataProvider.js', () => ({
   initPersistence: vi.fn(),
   getDataProvider: vi.fn(),
   getFileToRead: vi.fn(),
+  getLoadedProjectId: vi.fn(),
 }));
 
 vi.mock('../../runtime-service/runtime.service.js', () => ({
@@ -63,88 +92,106 @@ vi.mock('../../teleprompter-service/teleprompter.service.js', () => ({
   applyTeleprompterSettings: vi.fn(),
 }));
 
-/**
- * tests only assert errors since the
- * controller depend on these to send the right responses
- */
-describe('deleteProjectFile', () => {
-  it('throws an error if the project file does not exist', async () => {
-    (isLastLoadedProject as Mock).mockResolvedValue(false);
-    (doesProjectExist as Mock).mockReturnValue(null);
-    await expect(deleteProjectFile('nonexistentProject')).rejects.toThrow('Project file not found');
+/** the store knows the show, whose file is on disk */
+function storeHoldsShow() {
+  (projectStore.get as Mock).mockImplementation((id: string) => (id === showEntry.id ? showEntry : undefined));
+  (statIfExists as Mock).mockResolvedValue({});
+}
+
+describe('a project whose file is gone', () => {
+  it('is not found, and its entry is dropped from the store', async () => {
+    storeHoldsShow();
+    (statIfExists as Mock).mockResolvedValue(null);
+
+    await expect(getProjectFileToRead(showEntry.id)).rejects.toThrow(ProjectNotFound);
+
+    expect(projectStore.forget).toHaveBeenCalledWith(showEntry.id);
   });
 });
 
-describe('duplicateProjectFile', () => {
-  it('throws an error if origin project does not exist', async () => {
-    (doesProjectExist as Mock).mockReturnValue(null);
-    await expect(duplicateProjectFile('does not exist', 'doesnt matter')).rejects.toThrow('Project file not found');
-  });
-
-  it('throws an error if new file name is already a project', async () => {
-    // current project exists
-    (doesProjectExist as Mock).mockReturnValueOnce('thisoneexists');
-    // new project exists
-    (doesProjectExist as Mock).mockReturnValueOnce('existingproject');
-    await expect(duplicateProjectFile('thisoneexists', 'existingproject')).rejects.toThrow(
-      'Project file with name existingproject already exists',
+describe('a project removed while it is read', () => {
+  it('is not found, with no server path in the error', async () => {
+    storeHoldsShow();
+    (parseJsonFile as Mock).mockRejectedValueOnce(
+      Object.assign(new Error('ENOENT /srv/x/project.json'), { code: 'ENOENT' }),
     );
+
+    await expect(readProject(showEntry.id)).rejects.toThrow(ProjectNotFound);
   });
 });
 
-describe('renameProjectFile', () => {
-  it('throws an error if origin project does not exist', async () => {
-    (doesProjectExist as Mock).mockReturnValue(null);
-    await expect(renameProjectFile('does not exist', 'doesnt matter')).rejects.toThrow('Project file not found');
+describe('deleteProject', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (projectStore.get as Mock).mockReturnValue(undefined);
   });
 
-  it('throws an error if new file name is already a project', async () => {
-    // current project exists
-    (doesProjectExist as Mock).mockReturnValueOnce('this one exists');
-    // new project exists
-    (doesProjectExist as Mock).mockReturnValueOnce('existingproject');
-    await expect(renameProjectFile('this one exists', 'existingproject')).rejects.toThrow(
-      'Project file with name existingproject already exists',
-    );
+  it('refuses an id which is not a project id, so a file name is never taken for a deleted project', async () => {
+    await expect(deleteProject('show')).rejects.toThrow(InvalidInputError);
   });
 });
 
-describe('loadProjectFile', () => {
+describe('loadProject', () => {
   it('applies the aux timer names of the loaded project', async () => {
     // the aux timers are long lived singletons, so loading a project must push the new names onto them
     // otherwise the editor and views keep showing the previous project's names
     const rundown = { id: 'default', title: '', order: [], flatOrder: [], entries: {}, revision: 0 };
-    (doesProjectExist as Mock).mockReturnValue('/projects/show.json');
+    storeHoldsShow();
     (parseJsonFile as Mock).mockResolvedValue({});
     (parseDatabaseModel as Mock).mockReturnValue({
       data: {
         rundowns: { default: rundown },
-        customFields: {},
+        customFields: [],
         settings: { auxTimerNames: ['Speaker', 'Break', 'Q&A'] },
       },
-      migrated: false,
       errors: [],
     });
 
-    await loadProjectFile('show.json');
+    await loadProject(showEntry.id);
 
     expect(auxTimerService.loadNames).toHaveBeenCalledWith(['Speaker', 'Break', 'Q&A']);
     expect(initRundown).toHaveBeenCalled();
   });
 
-  it('reloads the loaded project from its file with every change saved', async () => {
+  it('loads the project under the id the store has for it', async () => {
+    // a migration which drops the id would otherwise leave the loaded project with an id the store does not know
     const rundown = { id: 'default', title: '', order: [], flatOrder: [], entries: {}, revision: 0 };
-    (doesProjectExist as Mock).mockReturnValue('/projects/show.json');
+    storeHoldsShow();
     (parseJsonFile as Mock).mockResolvedValue({});
     (parseDatabaseModel as Mock).mockReturnValue({
-      data: { rundowns: { default: rundown }, customFields: {}, settings: { auxTimerNames: ['', '', ''] } },
-      migrated: false,
+      data: {
+        projectId: 'another-id',
+        rundowns: { default: rundown },
+        customFields: [],
+        settings: { auxTimerNames: ['', '', ''] },
+      },
       errors: [],
     });
-    await loadProjectFile('show.json');
-    (getFileToRead as Mock).mockResolvedValue('/projects/show.json');
 
-    await loadProjectFile('show.json');
+    await loadProject(showEntry.id);
+
+    expect(initPersistence).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ projectId: showEntry.id }),
+    );
+  });
+
+  it('reloads the loaded project from its file with every change saved', async () => {
+    const rundown = { id: 'default', title: '', order: [], flatOrder: [], entries: {}, revision: 0 };
+    storeHoldsShow();
+    (parseJsonFile as Mock).mockResolvedValue({});
+    (parseDatabaseModel as Mock).mockReturnValue({
+      data: {
+        rundowns: { default: rundown },
+        customFields: [],
+        settings: { auxTimerNames: ['', '', ''] },
+      },
+      errors: [],
+    });
+    vi.mocked(getLoadedProjectId).mockReturnValueOnce(showEntry.id);
+    (getFileToRead as Mock).mockResolvedValue('/projects/show/project.json');
+
+    await loadProject(showEntry.id);
 
     expect(getFileToRead).toHaveBeenCalled();
   });
@@ -154,7 +201,7 @@ describe('patchCurrentProject', () => {
   const dataProvider = {
     mergeIntoData: vi.fn(),
     setRundown: vi.fn(),
-    getCustomFields: vi.fn(() => ({})),
+    getCustomFields: vi.fn(() => []),
     getSettings: vi.fn(() => makeNewProject().settings),
     getData: vi.fn(),
   };
@@ -173,7 +220,7 @@ describe('patchCurrentProject', () => {
 
   beforeEach(() => {
     (getDataProvider as Mock).mockReturnValue(dataProvider);
-    rundownCache.init(makeRundown({ id: 'loaded' }), {});
+    rundownCache.init(makeRundown({ id: 'loaded' }), []);
     // setup calls are not part of the patch
     vi.clearAllMocks();
   });
@@ -185,6 +232,17 @@ describe('patchCurrentProject', () => {
     expect(dataProvider.mergeIntoData).toHaveBeenCalledExactlyOnceWith({ settings });
   });
 
+  it('drops access tokens from patched url presets', async () => {
+    const urlPresets = [
+      { enabled: true, alias: 'main', target: OntimeView.Timer, search: 'token=secret&n=1', displayInNav: false },
+    ];
+    await patchCurrentProject({ ...emptyPatch, urlPresets });
+
+    expect(dataProvider.mergeIntoData).toHaveBeenCalledExactlyOnceWith({
+      urlPresets: [expect.objectContaining({ search: 'n=1' })],
+    });
+  });
+
   it('hands patched teleprompter settings to the teleprompter, rather than merging them unparsed', async () => {
     const teleprompter: TeleprompterSettings = { script: 'title', charsPerLine: 20, heading: 'cue' };
     await patchCurrentProject({ ...emptyPatch, teleprompter });
@@ -193,29 +251,31 @@ describe('patchCurrentProject', () => {
     expect(applyTeleprompterSettings).toHaveBeenCalledExactlyOnceWith(teleprompter);
   });
 
-  it('stores patched rundowns without merging the rest of the project', async () => {
+  it('stores patched rundowns processed, without merging the rest of the project', async () => {
     const background = makeRundown({
       id: 'background',
-      entries: { a: makeOntimeEvent({ id: 'a' }) },
-      order: ['a'],
+      entries: { d: makeOntimeDelay({ id: 'd', duration: 60000 }), a: makeOntimeEvent({ id: 'a' }) },
+      order: ['d', 'a'],
     });
     await patchCurrentProject({ ...emptyPatch, rundowns: { background } });
 
     expect(dataProvider.mergeIntoData).not.toHaveBeenCalled();
     expect(dataProvider.setRundown).toHaveBeenCalledExactlyOnceWith(
       'background',
-      expect.objectContaining({ id: 'background' }),
+      // processing gives the event the delay before it
+      expect.objectContaining({ entries: expect.objectContaining({ a: expect.objectContaining({ delay: 60000 }) }) }),
     );
     expect(initRundown).not.toHaveBeenCalled();
   });
 
-  it('reinitialises the loaded rundown when the patch replaces it', async () => {
+  it('reinitialises the loaded rundown when the patch replaces it, without storing it a second time', async () => {
     const loaded = makeRundown({ id: 'loaded', title: 'patched' });
     await patchCurrentProject({ ...emptyPatch, rundowns: { loaded } });
 
+    expect(dataProvider.setRundown).not.toHaveBeenCalled();
     expect(initRundown).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: 'loaded', title: 'patched' }),
-      {},
+      [],
       true,
     );
   });

@@ -1,19 +1,10 @@
-import { MaybeNumber, MaybeString, OntimeEvent, Settings, TimeFormat } from 'ontime-types';
-import {
-  MILLIS_PER_HOUR,
-  MILLIS_PER_MINUTE,
-  MILLIS_PER_SECOND,
-  dayInMs,
-  formatFromMillis,
-  getExpectedEnd,
-  getExpectedStart,
-} from 'ontime-utils';
+import { MaybeNumber, MaybeString, Settings, TimeFormat, URLPreset } from 'ontime-types';
+import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, MILLIS_PER_SECOND, dayInMs, formatFromMillis } from 'ontime-utils';
 
 import { FORMAT_12, FORMAT_24 } from '../../viewerConfig';
-import { APP_SETTINGS } from '../api/constants';
-import { useExpectedScheduleData, useExpectedStartData } from '../hooks/useSocket';
+import { APP_SETTINGS, URL_PRESETS } from '../api/constants';
 import { ontimeQueryClient } from '../queryClient';
-import { ExtendedEntry } from './rundownMetadata';
+import { getLockedPresetAlias } from './urlPresets';
 
 /**
  * Returns current time in milliseconds from midnight
@@ -37,12 +28,20 @@ export function normaliseWallClock(time: number): number {
 }
 
 /**
- * @description Resolves format from url and store
+ * @description Resolves format from the preset the page is locked to, or the url
  * @return {string|null} A format string like "hh:mm:ss a" or null
  */
-function getFormatFromParams() {
-  const params = new URL(document.location.href).searchParams;
-  return params.get('timeformat');
+function getFormatFromParams(): MaybeString {
+  const { pathname, search } = document.location;
+  const params = new URLSearchParams(search);
+
+  // the parameters of a locked preset are not in the url
+  const alias = getLockedPresetAlias(pathname);
+  if (alias === null) return params.get('timeformat');
+
+  const presets: URLPreset[] | undefined = ontimeQueryClient.getQueryData(URL_PRESETS);
+  const preset = presets?.find((preset) => preset.enabled && preset.alias === alias);
+  return new URLSearchParams(preset?.search).get('timeformat') ?? params.get('timeformat');
 }
 
 /**
@@ -81,6 +80,16 @@ function resolveTimeFormat(fallback12: string, fallback24: string): string {
   return fallback24;
 }
 
+/**
+ * Formats a time for a field where it is edited
+ * The format in the URL is for display, eg: one without seconds would lose them once the field is submitted
+ */
+export function formatTimeForInput(milliseconds: number): string {
+  return formatTime(milliseconds, undefined, (format12, format24) =>
+    getDefaultFormat(getFormatFromSettings(), format12, format24),
+  );
+}
+
 type FormatOptions = {
   format12?: string;
   format24?: string;
@@ -112,92 +121,58 @@ export const formatTime = (
   return `${isNegative ? '-' : ''}${display}`;
 };
 
+/** Removes the seconds, and what separates them, from a format string */
+export function removeSecondsFromFormat(format: string): string {
+  return format.replace(/[^a-zA-Z]*s{1,2}(?:[^a-zA-Z]*S+)?/g, '');
+}
+
 /**
- * Handles case for formatting a duration time
- * eg: "1h 0m 0s" or "0h 30m"
+ * Formats a time of day in the schedule, eg: in lists, where seconds are noise
+ * It follows the time format of the view and the settings, clocks and timers show the format as it is
  */
-export function formatDuration(duration: number, hideSeconds = true): string {
+export function formatScheduleTime(milliseconds: MaybeNumber): string {
+  const timeOfDay = milliseconds === null ? null : normaliseWallClock(milliseconds);
+  return formatTime(timeOfDay, { format12: 'h:mm a', format24: 'HH:mm' }, (format12, format24) =>
+    removeSecondsFromFormat(resolveTimeFormat(format12, format24)),
+  );
+}
+
+type DurationOptions = {
+  /** a countdown keeps every part, so that its text does not change shape as it ticks */
+  keepZeros?: boolean;
+};
+
+/** Below a minute the seconds are all there is, so they show even when hidden */
+export function formatDuration(
+  duration: number,
+  hideSeconds = true,
+  { keepZeros = false }: DurationOptions = {},
+): string {
   // durations should never be negative, we handle it here to flag if there is an issue in future
   if (duration <= 0) {
-    return '0m';
+    return keepZeros ? '0s' : '0m';
   }
 
-  const hours = Math.floor(duration / MILLIS_PER_HOUR);
-  const minutes = Math.floor((duration % MILLIS_PER_HOUR) / MILLIS_PER_MINUTE);
+  // rounded up like the timers, so that both change at the same moment
+  const totalSeconds = Math.ceil(duration / MILLIS_PER_SECOND);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
 
-  let result = '';
-  if (hours > 0) {
-    result += `${hours}h`;
-  }
-  if (minutes > 0) {
-    result += `${minutes}m`;
-  }
+  const parts = [`${hours}h`, `${minutes}m`];
+  if (!hideSeconds || totalSeconds < 60) parts.push(`${seconds}s`);
 
-  if (!hideSeconds) {
-    const remainingMs = duration % MILLIS_PER_MINUTE;
-    const exactSeconds = remainingMs / MILLIS_PER_SECOND;
-    // cap at 59 to avoid showing 60s
-    const seconds = Math.min(59, Math.ceil(exactSeconds));
-
-    if (seconds > 0) {
-      result += `${seconds}s`;
-    }
-  }
-
-  return result;
+  const firstPart = parts.findIndex((part) => Number.parseInt(part) > 0);
+  return parts
+    .slice(firstPart)
+    .filter((part) => keepZeros || Number.parseInt(part) > 0)
+    .map((part, index) => (index === 0 ? part : part.padStart(3, '0')))
+    .join(' ');
 }
 
-/**
- * @param totalGap accumulated gap from the current event
- * @param isLinkedToLoaded is this event part of a chain linking back to the current loaded event
- * @returns
- */
-export function useTimeUntilExpectedStart(
-  // typed like this to make it very clear what the data is
-  event: Pick<OntimeEvent, 'timeStart' | 'dayOffset' | 'delay'> | null,
-  state: {
-    totalGap: number;
-    isLinkedToLoaded: boolean;
-  },
-): number {
-  const { offset, currentDay, mode, showStartOffset, clock } = useExpectedStartData();
-  if (event === null) return 0;
+export const nearCountdown = 10 * MILLIS_PER_MINUTE;
 
-  const expectedStart = getExpectedStart({ ...event }, { ...state, currentDay, offset, mode, showStartOffset });
-  return expectedStart - clock;
-}
-
-export function getExpectedTimesFromExtendedEvent(
-  event: Parameters<typeof getExpectedScheduleTimes>[0],
-  state: ReturnType<typeof useExpectedStartData>,
-) {
-  const times = getExpectedScheduleTimes(event, state);
-  return { ...times, timeToStart: event === null ? 0 : times.expectedStart - state.clock };
-}
-
-export function getExpectedScheduleTimes(
-  event: Pick<
-    ExtendedEntry<OntimeEvent>,
-    'timeStart' | 'dayOffset' | 'delay' | 'totalGap' | 'isLinkedToLoaded' | 'countToEnd' | 'duration'
-  > | null,
-  state: ReturnType<typeof useExpectedScheduleData>,
-) {
-  if (event === null) return { expectedStart: 0, expectedEnd: 0, plannedEnd: 0 };
-
-  const expectedStart = getExpectedStart(
-    { timeStart: event.timeStart, delay: event.delay, dayOffset: event.dayOffset },
-    {
-      totalGap: event.totalGap,
-      isLinkedToLoaded: event.isLinkedToLoaded,
-      ...state,
-    },
-  );
-  const expectedEnd = getExpectedEnd(event, expectedStart, state.currentDay);
-  const plannedEnd = event.timeStart + event.duration + event.delay;
-
-  return {
-    expectedStart,
-    expectedEnd,
-    plannedEnd,
-  };
+/** How a view counts to an event: with seconds in the last minutes */
+export function formatTimeUntil(timeToStart: number): string {
+  return formatDuration(timeToStart, timeToStart >= nearCountdown, { keepZeros: true });
 }

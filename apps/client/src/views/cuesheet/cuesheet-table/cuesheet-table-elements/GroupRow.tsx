@@ -1,11 +1,11 @@
 import { FlexRender } from '@tanstack/react-table';
 import { OntimeGroup, SupportedEntry } from 'ontime-types';
 import { CSSProperties, memo } from 'react';
-import { IoEllipsisHorizontal } from 'react-icons/io5';
 
-import IconButton from '../../../../common/components/buttons/IconButton';
-import { AppMode } from '../../../../ontimeConfig';
-import { useCuesheetTableMenu } from '../cuesheet-table-menu/useCuesheetTableMenu';
+import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
+import { cx } from '../../../../common/utils/styleUtils';
+import RowMenuCell from '../cuesheet-table-menu/RowMenuCell';
+import type { TableMenu } from '../cuesheet-table-menu/useTableMenu';
 import type { CuesheetColumn, CuesheetTable, CuesheetTableMeta } from '../cuesheetTable.features';
 
 import style from './GroupRow.module.scss';
@@ -13,57 +13,48 @@ import style from './GroupRow.module.scss';
 interface GroupRowProps {
   entry: OntimeGroup;
   rowId: string;
-  rowIndex: number;
   table: CuesheetTable;
   options: CuesheetTableMeta['options'];
   visibleColumns: CuesheetColumn[];
   injectedStyles?: CSSProperties;
   hasCursor?: boolean;
+  menu: TableMenu;
 }
 
 export default memo(GroupRow);
 function GroupRow({
   entry,
   rowId,
-  rowIndex,
   table,
   options,
   visibleColumns,
   injectedStyles,
   hasCursor,
+  menu,
   ...virtuosoProps
 }: GroupRowProps) {
   const { id: groupId, colour } = entry;
-  const { cuesheetMode, hideIndexColumn } = options;
+  const isCopyTarget = useIsEntryCopyTarget(groupId);
 
-  const openMenu = useCuesheetTableMenu((store) => store.openMenu);
   const cells = table.getRow(rowId).getAllCellsByColumnId();
 
   return (
     <tr
-      className={style.groupRow}
+      className={cx([style.groupRow, isCopyTarget && style.copyTarget])}
       style={{ ...injectedStyles, '--user-bg': colour }}
       data-testid='cuesheet-group'
       data-cursor={hasCursor}
+      data-entry-id={groupId}
       {...virtuosoProps}
     >
-      {cuesheetMode === AppMode.Edit && (
-        <td className={style.actionColumn} tabIndex={-1} role='cell'>
-          <IconButton
-            aria-label='Options'
-            variant='ghosted-white'
-            size='small'
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              const yPos = 8 + rect.y + rect.height / 2;
-              openMenu({ x: rect.x, y: yPos }, groupId, SupportedEntry.Group, rowIndex, null, null);
-            }}
-          >
-            <IoEllipsisHorizontal />
-          </IconButton>
-        </td>
-      )}
-      {!hideIndexColumn && <td className={style.indexColumn} tabIndex={-1} role='cell' />}
+      <RowMenuCell
+        entryId={groupId}
+        type={SupportedEntry.Group}
+        menu={menu}
+        cuesheetMode={options.cuesheetMode}
+        className={style.actionColumn}
+      />
+      <td className={style.indexColumn} tabIndex={-1} role='cell' />
       {visibleColumns.map((column) => {
         const cell = cells[column.id];
         return (
@@ -74,6 +65,7 @@ function GroupRow({
               width: `calc(var(--col-${column.id}-size) * 1px)`,
             }}
             role='cell'
+            data-column-id={column.id}
           >
             <FlexRender cell={cell} />
           </td>

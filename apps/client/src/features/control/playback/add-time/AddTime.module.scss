@@ -1,16 +1,22 @@
 .addTime {
-  grid-area: addtime;
-  display: flex;
-  flex-direction: column;
-  gap: $element-inner-spacing;
-}
-
-.addButtons {
+  grid-column: span 3;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: $element-inner-spacing;
+  grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+  background-color: $gray-1050;
+  border-radius: $component-border-radius-md;
 }
 
-.tallButtons {
-  height: 28px;
+.addTime .amount {
+  // the input sets its own width inline
+  width: 100% !important;
+  height: 100%;
+  max-width: none;
+  background-color: transparent;
+}
+
+.addTime .step {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  font-size: $text-heading-size;
 }

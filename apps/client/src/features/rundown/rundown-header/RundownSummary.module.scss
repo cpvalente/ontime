@@ -1,0 +1,97 @@
+.summary {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  color: $ui-white;
+  margin: 0.375rem 0.875rem 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid $white-5;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+// uses the columns of the list, see RundownColumns.module.scss
+.columns {
+  display: grid;
+  grid-template-columns: var(--row-columns);
+  column-gap: var(--row-gap);
+  align-items: center;
+  height: 3.375rem;
+  margin-bottom: 0.5rem;
+  padding-inline: 0.5rem;
+  border-bottom: 1px solid $white-5;
+  color: $ui-white;
+  white-space: nowrap;
+
+  // the room over the number, cue and title
+  .lead {
+    grid-column: 1 / 4;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  // begins over the start column and runs on to the edge
+  .times {
+    grid-column: 4 / -1;
+    min-width: 0;
+    gap: 0.75rem;
+  }
+
+  // no room over a column, it is in the title of the value
+  .plan {
+    display: none;
+  }
+}
+
+.lead {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.times {
+  display: flex;
+  gap: 1.5rem;
+
+  // wide enough for the labels, so nothing moves when the show starts
+  .value:not(:last-child) {
+    min-width: 5.5rem;
+  }
+
+  .summary & .value:nth-child(1) {
+    min-width: 9.5rem;
+  }
+
+  .summary & .value:nth-child(2) {
+    min-width: 12rem;
+  }
+}
+
+.value {
+  display: grid;
+  line-height: 1.3;
+}
+
+.label {
+  font-size: $text-caption-size;
+  color: $gray-400;
+}
+
+.number {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  font-size: $text-heading-size;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.daySpan {
+  font-size: $text-caption-size;
+  font-weight: 400;
+  color: $gray-400;
+}

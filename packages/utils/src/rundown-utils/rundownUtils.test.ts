@@ -5,11 +5,9 @@ import { createDelay, createEvent, createGroup } from './entryUtils.js';
 import {
   addToRundown,
   getFirstEvent,
-  getFirstEventNormal,
   getFirstGroupNormal,
   getInsertAfterId,
   getLastEvent,
-  getLastEventNormal,
   getLastGroupNormal,
   getLastNormal,
   getNextEvent,
@@ -447,41 +445,28 @@ describe('finding playable events', () => {
   const order = ['g', 'd', 'skipped', 'a', 'b'];
   const list = order.map((id) => entries[id as keyof typeof entries]);
 
-  describe('getFirstEvent() / getFirstEventNormal()', () => {
+  describe('getFirstEvent()', () => {
     it('finds the first event that will play, ignoring groups, delays and skipped events', () => {
       expect(getFirstEvent(list)).toMatchObject({ firstEvent: { id: 'a' }, firstIndex: 3 });
-      expect(getFirstEventNormal(entries, order)).toMatchObject({ firstEvent: { id: 'a' }, firstIndex: 3 });
     });
 
     it('returns nothing when no event can play', () => {
       const noPlayable = [group('g'), delay('d'), event('skipped', true)];
       expect(getFirstEvent(noPlayable)).toStrictEqual({ firstEvent: null, firstIndex: null });
       expect(getFirstEvent([])).toStrictEqual({ firstEvent: null, firstIndex: null });
-      expect(getFirstEventNormal({ skipped: entries.skipped }, ['skipped'])).toStrictEqual({
-        firstEvent: null,
-        firstIndex: null,
-      });
     });
   });
 
-  describe('getLastEvent() / getLastEventNormal()', () => {
+  describe('getLastEvent()', () => {
     it('skips over skipped events at the end of the rundown', () => {
       const trailingSkip = [...list, event('lateSkip', true)];
       expect(getLastEvent(trailingSkip)).toMatchObject({ lastEvent: { id: 'b' }, lastIndex: 4 });
-
-      const normalEntries = { ...entries, lateSkip: event('lateSkip', true) };
-      expect(getLastEventNormal(normalEntries, [...order, 'lateSkip'])).toMatchObject({
-        lastEvent: { id: 'b' },
-        lastIndex: 4,
-      });
     });
 
     it('returns nothing for an empty rundown or one without playable events', () => {
-      expect(getLastEventNormal({}, [])).toStrictEqual({ lastEvent: null, lastIndex: null });
-      expect(getLastEventNormal({ g: entries.g, skipped: entries.skipped }, ['g', 'skipped'])).toStrictEqual({
-        lastEvent: null,
-        lastIndex: null,
-      });
+      const nothing = { lastEvent: null, lastIndex: null };
+      expect(getLastEvent([])).toStrictEqual(nothing);
+      expect(getLastEvent([group('g'), event('skipped', true)])).toStrictEqual(nothing);
     });
   });
 

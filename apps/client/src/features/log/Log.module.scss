@@ -24,7 +24,7 @@ $info-hover: $section-white;
 }
 
 .log {
-  font-size: $inner-section-text-size;
+  font-size: $text-caption-size;
   overflow-y: auto;
   user-select: text;
   height: 40vh;
@@ -74,7 +74,7 @@ $info-hover: $section-white;
   display: flex;
   gap: 0.5rem;
   padding: 0.125rem 0.375rem;
-  border-radius: 2px;
+  border-radius: $component-border-radius-sm;
   line-height: 1.5;
 
   &.INFO {
@@ -116,7 +116,7 @@ $info-hover: $section-white;
 .note {
   margin: 0;
   padding-top: 0.25rem;
-  font-size: $inner-section-text-size;
+  font-size: $text-caption-size;
   color: $gray-600;
 }
 

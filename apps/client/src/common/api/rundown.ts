@@ -3,6 +3,8 @@ import {
   EntryId,
   OntimeEntry,
   OntimeEvent,
+  PasteEntries,
+  PasteResult,
   ProjectRundownsList,
   RenumberCues,
   Rundown,
@@ -174,6 +176,13 @@ export async function postCloneEntry(
   options?: { before?: EntryId; after?: EntryId },
 ): Promise<AxiosResponse<Rundown>> {
   return axios.post(`${rundownPath}/${rundownId}/clone/${entryId}`, options);
+}
+
+export async function postPasteEntries(
+  rundownId: RundownId,
+  payload: PasteEntries,
+): Promise<AxiosResponse<PasteResult>> {
+  return axios.post(`${rundownPath}/${rundownId}/paste`, payload);
 }
 
 /**

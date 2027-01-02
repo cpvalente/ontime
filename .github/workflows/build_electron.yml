@@ -6,7 +6,24 @@ on:
   workflow_dispatch:
 
 jobs:
+  # file names hold the app version, while the website and update check look for the version in the tag
+  check_version:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check that the tag matches the app version
+        if: github.ref_type == 'tag'
+        run: |
+          version="v$(jq -r .version apps/electron/package.json)"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the app version $version"
+            exit 1
+          fi
+
   build_macos:
+    needs: check_version
     runs-on: macOS-26
 
     steps:
@@ -40,6 +57,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.TEAMID }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         run: pnpm dist-mac --env-mode=loose
         timeout-minutes: 60
 
@@ -49,8 +67,8 @@ jobs:
         with:
           name: ontime-macos-build
           path: |
-            ./apps/electron/dist/ontime-macOS-x64.dmg
-            ./apps/electron/dist/ontime-macOS-arm64.dmg
+            ./apps/electron/dist/ontime-*-macOS-x64.dmg
+            ./apps/electron/dist/ontime-*-macOS-arm64.dmg
           retention-days: 1
 
       - name: Release
@@ -58,12 +76,13 @@ jobs:
         if: github.ref_type == 'tag'
         with:
           files: |
-            ./apps/electron/dist/ontime-macOS-x64.dmg
-            ./apps/electron/dist/ontime-macOS-arm64.dmg
+            ./apps/electron/dist/ontime-*-macOS-x64.dmg
+            ./apps/electron/dist/ontime-*-macOS-arm64.dmg
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build_windows:
+    needs: check_version
     runs-on: windows-latest
 
     steps:
@@ -80,6 +99,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Electron - Build app
+        env:
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         run: pnpm dist-win
 
       - name: Upload Windows build artifacts
@@ -88,7 +109,7 @@ jobs:
         with:
           name: ontime-windows-build
           path: |
-            ./apps/electron/dist/ontime-win64.exe
+            ./apps/electron/dist/ontime-*-win64.exe
             ./apps/electron/dist/win-unpacked/
           retention-days: 1
 
@@ -96,11 +117,12 @@ jobs:
         uses: softprops/action-gh-release@v3
         if: github.ref_type == 'tag'
         with:
-          files: './apps/electron/dist/ontime-win64.exe'
+          files: './apps/electron/dist/ontime-*-win64.exe'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build_ubuntu:
+    needs: check_version
     runs-on: ubuntu-latest
 
     steps:
@@ -117,6 +139,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Electron - Build app
+        env:
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         run: pnpm dist-linux
 
       - name: Upload Linux build artifacts
@@ -125,8 +149,8 @@ jobs:
         with:
           name: ontime-linux-build
           path: |
-            ./apps/electron/dist/ontime-linux-x86_64.AppImage
-            ./apps/electron/dist/ontime-linux-arm64.AppImage
+            ./apps/electron/dist/ontime-*-linux-x86_64.AppImage
+            ./apps/electron/dist/ontime-*-linux-arm64.AppImage
           retention-days: 1
 
       - name: Release
@@ -134,7 +158,7 @@ jobs:
         if: github.ref_type == 'tag'
         with:
           files: |
-            ./apps/electron/dist/ontime-linux-x86_64.AppImage
-            ./apps/electron/dist/ontime-linux-arm64.AppImage
+            ./apps/electron/dist/ontime-*-linux-x86_64.AppImage
+            ./apps/electron/dist/ontime-*-linux-arm64.AppImage
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

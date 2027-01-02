@@ -8,3 +8,23 @@
     border: 1px solid $ontime-delay-text;
   }
 }
+
+.positioner {
+  z-index: $zindex-floating;
+  pointer-events: none;
+}
+
+.note {
+  padding: 0.125rem 0.5rem;
+  border-radius: $component-border-radius-sm;
+  background-color: $ui-white;
+  color: $ui-black;
+  font-size: $text-caption-size;
+  line-height: 1.25rem;
+  white-space: nowrap;
+
+  &.error {
+    background-color: $red-700;
+    color: $ui-white;
+  }
+}

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 const inactiveTime = 3000; // 3 seconds
 
 /**
- * Provides whether there has been mouse movement in the page in the last <inactiveTime>
+ * Provides whether there has been pointer or keyboard activity in the page in the last <inactiveTime>
  */
 export const useFadeOutOnInactivity = (initialState = false) => {
   const [isUserActive, setIsUserActive] = useState(initialState);
@@ -18,17 +18,19 @@ export const useFadeOutOnInactivity = (initialState = false) => {
     { wait: 1000 },
   );
 
-  // show on mouse move
+  // show on user activity; pointerdown covers touch screens, which do not fire mousemove
   useEffect(() => {
     // we call the function on mount, to make sure the menu is hidden
     showMenu();
 
     document.addEventListener('mousemove', showMenu);
     document.addEventListener('keydown', showMenu);
+    document.addEventListener('pointerdown', showMenu);
 
     return () => {
       document.removeEventListener('mousemove', showMenu);
       document.removeEventListener('keydown', showMenu);
+      document.removeEventListener('pointerdown', showMenu);
     };
   }, [showMenu]);
 

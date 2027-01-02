@@ -1,0 +1,65 @@
+import { TbPictureInPicture } from 'react-icons/tb';
+
+import IconButton from '../../../common/components/buttons/IconButton';
+import { isPipSupported } from './pip.utils';
+import { usePipWindow } from './PipWindow';
+
+/** Opens the timer in a picture in picture window, or closes it */
+export default function PipButton() {
+  const setContainer = usePipWindow((state) => state.setContainer);
+
+  if (!isPipSupported) return null;
+
+  const openPictureInPicture = async () => {
+    const existingWindow = window.documentPictureInPicture.window;
+    if (existingWindow) {
+      existingWindow.close();
+      return;
+    }
+
+    let pipWindow: Window;
+    try {
+      pipWindow = await window.documentPictureInPicture.requestWindow();
+    } catch (err) {
+      console.error('Failed to open Picture-in-Picture:', err);
+      return;
+    }
+
+    [...document.styleSheets].forEach((sheet) => {
+      try {
+        if (sheet.href) {
+          const link = pipWindow.document.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = sheet.href;
+          pipWindow.document.head.appendChild(link);
+        } else if (sheet.cssRules) {
+          const style = pipWindow.document.createElement('style');
+          style.textContent = [...sheet.cssRules].map((rule) => rule.cssText).join('');
+          pipWindow.document.head.appendChild(style);
+        }
+      } catch (e) {
+        console.warn('Stylesheet copy blocked:', e);
+      }
+    });
+
+    const pipDiv = pipWindow.document.createElement('div');
+    pipDiv.setAttribute('id', 'pip-root');
+    pipDiv.style.height = '100vh';
+    pipWindow.document.body.append(pipDiv);
+
+    pipWindow.addEventListener('pagehide', () => setContainer(null));
+    setContainer(pipDiv);
+  };
+
+  return (
+    <IconButton
+      size='small'
+      variant='ghosted-white'
+      aria-label='Picture in picture'
+      title='Picture in picture'
+      onClick={openPictureInPicture}
+    >
+      <TbPictureInPicture />
+    </IconButton>
+  );
+}

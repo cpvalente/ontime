@@ -1,4 +1,4 @@
-import { Instant, OffsetMode, Playback, SimpleDirection, SimplePlayback } from 'ontime-types';
+import { Instant, Playback, SimpleDirection, SimplePlayback } from 'ontime-types';
 
 import { is } from '../../utils/is.js';
 import type { AuxTimer, AuxTimers } from '../aux-timer-service/auxTimer.utils.js';
@@ -13,10 +13,14 @@ export function parseRestorePoint(value: unknown): RestorePoint | null {
     return null;
   }
 
-  const runtime = 'runtime' in value ? value.runtime : undefined;
-  if (runtime !== undefined && !isSavedRuntime(runtime)) {
+  const savedRuntime = 'runtime' in value ? value.runtime : undefined;
+  if (savedRuntime !== undefined && !isSavedRuntime(savedRuntime)) {
     return null;
   }
+  // a point saved before roll kept its wait, or with a roll start no clock reaches, restores without it:
+  // playback and aux timers are kept, and roll finds its place again by the clock
+  const runtime =
+    savedRuntime === undefined ? undefined : { ...savedRuntime, rollStartsAt: asInstant(savedRuntime.rollStartsAt) };
 
   const auxTimers = 'auxTimers' in value ? value.auxTimers : undefined;
   if (auxTimers !== undefined && !isAuxTimers(auxTimers)) {
@@ -26,7 +30,19 @@ export function parseRestorePoint(value: unknown): RestorePoint | null {
   return { runtime, auxTimers, savedAt: value.savedAt as Instant };
 }
 
-function isSavedRuntime(point: unknown): point is RestorePoint['runtime'] {
+const isMaybeNumber = (value: unknown): value is number | null => value === null || is.number(value);
+
+/** The latest instant a Date can hold */
+const maxInstant = 8.64e15;
+
+/** An instant a clock can reach, or null */
+function asInstant(value: unknown): Instant | null {
+  return is.number(value) && Number.isFinite(value) && Math.abs(value) <= maxInstant ? (value as Instant) : null;
+}
+
+type SavedRuntime = NonNullable<RestorePoint['runtime']>;
+
+function isSavedRuntime(point: unknown): point is SavedRuntime {
   if (
     !is.object(point) ||
     !is.objectWithKeys(point, [
@@ -35,12 +51,13 @@ function isSavedRuntime(point: unknown): point is RestorePoint['runtime'] {
       'playback',
       'selectedEventId',
       'startedAt',
-      'addedTime',
       'pausedAt',
-      'firstStart',
+      'pausedDuration',
+      'addedTime',
       'startEpoch',
-      'currentDay',
-      'offsetMode',
+      'dayZero',
+      'offsetBaseline',
+      'groupStartedAt',
     ])
   ) {
     return false;
@@ -58,39 +75,26 @@ function isSavedRuntime(point: unknown): point is RestorePoint['runtime'] {
     return false;
   }
 
-  if (!is.number(point.startedAt) && point.startedAt !== null) {
+  if (!is.number(point.pausedDuration) || !is.number(point.addedTime)) {
     return false;
   }
 
-  if (!is.number(point.addedTime)) {
+  if (
+    ![
+      point.startedAt,
+      point.startEpoch,
+      point.dayZero,
+      point.pausedAt,
+      point.groupStartedAt,
+      point.offsetBaseline,
+    ].every(isMaybeNumber) ||
+    ('rollStartsAt' in point && !isMaybeNumber(point.rollStartsAt))
+  ) {
     return false;
   }
 
-  if (!is.number(point.pausedAt) && point.pausedAt !== null) {
-    return false;
-  }
-
-  if ('pausedDuration' in point && !is.number(point.pausedDuration)) {
-    return false;
-  }
-
-  if (!is.number(point.firstStart) && point.firstStart !== null) {
-    return false;
-  }
-
-  if (!is.number(point.startEpoch) && point.startEpoch !== null) {
-    return false;
-  }
-
-  if (!is.number(point.currentDay) && point.currentDay !== null) {
-    return false;
-  }
-
-  if (!Object.values(OffsetMode).includes(point.offsetMode as OffsetMode)) {
-    return false;
-  }
-
-  return true;
+  // a run which started has a day zero, one roll waits to start has only that
+  return point.startEpoch === null || point.dayZero !== null;
 }
 
 function isAuxTimers(timers: unknown): timers is AuxTimers {

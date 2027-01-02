@@ -1,27 +1,20 @@
-import { ViewSettings } from 'ontime-types';
-
 import MultiPartProgressBar from '../../../common/components/multi-part-progress-bar/MultiPartProgressBar';
 import { useProgressData } from '../../../common/hooks/useSocket';
+import { useRuntimeStore } from '../../../common/stores/runtime';
+import { getTotalTime } from '../../../views/common/viewUtils';
 
 import styles from './StatusBar.module.scss';
 
-interface StatusBarProgressProps {
-  viewSettings: ViewSettings;
-}
-
-export default function StatusBarProgress({ viewSettings }: StatusBarProgressProps) {
-  const { current, duration, eventId, timeWarning, timeDanger } = useProgressData();
+export default function StatusBarProgress() {
+  const { current, duration, timeWarning, timeDanger } = useProgressData();
+  const addedTime = useRuntimeStore((state) => state.timer.addedTime);
 
   return (
     <MultiPartProgressBar
       now={current}
-      complete={duration}
-      eventId={eventId}
-      normalColor={viewSettings.normalColor}
+      complete={getTotalTime(duration, addedTime)}
       warning={timeWarning}
-      warningColor={viewSettings.warningColor}
       danger={timeDanger}
-      dangerColor={viewSettings.dangerColor}
       className={styles.progressOverride}
       ignoreCssOverride
     />

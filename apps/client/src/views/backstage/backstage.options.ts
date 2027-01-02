@@ -1,11 +1,9 @@
 import { CustomFields, OntimeEvent, ProjectData } from 'ontime-types';
-import { use, useMemo } from 'react';
-import { useSearchParams } from 'react-router';
 
 import {
+  getMainTextOption,
+  getSecondaryTextOption,
   getTimeOption,
-  getTimeOptionsFromParams,
-  TimeOptions,
 } from '../../common/components/view-params-editor/common.options';
 import { OptionTitle } from '../../common/components/view-params-editor/constants';
 import { ViewOption } from '../../common/components/view-params-editor/viewParams.types';
@@ -13,7 +11,7 @@ import {
   makeOptionsFromCustomFields,
   makeProjectDataOptions,
 } from '../../common/components/view-params-editor/viewParams.utils';
-import { PresetContext } from '../../common/context/PresetContext';
+import { useOptionsFromParams } from '../../common/hooks/useOptionsFromParams';
 import { getScheduleOptions } from '../common/schedule/schedule.options';
 
 export const getBackstageOptions = (
@@ -22,52 +20,26 @@ export const getBackstageOptions = (
   projectData: ProjectData,
 ): ViewOption[] => {
   const customFieldOptions = makeOptionsFromCustomFields(customFields, [{ value: 'none', label: 'None' }]);
-  const secondaryOptions = makeOptionsFromCustomFields(customFields, [
-    { value: 'none', label: 'None' },
-    { value: 'note', label: 'Note' },
-  ]);
   const projectDataOptions = makeProjectDataOptions(projectData, [{ value: 'none', label: 'None' }]);
-  const mainOptions = makeOptionsFromCustomFields(customFields, [{ value: 'title', label: 'Title' }]);
-
   return [
     { title: OptionTitle.ClockOptions, collapsible: true, options: [getTimeOption(timeFormat)] },
     {
       title: OptionTitle.DataSources,
       collapsible: true,
       options: [
-        {
-          id: 'main',
-          title: 'Main text',
-          description: 'Select the data source for the main text',
-          type: 'option',
-          values: mainOptions,
-          defaultValue: 'title',
-        },
-        {
-          id: 'secondary-src',
-          title: 'Event secondary text',
-          description: 'Select the data source for auxiliary text shown in now and next cards',
-          type: 'option',
-          values: secondaryOptions,
-          defaultValue: 'none',
-        },
-      ],
-    },
-    getScheduleOptions(customFieldOptions),
-    {
-      title: OptionTitle.ElementVisibility,
-      collapsible: true,
-      options: [
+        getMainTextOption(customFields),
+        getSecondaryTextOption(customFields),
         {
           id: 'extra-info',
           title: 'Extra info',
-          description: 'Select a project data source to show in the view',
+          description: 'A field of the project to show in the page',
           type: 'option',
           values: projectDataOptions,
           defaultValue: 'none',
         },
       ],
     },
+    getScheduleOptions(customFieldOptions),
   ];
 };
 
@@ -75,7 +47,7 @@ type BackstageOptions = {
   mainSource: keyof OntimeEvent | null;
   secondarySource: keyof OntimeEvent | null;
   extraInfo: string | null;
-} & TimeOptions;
+};
 
 /**
  * Utility extract the view options from URL Params
@@ -89,7 +61,6 @@ function getOptionsFromParams(searchParams: URLSearchParams, defaultValues?: URL
     mainSource: getValue('main') as keyof OntimeEvent | null,
     secondarySource: getValue('secondary-src') as keyof OntimeEvent | null,
     extraInfo: getValue('extra-info'),
-    timeformat: getTimeOptionsFromParams(searchParams, defaultValues),
   };
 }
 
@@ -97,13 +68,5 @@ function getOptionsFromParams(searchParams: URLSearchParams, defaultValues?: URL
  * Hook exposes the backstage view options
  */
 export function useBackstageOptions(): BackstageOptions {
-  const [searchParams] = useSearchParams();
-  const maybePreset = use(PresetContext);
-
-  const options = useMemo(() => {
-    const defaultValues = maybePreset ? new URLSearchParams(maybePreset.search) : undefined;
-    return getOptionsFromParams(searchParams, defaultValues);
-  }, [maybePreset, searchParams]);
-
-  return options;
+  return useOptionsFromParams(getOptionsFromParams);
 }

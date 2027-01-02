@@ -5,7 +5,6 @@
   .subtle {
     background: $gray-1050;
     color: $blue-400;
-    line-height: 1em;
 
     &:hover:not(:disabled):not(:active) {
       background: $gray-1000;

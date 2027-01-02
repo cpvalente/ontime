@@ -1,107 +1,81 @@
-import { EndAction, TimeStrategy, TimerType } from 'ontime-types';
-import { parseUserTime } from 'ontime-utils';
-import { memo } from 'react';
-import { IoInformationCircle } from 'react-icons/io5';
+import { EndAction, OntimeEvent, TimerType } from 'ontime-types';
+import { getDelayedEnd, resolvePhaseThresholds } from 'ontime-utils';
 
 import * as Editor from '../../../../common/components/editor-utils/EditorUtils';
-import TimeInput from '../../../../common/components/input/time-input/TimeInput';
 import Select from '../../../../common/components/select/Select';
 import Switch from '../../../../common/components/switch/Switch';
 import Tooltip from '../../../../common/components/tooltip/Tooltip';
-import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
+import useSettings from '../../../../common/hooks-query/useSettings';
 import { millisToDelayString } from '../../../../common/utils/dateConfig';
+import { cx } from '../../../../common/utils/styleUtils';
 import { formatTime, normaliseWallClock } from '../../../../common/utils/time';
+import { hasTimerPhases } from '../../../../views/common/viewUtils';
 import TimeInputFlow from '../../time-input-flow/TimeInputFlow';
+import {
+  PhaseThresholdIssue,
+  getPhaseThresholdIssue,
+  getSharedValue,
+  getSwitchLabel,
+  multipleLabel,
+} from '../entryEditor.utils';
+import type { EventEditorSubmit } from '../EventEditor';
+import EditorSection from './EditorSection';
+import PhaseOverrideInput from './PhaseOverrideInput';
 
 import style from '../EntryEditor.module.scss';
 
 interface EventEditorTimesProps {
-  eventId: string;
-  timeStart: number;
-  timeEnd: number;
-  duration: number;
-  timeStrategy: TimeStrategy;
-  linkStart: boolean;
-  countToEnd: boolean;
-  delay: number;
-  endAction: EndAction;
-  timerType: TimerType;
-  timeWarning: number;
-  timeDanger: number;
+  events: OntimeEvent[];
+  handleSubmit: EventEditorSubmit;
 }
 
-type HandledActions = 'countToEnd' | 'timerType' | 'endAction' | 'timeWarning' | 'timeDanger';
+const phaseIssueLabel: Record<PhaseThresholdIssue, string> = {
+  'warning-exceeds-duration': 'Warning covers the whole event',
+  'danger-exceeds-warning': 'Danger is above warning',
+};
 
-export default memo(EventEditorTimes);
-function EventEditorTimes({
-  eventId,
-  timeStart,
-  timeEnd,
-  duration,
-  timeStrategy,
-  linkStart,
-  countToEnd,
-  delay,
-  endAction,
-  timerType,
-  timeWarning,
-  timeDanger,
-}: EventEditorTimesProps) {
-  const { updateEntry } = useEntryActionsContext();
+export default function EventEditorTimes({ events, handleSubmit }: EventEditorTimesProps) {
+  const { data: settings } = useSettings();
+  const endAction = getSharedValue(events, (event) => event.endAction);
+  const timerType = getSharedValue(events, (event) => event.timerType);
+  const countToEnd = getSharedValue(events, (event) => event.countToEnd);
 
-  const handleSubmit = (field: HandledActions, value: string | boolean) => {
-    if (field === 'countToEnd') {
-      updateEntry({ id: eventId, countToEnd: value as boolean });
-      return;
-    }
-
-    if (field === 'timeWarning' || field === 'timeDanger') {
-      const newTime = parseUserTime(value as string);
-      updateEntry({ id: eventId, [field]: newTime });
-      return;
-    }
-
-    if (field === 'timerType' || field === 'endAction') {
-      updateEntry({ id: eventId, [field]: value });
-      return;
-    }
-  };
-
-  const hasDelay = delay !== 0;
-  const delayedStart = normaliseWallClock(timeStart + delay);
-  const delayedEnd = normaliseWallClock(timeEnd + delay);
-  const delayLabel = hasDelay
-    ? `Event is ${millisToDelayString(delay, 'expanded')}. New schedule ${formatTime(delayedStart)} → ${formatTime(delayedEnd)}`
-    : '';
+  // an inherited percentage gives each event its own time
+  const thresholds = events.map((event) => resolvePhaseThresholds(event, settings.phaseThresholds));
+  const phaseIssues = events.map((event, index) => {
+    return hasTimerPhases(event.timerType, event.countToEnd)
+      ? getPhaseThresholdIssue(thresholds[index], event.duration)
+      : null;
+  });
+  const phaseIssue = getSharedValue(phaseIssues, (issue) => issue);
+  const delayLabel = getSharedValue(events, getDelayLabel);
 
   return (
     <>
-      <div className={style.column}>
-        <Editor.Title>Event schedule</Editor.Title>
-        <div>
-          <div className={style.inline}>
+      <EditorSection title='Time'>
+        <div className={style.row3}>
+          {/* a schedule belongs to one event */}
+          <fieldset className={style.singleOnly} disabled={events.length > 1}>
             <TimeInputFlow
-              eventId={eventId}
-              timeStart={timeStart}
-              timeEnd={timeEnd}
-              duration={duration}
-              timeStrategy={timeStrategy}
-              linkStart={linkStart}
-              delay={delay}
-              showLabels
+              eventId={events[0].id}
+              timeStart={getSharedValue(events, (event) => event.timeStart)}
+              timeEnd={getSharedValue(events, (event) => event.timeEnd)}
+              duration={getSharedValue(events, (event) => event.duration)}
+              timeStrategy={getSharedValue(events, (event) => event.timeStrategy)}
+              linkStart={getSharedValue(events, (event) => event.linkStart)}
+              delay={getSharedValue(events, (event) => event.delay)}
             />
-          </div>
-          <div className={style.delayLabel}>{delayLabel}</div>
+          </fieldset>
         </div>
-      </div>
-
-      <div className={style.column}>
-        <Editor.Title>Event Behaviour</Editor.Title>
-        <div className={style.splitTwo}>
+        {delayLabel && <div className={style.delayLabel}>{delayLabel}</div>}
+        <div className={style.row3}>
           <div>
-            <Editor.Label htmlFor='endAction'>End Action</Editor.Label>
+            <Editor.Label htmlFor='endAction'>When it ends</Editor.Label>
             <Select
-              value={endAction}
+              id='endAction'
+              fluid
+              value={endAction ?? null}
+              placeholder={multipleLabel}
               onValueChange={(value: EndAction | null) => {
                 if (value === null) return;
                 handleSubmit('endAction', value);
@@ -114,34 +88,38 @@ function EventEditorTimes({
             />
           </div>
           <div>
-            <Editor.Label htmlFor='countToEnd'>Count to End</Editor.Label>
+            <Editor.Label htmlFor='countToEnd'>Count to end</Editor.Label>
             <Editor.Label className={style.switchLabel}>
               <Switch
                 id='countToEnd'
-                checked={countToEnd}
+                checked={countToEnd ?? false}
+                indeterminate={countToEnd === undefined}
                 onCheckedChange={(value) => handleSubmit('countToEnd', value)}
               />
-              {countToEnd ? 'On' : 'Off'}
+              {getSwitchLabel(countToEnd)}
             </Editor.Label>
           </div>
         </div>
-      </div>
+      </EditorSection>
 
-      <div className={style.column}>
-        <Editor.Title>
+      <EditorSection
+        title={
           <Tooltip
             text='Changes how the timer is displayed in different views. It is not reflected in the rundown'
             render={<span />}
           >
-            Display Options
-            <IoInformationCircle className={style.tooltipIcon} />
+            Screens
           </Tooltip>
-        </Editor.Title>
-        <div className={style.splitTwo}>
+        }
+      >
+        <div className={cx([style.row3, style.screens])}>
           <div>
-            <Editor.Label htmlFor='timerType'>Timer Type</Editor.Label>
+            <Editor.Label htmlFor='timerType'>Timer type</Editor.Label>
             <Select
-              value={timerType}
+              id='timerType'
+              fluid
+              value={timerType ?? null}
+              placeholder={multipleLabel}
               onValueChange={(value: TimerType | null) => {
                 if (value === null) return;
                 handleSubmit('timerType', value);
@@ -154,31 +132,32 @@ function EventEditorTimes({
               ]}
             />
           </div>
-
-          <div className={style.inline}>
-            <div>
-              <Editor.Label htmlFor='timeWarning'>Warning Time</Editor.Label>
-              <TimeInput
-                id='timeWarning'
-                name='timeWarning'
-                submitHandler={handleSubmit}
-                time={timeWarning}
-                placeholder='Duration'
-              />
-            </div>
-            <div>
-              <Editor.Label htmlFor='timeDanger'>Danger Time</Editor.Label>
-              <TimeInput
-                id='timeDanger'
-                name='timeDanger'
-                submitHandler={handleSubmit}
-                time={timeDanger}
-                placeholder='Duration'
-              />
-            </div>
-          </div>
+          <PhaseOverrideInput
+            field='timeWarning'
+            label='Warning'
+            value={getSharedValue(events, (event) => event.timeWarning)}
+            resolved={getSharedValue(thresholds, (threshold) => threshold.timeWarning)}
+            submitHandler={handleSubmit}
+          />
+          <PhaseOverrideInput
+            field='timeDanger'
+            label='Danger'
+            value={getSharedValue(events, (event) => event.timeDanger)}
+            resolved={getSharedValue(thresholds, (threshold) => threshold.timeDanger)}
+            submitHandler={handleSubmit}
+          />
         </div>
-      </div>
+        <div className={style.phaseIssue} role='status'>
+          {phaseIssue ? phaseIssueLabel[phaseIssue] : null}
+        </div>
+      </EditorSection>
     </>
   );
+}
+
+function getDelayLabel({ timeStart, timeEnd, delay, countToEnd }: OntimeEvent): string {
+  if (delay === 0) return '';
+  const delayedStart = normaliseWallClock(timeStart + delay);
+  const delayedEnd = normaliseWallClock(getDelayedEnd({ timeEnd, delay, countToEnd }));
+  return `Event is ${millisToDelayString(delay, 'expanded')}. New schedule ${formatTime(delayedStart)} → ${formatTime(delayedEnd)}`;
 }

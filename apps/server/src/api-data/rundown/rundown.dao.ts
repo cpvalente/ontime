@@ -13,31 +13,38 @@
 import {
   CustomField,
   CustomFieldKey,
+  CustomFieldPatch,
   CustomFields,
   EntryId,
   InsertOptions,
-  OntimeDelay,
-  OntimeEntry,
-  OntimeEvent,
-  OntimeGroup,
-  PatchWithId,
-  Rundown,
   isOntimeEvent,
   isOntimeGroup,
   isPlayableEvent,
+  OntimeDelay,
+  OntimeEntry,
+  OntimeEvent,
+  OntimeMilestone,
+  OntimeGroup,
+  PatchWithId,
+  PlayableEvent,
+  Rundown,
 } from 'ontime-types';
 import {
   addToRundown,
   createGroup,
   customFieldLabelToKey,
+  getGroupSpan,
   getInsertAfterId,
   insertAtIndex,
+  sortCustomFields,
   swapEventData,
 } from 'ontime-utils';
 import type { DeepReadonly } from 'ts-essentials';
 
 import { getDataProvider } from '../../classes/data-provider/DataProvider.js';
 import { consoleError } from '../../utils/console.js';
+import { mergeCustomFieldList } from '../custom-fields/customFields.utils.js';
+import { applyDelay } from './rundown.delays.js';
 import { EntryNotFoundError, InvalidEntryOperationError, RundownNotFoundError } from './rundown.errors.js';
 import { ProcessedRundownMetadata, makeRundownMetadata } from './rundown.parser.js';
 import type { RundownMetadata } from './rundown.types.js';
@@ -46,7 +53,7 @@ import {
   cloneRundown,
   cloneSimpleRundownEntry,
   deleteById,
-  doesInvalidateMetadata,
+  getCloneId,
   getUniqueId,
   IncrementNumber,
   makeDeepClone,
@@ -59,6 +66,8 @@ import {
  * layer stores this object by reference, so repurposing it for another rundown would rewrite
  * the previously loaded rundown's stored record. Mutating it in place while it represents the
  * same rundown (ie. from commit) is intended, and is what keeps the stored record current.
+ * Its entries, however, must be a new object on every commit or load: readers key on it to
+ * detect a change (eg: the rundown router's shared response).
  */
 let cachedRundown: Rundown = {
   id: '',
@@ -86,7 +95,7 @@ let rundownMetadata: RundownMetadata = {
  * The custom fields that are used in the project
  * Not unique to the loaded rundown
  */
-let projectCustomFields: CustomFields = {};
+let projectCustomFields: CustomFields = [];
 
 export const getCurrentRundown = (): Readonly<Rundown> => cachedRundown;
 export const getCurrentRundownId = (): string => cachedRundown.id;
@@ -105,7 +114,7 @@ type Transaction<R> = {
   customFields: CustomFields;
   rundown: R;
 
-  commit: (shouldProcess?: boolean) => Promise<{
+  commit: () => Promise<{
     rundown: Readonly<Rundown>;
     rundownMetadata: Readonly<RundownMetadata> | null;
     customFields: Readonly<CustomFields>;
@@ -150,11 +159,12 @@ export function createTransaction(
   const customFields = options.mutableCustomFields ? structuredClone(projectCustomFields) : projectCustomFields;
 
   /**
-   * Applies a mutated rundown to its persistence target
-   * @param shouldProcess - whether the rundown should be processed after the commit
-   *                        Some edit mutations, and custom field changes do not require processing
+   * Applies a mutated rundown to its persistence target, processing it
    */
-  async function commit(shouldProcess: boolean = true) {
+  async function commit() {
+    const writes: Promise<unknown>[] = [];
+    // the rundown is processed against the custom fields of the same commit, eg: values of a renamed field
+    const committedCustomFields = options.mutableCustomFields ? customFields : projectCustomFields;
     let committedRundown: Readonly<Rundown> = isLoaded ? cachedRundown : rundown;
     let committedMetadata: RundownMetadata | null = isLoaded ? rundownMetadata : null;
     let committedRevision: number = sourceRundown.revision;
@@ -166,38 +176,29 @@ export function createTransaction(
         cachedRundown.revision = cachedRundown.revision + 1;
         cachedRundown.title = rundown.title;
 
-        if (!shouldProcess) {
-          // if we dont need to process, we just reassign the commit data to the cache
-          cachedRundown.entries = rundown.entries;
-          cachedRundown.order = rundown.order;
-          cachedRundown.flatOrder = rundown.flatOrder;
-        } else {
-          const processedData = processRundown(rundown, projectCustomFields, { mutate: true });
-          // update the cache values
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars -- we are not interested in the iteration data
-          const { previousEvent, latestEvent, previousEntry, entries, order, ...metadata } = processedData;
+        const processedData = processRundown(rundown, committedCustomFields, { mutate: true });
+        // update the cache values
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- we are not interested in the iteration data
+        const { previousEvent, latestEvent, entries, order, ...metadata } = processedData;
 
-          cachedRundown.entries = entries;
-          cachedRundown.order = order;
-          cachedRundown.flatOrder = metadata.flatEntryOrder;
-          rundownMetadata = metadata;
-        }
+        cachedRundown.entries = entries;
+        cachedRundown.order = order;
+        cachedRundown.flatOrder = metadata.flatEntryOrder;
+        rundownMetadata = metadata;
 
         // persist after all mutations are applied
-        await getDataProvider().setRundown(cachedRundown.id, cachedRundown);
+        writes.push(getDataProvider().setRundown(cachedRundown.id, cachedRundown));
         committedRundown = cachedRundown;
         committedMetadata = rundownMetadata;
         committedRevision = cachedRundown.revision;
       } else {
-        // background rundown: process if requested, persist directly, no runtime metadata
+        // background rundown: persist directly, no runtime metadata
         rundown.revision = rundown.revision + 1;
-        if (shouldProcess) {
-          const processedData = processRundown(rundown, projectCustomFields, { mutate: true });
-          rundown.entries = processedData.entries;
-          rundown.order = processedData.order;
-          rundown.flatOrder = processedData.flatEntryOrder;
-        }
-        await getDataProvider().setRundown(targetId, rundown);
+        const processedData = processRundown(rundown, committedCustomFields, { mutate: true });
+        rundown.entries = processedData.entries;
+        rundown.order = processedData.order;
+        rundown.flatOrder = processedData.flatEntryOrder;
+        writes.push(getDataProvider().setRundown(targetId, rundown));
         committedRundown = rundown;
         committedRevision = rundown.revision;
       }
@@ -208,8 +209,11 @@ export function createTransaction(
       projectCustomFields = customFields;
 
       // persist after reassignment
-      await getDataProvider().setCustomFields(projectCustomFields);
+      writes.push(getDataProvider().setCustomFields(projectCustomFields));
     }
+
+    // Setters assign synchronously: publish the whole transaction before another mutation can start.
+    await Promise.all(writes);
 
     return {
       rundown: committedRundown,
@@ -228,9 +232,8 @@ export function createTransaction(
 
 /**
  * Applies a patch of changes to an existing entry
- * @returns { entry: OntimeEntry, didInvalidate: boolean } - didInvalidate indicates whether the change warrants a recalculation of the cache
  */
-function edit(rundown: Rundown, patch: PatchWithId): { entry: OntimeEntry; didInvalidate: boolean } {
+function edit(rundown: Rundown, patch: PatchWithId): OntimeEntry {
   const entry = rundown.entries[patch.id];
   if (!entry) {
     throw new EntryNotFoundError(`Entry with id ${patch.id} not found`);
@@ -239,11 +242,7 @@ function edit(rundown: Rundown, patch: PatchWithId): { entry: OntimeEntry; didIn
   // apply the patch and replace the entry
   const newEntry = applyPatchToEntry(entry, patch);
   rundown.entries[entry.id] = newEntry;
-
-  // check whether the data warrants recalculation of cache
-  const didInvalidate = doesInvalidateMetadata(patch);
-
-  return { entry: newEntry, didInvalidate };
+  return newEntry;
 }
 
 /**
@@ -298,7 +297,7 @@ function removeAll(rundown: Rundown): Rundown {
  * Reorders an entry in the rundown
  * Handle moving across order lists
  * @param order - 'before' | 'after' | 'insert' - where to add the entry, insert serves to add the entry into an empty group
- * @throws if we insert a group inside another
+ * @throws if the move would put a group inside a group
  */
 function reorder(rundown: Rundown, eventFrom: OntimeEntry, eventTo: OntimeEntry, order: 'before' | 'after' | 'insert') {
   // handle moving across parents
@@ -310,16 +309,17 @@ function reorder(rundown: Rundown, eventFrom: OntimeEntry, eventTo: OntimeEntry,
         return null;
       }
       if (order === 'insert') {
-        // prevent groups from being inserted into other groups
-        if (isOntimeGroup(eventFrom)) {
-          throw new InvalidEntryOperationError('Cannot insert a group into another group');
-        }
         return eventTo.id;
       }
       return null;
     }
     return eventTo.parent ?? null;
   })();
+
+  // groups cannot be nested, wherever the move places them
+  if (toParent !== null && isOntimeGroup(eventFrom)) {
+    throw new InvalidEntryOperationError('Cannot move a group into a group');
+  }
 
   // always update the parent when moving entries
   if ('parent' in eventFrom) {
@@ -358,76 +358,6 @@ function reorder(rundown: Rundown, eventFrom: OntimeEntry, eventTo: OntimeEntry,
 }
 
 /**
- * Applies delay from given event ID
- * Mutates the given rundown
- */
-function applyDelay(rundown: Rundown, delay: OntimeDelay) {
-  const delayIndex = rundown.flatOrder.indexOf(delay.id);
-
-  // if the delay is empty, or the last element
-  // there is nothing do apply
-  if (delay.duration === 0 || delayIndex === rundown.flatOrder.length - 1) {
-    return;
-  }
-
-  /**
-   * We iterate through the rundown and apply the delay
-   * The delay values becomes part of the event schedule
-   * The delay is applied as if the rundown was flat
-   */
-  let delayValue = delay.duration;
-  let lastEntry: OntimeEvent | null = null;
-  let isFirstEvent = true;
-
-  for (let i = delayIndex + 1; i < rundown.flatOrder.length; i++) {
-    const currentId = rundown.flatOrder[i];
-    const currentEntry = rundown.entries[currentId];
-
-    // we don't do operation on other event types
-    if (!isOntimeEvent(currentEntry)) {
-      continue;
-    }
-
-    // we need to remove the link in the first event to maintain the gap
-    let shouldUnlink = isFirstEvent;
-    isFirstEvent = false;
-
-    // if the event is not linked, we try and maintain gaps
-    if (lastEntry !== null) {
-      // when applying negative delays, we need to unlink the event
-      // if the previous event was fully consumed by the delay
-      if (currentEntry.linkStart && delayValue < 0 && lastEntry.timeStart + delayValue < 0) {
-        shouldUnlink = true;
-      }
-
-      if (currentEntry.gap > 0) {
-        delayValue = Math.max(delayValue - currentEntry.gap, 0);
-      }
-
-      if (delayValue === 0) {
-        // we can bail from continuing if there are no further delays to apply
-        break;
-      }
-    }
-
-    // save the current entry before making mutations on its values
-    lastEntry = { ...currentEntry };
-
-    if (shouldUnlink) {
-      currentEntry.linkStart = false;
-      shouldUnlink = false;
-    }
-
-    // event times move up by the delay value
-    // we dont update the delay value since we would need to iterate through the entire dataset
-    // this is handled by the rundownCache.generate function
-    currentEntry.timeStart = Math.max(0, currentEntry.timeStart + delayValue);
-    currentEntry.timeEnd = Math.max(currentEntry.duration, currentEntry.timeEnd + delayValue);
-    currentEntry.revision += 1;
-  }
-}
-
-/**
  * Swaps the data between two events
  * The schedule and metadata are preserved
  */
@@ -437,13 +367,21 @@ function swap(rundown: Rundown, eventFrom: OntimeEvent, eventTo: OntimeEvent) {
   rundown.entries[eventTo.id] = newTo;
 }
 
+/** Where a clone goes, `into` is a group of the rundown to add it to the end of */
+export type CloneOptions = InsertOptions & { into?: OntimeGroup };
+
 /**
  * Inserts a clone of the given entry into the rundown
- * Handles cloning children if the entry is a group
+ * The source rundown holds the entry and, for a group, its nested entries
  */
-function clone(rundown: Rundown, entry: OntimeEntry, options?: InsertOptions): OntimeEntry {
+function clone(
+  rundown: Rundown,
+  entry: OntimeEntry,
+  options?: CloneOptions,
+  source: Readonly<Rundown> = rundown,
+): OntimeEntry {
   if (isOntimeGroup(entry)) {
-    const { newGroup, nestedEntries } = makeDeepClone(entry, rundown);
+    const { newGroup, nestedEntries } = makeDeepClone(entry, rundown, source);
 
     // insert all entries into the rundown
     rundown.entries[newGroup.id] = newGroup;
@@ -479,7 +417,11 @@ function clone(rundown: Rundown, entry: OntimeEntry, options?: InsertOptions): O
 
     return newGroup;
   } else {
-    const clonedEntry = cloneSimpleRundownEntry(entry, getUniqueId(rundown));
+    const clonedEntry = cloneSimpleRundownEntry(entry, getCloneId(entry.id, rundown));
+    if (options?.into) {
+      return addToRundown(rundown, clonedEntry, options.into, null, null);
+    }
+
     const parent = (() => {
       const referenceId = (() => {
         if (typeof options?.after === 'string') return options.after;
@@ -487,7 +429,8 @@ function clone(rundown: Rundown, entry: OntimeEntry, options?: InsertOptions): O
         return undefined;
       })();
 
-      const referenceEntry = referenceId ? rundown.entries[referenceId] : entry;
+      // without an anchor the clone joins the group of its original, unless that is in another rundown
+      const referenceEntry = referenceId ? rundown.entries[referenceId] : source === rundown ? entry : undefined;
       const parentId = referenceEntry && !isOntimeGroup(referenceEntry) ? referenceEntry.parent : null;
       if (parentId === null) return null;
 
@@ -506,6 +449,8 @@ function clone(rundown: Rundown, entry: OntimeEntry, options?: InsertOptions): O
       return { after, before };
     })();
 
+    // the clone belongs to the group it lands in, not to the group of its original
+    (clonedEntry as OntimeEvent | OntimeDelay | OntimeMilestone).parent = parent?.id ?? null;
     return addToRundown(rundown, clonedEntry, parent, position.after, position.before);
   }
 }
@@ -643,41 +588,63 @@ export function getProcessedRundown(rundownId: string): Readonly<Rundown> {
 }
 
 /**
- * Adds a new custom field to the object and returns it
+ * The loaded rundown as it would be processed with the patches saved, without saving them
+ * The patches go to the copy a transaction makes, which is never committed
  */
-function customFieldAdd(customFields: CustomFields, key: CustomFieldKey, newCustomField: CustomField): CustomFields {
-  customFields[key] = {
-    label: newCustomField.label,
-    type: newCustomField.type,
-    colour: newCustomField.colour,
-  };
+export function previewEdits(patches: PatchWithId[]): { rundown: Rundown; metadata: RundownMetadata } {
+  const { rundown, customFields } = createTransaction({ mutableRundown: true });
+  for (const patch of patches) {
+    edit(rundown, patch);
+  }
+  return { rundown, metadata: processRundown(rundown, customFields, { mutate: true }) };
+}
 
-  return { [key]: newCustomField };
+function customFieldAdd(customFields: CustomFields, newCustomField: CustomField) {
+  customFields.push(newCustomField);
 }
 
 /**
- * Edits an existing custom field
+ * Edits an existing custom field in place, keeping its position
+ * Properties left undefined keep their value, a field without a label would be dropped on the next load
  */
 function customFieldEdit(
   customFields: CustomFields,
   key: CustomFieldKey,
-  existingField: CustomField,
-  newField: Partial<CustomField>,
+  patch: CustomFieldPatch,
 ): { oldKey: CustomFieldKey; newKey: CustomFieldKey } {
-  // calculate the key in case it has changed
-  const newKey = newField?.label ? customFieldLabelToKey(newField.label ?? key) : key;
-
-  // patch the new field and replace the reference in the object
-  customFields[newKey] = { ...existingField, ...newField };
-
+  const index = customFields.findIndex((field) => field.key === key);
+  const field = customFields[index];
+  const label = patch.label || field.label;
+  const newKey = customFieldLabelToKey(label);
+  const edited = { ...field, key: newKey, label, colour: patch.colour ?? field.colour };
+  // only option fields hold options, the service refuses them for other types
+  if (edited.type === 'option' && patch.options) {
+    edited.options = patch.options;
+  }
+  customFields[index] = edited;
   return { oldKey: key, newKey };
 }
 
-/**
- * Removes a custom field from the object
- */
 function customFieldRemove(customFields: CustomFields, key: CustomFieldKey) {
-  delete customFields[key];
+  const index = customFields.findIndex((field) => field.key === key);
+  if (index !== -1) {
+    customFields.splice(index, 1);
+  }
+}
+
+/**
+ * Sorts the list by the given keys, fields left out keep their relative order at the end
+ * The list is changed in place, as the transaction commits this array
+ */
+function customFieldReorder(customFields: CustomFields, order: CustomFieldKey[]) {
+  customFields.splice(0, customFields.length, ...sortCustomFields(customFields, order));
+}
+
+/**
+ * Merges fields into the list, in place like reorder
+ */
+function customFieldMerge(customFields: CustomFields, incoming: Readonly<CustomFields>) {
+  customFields.splice(0, customFields.length, ...mergeCustomFieldList(customFields, incoming));
 }
 
 /**
@@ -686,10 +653,29 @@ function customFieldRemove(customFields: CustomFields, key: CustomFieldKey) {
 function customFieldRenameUsages(rundown: Rundown, oldKey: CustomFieldKey, newKey: CustomFieldKey) {
   Object.keys(rundown.entries).forEach((entryId) => {
     const entry = rundown.entries[entryId];
-    if ('custom' in entry && entry.custom[oldKey]) {
+    // an empty value is moved too, otherwise it stays under a key which no longer exists
+    if ('custom' in entry && Object.hasOwn(entry.custom, oldKey)) {
       // copy the data a new key and delete the old key
       entry.custom[newKey] = entry.custom[oldKey];
       delete entry.custom[oldKey];
+    }
+  });
+}
+
+/**
+ * Iterates through all entries of a rundown and changes the values of an option field
+ * @param changes old values with their new value, empty removes the value
+ */
+function customFieldChangeOptionUsages(rundown: Rundown, key: CustomFieldKey, changes: ReadonlyMap<string, string>) {
+  Object.keys(rundown.entries).forEach((entryId) => {
+    const entry = rundown.entries[entryId];
+    if (!('custom' in entry) || !Object.hasOwn(entry.custom, key)) return;
+    const newValue = changes.get(entry.custom[key]);
+    if (newValue === undefined) return;
+    if (newValue === '') {
+      delete entry.custom[key];
+    } else {
+      entry.custom[key] = newValue;
     }
   });
 }
@@ -700,7 +686,7 @@ function customFieldRenameUsages(rundown: Rundown, oldKey: CustomFieldKey, newKe
 function customFieldRemoveUsages(rundown: Rundown, key: CustomFieldKey) {
   Object.keys(rundown.entries).forEach((entryId) => {
     const entry = rundown.entries[entryId];
-    if ('custom' in entry && entry.custom[key]) {
+    if ('custom' in entry && Object.hasOwn(entry.custom, key)) {
       delete entry.custom[key];
     }
   });
@@ -710,7 +696,10 @@ export const customFieldMutation = {
   add: customFieldAdd,
   edit: customFieldEdit,
   remove: customFieldRemove,
+  reorder: customFieldReorder,
+  merge: customFieldMerge,
   renameUsages: customFieldRenameUsages,
+  changeOptionUsages: customFieldChangeOptionUsages,
   removeUsages: customFieldRemoveUsages,
 };
 
@@ -741,13 +730,13 @@ export async function replaceStoredRundown(parsedRundown: Readonly<Rundown>) {
  */
 export function init(initialRundown: Readonly<Rundown>, initialCustomFields: Readonly<CustomFields>) {
   const rundown = cloneRundown(initialRundown);
-  const customFields = structuredClone(initialCustomFields);
+  const customFields = structuredClone(initialCustomFields) as CustomFields;
   const processedData = processRundown(rundown, customFields, { mutate: true });
 
   projectCustomFields = customFields;
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- we are not interested in the iteration data
-  const { previousEvent, latestEvent, previousEntry, entries, order, ...metadata } = processedData;
+  const { previousEvent, latestEvent, entries, order, ...metadata } = processedData;
 
   // a fresh object, so that the record already stored for a previously loaded rundown keeps
   // pointing at that rundown's data - see the note on cachedRundown
@@ -799,11 +788,8 @@ export function processRundown(
     if (!isOntimeGroup(processedEntry)) continue;
 
     // process nested entries and recompute aggregate group fields
-    let groupStartTime: number | null = null;
-    let groupEndTime: number | null = null;
-    let isFirstLinked = false;
+    const playableEvents: PlayableEvent[] = [];
     const groupEvents: EntryId[] = [];
-    processedEntry.duration = 0;
 
     for (let j = 0; j < processedEntry.entries.length; j++) {
       const nestedEntry = initialRundown.entries[processedEntry.entries[j]];
@@ -815,20 +801,14 @@ export function processRundown(
       // skip metadata aggregation for non-playable nested entries
       if (!isOntimeEvent(processedNestedEntry) || !isPlayableEvent(processedNestedEntry)) continue;
 
-      if (groupStartTime === null) {
-        groupStartTime = processedNestedEntry.timeStart;
-        isFirstLinked = Boolean(processedNestedEntry.linkStart);
-      }
-      groupEndTime = processedNestedEntry.timeEnd;
-      if (j > 0) {
-        processedEntry.duration += processedNestedEntry.gap;
-      }
-      processedEntry.duration += processedNestedEntry.duration;
+      playableEvents.push(processedNestedEntry);
     }
 
-    processedEntry.timeStart = groupStartTime;
-    processedEntry.timeEnd = groupEndTime;
-    processedEntry.isFirstLinked = isFirstLinked;
+    const { firstEvent, latestEvent, duration } = getGroupSpan(playableEvents);
+    processedEntry.timeStart = firstEvent?.timeStart ?? null;
+    processedEntry.timeEnd = latestEvent?.timeEnd ?? null;
+    processedEntry.isFirstLinked = Boolean(firstEvent?.linkStart);
+    processedEntry.duration = duration;
     processedEntry.entries = groupEvents;
   }
 

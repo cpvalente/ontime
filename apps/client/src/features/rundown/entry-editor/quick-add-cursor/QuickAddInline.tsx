@@ -1,83 +1,49 @@
-import { MaybeString, SupportedEntry } from 'ontime-types';
+import { EntryId, MaybeString, SupportedEntry } from 'ontime-types';
 import { memo } from 'react';
 import { IoAdd } from 'react-icons/io5';
 
-import IconButton from '../../../../common/components/buttons/IconButton';
 import { DropdownMenu } from '../../../../common/components/dropdown-menu/DropdownMenu';
-import { useEntryActionsContext } from '../../../../common/context/EntryActionsContext';
 import { deviceAlt } from '../../../../common/utils/deviceUtils';
 import { cx } from '../../../../common/utils/styleUtils';
+import { addableEntries } from '../../addableEntries';
+import { useAddEntry } from '../../rundown-context-menu/useAddEntry';
 
 import style from './QuickAddInline.module.scss';
 
 interface QuickAddInlineProps {
-  referenceEntryId: MaybeString;
+  referenceEntryId: EntryId;
   parentGroup: MaybeString;
   placement: 'before' | 'after';
 }
 
+/** A small button on the edge of the selected entry, which adds an entry next to it */
 export default memo(QuickAddInline);
 function QuickAddInline({ referenceEntryId, parentGroup, placement }: QuickAddInlineProps) {
-  const { addEntry } = useEntryActionsContext();
-  const label = parentGroup ? `Insert ${placement} into group` : `Insert ${placement}`;
+  const addEntry = useAddEntry();
+  const label = placement === 'before' ? 'Insert above' : 'Insert below';
   const shortcut = (key: string) => `${deviceAlt} + ${placement === 'before' ? 'Shift + ' : ''}${key}`;
-
-  const handleAddEntry = (type: SupportedEntry) => {
-    if (placement === 'before') {
-      addEntry(
-        { type, parent: type !== SupportedEntry.Group ? parentGroup : null },
-        {
-          before: referenceEntryId,
-        },
-      );
-    } else {
-      addEntry(
-        { type, parent: type !== SupportedEntry.Group ? parentGroup : null },
-        {
-          lastEventId: referenceEntryId,
-          after: referenceEntryId,
-        },
-      );
-    }
-  };
+  const add = (type: SupportedEntry) => addEntry(type, { [placement]: referenceEntryId }, parentGroup);
 
   return (
-    <div className={cx([style.quickAdd, Boolean(parentGroup) && style.indent])} data-testid='quick-add-inline'>
+    // the menu renders in a portal, react still bubbles its clicks to the row
+    <div
+      className={cx([style.quickAdd, style[placement]])}
+      onClick={(event) => event.stopPropagation()}
+      data-testid='quick-add-inline'
+    >
       <DropdownMenu
         items={[
-          { type: 'header', label },
-          {
-            type: 'item',
-            icon: IoAdd,
-            label: 'Add Event',
-            shortcut: shortcut('E'),
-            onClick: () => handleAddEntry(SupportedEntry.Event),
-          },
-          {
-            type: 'item',
-            icon: IoAdd,
-            label: 'Add Delay',
-            shortcut: shortcut('D'),
-            onClick: () => handleAddEntry(SupportedEntry.Delay),
-          },
-          {
-            type: 'item',
-            icon: IoAdd,
-            label: 'Add Milestone',
-            shortcut: shortcut('M'),
-            onClick: () => handleAddEntry(SupportedEntry.Milestone),
-          },
-          {
-            type: 'item',
-            icon: IoAdd,
-            label: 'Add Group',
-            description: parentGroup ? 'Groups cannot be nested' : undefined,
-            shortcut: parentGroup ? undefined : shortcut('G'),
-            onClick: () => handleAddEntry(SupportedEntry.Group),
-            disabled: parentGroup !== null,
-          },
+          { type: 'header', label: parentGroup ? `${label}, in the group` : label },
+          ...addableEntries.map(({ type, label, shortcutKey }) => ({
+            type: 'item' as const,
+            label,
+            // groups do not nest
+            description: parentGroup && type === SupportedEntry.Group ? 'Beside this group' : undefined,
+            shortcut: shortcut(shortcutKey),
+            onClick: () => add(type),
+          })),
         ]}
-        render={<IconButton size='small' variant='primary' className={style.addButton} />}
+        className={style.button}
         aria-label={label}
         title={label}
       >

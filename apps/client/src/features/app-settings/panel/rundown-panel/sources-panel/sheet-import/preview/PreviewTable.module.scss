@@ -1,0 +1,111 @@
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: $ui-white;
+  font-size: $text-caption-size;
+  text-align: left;
+  table-layout: auto;
+
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: $zindex-floating;
+    background-color: $gray-1350;
+  }
+
+  th {
+    color: $gray-300;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    vertical-align: bottom;
+    white-space: normal;
+  }
+
+  th,
+  td {
+    box-sizing: border-box;
+    min-width: 8rem;
+    max-width: 20rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid $white-10;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    --entry-colour: transparent;
+    background-color: color-mix(in srgb, $gray-1300 96%, var(--entry-colour) 4%);
+    box-shadow: inset 3px 0 var(--entry-colour);
+  }
+
+  td[data-empty='true'] {
+    color: $gray-600;
+  }
+
+  // nested under .table so these outrank the shared th, td and row rules above
+  .rowNumber,
+  .rowType {
+    position: sticky;
+    z-index: 1;
+    background-color: inherit;
+    color: $gray-400;
+  }
+
+  .rowNumber {
+    left: 0;
+    width: 3.25rem;
+    min-width: 3.25rem;
+    text-align: right;
+  }
+
+  .rowType {
+    left: 3.25rem;
+    width: 6.25rem;
+    min-width: 6.25rem;
+    box-shadow: 1px 0 $white-10;
+  }
+
+  thead .rowNumber,
+  thead .rowType {
+    z-index: 2;
+    background-color: $gray-1350;
+    color: $gray-300;
+  }
+
+  .numericCell {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .multilineCell {
+    max-width: 30rem;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: pre-wrap;
+  }
+
+  .eventRow .rowNumber {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .groupRow {
+    background-color: color-mix(in srgb, $gray-1300 88%, var(--entry-colour) 12%);
+    box-shadow: inset 4px 0 var(--entry-colour);
+    font-weight: 600;
+
+    td {
+      border-top: 0.75rem solid $gray-1350;
+    }
+  }
+
+  .milestoneRow {
+    background-color: color-mix(in srgb, $gray-1300 93%, var(--entry-colour) 7%);
+    box-shadow: inset 3px 0 var(--entry-colour);
+    color: $gray-300;
+    font-style: italic;
+  }
+}

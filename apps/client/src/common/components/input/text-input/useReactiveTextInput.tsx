@@ -1,6 +1,8 @@
 import { HotkeyItem, getHotkeyHandler } from '@mantine/hooks';
 import { ChangeEvent, KeyboardEvent, RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useOnUnmount } from '../../../hooks/useOnUnmount';
+
 interface UseReactiveTextInputReturn {
   value: string;
   onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
@@ -15,10 +17,6 @@ export default function useReactiveTextInput(
   options?: {
     submitOnEnter?: boolean;
     submitOnCtrlEnter?: boolean;
-    submitOnTab?: boolean;
-    onCancelUpdate?: () => void;
-    onTabCancel?: () => void;
-    allowSubmitSameValue?: boolean;
     allowKeyboardNavigation?: boolean;
   },
 ): UseReactiveTextInputReturn {
@@ -27,10 +25,12 @@ export default function useReactiveTextInput(
   const isKeyboardSubmitting = useRef(false);
   // track escape to prevent the subsequent blur from submitting
   const isEscaping = useRef(false);
-  // track tab-out to prevent blur from submitting (used by timer cells)
-  const isTabbing = useRef(false);
+  // track text which was typed and neither submitted nor cancelled
+  const isUnsaved = useRef(false);
 
+  // follow changes from the server, but never over what the user is typing
   useEffect(() => {
+    if (isUnsaved.current) return;
     if (typeof initialText === 'undefined') {
       setText('');
     } else {
@@ -45,6 +45,7 @@ export default function useReactiveTextInput(
   const handleChange = useCallback(
     (newValue: string) => {
       if (newValue !== text) {
+        isUnsaved.current = true;
         setText(newValue);
       }
     },
@@ -57,19 +58,26 @@ export default function useReactiveTextInput(
    */
   const handleSubmit = useCallback(
     (valueToSubmit: string) => {
+      isUnsaved.current = false;
       // No need to update if it hasn't changed
-      if (valueToSubmit === initialText && !options?.allowSubmitSameValue) {
-        options?.onCancelUpdate?.();
+      const cleanVal = valueToSubmit.trim();
+      const isUnchanged = valueToSubmit === initialText || cleanVal === initialText;
+      if (isUnchanged) {
+        setText(initialText);
       } else {
-        const cleanVal = valueToSubmit.trim();
         submitCallback(cleanVal);
         if (cleanVal !== valueToSubmit) {
           setText(cleanVal);
         }
       }
     },
-    [initialText, options, submitCallback],
+    [initialText, submitCallback],
   );
+
+  // a row which scrolls out of view takes its field away without a blur
+  useOnUnmount(() => {
+    if (isUnsaved.current) handleSubmit(text);
+  });
 
   /**
    * @description Leaves the input after a keyboard submit
@@ -91,15 +99,16 @@ export default function useReactiveTextInput(
    */
   const handleEscape = useCallback(() => {
     isEscaping.current = true;
+    isUnsaved.current = false;
     // No need to update if it hasn't changed
     setText(initialText);
     // force the text to be the initial value
     if (ref.current) {
       ref.current.value = initialText;
     }
-    options?.onCancelUpdate?.();
-    setTimeout(() => ref.current?.blur()); // Immediate timeout to ensure text is set before blurring
-  }, [initialText, options, ref]);
+    // leave at once, a shortcut pressed right after would still go to the field
+    ref.current?.blur();
+  }, [initialText, ref]);
 
   const keyHandler = useMemo(() => {
     const hotKeys: HotkeyItem[] = [
@@ -156,32 +165,14 @@ export default function useReactiveTextInput(
         event.stopPropagation();
       }
 
-      // for cells that opt out of tab-submit, track tab-out without preventing navigation
-      if (event.key === 'Tab' && options?.submitOnTab === false) {
-        isTabbing.current = true;
-      }
-
       hotKeyHandler(event);
     };
-  }, [
-    handleEscape,
-    handleSubmit,
-    leaveInput,
-    options?.submitOnCtrlEnter,
-    options?.submitOnEnter,
-    options?.submitOnTab,
-    text,
-  ]);
+  }, [handleEscape, handleSubmit, leaveInput, options?.submitOnCtrlEnter, options?.submitOnEnter, text]);
 
   return {
     value: text,
     onChange: (event) => handleChange(event.target.value),
     onBlur: (event) => {
-      if (isTabbing.current) {
-        isTabbing.current = false;
-        (options?.onTabCancel ?? options?.onCancelUpdate)?.();
-        return;
-      }
       if (isEscaping.current) {
         isEscaping.current = false;
         return;

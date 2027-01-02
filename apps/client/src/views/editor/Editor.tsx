@@ -1,67 +1,69 @@
-import { lazy } from 'react';
-
-import { RundownScopeProvider } from '../../common/context/RundownScopeContext';
-import TrackingPlaybackBar from '../../features/control/playback/tracking-playback-bar/TrackingPlaybackBar';
+import { RundownScopeProvider, useActivateRundownScopeProps } from '../../common/context/RundownScopeContext';
+import AppSettings from '../../features/app-settings/AppSettings';
+import useAppSettingsNavigation from '../../features/app-settings/useAppSettingsNavigation';
+import MessageControl from '../../features/control/message/MessageControlExport';
+import TimerControl from '../../features/control/playback/TimerControlExport';
+import RundownDndArea from '../../features/rundown/dnd/RundownDndArea';
+import RundownEntryEditor from '../../features/rundown/entry-editor/RundownEntryEditor';
+import Rundown from '../../features/rundown/RundownExport';
+import RundownOverlays from '../../features/rundown/RundownOverlays';
+import { useEditorFollowMode } from '../../features/rundown/useEditorFollowMode';
 import { AppMode } from '../../ontimeConfig';
+import PipWindow from './pip-timer/PipWindow';
 import TitleList from './title-list/TitleList';
-import { EditorLayoutMode, useEditorLayout } from './useEditorLayout';
+import { useSidePanel } from './useSidePanel';
+import { useSplitRundown } from './useSplitRundown';
 
 import styles from './Editor.module.scss';
 
-const Rundown = lazy(() => import('../../features/rundown/RundownExport'));
-const TimerControl = lazy(() => import('../../features/control/playback/TimerControlExport'));
-const MessageControl = lazy(() => import('../../features/control/message/MessageControlExport'));
-
+/**
+ * The left side is the same element in both modes and beside the settings, so the timer never moves or remounts.
+ * The rundown stays between modes too, only the right side changes: the screens in Run,
+ * the entry editor or a second rundown in Edit
+ */
 export default function Editor() {
+  const { isOpen: isSettingsOpen } = useAppSettingsNavigation();
+  // the titles belong to the scope, so clicking them gives it the keyboard as the rundown does
+  const activateProps = useActivateRundownScopeProps();
+
   return (
-    // the titles and the rundown share a scope, so they follow one cursor, which survives a layout change
-    <RundownScopeProvider rundownId={null}>
-      <EditorLayout />
-    </RundownScopeProvider>
+    <div id='panels' className={styles.panels}>
+      <div className={styles.left} {...activateProps}>
+        <TimerControl />
+        <TitleList />
+      </div>
+      {isSettingsOpen ? <AppSettings /> : <RundownPanels />}
+      <RundownOverlays />
+      <PipWindow />
+    </div>
   );
 }
 
-function EditorLayout() {
-  const { layoutMode } = useEditorLayout();
+function RundownPanels() {
+  const { editorMode } = useEditorFollowMode();
+  const { splitRundownId } = useSplitRundown();
+  const { isOpen: isSideOpen } = useSidePanel();
+  const activateProps = useActivateRundownScopeProps();
 
-  if (layoutMode === EditorLayoutMode.CONTROL) {
-    return (
-      <div id='panels' className={styles.panelContainer}>
-        <div className={styles.left}>
-          <TimerControl />
-          <MessageControl />
-        </div>
-        <Rundown />
-      </div>
-    );
-  }
-
-  if (layoutMode === EditorLayoutMode.TRACKING) {
-    return (
-      <div id='panels' className={`${styles.panelContainer} ${styles.panelContainerTracking}`}>
-        <div className={styles.rundownLayout}>
-          <div className={styles.titlesPanel}>
-            <TitleList mode={AppMode.Run} />
-          </div>
-          <div className={styles.rundownPanel}>
-            <Rundown />
-          </div>
-        </div>
-        <TrackingPlaybackBar />
-      </div>
-    );
-  }
-
+  // around both sides, so that entries can be dragged from one to the other
   return (
-    <div id='panels' className={styles.panelContainer}>
-      <div className={styles.rundownLayout}>
-        <div className={styles.titlesPanel}>
-          <TitleList mode={AppMode.Edit} />
-        </div>
-        <div className={styles.rundownPanel}>
-          <Rundown />
-        </div>
+    <RundownDndArea>
+      <div className={styles.rundown}>
+        <Rundown isSplit={splitRundownId !== null} />
       </div>
-    </div>
+      {splitRundownId !== null && (
+        <div className={styles.rundown}>
+          <RundownScopeProvider rundownId={splitRundownId}>
+            <Rundown isSplit />
+            <RundownOverlays />
+          </RundownScopeProvider>
+        </div>
+      )}
+      {splitRundownId === null && isSideOpen && (
+        <div className={styles.side} {...activateProps}>
+          {editorMode === AppMode.Edit ? <RundownEntryEditor /> : <MessageControl />}
+        </div>
+      )}
+    </RundownDndArea>
   );
 }

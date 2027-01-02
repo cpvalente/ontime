@@ -1,37 +1,5 @@
-.arrow {
-  transform: rotate(45deg);
-}
-.corner {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  cursor: pointer;
-  color: $ui-white;
-  transition-property: color;
-  transition-duration: $transition-time-action;
-  border-radius: $component-border-radius-full;
-
-  // similar styles to ontime-button-subtle
-  background-color: $gray-1050;
-  outline: 2px solid $gray-1050;
-
-  &:hover {
-    color: $ontime-color;
-    background-color: $gray-1000;
-    outline: 2px solid $gray-1000;
-  }
-}
-
-.offsetCorner {
-  right: 2rem;
-}
-
-.header {
-  font-size: 1.5rem;
-}
-
 .title {
-  font-size: 1rem;
+  font-size: $text-body-size;
   color: $title-gray;
   display: flex;
   align-items: center;
@@ -40,7 +8,7 @@
 
 .label {
   display: block;
-  font-size: $aux-text-size;
+  font-size: $text-caption-size;
   color: $label-gray;
   margin-bottom: $element-inner-spacing;
   max-width: max-content; // prevent label from taking entire row
@@ -58,11 +26,4 @@
     width: 1px;
     height: 0.75em;
   }
-}
-
-.panel {
-  position: relative;
-  border-radius: $panel-border-radius;
-  background-color: $bg-container-l2;
-  padding: 1rem;
 }

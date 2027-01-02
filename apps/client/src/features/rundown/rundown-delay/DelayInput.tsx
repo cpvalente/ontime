@@ -1,129 +1,68 @@
-import { millisToString, parseUserTime } from 'ontime-utils';
-import { KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { OntimeDelay, Rundown } from 'ontime-types';
+import { KeyboardEvent, useRef } from 'react';
 
+import { getRundownCacheKey } from '../../../common/api/constants';
 import Input from '../../../common/components/input/input/Input';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
-import BlockRadio from './BlockRadio';
+import { useRundownScope } from '../../../common/context/RundownScopeContext';
+import { formatDelay, parseDelay } from './delay.utils';
 
-import style from './DelayInput.module.scss';
+import fieldStyle from '../common/RowField.module.scss';
 
 interface DelayInputProps {
-  eventId: string;
-  duration: number;
+  delay: OntimeDelay;
+  /** null when the user is not typing, the field follows the changes of other clients then */
+  typed: string | null;
+  setTyped: (typed: string | null) => void;
+  descriptionId: string;
 }
 
-export default function DelayInput({ eventId, duration }: DelayInputProps) {
-  const { updateEntry } = useEntryActionsContext();
+/** Lies over the value of the row, a minus sign brings the events forward */
+export default function DelayInput({ delay, typed, setTyped, descriptionId }: DelayInputProps) {
+  const queryClient = useQueryClient();
+  const { deleteEntry, updateEntry } = useEntryActionsContext();
+  const { rundownId, selectionStore } = useRundownScope();
+  // leaving with Escape also blurs, which must not save
+  const isCancelling = useRef(false);
 
-  const [value, setValue] = useState<string>('');
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  // avoid wrong submit on cancel
-  const ignoreChangeRef = useRef(false);
-
-  // set internal value on duration change
-  useEffect(() => {
-    if (typeof duration === 'undefined') {
-      return;
-    }
-    setValue(millisToString(duration));
-  }, [duration]);
-
-  /**
-   * @description Prepare delay value for update
-   * @param {string} newValue string to be parsed
-   */
-  const validateAndSubmit = (newValue: string) => {
-    if (ignoreChangeRef.current) {
-      ignoreChangeRef.current = false;
-      return;
-    }
-
-    const isNegative = newValue.startsWith('-');
-    let newMillis = parseUserTime(newValue);
-
-    if (isNegative) {
-      newMillis = newMillis * -1;
-    }
-
-    if (newMillis === duration) {
-      return;
-    }
-
-    submitChange(newMillis);
-    setValue(millisToString(newMillis));
+  const handleBlur = () => {
+    const duration = isCancelling.current || typed === null ? null : parseDelay(typed);
+    isCancelling.current = false;
+    setTyped(null);
+    if (duration !== null && duration !== delay.duration) updateEntry({ id: delay.id, duration });
   };
 
-  const submitChange = (value: number) => {
-    updateEntry({
-      id: eventId,
-      duration: value,
-    });
+  /** A delay without a value has no use, the cursor goes to the entry it was before */
+  const remove = () => {
+    const { flatOrder = [] } = queryClient.getQueryData<Rundown>(getRundownCacheKey(rundownId)) ?? {};
+    const nextId = flatOrder[flatOrder.indexOf(delay.id) + 1];
+    deleteEntry([delay.id]);
+    if (nextId) selectionStore.getState().select(nextId);
   };
 
-  /**
-   * @description Selects input text on focus
-   */
-  const handleFocus = () => inputRef.current?.select();
-
-  /**
-   * @description Handles common keys for submit and cancel
-   * @param {KeyboardEvent} event
-   */
-  const onKeyDownHandler = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      inputRef.current?.blur();
-      validateAndSubmit((event.target as HTMLInputElement).value);
-    } else if (event.key === 'Tab') {
-      validateAndSubmit((event.target as HTMLInputElement).value);
-    } else if (event.key === 'Escape') {
-      ignoreChangeRef.current = true;
-      setValue(millisToString(duration));
-      inputRef.current?.blur();
-    }
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    const isSaving = event.key === 'Enter' && typed !== null;
+    const isEmpty = (isSaving ? parseDelay(typed) : delay.duration) === 0;
+    isCancelling.current = isEmpty || !isSaving;
+    // leaving the field is what saves
+    event.currentTarget.blur();
+    if (isEmpty) remove();
   };
-
-  /**
-   * @description handles direction change to delay
-   * @param newDirection
-   */
-  const handleSlipChange = (newDirection: 'add' | 'subtract') => {
-    if (newDirection === 'add') {
-      // add time
-      if (duration < 0) {
-        submitChange(duration * -1);
-      }
-    } else if (newDirection === 'subtract') {
-      // subtract time
-      if (duration > 0) {
-        submitChange(duration * -1);
-      }
-    }
-  };
-
-  const checkedOption = value.startsWith('-') ? 'subtract' : 'add';
 
   return (
-    <div className={style.delayInput}>
-      <Input
-        ref={inputRef}
-        data-testid='delay-input'
-        className={style.inputField}
-        placeholder='-'
-        onFocus={handleFocus}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={(event) => validateAndSubmit(event.target.value)}
-        onKeyDown={onKeyDownHandler}
-        value={value}
-        maxLength={9}
-      />
-      <BlockRadio
-        onValueChange={handleSlipChange}
-        value={checkedOption}
-        items={[
-          { value: 'add', label: 'Add time' },
-          { value: 'subtract', label: 'Subtract time' },
-        ]}
-      />
-    </div>
+    <Input
+      data-testid='delay-input'
+      aria-label='Delay'
+      aria-describedby={descriptionId}
+      className={fieldStyle.timeField}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setTyped(event.target.value)}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+      value={typed ?? formatDelay(delay.duration)}
+      maxLength={12}
+    />
   );
 }

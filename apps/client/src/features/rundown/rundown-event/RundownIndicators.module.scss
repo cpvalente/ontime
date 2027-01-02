@@ -1,29 +1,53 @@
-/** binder + gap + pb-actions */
-$gap-left: calc(2rem + 0.25rem + 3rem);
+@use '../blockMixins' as *;
 
-.indicators {
-  font-size: calc(1rem - 5px);
-  position: absolute;
-  top: -1em;
-  z-index: $zindex-floating;
-  margin-left: $gap-left;
-
+.indicator {
   display: flex;
-  gap: 0.5rem;
+  align-items: center;
+  gap: $between-space;
+  height: $between-height;
+  color: $gray-300;
   font-weight: 600;
+
+  &::before,
+  &::after {
+    @include between-line($gray-600);
+  }
+
+  &::before {
+    // the text lines up with the titles
+    flex: none;
+    width: calc(var(--row-title) - #{$between-space});
+  }
+
+  // the whole height can be tapped
+  .menuTrigger {
+    align-self: stretch;
+  }
 }
 
-@mixin indicator($bg-colour) {
-  padding: 0 0.5rem;
-  border-radius: 2px;
-  background-color: $bg-colour;
-  color: $ui-white;
+.menuTrigger {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover,
+  &[data-popup-open] {
+    color: $ui-white;
+  }
+
+  &:focus-visible {
+    outline: 1px solid $ui-white;
+    outline-offset: 1px;
+  }
 }
 
-.delay {
-  @include indicator($ontime-delay);
-}
-
-.gap {
-  @include indicator($blue-500);
+.caret {
+  font-size: 1.1em;
 }

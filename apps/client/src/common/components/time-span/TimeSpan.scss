@@ -1,0 +1,11 @@
+.time-span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-span__unit,
+.time-span__word {
+  font-size: max(0.75em, min(1em, 0.75rem));
+  font-weight: 400;
+  opacity: 0.8;
+}

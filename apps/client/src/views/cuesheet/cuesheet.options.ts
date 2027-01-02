@@ -4,24 +4,16 @@ import { persist } from 'zustand/middleware';
 
 type OptionValues = {
   hideTableSeconds: boolean;
-  hideIndexColumn: boolean;
-  showDelayedTimes: boolean;
-  hideDelays: boolean;
 };
 
 const defaultOptions: OptionValues = {
   hideTableSeconds: false,
-  hideIndexColumn: false,
-  showDelayedTimes: false,
-  hideDelays: false,
 };
 
 export type CuesheetOptionKeys = keyof OptionValues;
 
 export interface CuesheetOptions extends OptionValues {
   setOption: <K extends CuesheetOptionKeys>(key: K, value: OptionValues[K]) => void;
-  toggleOption: (key: CuesheetOptionKeys) => void;
-  resetOptions: () => void;
 }
 
 export const usePersistedCuesheetOptions = create<CuesheetOptions>()(
@@ -30,8 +22,6 @@ export const usePersistedCuesheetOptions = create<CuesheetOptions>()(
       return {
         ...defaultOptions,
         setOption: (key, value) => set((state) => ({ ...state, [key]: value })),
-        toggleOption: (key) => set((state) => ({ ...state, [key]: !state[key] })),
-        resetOptions: () => set(defaultOptions),
       };
     },
     {
@@ -51,9 +41,9 @@ export const cuesheetDefaultColumns = [
 ];
 
 export function makeCuesheetCustomColumns(customFields: CustomFields) {
-  return Object.entries(customFields).map(([key, field]) => {
+  return customFields.map((field) => {
     return {
-      value: `custom-${key}`,
+      value: `custom-${field.key}`,
       label: field.label,
     };
   });

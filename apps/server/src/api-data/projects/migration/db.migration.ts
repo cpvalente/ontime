@@ -1,0 +1,43 @@
+import { DatabaseModel } from 'ontime-types';
+
+import { ONTIME_VERSION } from '../../../ONTIME_VERSION.js';
+import { is } from '../../../utils/is.js';
+import * as v3 from './db.migration.v3.js';
+import * as v5 from './db.migration.v5.js';
+
+/** a version which cannot be read is NaN, which compares as neither older nor newer */
+function parseVersion(version: unknown): { major: number; minor: number } {
+  const [major, minor] = typeof version === 'string' ? version.split('.') : [];
+  return { major: Number.parseInt(major, 10), minor: Number.parseInt(minor, 10) };
+}
+
+function getVersion(jsonData: Partial<DatabaseModel>) {
+  return parseVersion(is.object(jsonData.settings) ? (jsonData.settings as { version?: unknown }).version : null);
+}
+
+/**
+ * Whether a project file is from a newer Ontime, whose data this one would drop without knowing
+ * A patch release does not change what a project stores
+ */
+export function isNewerProject(jsonData: Partial<DatabaseModel>): boolean {
+  const file = getVersion(jsonData);
+  const app = parseVersion(ONTIME_VERSION);
+  return file.major > app.major || (file.major === app.major && file.minor > app.minor);
+}
+
+/** Whether a project file is from before v5, which only starting a new project from it can read */
+export function isLegacyProject(jsonData: Partial<DatabaseModel>): boolean {
+  return getVersion(jsonData).major < 5 || v5.shouldMigrateToV5(jsonData);
+}
+
+/**
+ * Converts a project file from v3 or v4 to the current format, the parser checks the result
+ * @throws the file cannot be converted
+ */
+export function migrateLegacyProject(jsonData: Partial<DatabaseModel>): Partial<DatabaseModel> {
+  if (getVersion(jsonData).major < 3) throw new Error('Projects from before v3 cannot be converted');
+  const v4Data = v3.shouldUseThisMigration(jsonData) ? v3.migrateAllData(jsonData) : jsonData;
+  const v5Data = v5.shouldMigrateToV5(v4Data) ? v5.migrateToV5(v4Data) : v4Data;
+  // the version says which format a file is in, a file without settings is refused by the parser
+  return v5Data.settings ? { ...v5Data, settings: { ...v5Data.settings, version: ONTIME_VERSION } } : v5Data;
+}

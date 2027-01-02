@@ -6,9 +6,9 @@ import {
   getCurrentAux,
   getEstimatedFontSize,
   getSecondaryDisplay,
+  getTimerSpots,
   getShowMessage,
   getShowModifiers,
-  getTotalTime,
   shouldPlayEndSound,
 } from '../timer.utils';
 
@@ -44,7 +44,7 @@ describe('shouldPlayEndSound()', () => {
 });
 
 describe('getShowMessage()', () => {
-  const message = { text: 'Wrap up', visible: true, blink: false, blackout: false, secondarySource: null };
+  const message = { text: 'Wrap up', visible: true, blink: false, blackout: false, secondarySource: null, swap: false };
 
   it('shows a message which has text and is set visible', () => {
     expect(getShowMessage(message)).toBe(true);
@@ -53,18 +53,6 @@ describe('getShowMessage()', () => {
   it('hides a message which is not visible or has no text', () => {
     expect(getShowMessage({ ...message, visible: false })).toBe(false);
     expect(getShowMessage({ ...message, text: '' })).toBe(false);
-  });
-});
-
-describe('getTotalTime()', () => {
-  it('adds the time added by the operator to the planned duration', () => {
-    expect(getTotalTime(60000, 5000)).toBe(65000);
-    expect(getTotalTime(60000, -10000)).toBe(50000);
-  });
-
-  it('treats missing values as zero', () => {
-    expect(getTotalTime(null, null)).toBe(0);
-    expect(getTotalTime(60000, null)).toBe(60000);
   });
 });
 
@@ -111,7 +99,14 @@ describe('getShowModifiers()', () => {
     expect(getShowModifiers(TimerType.CountUp, true, TimerPhase.Danger, false, '', false).showDanger).toBe(true);
   });
 
-  it('hides every modifier when the view is set to hide the phase', () => {
+  it('keeps the end message when the view is set to hide the phase', () => {
+    expect(getShowModifiers(TimerType.CountDown, false, TimerPhase.Overtime, true, 'msg', true)).toStrictEqual({
+      ...noModifiers,
+      showEndMessage: true,
+    });
+  });
+
+  it('hides the phase styles when the view is set to hide the phase', () => {
     expect(getShowModifiers(TimerType.CountDown, false, TimerPhase.Danger, true, 'msg', true)).toStrictEqual(
       noModifiers,
     );
@@ -120,7 +115,7 @@ describe('getShowModifiers()', () => {
 
 describe('getSecondaryDisplay()', () => {
   const message = (secondarySource: MessageState['timer']['secondarySource'], secondary = ''): MessageState => ({
-    timer: { text: '', visible: false, blink: false, blackout: false, secondarySource },
+    timer: { text: '', visible: false, blink: false, blackout: false, secondarySource, swap: false },
     secondary,
   });
   const display = (state: MessageState, hideSecondary = false) =>
@@ -145,7 +140,7 @@ describe('getSecondaryDisplay()', () => {
 describe('getCurrentAux()', () => {
   const auxTimer = { aux1: 1000, aux2: 2000, aux3: 3000 };
   const message = (secondarySource: MessageState['timer']['secondarySource']): MessageState => ({
-    timer: { text: '', visible: false, blink: false, blackout: false, secondarySource },
+    timer: { text: '', visible: false, blink: false, blackout: false, secondarySource, swap: false },
     secondary: '',
   });
 
@@ -209,5 +204,16 @@ describe('getCardData()', () => {
   it('hides the next card when there is nothing to show in it', () => {
     const result = getCardData(now, null, 'title', 'none', Playback.Play, TimerPhase.Default, entries);
     expect(result).toMatchObject({ showNow: true, showNext: false });
+  });
+});
+
+describe('getTimerSpots()', () => {
+  it.each([
+    ['keeps the timer without swap', 'Q&A', false, true, ['10:00', 'Q&A', false, false]],
+    ['shows a message instead, fitted to the spot', 'Q&A', true, true, ['Q&A', '10:00', true, true]],
+    ['shows an auxiliary timer instead, sized as the timer', '05:00', true, false, ['05:00', '10:00', true, false]],
+    ['keeps the timer when there is nothing to swap with', undefined, true, true, ['10:00', undefined, false, false]],
+  ])('the main spot %s', (_name, content, swap, isMessage, [main, secondary, isSwapped, fitMain]) => {
+    expect(getTimerSpots('10:00', content, swap, isMessage)).toEqual({ main, secondary, isSwapped, fitMain });
   });
 });

@@ -1,58 +1,29 @@
-import { OntimeEntry, isOntimeEvent, isOntimeGroup, isOntimeMilestone } from 'ontime-types';
-import { useMemo } from 'react';
+import { isOntimeDelay } from 'ontime-types';
+import { useDeferredValue } from 'react';
 
 import useRundown from '../../../common/hooks-query/useRundown';
 import { useEventSelection } from '../useEventSelection';
-import EventEditorFooter from './composite/EventEditorFooter';
-import { getEditTarget } from './entryEditor.utils';
-import EventEditor from './EventEditor';
+import EntryMenuButton from './composite/EntryMenuButton';
+import EntryEditor from './EntryEditor';
+import { getEditTarget, getSelectedEvents } from './entryEditor.utils';
 import EventEditorEmpty from './EventEditorEmpty';
-import GroupEditor from './GroupEditor';
-import MilestoneEditor from './MilestoneEditor';
-
-import style from './EntryEditor.module.scss';
 
 export default function RundownEntryEditor() {
-  const selectedEvents = useEventSelection((state) => state.selectedEvents);
-  const cursor = useEventSelection((state) => state.cursor);
+  // compiled, so that the fields wait for the deferred values instead of rendering twice
+  'use memo';
+
+  // the fields are costly to render, moving through the rundown does not wait for them
+  const selectedEvents = useDeferredValue(useEventSelection((state) => state.selectedEvents));
+  const cursor = useDeferredValue(useEventSelection((state) => state.cursor));
   const { data } = useRundown();
 
-  const entry = useMemo<OntimeEntry | null>(() => {
-    if (data.order.length === 0) {
-      return null;
-    }
+  const entry = getEditTarget(selectedEvents, cursor, data.entries);
+  const events = getSelectedEvents(selectedEvents, data.entries);
 
-    return getEditTarget(selectedEvents, cursor, data.entries);
-  }, [data.order.length, data.entries, selectedEvents, cursor]);
-
-  if (!entry) {
+  // a delay is edited in its row
+  if (!entry || isOntimeDelay(entry)) {
     return <EventEditorEmpty />;
   }
 
-  if (isOntimeEvent(entry)) {
-    return (
-      <div className={style.rundownEditor} data-testid='editor-container'>
-        <EventEditor event={entry} />
-        <EventEditorFooter id={entry.id} cue={entry.cue} />
-      </div>
-    );
-  }
-
-  if (isOntimeMilestone(entry)) {
-    return (
-      <div className={style.rundownEditor} data-testid='editor-container'>
-        <MilestoneEditor milestone={entry} />
-      </div>
-    );
-  }
-
-  if (isOntimeGroup(entry)) {
-    return (
-      <div className={style.rundownEditor} data-testid='editor-container'>
-        <GroupEditor group={entry} />
-      </div>
-    );
-  }
-
-  return null;
+  return <EntryEditor entry={entry} events={events} menu={<EntryMenuButton entryId={entry.id} />} />;
 }

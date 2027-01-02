@@ -59,7 +59,11 @@ const websocketMocks = vi.hoisted(() => {
   };
 });
 
-const authenticationMocks = vi.hoisted(() => ({ reject: true }));
+const authenticationMocks = vi.hoisted(() => ({
+  reject: true,
+  scope: 'write' as 'read' | 'write',
+}));
+const dispatchMock = vi.hoisted(() => vi.fn());
 
 vi.mock('ws', () => ({
   WebSocket: websocketMocks.FakeWebSocket,
@@ -67,9 +71,11 @@ vi.mock('ws', () => ({
 }));
 
 vi.mock('../../middleware/authenticate.js', () => ({
-  authenticateSocket: (_socket: unknown, _request: unknown, next: (error?: Error) => void) => {
-    next(authenticationMocks.reject ? new Error('Unauthorized') : undefined);
-  },
+  authenticateSocket: () => (authenticationMocks.reject ? undefined : authenticationMocks.scope),
+}));
+
+vi.mock('../../api-integration/integration.controller.js', () => ({
+  dispatchFromAdapter: dispatchMock,
 }));
 
 import { MessageTag } from 'ontime-types';
@@ -80,6 +86,8 @@ import { socket } from '../WebsocketAdapter.js';
 describe('WebsocketAdapter', () => {
   beforeEach(() => {
     authenticationMocks.reject = true;
+    authenticationMocks.scope = 'write';
+    dispatchMock.mockReset();
   });
 
   afterEach(async () => {
@@ -124,6 +132,100 @@ describe('WebsocketAdapter', () => {
 
     expect(client.send).toHaveBeenLastCalledWith(
       JSON.stringify({ tag: MessageTag.Pong, payload: 1234.5, clock: timeOfDayNow() }),
+    );
+  });
+
+  it('tells a client its access on connect', () => {
+    authenticationMocks.reject = false;
+    authenticationMocks.scope = 'read';
+    socket.init({} as Server, null);
+    const client = new websocketMocks.FakeWebSocket();
+    websocketMocks.getConnectionHandler()?.(client, {});
+
+    const init = JSON.parse(client.send.mock.calls[0][0]);
+    expect(init).toMatchObject({ tag: MessageTag.ClientInit, payload: { access: 'read' } });
+  });
+
+  it.each([
+    ['read', 0],
+    ['write', 1],
+  ] as const)('with %s scope, dispatches %i commands', async (scope, calls) => {
+    authenticationMocks.reject = false;
+    authenticationMocks.scope = scope;
+    socket.init({} as Server, null);
+    const client = new websocketMocks.FakeWebSocket();
+    websocketMocks.getConnectionHandler()?.(client, {});
+
+    client.emit('message', JSON.stringify({ tag: 'start', payload: null }));
+    await Promise.resolve();
+
+    expect(dispatchMock).toHaveBeenCalledTimes(calls);
+  });
+
+  it.each([
+    [
+      MessageTag.ClientSet,
+      {
+        type: 'ontime',
+        origin: 'http://ontime',
+        path: '/timer?token=secret&n=1',
+      },
+    ],
+    [MessageTag.ClientSetPath, '/timer?token=secret&n=1'],
+  ] as const)('does not share access tokens in client paths from %s', (tag, payload) => {
+    authenticationMocks.reject = false;
+    socket.init({} as Server, null);
+    const client = new websocketMocks.FakeWebSocket();
+    websocketMocks.getLatestServer()?.clients.add(client);
+    websocketMocks.getConnectionHandler()?.(client, {});
+
+    client.emit('message', JSON.stringify({ tag, payload }));
+
+    const clientList = JSON.parse(client.send.mock.lastCall?.[0]);
+    expect(clientList.tag).toBe(MessageTag.ClientList);
+    expect(Object.values(clientList.payload)).toContainEqual(expect.objectContaining({ path: '/timer?n=1' }));
+    expect(client.send.mock.lastCall?.[0]).not.toContain('secret');
+  });
+
+  it.each([
+    ['tells a write client that v4 left projects behind', 'write', true],
+    ['leaves the v4 projects out for a read client', 'read', undefined],
+  ] as const)('%s', (_name, scope, expected) => {
+    authenticationMocks.reject = false;
+    authenticationMocks.scope = scope;
+    socket.init({} as Server, { reason: 'first-run', project: 'demo project' }, '', true);
+    const client = new websocketMocks.FakeWebSocket();
+    websocketMocks.getLatestServer()?.clients.add(client);
+    websocketMocks.getConnectionHandler()?.(client, {});
+
+    client.emit('message', JSON.stringify({ tag: MessageTag.ClientSetPath, payload: '/editor' }));
+
+    const dialog = client.send.mock.calls
+      .map(([data]) => JSON.parse(data))
+      .find(({ tag }) => tag === MessageTag.Dialog);
+    expect(dialog.payload).toEqual({
+      dialog: 'welcome',
+      reason: 'first-run',
+      project: 'demo project',
+      ...(expected && { hasLegacyProjects: expected }),
+    });
+  });
+
+  it('does not share access tokens in redirects', () => {
+    authenticationMocks.reject = false;
+    socket.init({} as Server, null);
+    const client = new websocketMocks.FakeWebSocket();
+    websocketMocks.getLatestServer()?.clients.add(client);
+    websocketMocks.getConnectionHandler()?.(client, {});
+    const target = socket.getClientList().at(-1) as string;
+
+    socket.redirectClient(target, '/timer?token=secret');
+
+    expect(client.send).toHaveBeenLastCalledWith(
+      JSON.stringify({
+        tag: MessageTag.ClientRedirect,
+        payload: { target, path: '/timer' },
+      }),
     );
   });
 });

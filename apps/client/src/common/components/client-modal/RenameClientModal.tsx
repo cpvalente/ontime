@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { type FormEvent, useState } from 'react';
 
-import Button from '../../../common/components/buttons/Button';
 import { setClientRemote } from '../../hooks/useSocket';
-import Dialog from '../dialog/Dialog';
+import Button from '../buttons/Button';
 import Input from '../input/input/Input';
+import Modal from '../modal/Modal';
 
 import style from './RenameClientModal.module.scss';
+
+const formId = 'rename-client-form';
 
 interface RenameClientModalProps {
   id: string;
@@ -14,29 +16,34 @@ interface RenameClientModalProps {
   onClose: () => void;
 }
 
-export function RenameClientModal({ id, name: currentName = '', isOpen, onClose }: RenameClientModalProps) {
+/** Mounts the form only while open, so it always starts from the current name */
+export function RenameClientModal({ isOpen, ...formProps }: RenameClientModalProps) {
+  return isOpen ? <RenameClientForm {...formProps} /> : null;
+}
+
+function RenameClientForm({ id, name: currentName = '', onClose }: Omit<RenameClientModalProps, 'isOpen'>) {
   const [name, setName] = useState(currentName);
 
   const { setClientName } = setClientRemote;
 
-  const handleRename = () => {
-    if (name !== currentName && name !== '') {
-      setClientName({ target: id, rename: name });
-    }
-    onClose();
-  };
-
   const canSubmit = name !== currentName && name !== '';
 
+  const handleRename = (event: FormEvent) => {
+    event.preventDefault();
+    if (!canSubmit) return;
+    if (setClientName({ target: id, rename: name })) onClose();
+  };
+
   return (
-    <Dialog
-      isOpen={isOpen}
-      title={`Rename Client: ${currentName}`}
+    <Modal
+      isOpen
+      title='Rename client'
+      size='small'
       showCloseButton
       showBackdrop
       onClose={onClose}
       bodyElements={
-        <div className={style.form}>
+        <form id={formId} onSubmit={handleRename}>
           <label className={style.label}>
             Client name
             <Input
@@ -48,15 +55,15 @@ export function RenameClientModal({ id, name: currentName = '', isOpen, onClose 
               onChange={(event) => setName(event.target.value)}
             />
           </label>
-        </div>
+        </form>
       }
       footerElements={
         <>
-          <Button variant='subtle' size='large' onClick={onClose}>
+          <Button variant='subtle-white' onClick={onClose}>
             Cancel
           </Button>
-          <Button variant='primary' size='large' onClick={handleRename} disabled={!canSubmit}>
-            Submit
+          <Button variant='primary' type='submit' form={formId} disabled={!canSubmit}>
+            Rename
           </Button>
         </>
       }

@@ -7,6 +7,9 @@ export const isDocker = env === 'docker';
 export const isProduction = isDocker || (env === 'production' && !isTest);
 export const isOntimeCloud = Boolean(process.env.IS_CLOUD);
 export const dashboardUrl = process.env.DASHBOARD_URL;
+export const cloudWarning = process.env.CLOUD_WARNING;
+/** the user chose a project before the server started, whoever started it will load it */
+export const isProjectChosen = process.env.START_WITH === 'project';
 
 export const envPort = process.env.PORT;
 

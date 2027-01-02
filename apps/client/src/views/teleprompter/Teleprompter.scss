@@ -82,14 +82,12 @@
 
   &--heading {
     text-overflow: ellipsis;
-    text-transform: uppercase;
     font-size: 0.38em;
     font-weight: 600;
-    letter-spacing: 0.05em;
     color: $viewer-secondary-color;
 
     &[data-loaded] {
-      color: $accent-color;
+      color: $viewer-color;
     }
   }
 }
@@ -117,7 +115,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  background: $accent-color;
+  background: $viewer-color;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
   font-size: var(--tp-font-size);
 
@@ -144,7 +142,9 @@
 
 .teleprompter__controls {
   position: absolute;
-  bottom: min(2vh, 16px);
+
+  /* above the connection sign */
+  bottom: 2rem;
   inset-inline: 0;
   margin-inline: auto;
   width: max-content;
@@ -161,8 +161,7 @@
   padding: min(1vh, 8px) clamp(8px, 1vw, 16px);
 
   /* An opaque surface avoids repainting the moving script beneath it. */
-  background: #1f1f1f;
-  border-radius: $element-border-radius;
+  background: $gray-1250;
   opacity: 1;
   transition: opacity $viewer-transition-time;
 
@@ -194,6 +193,10 @@
   padding-inline: 0;
   flex-shrink: 0;
   font-size: 1.25rem;
+
+  &[aria-pressed='true']:not(:active):not(:disabled) {
+    background: $active-green;
+  }
 }
 
 .teleprompter__speed {
@@ -224,7 +227,7 @@
     min-width: 40px;
   }
   .teleprompter__mode > button {
-    font-size: calc(1rem - 2px);
+    font-size: $text-caption-size;
   }
 }
 
@@ -257,8 +260,8 @@
 /** A controller's chips, side by side in the corner */
 .teleprompter__chips {
   position: absolute;
-  top: min(2vh, 16px);
-  right: clamp(16px, 2vw, 24px);
+  top: $view-block-padding;
+  right: $view-inline-padding;
   /* Cancel the view flip so the chips remain readable to the operator. */
   transform: scale(var(--tp-flip-x), var(--tp-flip-y));
   display: flex;
@@ -269,10 +272,9 @@
 
 .teleprompter__badge {
   padding: 0.25em 0.75em;
-  border: 1px solid $accent-color;
-  border-radius: 2px;
+  border: 1px solid $gray-700;
   background: rgba(black, 60%);
-  color: $accent-color;
+  color: $gray-400;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -305,50 +307,10 @@
   /* the badge's padding and border, so the chips are the same height */
   padding: 0.25em 0.75em;
   border: 1px solid $gray-700;
-  border-radius: 2px;
   background: $ui-black;
   color: $ui-white;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
-}
-
-.teleprompter__help {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.75);
-}
-
-.teleprompter__help-card {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-
-  width: min(92vw, 32rem);
-  max-height: 85vh;
-  max-height: 85dvh;
-  overflow-y: auto;
-  padding: 1.5rem;
-
-  background: $viewer-background-color;
-  color: $label-gray;
-  border-radius: $element-border-radius;
-}
-
-.teleprompter__help-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.teleprompter__help-title {
-  color: $ui-white;
-}
-
-.teleprompter__help-note {
-  margin: 0.5rem 0 0;
-  font-size: calc(1rem - 3px);
 }

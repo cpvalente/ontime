@@ -10,25 +10,16 @@
   align-items: center;
   gap: 0.25rem;
   letter-spacing: 0.5px;
-  font-size: 1rem;
+  font-size: $text-body-size;
   font-variant-numeric: tabular-nums;
 
   overflow: hidden;
 
-  &.under {
-    color: $playback-under;
-  }
-
-  &.over {
-    color: $playback-over;
-  }
-
   &.muted {
-    // we use opacity instead of colour to handle delayed values
-    opacity: 0.4;
+    color: var(--quiet-text);
   }
 
-  &:hover:not(.disabled) {
+  &:hover {
     background-color: $gray-1100;
     cursor: text;
   }

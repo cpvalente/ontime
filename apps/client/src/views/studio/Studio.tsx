@@ -1,39 +1,37 @@
 import { OntimeView } from 'ontime-types';
 import { useMemo } from 'react';
 
-import EmptyPage from '../../common/components/state/EmptyPage';
-import ViewLogo from '../../common/components/view-logo/ViewLogo';
 import ViewParamsEditor from '../../common/components/view-params-editor/ViewParamsEditor';
 import { useWindowTitle } from '../../common/hooks/useWindowTitle';
 import { cx } from '../../common/utils/styleUtils';
 import { getDefaultFormat } from '../../common/utils/time';
-import { useTranslation } from '../../translation/TranslationProvider';
+import ViewLoadError from '../common/load-error/ViewLoadError';
 import Loader from '../common/loader/Loader';
+import ViewHeader from '../common/view-header/ViewHeader';
 import { getStudioOptions, useStudioOptions } from './studio.options';
 import StudioClock from './StudioClock';
 import StudioTimers from './StudioTimers';
-import { StudioData, useStudioData } from './useStudioData';
 
 import './Studio.scss';
+import { StudioData, useStudioData } from './useStudioData';
 
 export default function StudioLoader() {
   const { data, status } = useStudioData();
-  const { getLocalizedString } = useTranslation();
 
-  useWindowTitle('Studio Clock');
+  useWindowTitle('Studio clock');
 
   if (status === 'pending') {
     return <Loader />;
   }
 
   if (status === 'error') {
-    return <EmptyPage variant='error' text={getLocalizedString('common.data_error')} />;
+    return <ViewLoadError />;
   }
 
   return <Studio {...data} />;
 }
 
-function Studio({ customFields, projectData, isMirrored, settings, viewSettings }: StudioData) {
+function Studio({ customFields, projectData, isMirrored, settings }: StudioData) {
   const { hideCards } = useStudioOptions();
 
   // gather option data
@@ -44,16 +42,11 @@ function Studio({ customFields, projectData, isMirrored, settings, viewSettings 
     <div className={cx(['studio', isMirrored && 'mirror'])} data-testid='studio-view'>
       <ViewParamsEditor target={OntimeView.StudioClock} viewOptions={studioOptions} />
 
-      <div className='project-header'>
-        <div className={cx(['project-header__brand', !projectData?.logo && 'project-header__brand--without-logo'])}>
-          {projectData?.logo && <ViewLogo name={projectData.logo} className='logo' />}
-          <div className='title'>{projectData.title}</div>
-        </div>
-      </div>
+      <ViewHeader projectData={projectData} />
 
       <div className={cx(['studio-contents', hideCards && 'studio-contents--onecol'])}>
         <StudioClock hideCards={hideCards} />
-        {!hideCards && <StudioTimers viewSettings={viewSettings} />}
+        {!hideCards && <StudioTimers />}
       </div>
     </div>
   );

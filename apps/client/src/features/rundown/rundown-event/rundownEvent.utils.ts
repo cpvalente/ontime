@@ -1,36 +1,50 @@
-import type { Maybe, OntimeGroup } from 'ontime-types';
-import { millisToString, removeTrailingZero } from 'ontime-utils';
+import { type EntryId, type OntimeEvent, type RundownEntries, isOntimeGroup } from 'ontime-types';
+import { MILLIS_PER_MINUTE, getGroupFitDuration } from 'ontime-utils';
 
-import { formatDuration, normaliseWallClock } from '../../../common/utils/time';
+import { formatDuration, formatScheduleTime, formatTime, normaliseWallClock } from '../../../common/utils/time';
 
-export function formatDelay(timeStart: number, delay: number): string | undefined {
-  if (!delay) return;
-
-  const delayedStart = normaliseWallClock(timeStart + delay);
-
-  const timeTag = removeTrailingZero(millisToString(delayedStart));
-  return `New start ${timeTag}`;
+/** A time of day, always in full so that the times of a column line up */
+export function formatRowTime(time: number): string {
+  return formatTime(time);
 }
 
-export function formatGap(gap: number, isNextDay: boolean) {
+/** A time of day in a text, with seconds only when it has some */
+export function formatShortTime(time: number): string {
+  return time % MILLIS_PER_MINUTE === 0 ? formatScheduleTime(time) : formatRowTime(time);
+}
+
+/** The start of an event with its delay, which may move it to another day */
+export function formatDelayedStart(timeStart: number, delay: number): string {
+  return formatRowTime(normaliseWallClock(timeStart + delay));
+}
+
+export function formatGap(gap: number) {
   if (gap === 0) {
-    if (isNextDay) {
-      // We show a next day warning even if there is no gap
-      return '(next day)';
-    }
     return;
   }
 
-  const gapString = formatDuration(Math.abs(gap), false);
-  return `${gap < 0 ? 'Overlap' : 'Gap'} ${gapString}${isNextDay ? ' (next day)' : ''}`;
+  return `${formatDuration(Math.abs(gap), false)} ${gap < 0 ? 'overlap' : 'gap'}`;
 }
 
-export type GroupDurationFit = 'increase' | 'decrease' | null;
+/** How many automations an event triggers, and whether they are turned off in the settings */
+export function getAutomationsLabel(triggers: number, automationsEnabled?: boolean): string {
+  const label = `${triggers} ${triggers === 1 ? 'automation' : 'automations'}`;
+  return automationsEnabled === false ? `${label}, turned off` : label;
+}
+
+export type GroupDurationFit = 'increase' | 'decrease' | 'impossible' | null;
 
 /**
- * How an event should change for its group to meet the group target duration
+ * How an event should change for its group to meet the target duration, null when there is nothing to meet
  */
-export function getGroupDurationFit(group: Maybe<OntimeGroup>): GroupDurationFit {
-  if (!group || group.targetDuration === null || group.duration === group.targetDuration) return null;
-  return group.targetDuration > group.duration ? 'increase' : 'decrease';
+export function getGroupDurationFit(
+  event: OntimeEvent,
+  entries: RundownEntries,
+  flatOrder: EntryId[],
+): GroupDurationFit {
+  const group = event.parent ? entries[event.parent] : null;
+  if (!isOntimeGroup(group) || group.targetDuration === null || group.targetDuration === group.duration) return null;
+  const duration = getGroupFitDuration(event.id, group, entries, flatOrder);
+  if (duration === null) return 'impossible';
+  return duration > event.duration ? 'increase' : 'decrease';
 }

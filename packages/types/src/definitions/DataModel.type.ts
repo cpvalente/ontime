@@ -13,6 +13,7 @@ export type DatabaseModel = {
    * Copies made outside the app keep it, an older 4.x drops it when it saves the file
    */
   projectId: string;
+  revision: number;
   rundowns: ProjectRundowns;
   project: ProjectData;
   settings: Settings;

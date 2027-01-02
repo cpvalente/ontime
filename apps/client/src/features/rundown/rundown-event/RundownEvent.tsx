@@ -1,39 +1,18 @@
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { Day, EndAction, EntryId, Playback, TimeStrategy, TimerType } from 'ontime-types';
+import { Day, EntryId, Playback, SupportedEntry, TimeStrategy, TimerType } from 'ontime-types';
 import { isPlaybackActive } from 'ontime-utils';
-import { MouseEvent, useEffect, useRef } from 'react';
-import {
-  IoAdd,
-  IoDuplicateOutline,
-  IoFolder,
-  IoLink,
-  IoReorderTwo,
-  IoSwapVertical,
-  IoTrash,
-  IoUnlink,
-} from 'react-icons/io5';
-import { TbClockPin, TbFlagFilled, TbListNumbers } from 'react-icons/tb';
+import { MouseEvent, ReactNode } from 'react';
+import { IoReorderTwo } from 'react-icons/io5';
+import { TbFlagFilled } from 'react-icons/tb';
 
-import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
-import { useContextMenu } from '../../../common/hooks/useContextMenu';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
-import { deviceAlt, deviceMod } from '../../../common/utils/deviceUtils';
 import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
-import { useRenumberCuesDialogStore } from '../renumber-cues-dialog/RenumberCuesDialog';
-import { useEventIdSwapping } from '../useEventIdSwapping';
+import { useRundownRow } from '../common/useRundownRow';
 import { getSelectionMode, useEventSelection } from '../useEventSelection';
-import { GroupDurationFit } from './rundownEvent.utils';
 import RundownEventInner from './RundownEventInner';
 import RundownIndicators from './RundownIndicators';
 
 import style from './RundownEvent.module.scss';
-
-const groupDurationFitDescription = {
-  increase: 'Increase event duration to fit the group target',
-  decrease: 'Decrease event duration to fit the group target',
-};
 
 interface RundownEventProps {
   eventId: EntryId;
@@ -46,7 +25,6 @@ interface RundownEventProps {
   flag: boolean;
   countToEnd: boolean;
   eventIndex: number;
-  endAction: EndAction;
   timerType: TimerType;
   title: string;
   note: string;
@@ -54,20 +32,21 @@ interface RundownEventProps {
   automationsEnabled?: boolean;
   colour: string;
   isPast: boolean;
-  isNext: boolean;
   skip: boolean;
   parent: EntryId | null;
-  groupDurationFit: GroupDurationFit;
   loaded: boolean;
-  hasCursor: boolean;
+  isEditMode: boolean;
+  showTimeUntil: boolean;
   playback?: Playback;
   isRolling: boolean;
   gap: number;
+  canFixTiming: boolean;
   isNextDay: boolean;
   dayOffset: Day;
-  totalGap: number;
-  isLinkedToLoaded: boolean;
-  hasTriggers: boolean;
+  triggers: number;
+  quickAdd?: ReactNode;
+  onEdit: (id: EntryId) => void;
+  onMenu: (event: MouseEvent<HTMLElement>, id: EntryId) => void;
 }
 
 export default function RundownEvent({
@@ -81,7 +60,6 @@ export default function RundownEvent({
   flag,
   countToEnd,
   eventIndex,
-  endAction,
   timerType,
   title,
   note,
@@ -89,209 +67,53 @@ export default function RundownEvent({
   automationsEnabled,
   colour,
   isPast,
-  isNext,
   skip = false,
   parent,
-  groupDurationFit,
   loaded,
-  hasCursor,
+  isEditMode,
+  showTimeUntil,
   playback,
   isRolling,
   gap,
+  canFixTiming,
   isNextDay,
   dayOffset,
-  totalGap,
-  isLinkedToLoaded,
-  hasTriggers,
+  triggers,
+  quickAdd,
+  onEdit,
+  onMenu,
 }: RundownEventProps) {
   'use memo';
 
-  const selectedEventId = useEventIdSwapping((state) => state.selectedEventId);
-  const setSelectedEventId = useEventIdSwapping((state) => state.setSelectedEventId);
-  const clearSelectedEventId = useEventIdSwapping((state) => state.clearSelectedEventId);
-  const openRenumberDialog = useRenumberCuesDialogStore((state) => state.onOpen);
-
-  const { updateEntry, batchUpdateEvents, clone, deleteEntry, groupEntries, swapEvents, matchGroupDuration } =
-    useEntryActionsContext();
-
-  const isSelected = useEventSelection((state) => state.selectedEvents.has(eventId));
-  const unselect = useEventSelection((state) => state.unselect);
-  const clearSelectedEvents = useEventSelection((state) => state.clearSelectedEvents);
-  const selectEntry = useEventSelection((state) => state.setSelectedEvents);
-
   const { selectionStore } = useRundownScope();
+  const isSelected = useEventSelection((state) => state.selectedEvents.has(eventId));
+  const isOnlySelected = useEventSelection(
+    (state) => state.selectedEvents.size === 1 && state.selectedEvents.has(eventId),
+  );
+  const selectEntry = useEventSelection((state) => state.setSelectedEvents);
   const isCopyTarget = useIsEntryCopyTarget(eventId);
-
-  const handleRef = useRef<null | HTMLDivElement>(null);
-
-  const [onContextMenu] = useContextMenu<HTMLDivElement>(() => {
-    const { selectedEvents } = selectionStore.getState();
-    return selectedEvents.size > 1
-      ? [
-          { type: 'header', label: `${selectedEvents.size} events selected` },
-          {
-            type: 'item',
-            label: 'Link to previous',
-            icon: IoLink,
-            onClick: () => {
-              batchUpdateEvents({ linkStart: true }, Array.from(selectedEvents));
-            },
-          },
-          {
-            type: 'item',
-            label: 'Unlink from previous',
-            icon: IoUnlink,
-            onClick: () => {
-              batchUpdateEvents({ linkStart: false }, Array.from(selectedEvents));
-            },
-          },
-          { type: 'divider' },
-          {
-            type: 'item',
-            label: 'Group',
-            icon: IoFolder,
-            onClick: () => {
-              groupEntries(Array.from(selectedEvents));
-              clearSelectedEvents();
-            },
-            disabled: parent !== null,
-          },
-          { type: 'divider' },
-          {
-            type: 'item',
-            label: 'Renumber cues',
-            icon: TbListNumbers,
-            onClick: openRenumberDialog,
-          },
-          { type: 'divider' },
-          {
-            type: 'item',
-            label: 'Delete',
-            icon: IoTrash,
-            onClick: () => {
-              clearSelectedEvents();
-              deleteEntry(Array.from(selectedEvents));
-            },
-          },
-        ]
-      : [
-          {
-            type: 'item',
-            label: flag ? 'Remove flag' : 'Add flag',
-            icon: TbFlagFilled,
-            onClick: () => {
-              updateEntry({ id: eventId, flag: !flag });
-            },
-          },
-          {
-            type: 'item',
-            label: 'Match Group Target Duration',
-            description: groupDurationFit ? groupDurationFitDescription[groupDurationFit] : '',
-            icon: TbClockPin,
-            onClick: () => {
-              if (!parent) return;
-              matchGroupDuration(eventId);
-            },
-            disabled: groupDurationFit === null,
-          },
-          { type: 'divider' },
-          {
-            type: 'item',
-            label: 'Add to swap',
-            icon: IoAdd,
-            onClick: () => setSelectedEventId(eventId),
-          },
-          {
-            type: 'item',
-            label: `Swap this event with ${selectedEventId ?? ''}`,
-            icon: IoSwapVertical,
-            onClick: () => {
-              if (!selectedEventId) return;
-              swapEvents(selectedEventId, eventId);
-              clearSelectedEventId();
-            },
-            disabled: selectedEventId == null || selectedEventId === eventId,
-          },
-          {
-            type: 'item',
-            label: 'Clone',
-            icon: IoDuplicateOutline,
-            shortcut: `${deviceMod}+D`,
-            onClick: () => clone(eventId, { after: eventId }),
-          },
-          { type: 'divider' },
-          {
-            type: 'item',
-            label: 'Delete',
-            icon: IoTrash,
-            shortcut: `${deviceAlt}+Backspace`,
-            onClick: () => {
-              deleteEntry([eventId]);
-              unselect(eventId);
-            },
-          },
-        ];
-  });
-
-  const {
-    isDragging,
-    attributes: dragAttributes,
-    listeners: dragListeners,
-    setNodeRef,
-    transform,
-    transition,
-  } = useSortable({
+  const { isEditing, setNodeRef, setHandleRef, handleProps, dragStyle, requestFieldAt } = useRundownRow({
     id: eventId,
-    data: {
-      type: 'event',
-      parent,
-    },
-    animateLayoutChanges: () => false,
+    type: SupportedEntry.Event,
+    parent,
+    isEditMode,
+    canType: isEditMode,
+    isOnlySelected,
   });
 
-  const dragStyle = {
-    zIndex: isDragging ? 2 : 'inherit',
-    opacity: isDragging ? 0.5 : undefined,
-    transform: CSS.Translate.toString(transform),
-    transition,
+  const cueColours = colour ? getAccessibleColour(colour) : undefined;
+  const rowStyle = {
+    ...dragStyle,
+    ...(cueColours && { '--cue-bg': cueColours.backgroundColor, '--cue-text': cueColours.color }),
   };
 
-  const binderColours = colour && getAccessibleColour(colour);
-
-  // move focus to element if necessary
-  useEffect(() => {
-    if (!hasCursor || handleRef?.current == null) {
-      return;
-    }
-
-    const elementInFocus = document.activeElement;
-    // we know the group is the grandparent of our binder
-    const blockElement = handleRef.current.closest('#event-group');
-
-    // we only move focus if the block doesnt already contain focus
-    if (blockElement && !blockElement.contains(elementInFocus)) {
-      handleRef.current.focus();
-    }
-  }, [hasCursor]);
-
-  const blockClasses = cx([
-    style.rundownEvent,
-    skip && style.skip,
-    isPast && style.past,
-    loaded && style.loaded,
-    playback && style[playback],
-    isSelected && style.selected,
-    hasCursor && style.hasCursor,
-    isCopyTarget && style.copyTarget,
-  ]);
-
-  const handleFocusClick = (event: MouseEvent) => {
+  const handleClick = (event: MouseEvent) => {
     event.stopPropagation();
 
+    const selectMode = getSelectionMode(event);
+    if (selectMode === 'click') requestFieldAt(event.target);
     // UI indexes are 1 based
-    const index = eventIndex - 1;
-    const editMode = getSelectionMode(event);
-    selectEntry({ id: eventId, index, selectMode: editMode });
+    selectEntry({ id: eventId, index: eventIndex - 1, selectMode });
   };
 
   const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
@@ -299,57 +121,71 @@ export default function RundownEvent({
     if (!selectionStore.getState().selectedEvents.has(eventId)) {
       selectEntry({ id: eventId, index: eventIndex - 1, selectMode: 'click' });
     }
-    onContextMenu(event);
+    onMenu(event, eventId);
   };
 
   const isPlaying = playback ? isPlaybackActive(playback) : false;
 
   return (
-    <div
-      className={blockClasses}
-      ref={setNodeRef}
-      style={dragStyle}
-      onClick={handleFocusClick}
-      onContextMenu={handleContextMenu}
-      data-testid='rundown-event'
-      data-selected={isSelected}
-      {...(isPlaying ? { 'data-running': true } : {})}
-    >
-      <RundownIndicators timeStart={timeStart} delay={delay} gap={gap} isNextDay={isNextDay} />
-
-      <div className={style.binder} style={{ ...binderColours }} ref={handleRef} {...dragAttributes} {...dragListeners}>
-        <span className={style.drag}>
-          <IoReorderTwo />
-        </span>
-        <span className={style.cue}>{cue}</span>
-      </div>
-
-      <RundownEventInner
-        timeStart={timeStart}
-        timeEnd={timeEnd}
-        duration={duration}
-        linkStart={linkStart}
-        countToEnd={countToEnd}
-        timeStrategy={timeStrategy}
+    <>
+      <RundownIndicators
         eventId={eventId}
-        eventIndex={eventIndex}
-        endAction={endAction}
-        timerType={timerType}
-        title={title}
-        note={note}
-        delay={delay}
-        automationsEnabled={automationsEnabled}
-        isNext={isNext}
-        skip={skip}
-        loaded={loaded}
-        playback={playback}
-        isRolling={isRolling}
+        gap={gap}
+        isNextDay={isNextDay}
         dayOffset={dayOffset}
-        isPast={isPast}
-        totalGap={totalGap}
-        isLinkedToLoaded={isLinkedToLoaded}
-        hasTriggers={hasTriggers}
+        canFixTiming={canFixTiming}
       />
-    </div>
+      <div
+        className={cx([
+          style.rundownEvent,
+          skip && style.skip,
+          isPast && style.past,
+          loaded && style.loaded,
+          playback && style[playback],
+          isSelected && style.selected,
+          isCopyTarget && style.copyTarget,
+        ])}
+        ref={setNodeRef}
+        style={rowStyle}
+        onClick={handleClick}
+        onDoubleClick={() => onEdit(eventId)}
+        onContextMenu={handleContextMenu}
+        data-testid='rundown-event'
+        data-selected={isSelected}
+        {...(isPlaying ? { 'data-running': true } : {})}
+      >
+        <div className={style.handle} ref={setHandleRef} {...handleProps}>
+          <span className={style.index}>{eventIndex}</span>
+          <IoReorderTwo className={style.grip} />
+          {flag && <TbFlagFilled className={style.flag} role='img' aria-label='Flag' />}
+        </div>
+        <div className={style.cue} data-testid='entry__cue'>
+          {cue}
+        </div>
+        <RundownEventInner
+          eventId={eventId}
+          timeStart={timeStart}
+          timeEnd={timeEnd}
+          duration={duration}
+          linkStart={linkStart}
+          timeStrategy={timeStrategy}
+          countToEnd={countToEnd}
+          timerType={timerType}
+          title={title}
+          note={note}
+          delay={delay}
+          automationsEnabled={automationsEnabled}
+          skip={skip}
+          loaded={loaded}
+          isEditing={isEditing}
+          showTimeUntil={showTimeUntil}
+          playback={playback}
+          isRolling={isRolling}
+          isPast={isPast}
+          triggers={triggers}
+        />
+        {quickAdd}
+      </div>
+    </>
   );
 }

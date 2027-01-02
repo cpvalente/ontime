@@ -1,0 +1,36 @@
+.modes {
+  display: flex;
+  height: 2.5rem;
+  padding: 3px;
+  border-radius: $component-border-radius-md;
+  background-color: $gray-1200;
+}
+
+.mode {
+  display: grid;
+  place-content: center;
+  width: 4.75rem;
+  border-radius: $component-border-radius-md;
+  color: $gray-400;
+  // the size of the list and table buttons in the rundown
+  font-size: $text-caption-size;
+  font-weight: 600;
+  cursor: pointer;
+
+  @media (max-width: $min-tablet) {
+    width: 3.25rem;
+  }
+
+  &:hover {
+    background-color: $gray-1000;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+  }
+
+  &[data-pressed] {
+    background-color: $blue-600;
+    color: $ui-white;
+  }
+}

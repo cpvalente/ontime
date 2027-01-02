@@ -2,11 +2,15 @@ import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { CustomFields, TimeOfDay } from 'ontime-types';
+import { MILLIS_PER_HOUR } from 'ontime-utils';
 import xlsx from 'xlsx';
 
-import { demoDb } from '../../../models/demoProject.js';
+import { makeDemoProject } from '../../../models/demoProject.js';
 import { InvalidSpreadsheetDataError } from '../excel.errors.js';
 import { generateExcelWorkbook, generateExcelFile, getWorksheetMetadata, readExcelFile } from '../excel.service.js';
+
+const demoDb = makeDemoProject((9 * MILLIS_PER_HOUR) as TimeOfDay);
 
 it('reads an uploaded workbook and returns its worksheet metadata', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'ontime-excel-'));
@@ -114,7 +118,8 @@ it.each([
   ['A'.repeat(29) + "' tail", 'A'.repeat(29)],
 ])('strips mixed boundary apostrophes and whitespace from %j', (title, expected) => {
   const rundown = { ...demoDb.rundowns.default, title };
-  for (const buffer of [generateExcelFile(rundown, {}), generateExcelWorkbook([rundown], {})]) {
+  const noFields: CustomFields = [];
+  for (const buffer of [generateExcelFile(rundown, noFields), generateExcelWorkbook([rundown], noFields)]) {
     expect(xlsx.read(buffer, { type: 'buffer' }).SheetNames).toEqual([expected]);
   }
 });

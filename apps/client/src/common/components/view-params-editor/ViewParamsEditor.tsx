@@ -5,12 +5,14 @@ import { IoClose } from 'react-icons/io5';
 import { useSearchParams } from 'react-router';
 
 import { viewLabels } from '../../../viewerConfig';
+import useSettings from '../../hooks-query/useSettings';
 import useViewSettings from '../../hooks-query/useViewSettings';
 import { useIsSmallScreen } from '../../hooks/useIsSmallScreen';
 import { useSavedViewParams } from '../../stores/savedViewParams';
 import Button from '../buttons/Button';
 import IconButton from '../buttons/IconButton';
-import Info from '../info/Info';
+import Help from '../help/Help';
+import { getLanguageSection } from './common.options';
 import { ViewOption } from './viewParams.types';
 import { getPreservedSearchParams, getURLSearchParamsFromObj } from './viewParams.utils';
 import { useViewParamsEditorStore } from './viewParamsEditor.store';
@@ -25,8 +27,12 @@ interface EditFormDrawerProps {
 }
 
 export default memo(ViewParamsEditor);
-function ViewParamsEditor({ target, viewOptions }: EditFormDrawerProps) {
+function ViewParamsEditor({ target, viewOptions: ownOptions }: EditFormDrawerProps) {
+  const { data: settings } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
+  // the teleprompter has no translated texts
+  const viewOptions =
+    target === OntimeView.Teleprompter ? ownOptions : [getLanguageSection(settings.language), ...ownOptions];
   const { data: viewSettings } = useViewSettings();
   const { isOpen, close } = useViewParamsEditorStore();
   const clearSavedParams = useSavedViewParams((store) => store.clear);
@@ -89,11 +95,11 @@ function ViewParamsEditor({ target, viewOptions }: EditFormDrawerProps) {
               <IoClose />
             </IconButton>
           </div>
+          <ViewParamsPresets target={target} />
           <div className={style.body}>
             {viewSettings.overrideStyles && (
-              <Info className={style.info}>This view style is being modified by a custom CSS file.</Info>
+              <Help className={style.info}>This view style is being modified by a custom CSS file.</Help>
             )}
-            <ViewParamsPresets target={target} />
             <form key={resetCount} id='edit-params-form' onSubmit={onParamsFormSubmit} className={style.sectionList}>
               {viewOptions.map((section) => (
                 <ViewParamsSection
@@ -107,7 +113,7 @@ function ViewParamsEditor({ target, viewOptions }: EditFormDrawerProps) {
             </form>
           </div>
           <div className={style.footer}>
-            <Button variant='subtle' size='large' onClick={resetParams} type='reset'>
+            <Button variant='subtle-white' size='large' onClick={resetParams} type='reset'>
               Reset to default
             </Button>
             <Button

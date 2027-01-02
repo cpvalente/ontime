@@ -1,94 +1,61 @@
 import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { FlexRender } from '@tanstack/react-table';
-import { CSSProperties } from 'react';
+import { memo } from 'react';
+import { IoLockClosed } from 'react-icons/io5';
 
-import { getAccessibleColour } from '../../../../common/utils/styleUtils';
 import { AppMode } from '../../../../ontimeConfig';
-import type { CuesheetHeaderGroup } from '../cuesheetTable.features';
-import { Draggable, SortableCell, TableCell } from './SortableCell';
+import { useCuesheetPermissions } from '../../useTablePermissions';
+import { hasMenuColumn } from '../cuesheet-table-menu/tableMenu.utils';
+import { useColumnMenu } from '../cuesheet-table-menu/useColumnMenu';
+import type { CuesheetColumn, CuesheetHeaderGroup } from '../cuesheetTable.features';
+import SortableCell from './SortableCell';
 
 import style from '../CuesheetTable.module.scss';
 
 interface CuesheetHeaderProps {
+  /** all columns, also the hidden ones */
+  columns: CuesheetColumn[];
   headerGroup: CuesheetHeaderGroup;
   cuesheetMode: AppMode;
-  hideIndexColumn: boolean;
 }
 
-export function SortableCuesheetHeader({ headerGroup, cuesheetMode, hideIndexColumn }: CuesheetHeaderProps) {
+/**
+ * Widths are CSS variables, so a resize does not render the header again.
+ * It has to stay mounted: a touch only reports to the element it started on
+ */
+export default memo(CuesheetHeader);
+function CuesheetHeader({ columns, headerGroup, cuesheetMode }: CuesheetHeaderProps) {
+  const { openColumnMenu, openTableMenu } = useColumnMenu();
+  const hasColumn = useCuesheetPermissions(hasMenuColumn);
+
   return (
-    <tr key={headerGroup.id}>
-      {cuesheetMode === AppMode.Edit && <th className={style.actionColumn} tabIndex={-1} />}
-      {!hideIndexColumn && (
-        <th className={style.indexColumn} tabIndex={-1}>
+    <tr>
+      {hasColumn && <th className={style.actionColumn} tabIndex={-1} />}
+      <th className={style.indexColumn} tabIndex={-1}>
+        {/* always on screen, so the way back when every column is hidden */}
+        <button
+          type='button'
+          className={style.columnLabel}
+          aria-label='Table menu'
+          aria-haspopup='menu'
+          onClick={(event) => openTableMenu(event, columns)}
+          onContextMenu={(event) => openTableMenu(event, columns)}
+        >
           #
-        </th>
-      )}
-      <SortableContext key={headerGroup.id} items={headerGroup.headers} strategy={horizontalListSortingStrategy}>
+        </button>
+      </th>
+      <SortableContext items={headerGroup.headers} strategy={horizontalListSortingStrategy}>
         {headerGroup.headers.map((header) => {
-          const customBackground = header.column.columnDef.meta?.colour;
-          const canWrite = header.column.columnDef.meta?.canWrite;
-
-          const customStyles: CSSProperties = {
-            opacity: canWrite ? 1 : 0.6,
-          };
-          if (customBackground) {
-            const customColour = getAccessibleColour(customBackground);
-            customStyles.backgroundColor = customColour.backgroundColor;
-            customStyles.color = customColour.color;
-          }
-
+          // a lock marks the columns which the user may only read. Not in Run, where nothing can be edited
+          const isLocked = cuesheetMode === AppMode.Edit && !header.column.columnDef.meta?.canWrite;
           return (
-            <SortableCell
-              key={header.column.columnDef.id}
-              columnId={header.column.id}
-              colSpan={header.colSpan}
-              injectedStyles={{ width: `calc(var(--header-${header?.id}-size) * 1px)`, ...customStyles }}
-              draggable={<Draggable header={header} />}
-            >
-              {header.isPlaceholder ? null : <FlexRender header={header} />}
+            <SortableCell key={header.column.id} header={header} onMenu={openColumnMenu}>
+              {isLocked && <IoLockClosed className={style.lock} role='img' aria-label='Read only' />}
+              <FlexRender header={header} />
             </SortableCell>
           );
         })}
       </SortableContext>
-    </tr>
-  );
-}
-
-export function CuesheetHeader({ headerGroup, cuesheetMode, hideIndexColumn }: CuesheetHeaderProps) {
-  return (
-    <tr key={headerGroup.id}>
-      {cuesheetMode === AppMode.Edit && <th className={style.actionColumn} tabIndex={-1} />}
-      {!hideIndexColumn && (
-        <th className={style.indexColumn} tabIndex={-1}>
-          #
-        </th>
-      )}
-      {headerGroup.headers.map((header) => {
-        const customBackground = header.column.columnDef.meta?.colour;
-        const canWrite = header.column.columnDef.meta?.canWrite;
-
-        const customStyles: CSSProperties = {
-          opacity: canWrite ? 1 : 0.6,
-        };
-        if (customBackground) {
-          const customColour = getAccessibleColour(customBackground);
-          customStyles.backgroundColor = customColour.backgroundColor;
-          customStyles.color = customColour.color;
-        }
-
-        return (
-          <TableCell
-            key={header.column.columnDef.id}
-            columnId={header.column.id}
-            colSpan={header.colSpan}
-            injectedStyles={{ width: `calc(var(--header-${header?.id}-size) * 1px)`, ...customStyles }}
-            draggable={<Draggable header={header} />}
-          >
-            {header.isPlaceholder ? null : <FlexRender header={header} />}
-          </TableCell>
-        );
-      })}
     </tr>
   );
 }

@@ -1,44 +1,56 @@
-import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable';
+import { useLongPress } from '@mantine/hooks';
 import {
   type EntryId,
   Playback,
   type Rundown as RundownType,
   SupportedEntry,
-  isOntimeEvent,
+  isOntimeDelay,
   isOntimeGroup,
 } from 'ontime-types';
 import { Fragment, type HTMLProps, forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { TbFlagFilled } from 'react-icons/tb';
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 
 import FollowButton from '../../common/components/follow-button/FollowButton';
-import EmptyRundown from '../../common/components/state/EmptyRundown';
 import { useEntryActionsContext } from '../../common/context/EntryActionsContext';
-import { useRundownScope } from '../../common/context/RundownScopeContext';
+import { useIsActiveRundownScope, useRundownScope } from '../../common/context/RundownScopeContext';
 import useAutomationSettings from '../../common/hooks-query/useAutomationSettings';
 import { useSetEntryCopy } from '../../common/stores/entryCopyStore';
 import { deviceAlt } from '../../common/utils/deviceUtils';
 import { RundownMetadataObject, lastMetadataKey } from '../../common/utils/rundownMetadata';
+import { cx } from '../../common/utils/styleUtils';
 import { AppMode } from '../../ontimeConfig';
+import { useEditModal } from '../../views/cuesheet/cuesheet-edit-modal/useEditModal';
+import RundownEmpty from './common/RundownEmpty';
+import { getRowDragId } from './dnd/rundownDnd.utils';
+import { useRundownDnd } from './dnd/useRundownDnd';
 import QuickAddButtons from './entry-editor/quick-add-buttons/QuickAddButtons';
 import QuickAddInline from './entry-editor/quick-add-cursor/QuickAddInline';
+import { useFieldNavigation } from './hooks/useFieldNavigation';
 import { useListFollow } from './hooks/useListFollow';
 import { useRundownCommands } from './hooks/useRundownCommands';
-import { useRundownDnd } from './hooks/useRundownDnd';
 import { useRundownKeyboard } from './hooks/useRundownKeyboard';
-import RundownDragPreview from './rundown-drag-preview/RundownDragPreview';
-import { getGroupDurationFit } from './rundown-event/rundownEvent.utils';
+import { useContextMenuStore } from './rundown-context-menu/RundownContextMenu';
+import { useAddEntry } from './rundown-context-menu/useAddEntry';
+import { useEntryMenu } from './rundown-context-menu/useEntryMenu';
+import { useDelayFromHere } from './rundown-delay/useDelayFromHere';
 import RundownGroup from './rundown-group/RundownGroup';
 import RundownGroupEnd from './rundown-group/RundownGroupEnd';
 import { filterVisibleEntries, makeSortableList } from './rundown.utils';
+import RundownColumns from './RundownColumns';
 import RundownEntry from './RundownEntry';
 import { useCollapsedGroups } from './useCollapsedGroups';
+import { useEditEntry } from './useEditEntry';
 import { useEditorFollowMode } from './useEditorFollowMode';
 import { useEventSelection } from './useEventSelection';
 
 import style from './Rundown.module.scss';
+
+/** for groups without a colour of their own */
+const defaultGroupColour = '#9d9d9d';
+
+/** room kept around a revealed row, in pixels */
+const revealOffset = 100;
 
 interface RundownProps {
   entries: RundownType['entries'];
@@ -49,18 +61,25 @@ interface RundownProps {
   featureData: {
     playback: Playback;
     selectedEventId: EntryId | null;
-    nextEventId: EntryId | null;
   };
+  /** values about all of the rundown, shown over the columns of the list */
+  showSummary?: boolean;
 }
 
-export default function Rundown({ order, flatOrder, entries, id, rundownMetadata, featureData }: RundownProps) {
-  // invoke the compiler for the component
+export default function Rundown({
+  order,
+  flatOrder,
+  entries,
+  id,
+  rundownMetadata: metadata,
+  featureData,
+  showSummary,
+}: RundownProps) {
   'use memo';
 
   const { data: automationSettings, status: automationStatus } = useAutomationSettings();
   const automationsEnabled = automationStatus === 'pending' ? undefined : automationSettings.enabledAutomations;
   const [sortableData, setSortableData] = useState<EntryId[]>(() => makeSortableList(order, entries));
-  const [metadata, setMetadata] = useState<RundownMetadataObject>(rundownMetadata);
 
   /**
    * We need to keep a copy of the events we receive to
@@ -68,24 +87,28 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
    */
   useEffect(() => {
     setSortableData(makeSortableList(order, entries));
-    setMetadata(rundownMetadata);
-  }, [order, entries, rundownMetadata]);
+  }, [order, entries]);
 
   const { getIsCollapsed, collapseGroup, expandGroup } = useCollapsedGroups(id);
 
   const entryActions = useEntryActionsContext();
-  const { selectionStore } = useRundownScope();
-  const setEntryCopyId = useSetEntryCopy();
+  const isActiveScope = useIsActiveRundownScope();
+  const isEditingInModal = useEditModal((state) => state.selectedEntryId !== null);
+  const setEntryCopyIds = useSetEntryCopy();
 
-  // cursor
   const { editorMode } = useEditorFollowMode();
+  const isEditMode = editorMode === AppMode.Edit;
 
   const clearSelectedEvents = useEventSelection((state) => state.clearSelectedEvents);
   const cursor = useEventSelection((state) => state.cursor);
-  const selectEntry = useEventSelection((state) => state.setSelectedEvents);
 
-  const cursorRef = useRef<HTMLDivElement | null>(null);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const setIsListShown = useEventSelection((state) => state.setIsListShown);
+  // the menus of the titles and of the entry editor only offer to type in a row while there are rows
+  useEffect(() => {
+    setIsListShown(true);
+    return () => setIsListShown(false);
+  }, [setIsListShown]);
+
   const virtuosoRef = useRef<VirtuosoHandle | null>(null);
 
   /**
@@ -102,18 +125,20 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
     [collapseGroup, expandGroup],
   );
 
+  const { scopeId } = useRundownScope();
+
   // Commands layer - business logic
   const commands = useRundownCommands({
     entries,
     flatOrder,
     entryActions,
-    selectEntry,
     handleCollapseGroup,
   });
 
   // DND handlers
   const dnd = useRundownDnd({
     entries,
+    metadata,
     sortableData,
     setSortableData,
     getIsCollapsed,
@@ -127,6 +152,14 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
   const visibleData = useMemo(() => {
     return filterVisibleEntries(sortableData, entries, getIsCollapsed);
   }, [sortableData, entries, getIsCollapsed]);
+
+  // a remount, eg: closing the settings, opens the list where it would scroll to, instead of the top
+  // Run follows the live event, Edit reveals the cursor
+  const [initialTopMostItemIndex] = useState(() => {
+    const target = editorMode === AppMode.Run ? (featureData.selectedEventId ?? cursor) : cursor;
+    const index = target ? visibleData.indexOf(target) : -1;
+    return index === -1 ? 0 : { index, align: 'start' as const, offset: -revealOffset };
+  });
 
   // Reveal targets inside a collapsed group wait for it to expand.
   const prepareReveal = useCallback(
@@ -146,7 +179,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
     ids: visibleData,
     liveId: featureData.selectedEventId,
     isRunMode: editorMode === AppMode.Run,
-    offset: 100,
+    offset: revealOffset,
     behavior: 'smooth',
     blockedRef: dnd.isDraggingRef,
     prepare: prepareReveal,
@@ -166,22 +199,39 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
     }
   }, [editorMode, liveParentId, cursor, expandGroup, resume, reveal]);
 
-  // Keyboard shortcuts
+  const editEntry = useEditEntry();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const { typeInEntry, onKeyDownCapture } = useFieldNavigation({ containerRef, entries, flatOrder });
+  // the rows are not editable in Run, so a double click opens the entry
+  const handleEdit = useCallback(
+    (entryId: EntryId) => {
+      if (isEditMode) return;
+      // a delay is typed in its row in both modes
+      if (isOntimeDelay(entries[entryId])) typeInEntry(entryId);
+      else editEntry(entryId);
+    },
+    [isEditMode, editEntry, entries, typeInEntry],
+  );
+
+  const addEntry = useAddEntry();
+  const insertEntry = (type: SupportedEntry, besideId: EntryId | null, above = false) =>
+    void addEntry(type, besideId ? { [above ? 'before' : 'after']: besideId } : undefined, null, false);
+  const delayFromHere = useDelayFromHere();
+
   useRundownKeyboard({
+    // behind the edit modal, a shortcut would change the rundown out of sight
+    enabled: isActiveScope && !isEditingInModal,
     cursor,
     commands,
+    insertEntry,
+    delayFromHere,
     clearSelectedEvents,
-    setEntryCopyId,
+    setEntryCopyIds,
     jumpToCurrent,
     followMove,
+    editEntry: isEditMode ? typeInEntry : handleEdit,
+    typeInTitle: typeInEntry,
   });
-
-  // Entering Edit mode reveals the cursor through the same path as finder and keyboard navigation.
-  useEffect(() => {
-    if (editorMode === AppMode.Edit) {
-      reveal(selectionStore.getState().cursor);
-    }
-  }, [editorMode, selectionStore, reveal]);
 
   // The selection and, in Run, the live event stay visible when they move into a collapsed group.
   // Both are keyed on the parent, so edits and a group the user collapses do not re-open it.
@@ -202,25 +252,43 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
     }
   }, [isRunMode, liveParentId, expandGroup, dnd.isDraggingRef]);
 
-  // gather presentation options
-  const isEditMode = editorMode === AppMode.Edit;
   const showFollow = isRunMode && Boolean(featureData.selectedEventId) && userScrolled;
 
-  const draggedEntry = dnd.activeId ? entries[dnd.activeId] : undefined;
-  const dropTarget = dnd.dropTarget;
-
-  // gather rundown wide data
-  const lastEntryId = order.at(-1);
+  const { dropTarget } = dnd;
 
   // Extract primitive values from featureData to avoid unnecessary callback recreations
-  const nextEventId = featureData?.nextEventId;
   const playback = featureData?.playback;
+
+  // in its own window and on a phone, there is no list of titles to tell how the show is going
+  const isExtracted = window.location.pathname.includes('/rundown');
+
+  const openMenu = useEntryMenu();
+
+  // iOS sends no contextmenu event for a long press, other browsers have opened the menu by then
+  const longPress = useLongPress(
+    ({ nativeEvent }) => {
+      if (!('touches' in nativeEvent) || useContextMenuStore.getState().isOpen || dnd.isDraggingRef.current) return;
+      const { clientX, clientY } = nativeEvent.touches[0];
+      nativeEvent.target?.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY }),
+      );
+    },
+    {
+      threshold: 600,
+      events: ['touch'],
+      cancelOnMove: true,
+      // the mouse events which follow a touch would close the menu
+      onFinish: ({ nativeEvent }) => nativeEvent.preventDefault(),
+    },
+  );
 
   // Virtuoso item renderer
   const itemContent = useCallback(
-    (index: number, entryId: EntryId) => {
-      const dropLineBefore = dropTarget?.id === entryId && dropTarget.placement === 'before';
-      const dropLineAfter = dropTarget?.id === entryId && dropTarget.placement === 'after';
+    (_index: number, entryId: EntryId) => {
+      const dropLineBefore =
+        dropTarget?.kind === 'row' && dropTarget.row.rowId === entryId && dropTarget.placement === 'before';
+      const dropLineAfter =
+        dropTarget?.kind === 'row' && dropTarget.row.rowId === entryId && dropTarget.placement === 'after';
 
       // Handle end-group pseudo entries
       const isEndGroup = entryId.startsWith('end-');
@@ -228,18 +296,19 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
       if (isEndGroup) {
         const parentId = entryId.split('end-')[1];
         const parentMetadata = metadata[parentId];
+        const groupColour = parentMetadata?.groupColour || defaultGroupColour;
 
         return (
           <Fragment key={entryId}>
             {dropLineBefore && <div className={style.dropLine} />}
-            {isEditMode && parentMetadata?.groupEntries === 0 && (
-              <QuickAddButtons
-                previousEventId={null}
-                parentGroup={parentId}
-                backgroundColor={parentMetadata?.groupColour}
-              />
-            )}
-            <RundownGroupEnd key={entryId} id={entryId} colour={parentMetadata?.groupColour} />
+            <div className={style.entry} style={{ '--group-colour': groupColour }}>
+              {isEditMode && parentMetadata?.groupEntries === 0 && (
+                <QuickAddButtons previousEventId={null} parentGroup={parentId} />
+              )}
+            </div>
+            <div className={style.groupEnd}>
+              <RundownGroupEnd id={entryId} colour={groupColour} />
+            </div>
             {dropLineAfter && <div className={style.dropLine} />}
           </Fragment>
         );
@@ -252,61 +321,60 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
         return null;
       }
 
-      const isNext = nextEventId === entry.id;
       const hasCursor = entry.id === cursor;
-      const isGroup = isOntimeGroup(entry);
-      const groupColour = entryMetadata.groupColour === '' ? '#9d9d9d' : entryMetadata.groupColour;
-      const isFirst = index === 0;
-      const isLast = entryId === lastEntryId;
       const parentIdForBefore = entryMetadata.thisId !== entryMetadata.groupId ? entryMetadata.groupId : null;
-      const parentIdForAfter = entryMetadata.groupId;
-      const collapsed = isGroup ? getIsCollapsed(entry.id) : false;
-      const parentGroup = isOntimeEvent(entry) && entry.parent ? entries[entry.parent] : null;
+      const quickAdd = isEditMode && hasCursor && (
+        <>
+          <QuickAddInline placement='before' referenceEntryId={entry.id} parentGroup={parentIdForBefore} />
+          <QuickAddInline placement='after' referenceEntryId={entry.id} parentGroup={entryMetadata.groupId} />
+        </>
+      );
+      // no colour is an empty string, no group is undefined
+      const groupColour = entryMetadata.groupColour === '' ? defaultGroupColour : entryMetadata.groupColour;
 
       return (
         <Fragment key={entry.id}>
           {dropLineBefore && <div className={style.dropLine} />}
-          {/* QuickAddInline before the entry - edit mode only, if there is a cursor, if it is not the first entry */}
-          {isEditMode && hasCursor && !isFirst && (
-            <QuickAddInline placement='before' referenceEntryId={entry.id} parentGroup={parentIdForBefore} />
-          )}
-          {isGroup ? (
-            <RundownGroup data={entry} hasCursor={hasCursor} collapsed={collapsed} onCollapse={handleCollapseGroup} />
+          {isOntimeGroup(entry) ? (
+            <div className={style.group} data-entry-id={entry.id}>
+              <RundownGroup
+                data={entry}
+                colour={groupColour ?? defaultGroupColour}
+                hasCursor={hasCursor}
+                collapsed={getIsCollapsed(entry.id)}
+                isEditMode={isEditMode}
+                quickAdd={quickAdd}
+                onCollapse={handleCollapseGroup}
+                onEdit={handleEdit}
+                onMenu={openMenu}
+              />
+            </div>
           ) : (
             <div
-              className={style.entryWrapper}
+              className={style.entry}
+              data-entry-id={entry.id}
               data-testid={`entry-${entryMetadata.eventIndex}`}
-              style={groupColour ? { '--user-bg': groupColour } : {}}
+              style={groupColour ? { '--group-colour': groupColour } : undefined}
             >
-              {isOntimeEvent(entry) && (
-                <div className={style.entryIndex}>
-                  {entry.flag && <TbFlagFilled className={style.flag} />}
-                  <div className={style.index}>{entryMetadata.eventIndex}</div>
-                </div>
-              )}
-              <div className={style.entry} key={entry.id} ref={hasCursor ? cursorRef : undefined}>
-                <RundownEntry
-                  type={entry.type}
-                  isPast={entryMetadata.isPast}
-                  eventIndex={entryMetadata.eventIndex}
-                  data={entry}
-                  automationsEnabled={automationsEnabled}
-                  loaded={entryMetadata.isLoaded}
-                  hasCursor={hasCursor}
-                  isNext={isNext}
-                  isNextDay={entryMetadata.isNextDay}
-                  playback={entryMetadata.isLoaded ? playback : undefined}
-                  isRolling={playback === Playback.Roll}
-                  totalGap={entryMetadata.totalGap}
-                  isLinkedToLoaded={entryMetadata.isLinkedToLoaded}
-                  groupDurationFit={isOntimeGroup(parentGroup) ? getGroupDurationFit(parentGroup) : null}
-                />
-              </div>
+              <RundownEntry
+                type={entry.type}
+                isPast={entryMetadata.isPast}
+                eventIndex={entryMetadata.eventIndex}
+                data={entry}
+                automationsEnabled={automationsEnabled}
+                loaded={entryMetadata.isLoaded}
+                hasCursor={hasCursor}
+                isEditMode={isEditMode}
+                showTimeUntil={isExtracted}
+                isNextDay={entryMetadata.isNextDay}
+                playback={entryMetadata.isLoaded ? playback : undefined}
+                isRolling={playback === Playback.Roll}
+                canFixTiming={isEditMode && !entryMetadata.isPast && !entryMetadata.isLoaded}
+                quickAdd={quickAdd}
+                onEdit={handleEdit}
+                onMenu={openMenu}
+              />
             </div>
-          )}
-          {/* QuickAddInline after the entry - edit mode only, if there is a cursor, if it is not the last entry */}
-          {isEditMode && hasCursor && !isLast && (
-            <QuickAddInline placement='after' referenceEntryId={entry.id} parentGroup={parentIdForAfter} />
           )}
           {dropLineAfter && <div className={style.dropLine} />}
         </Fragment>
@@ -317,53 +385,55 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
       metadata,
       getIsCollapsed,
       isEditMode,
+      isExtracted,
       cursor,
-      nextEventId,
       playback,
-      lastEntryId,
       handleCollapseGroup,
+      handleEdit,
+      openMenu,
       automationsEnabled,
       dropTarget,
     ],
   );
 
+  const dragIds = useMemo(() => sortableData.map((rowId) => getRowDragId(scopeId, rowId)), [sortableData, scopeId]);
+
   if (sortableData.length < 1) {
-    return (
-      <EmptyRundown handleAddNew={isEditMode ? (type: SupportedEntry) => entryActions.addEntry({ type }) : undefined} />
-    );
+    return <RundownEmpty isEditMode={isEditMode} isDropTarget={dropTarget !== null} />;
   }
 
   return (
-    <div className={style.rundownContainer} ref={scrollRef} data-testid='rundown'>
-      <DndContext
-        onDragEnd={dnd.handleOnDragEnd}
-        onDragStart={dnd.handleOnDragStart}
-        onDragCancel={dnd.handleOnDragCancel}
-        onDragOver={dnd.handleOnDragOver}
-        sensors={dnd.sensors}
-        collisionDetection={closestCenter}
-      >
-        <SortableContext items={sortableData} strategy={noSortingStrategy}>
+    <div
+      ref={containerRef}
+      className={style.rundownContainer}
+      data-testid='rundown'
+      // in Run only delays take typing, there are no fields to move to
+      onKeyDownCapture={isEditMode ? onKeyDownCapture : undefined}
+      {...longPress}
+    >
+      <RundownColumns showSummary={showSummary} className={dnd.isCloning ? style.cloning : undefined}>
+        <SortableContext items={dragIds} strategy={noSortingStrategy}>
           <Virtuoso
             ref={virtuosoRef}
             scrollerRef={scrollerRef}
             data={visibleData}
+            initialTopMostItemIndex={initialTopMostItemIndex}
             computeItemKey={(_index, entryId) => entryId}
             itemContent={itemContent}
             increaseViewportBy={{ top: 200, bottom: 400 }}
-            style={{ height: '100%' }}
+            // else scrolling up over rows not yet measured shows them jump back for a frame
+            skipAnimationFrameInResizeObserver
+            className={style.scroller}
             components={{
-              Header: isEditMode
-                ? () => <QuickAddButtons previousEventId={null} nextEventId={order[0]} parentGroup={null} />
-                : undefined,
+              Header: VirtuosoHeader,
               Footer: () => (
                 <>
-                  {isEditMode && (
+                  <div className={cx([style.lastButtons, !isEditMode && style.hidden])}>
                     <QuickAddButtons
                       previousEventId={metadata[lastMetadataKey]?.groupId ?? metadata[lastMetadataKey]?.thisId}
                       parentGroup={null}
                     />
-                  )}
+                  </div>
                   <div className={style.spacer} />
                 </>
               ),
@@ -371,20 +441,7 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
             }}
           />
         </SortableContext>
-        {/* Portal the overlay so it survives virtualization and layout clipping. */}
-        {createPortal(
-          <DragOverlay dropAnimation={null}>
-            {draggedEntry && (
-              <RundownDragPreview
-                entry={draggedEntry}
-                eventIndex={isOntimeEvent(draggedEntry) ? metadata[draggedEntry.id]?.eventIndex : undefined}
-                isValidDrop={dnd.isValidDrop}
-              />
-            )}
-          </DragOverlay>,
-          document.body,
-        )}
-      </DndContext>
+      </RundownColumns>
       <FollowButton
         isVisible={showFollow}
         onClickHandler={jumpToCurrent}
@@ -399,6 +456,8 @@ export default function Rundown({ order, flatOrder, entries, id, rundownMetadata
 const noSortingStrategy: SortingStrategy = () => null;
 
 // Virtuoso components - extracted to prevent recreation on every render
+const VirtuosoHeader = () => <div className={style.topSpace} />;
+
 const VirtuosoListComponent = forwardRef<HTMLDivElement, HTMLProps<HTMLDivElement>>(({ children, ...props }, ref) => (
   <div ref={ref} {...props} className={style.list}>
     {children}

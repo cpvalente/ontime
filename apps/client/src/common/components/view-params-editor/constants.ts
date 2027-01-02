@@ -2,14 +2,15 @@
  * Gathers possible titles for view options
  */
 export enum OptionTitle {
-  ClockOptions = 'Clock Options',
-  TimerOptions = 'Timer Options',
+  Language = 'Language',
+  ClockOptions = 'Clock',
+  TimerOptions = 'Timer',
   DataSources = 'Data sources',
   ElementVisibility = 'Element visibility',
   BehaviourOptions = 'View behaviour',
-  StyleOverride = 'View style override',
+  StyleOverride = 'Style',
   Animation = 'View animation',
-  Schedule = 'Schedule options',
+  Schedule = 'Schedule',
   ReadingLayout = 'Reading layout',
   Playback = 'Playback',
 

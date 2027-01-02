@@ -1,5 +1,5 @@
-import { OffsetMode, Playback, SimpleDirection, SimplePlayback } from 'ontime-types';
-import type { Instant } from 'ontime-types';
+import { Playback, SimpleDirection, SimplePlayback } from 'ontime-types';
+import type { Duration, Instant } from 'ontime-types';
 
 import { parseRestorePoint } from '../restore.parser.js';
 import type { RestorePoint, RuntimeRestore } from '../restore.types.js';
@@ -8,13 +8,15 @@ const runtime: RuntimeRestore = {
   rundownId: 'rundown',
   playback: Playback.Play,
   selectedEventId: 'event',
-  startedAt: 1,
-  addedTime: 0,
+  startedAt: 1 as Instant,
   pausedAt: null,
-  firstStart: 1,
+  pausedDuration: 0 as Duration,
+  addedTime: 0 as Duration,
   startEpoch: 1 as Instant,
-  currentDay: 0,
-  offsetMode: OffsetMode.Relative,
+  dayZero: 0 as Instant,
+  offsetBaseline: 1000 as Duration,
+  groupStartedAt: null,
+  rollStartsAt: null,
 };
 
 const running = {
@@ -42,18 +44,32 @@ describe('parseRestorePoint()', () => {
     expect(parseRestorePoint({ savedAt: 1 })).toMatchObject({ savedAt: 1 });
   });
 
-  it('accepts nullable stopped fields and a paused duration', () => {
+  it('accepts nullable stopped fields, a paused duration and a start anchor', () => {
     const stoppedRuntime = {
       ...savedRuntime,
       playback: Playback.Stop,
       selectedEventId: null,
       startedAt: null,
-      firstStart: null,
       startEpoch: null,
-      currentDay: null,
+      dayZero: null,
+      offsetBaseline: null,
       pausedDuration: 3000,
     };
     expect(parseRestorePoint({ ...restorePoint, runtime: stoppedRuntime })).not.toBeNull();
+  });
+
+  it('restores a point saved without a roll start, or with one no clock reaches, without it', () => {
+    const rolling = { ...savedRuntime, playback: Playback.Roll };
+    const { rollStartsAt: _unused, ...withoutRollStart } = rolling;
+    expect(parseRestorePoint({ ...restorePoint, runtime: withoutRollStart })).toStrictEqual({
+      ...restorePoint,
+      runtime: { ...rolling, rollStartsAt: null },
+    });
+    for (const rollStartsAt of [Number.NaN, Number.POSITIVE_INFINITY, 1e20]) {
+      expect(parseRestorePoint({ ...restorePoint, runtime: { ...rolling, rollStartsAt } })?.runtime).toMatchObject({
+        rollStartsAt: null,
+      });
+    }
   });
 
   it('accepts a paused aux timer', () => {
@@ -66,9 +82,14 @@ describe('parseRestorePoint()', () => {
     ['a runtime without a project id', { runtime }],
     ['an invalid project id', { runtime: { ...savedRuntime, projectId: 1 } }],
     ['an unknown playback', { runtime: { ...savedRuntime, playback: 'unknown' } }],
-    ['an unknown offset mode', { runtime: { ...savedRuntime, offsetMode: 'unknown' } }],
     ['an invalid timer value', { runtime: { ...savedRuntime, startedAt: 'invalid' } }],
     ['a malformed paused duration', { runtime: { ...savedRuntime, pausedDuration: '3000' } }],
+    ['a malformed offset baseline', { runtime: { ...savedRuntime, offsetBaseline: '1' } }],
+    ['a malformed day zero', { runtime: { ...savedRuntime, dayZero: '1' } }],
+    ['a malformed group start', { runtime: { ...savedRuntime, groupStartedAt: '1' } }],
+    ['a malformed roll start', { runtime: { ...savedRuntime, rollStartsAt: '1' } }],
+    ['a point without the timer base', { runtime: { ...savedRuntime, dayZero: undefined } }],
+    ['a started run without its day zero', { runtime: { ...savedRuntime, dayZero: null } }],
     ['two aux timers', { auxTimers: [running, stopped] }],
     ['a running aux timer without a start', { auxTimers: [running, stopped, { ...running, startedAt: null }] }],
     ['a paused aux timer still counting', { auxTimers: [running, stopped, { ...running, playback: 'pause' }] }],

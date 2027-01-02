@@ -1,72 +1,49 @@
+import { RuntimeStore } from 'ontime-types';
 import { PropsWithChildren, memo } from 'react';
 
-import { EditorLayoutMode, useEditorLayout } from '../../views/editor/useEditorLayout';
-import {
-  ClockOverview,
-  MetadataTimes,
-  OffsetOverview,
-  PlanningStats,
-  ProgressOverview,
-  StartTimesPlanning,
-  StartTimesRuntime,
-} from './composite/TimeElements';
-import TitleOverview from './composite/TitleOverview';
-import { OverviewWrapper } from './OverviewWrapper';
+import { useLoadedRundownAuxData } from '../../common/hooks-query/useLoadedRundown';
+import { useRuntimeStore } from '../../common/stores/runtime';
+import { AppMode } from '../../ontimeConfig';
+import { getShowMessage } from '../../views/timer/timer.utils';
+import { useEditorFollowMode } from '../rundown/useEditorFollowMode';
+import ModeSwitch from './composite/ModeSwitch';
+import OverviewHeader from './OverviewHeader';
 
-import style from './Overview.module.scss';
+import style from './EditorOverview.module.scss';
 
 export default memo(EditorOverview);
-
 function EditorOverview({ children }: PropsWithChildren) {
-  const { layoutMode } = useEditorLayout();
+  const { editorMode, setEditorMode } = useEditorFollowMode();
+  const { data: rundownData } = useLoadedRundownAuxData();
+  const rundownTitle = rundownData.title.trim();
 
   return (
-    <OverviewWrapper navElements={children}>
-      {layoutMode === EditorLayoutMode.PLANNING && <OverviewPlanning />}
-      {layoutMode === EditorLayoutMode.TRACKING && <OverviewTracking />}
-      {layoutMode === EditorLayoutMode.CONTROL && <OverviewControl />}
-    </OverviewWrapper>
+    <OverviewHeader
+      navElements={children}
+      rundownTitle={
+        rundownTitle && (
+          <div className={style.rundown} title={rundownTitle}>
+            {rundownTitle}
+          </div>
+        )
+      }
+      modeSwitch={<ModeSwitch mode={editorMode} setMode={setEditorMode} />}
+      className={style.overview}
+    >
+      {editorMode === AppMode.Edit && <OnScreenNotice />}
+    </OverviewHeader>
   );
 }
 
-function OverviewPlanning() {
-  return (
-    <>
-      <div className={style.inline}>
-        <TitleOverview />
-        <StartTimesPlanning shouldFormat />
-        <PlanningStats />
-      </div>
-      <ClockOverview shouldFormat />
-    </>
-  );
-}
+const selectOnScreen = ({ message }: RuntimeStore) => {
+  if (message.timer.blackout) return 'Timer blackout on';
+  return getShowMessage(message.timer) ? 'Timer message on' : null;
+};
 
-function OverviewTracking() {
-  return (
-    <>
-      <div className={style.inline}>
-        <StartTimesRuntime shouldFormat />
-        <ProgressOverview />
-        <OffsetOverview />
-      </div>
-      <MetadataTimes />
-      <ClockOverview shouldFormat />
-    </>
-  );
-}
+/** What covers the timer screens is controlled in Run, so Edit says so */
+function OnScreenNotice() {
+  const notice = useRuntimeStore(selectOnScreen);
+  if (notice === null) return null;
 
-function OverviewControl() {
-  return (
-    <>
-      <TitleOverview />
-      <div className={style.inline}>
-        <StartTimesRuntime shouldFormat />
-        <ProgressOverview />
-        <OffsetOverview />
-      </div>
-      <MetadataTimes />
-      <ClockOverview shouldFormat />
-    </>
-  );
+  return <span className={style.notice}>{notice}</span>;
 }

@@ -21,7 +21,14 @@ export default function ViewLogo({ name, className }: ViewLogoProps) {
   // we wrap the image in a div to help maintain the aspect ratio
   return (
     <div className={className}>
-      <img ref={imageRef} alt='' src={`${projectLogoPath}/${name}`} className='viewLogo' onError={hideImage} />
+      <img
+        key={name}
+        ref={imageRef}
+        alt=''
+        src={`${projectLogoPath}/${name}`}
+        className='viewLogo'
+        onError={hideImage}
+      />
     </div>
   );
 }

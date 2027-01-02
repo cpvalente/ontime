@@ -1,33 +1,24 @@
-import {
-  OffsetMode,
-  OntimeEntry,
-  OntimeEvent,
-  OntimeGroup,
-  OntimeReport,
-  Playback,
-  SupportedEntry,
-} from 'ontime-types';
+import { OntimeEntry, OntimeEvent, OntimeGroup, OntimeReport, SupportedEntry } from 'ontime-types';
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE } from 'ontime-utils';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 
+import type { ExpectedSchedule } from '../../common/utils/expectedSchedule';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
+import { getCountdownOptionsFromParams } from './countdown.options';
 import {
   CountdownTarget,
   extendEventData,
+  filterCandidates,
+  getCandidateSections,
   getCountdownCandidates,
-  getIsLive,
   getOrderedSubscriptions,
+  getSubscriptionDisplayData,
   groupSubscriptionTargets,
-  isOutsideRange,
   makeSubscriptionsUrl,
   resolveSubscriptionTarget,
-  useSubscriptionDisplayData,
 } from './countdown.utils';
 
 /**
  * Minimal builders for the extended (metadata enriched) entries the countdown view consumes.
- * Only the fields exercised by resolveSubscriptionTarget are provided; the rest are cast away.
  */
 function makeEvent(patch: Partial<ExtendedEntry<OntimeEvent>>): ExtendedEntry<OntimeEvent> {
   return {
@@ -48,8 +39,6 @@ function makeEvent(patch: Partial<ExtendedEntry<OntimeEvent>>): ExtendedEntry<On
     custom: {},
     note: '',
     // metadata
-    totalGap: 0,
-    isLinkedToLoaded: false,
     isLoaded: false,
     isPast: false,
     ...patch,
@@ -235,19 +224,6 @@ describe('groupSubscriptionTargets()', () => {
   });
 });
 
-describe('getIsLive()', () => {
-  it('is live when the entry is the loaded one and playback has started', () => {
-    expect(getIsLive('a', 'a', Playback.Play)).toBe(true);
-    expect(getIsLive('a', 'a', Playback.Pause)).toBe(true);
-  });
-
-  it('is not live when the entry is only armed, or is not the loaded one', () => {
-    expect(getIsLive('a', 'a', Playback.Armed)).toBe(false);
-    expect(getIsLive('a', 'b', Playback.Play)).toBe(false);
-    expect(getIsLive('a', null, Playback.Play)).toBe(false);
-  });
-});
-
 describe('makeSubscriptionsUrl()', () => {
   it('adds each subscription as a sub parameter', () => {
     const url = makeSubscriptionsUrl('http://localhost:4001/countdown', ['a', 'b']);
@@ -278,18 +254,6 @@ describe('getOrderedSubscriptions()', () => {
   });
 });
 
-describe('isOutsideRange()', () => {
-  it('tolerates a difference of up to a minute', () => {
-    expect(isOutsideRange(0, MILLIS_PER_MINUTE)).toBe(false);
-    expect(isOutsideRange(MILLIS_PER_MINUTE, 0)).toBe(false);
-  });
-
-  it('flags differences larger than a minute in either direction', () => {
-    expect(isOutsideRange(0, MILLIS_PER_MINUTE + 1)).toBe(true);
-    expect(isOutsideRange(MILLIS_PER_MINUTE + 1, 0)).toBe(true);
-  });
-});
-
 describe('extendEventData()', () => {
   const start = 10 * MILLIS_PER_HOUR;
   const hour = MILLIS_PER_HOUR;
@@ -313,7 +277,8 @@ describe('extendEventData()', () => {
       scheduledDuration: hour,
     },
   };
-  const extend = (event: CountdownTarget) => extendEventData(event, 0, 0, 0, OffsetMode.Absolute, report);
+  const planned: ExpectedSchedule = { currentDay: 0, times: new Map() };
+  const extend = (event: CountdownTarget) => extendEventData(event, planned, report);
 
   it('reports when the event ended, according to the report', () => {
     const event = makeEvent({ id: 'a', timeStart: start, timeEnd: start + hour, duration: hour });
@@ -334,15 +299,49 @@ describe('extendEventData()', () => {
     const event = makeEvent({ id: 'a', timeStart: start, timeEnd: start + hour, duration: hour });
     expect(extend(event)).toMatchObject({ expectedStart: start, expectedEnd: start + hour });
   });
+
+  it.each([
+    ['before midnight', 0, 25 * hour],
+    ['after midnight', 1, 1 * hour],
+  ])('plans an event of the next day on the current day, %s', (_when, currentDay, time) => {
+    const event = makeEvent({ id: 'b', timeStart: hour, duration: hour, delay: 60, dayOffset: 1 });
+    const schedule = { currentDay, times: new Map() };
+    const times = { plannedStart: time + 60, expectedStart: time + 60 };
+    expect(extendEventData(event, schedule, report)).toMatchObject({ ...times, plannedEnd: time + hour + 60 });
+    // a delay does not move a deadline
+    const deadline = extendEventData({ ...event, countToEnd: true }, schedule, report);
+    expect(deadline).toMatchObject({ ...times, plannedEnd: time + hour });
+  });
+
+  it('expects a group from its first event to its last', () => {
+    const children = [
+      makeEvent({ id: 'a', parent: 'group', timeStart: start, duration: hour }),
+      makeEvent({ id: 'last', parent: 'group', timeStart: start + 2 * hour, duration: hour }),
+    ];
+    const group = resolveSubscriptionTarget(makeGroup({ duration: 3 * hour }), children) as CountdownTarget;
+    const times = new Map([
+      ['a', { start: start + 60, end: start + hour + 60 }],
+      ['last', { start: start + 2 * hour, end: start + 3 * hour }],
+    ]);
+    expect(extendEventData(group, { currentDay: 0, times }, report)).toMatchObject({
+      expectedStart: start + 60,
+      expectedEnd: start + 3 * hour,
+    });
+  });
+
+  it.each([
+    ['is inside the group', 0, 10 * MILLIS_PER_MINUTE],
+    ['is absorbed by a gap inside the group', 10 * MILLIS_PER_MINUTE, 0],
+  ])('plans a group to end when its last event does, when a delay %s', (_when, firstDelay, lastDelay) => {
+    const children = [
+      makeEvent({ id: 'a', parent: 'group', timeStart: start, duration: hour, delay: firstDelay }),
+      makeEvent({ id: 'last', parent: 'group', timeStart: start + 2 * hour, duration: hour, delay: lastDelay }),
+    ];
+    const group = resolveSubscriptionTarget(makeGroup({ duration: 3 * hour }), children) as CountdownTarget;
+    const end = start + 3 * hour + lastDelay;
+    expect(extendEventData(group, planned, report)).toMatchObject({ plannedEnd: end, expectedEnd: end });
+  });
 });
-
-vi.mock('../../common/hooks/useSocket', () => ({
-  useCountdownSocket: () => ({ playback: Playback.Play, current: 1000, clock: 0 }),
-}));
-
-vi.mock('../../translation/TranslationProvider', () => ({
-  useTranslation: () => ({ getLocalizedString: (key: string) => key }),
-}));
 
 describe('skipped countdown subscriptions', () => {
   it('keeps skipped events available for selection and saved subscriptions', () => {
@@ -359,18 +358,89 @@ describe('skipped countdown subscriptions', () => {
     expect(getCountdownCandidates([group, skipped])).toEqual([skipped]);
     expect(resolveSubscriptionTarget(group, [group, skipped])).toBeNull();
   });
+});
 
-  it.each([{ isLoaded: true }, { isPast: true }, {}])(
-    'shows skipped status without a timer regardless of runtime state: %j',
-    (state) => {
-      const event = { ...makeEvent({ skip: true, ...state }), expectedStart: 10000, endedAt: null };
-      let display: ReturnType<typeof useSubscriptionDisplayData> | undefined;
-      function Status() {
-        display = useSubscriptionDisplayData(event);
-        return createElement('div', null, display.statusDisplay, display.timeDisplay);
-      }
-      renderToStaticMarkup(createElement(Status));
-      expect(display).toEqual({ status: 'skipped', statusDisplay: 'countdown.skipped', timeDisplay: '' });
-    },
+it.each([
+  ['sub=a', false],
+  ['hidePast=true', true],
+  [undefined, true],
+])('lets the user choose what to show unless a locked preset has: %s', (preset, canChoose) => {
+  const options = getCountdownOptionsFromParams(
+    new URLSearchParams(),
+    preset ? new URLSearchParams(preset) : undefined,
   );
+  expect(options.canChoose).toBe(canChoose);
+});
+
+describe('filterCandidates()', () => {
+  const group = makeGroup({ id: 'evening', title: 'Evening' });
+  const inGroup = makeEvent({ id: 'dj', title: 'DJ set', cue: 'A4', parent: 'evening' });
+  const alsoInGroup = makeEvent({ id: 'change', title: 'Changeover', cue: 'CO3', parent: 'evening' });
+  const ungrouped = makeEvent({ id: 'end', title: 'Curfew', cue: 'END' });
+  const candidates = [group, inGroup, alsoInGroup, ungrouped];
+  const search = (query: string) => filterCandidates(candidates, query).map(({ id }) => id);
+
+  it('shows everything without a search', () => {
+    expect(search('  ')).toStrictEqual(['evening', 'dj', 'change', 'end']);
+  });
+
+  it('finds events by title or cue, along with their group', () => {
+    expect(search('dj')).toStrictEqual(['evening', 'dj']);
+    expect(search('co3')).toStrictEqual(['evening', 'change']);
+    expect(search('curfew')).toStrictEqual(['end']);
+  });
+
+  it('shows the events of a group found by its title', () => {
+    expect(search('evening')).toStrictEqual(['evening', 'dj', 'change']);
+  });
+});
+
+describe('getCandidateSections()', () => {
+  it('puts events under their group', () => {
+    const group = makeGroup({ id: 'evening' });
+    const inGroup = makeEvent({ id: 'dj', parent: 'evening' });
+    const first = makeEvent({ id: 'first' });
+    const last = makeEvent({ id: 'last' });
+
+    expect(getCandidateSections([first, group, inGroup, last])).toStrictEqual([
+      { group: null, events: [first] },
+      { group, events: [inGroup] },
+      { group: null, events: [last] },
+    ]);
+  });
+});
+
+describe('getSubscriptionDisplayData()', () => {
+  const getText = (key: string) => key;
+  const getDisplay = (patch: Partial<ExtendedEntry<OntimeEvent>>, minutesToStart: number, isLive = true) => {
+    const event = { ...makeEvent(patch), expectedStart: minutesToStart * MILLIS_PER_MINUTE, endedAt: null };
+    return getSubscriptionDisplayData(event, { isLive, current: 1000, clock: 0 }, getText);
+  };
+
+  it.each([{ isLoaded: true }, { isPast: true }, {}])('shows a skipped event without a timer: %j', (state) => {
+    expect(getDisplay({ skip: true, ...state }, 10)).toEqual({
+      status: 'skipped',
+      statusDisplay: 'countdown.skipped',
+      timeDisplay: '',
+    });
+  });
+
+  it('is not in overtime while the timer waits at 0, eg: for an end action when the server is lost', () => {
+    const event = { ...makeEvent({ isLoaded: true }), expectedStart: 0, endedAt: null };
+    const { timeDisplay } = getSubscriptionDisplayData(event, { isLive: true, current: 0, clock: 0 }, getText);
+    expect(timeDisplay).toBe('0s');
+  });
+
+  it('does not show a time for an event which was jumped over', () => {
+    expect(getDisplay({ isPast: true }, 0)).toMatchObject({ status: 'done', timeDisplay: '' });
+  });
+
+  it.each([
+    ['a loaded event', { isLoaded: true }, 65, { status: 'loaded', timeDisplay: '1h 05m' }],
+    ['a loaded event which is late', { isLoaded: true }, -5, { status: 'loaded', timeDisplay: '' }],
+    ['a past event', { isPast: true }, -5, { status: 'done', timeDisplay: '' }],
+    ['an event to come', {}, 65, { status: 'future', timeDisplay: '1h 05m' }],
+  ])('before the loaded event starts, shows when to expect %s', (_name, patch, minutes, expected) => {
+    expect(getDisplay(patch, minutes, false)).toMatchObject(expected);
+  });
 });

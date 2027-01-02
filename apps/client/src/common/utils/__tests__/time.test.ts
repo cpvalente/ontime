@@ -1,6 +1,15 @@
 import { MILLIS_PER_HOUR, MILLIS_PER_MINUTE, MILLIS_PER_SECOND } from 'ontime-utils';
 
-import { formatDuration, formatTime, nowInMillis } from '../time';
+import { URL_PRESETS } from '../../api/constants';
+import { ontimeQueryClient } from '../../queryClient';
+import {
+  formatDuration,
+  formatScheduleTime,
+  formatTime,
+  formatTimeUntil,
+  nowInMillis,
+  removeSecondsFromFormat,
+} from '../time';
 
 describe('nowInMillis()', () => {
   afterEach(() => {
@@ -45,29 +54,73 @@ describe('formatTime()', () => {
   });
 });
 
-describe('formatDuration()', () => {
-  it('formats durations correctly', () => {
-    expect(formatDuration(0)).toBe('0m');
-    expect(formatDuration(-5000)).toBe('0m');
-    expect(formatDuration(MILLIS_PER_MINUTE)).toBe('1m');
-    expect(formatDuration(6 * MILLIS_PER_MINUTE + 11 * MILLIS_PER_SECOND)).toBe('6m');
-    expect(formatDuration(MILLIS_PER_MINUTE * 10)).toBe('10m');
-    expect(formatDuration(MILLIS_PER_MINUTE * 10 + 100)).toBe('10m');
-    expect(formatDuration(MILLIS_PER_MINUTE * 10 - 100)).toBe('9m');
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 6 * MILLIS_PER_MINUTE)).toBe('2h6m');
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 6 * MILLIS_PER_MINUTE + 45 * MILLIS_PER_SECOND, false)).toBe('2h6m45s');
-    expect(formatDuration(599702, false)).toBe('9m59s');
+describe('formatScheduleTime()', () => {
+  const time = 13 * MILLIS_PER_HOUR + 5 * MILLIS_PER_MINUTE + 9 * MILLIS_PER_SECOND;
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+    ontimeQueryClient.removeQueries({ queryKey: URL_PRESETS });
   });
-  it('formats durations differently with and without seconds', () => {
-    expect(formatDuration(0, false)).toBe('0m');
-    expect(formatDuration(0, true)).toBe('0m');
-    expect(formatDuration(30 * MILLIS_PER_SECOND, false)).toBe('30s');
-    expect(formatDuration(30 * MILLIS_PER_SECOND, true)).toBe('');
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 30 * MILLIS_PER_SECOND, false)).toBe('2h30s');
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 30 * MILLIS_PER_SECOND, true)).toBe('2h');
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 10 * MILLIS_PER_MINUTE + 30 * MILLIS_PER_SECOND, false)).toBe(
-      '2h10m30s',
-    );
-    expect(formatDuration(2 * MILLIS_PER_HOUR + 10 * MILLIS_PER_MINUTE + 30 * MILLIS_PER_SECOND, true)).toBe('2h10m');
+
+  it('follows the format of the view without its seconds', () => {
+    window.history.replaceState(null, '', '/backstage?timeformat=hh:mm:ss a');
+    expect(formatTime(time)).toBe('01:05:09 PM');
+    expect(formatScheduleTime(time)).toBe('01:05 PM');
+  });
+
+  it('follows the format of a locked preset, which is not in the URL', () => {
+    ontimeQueryClient.setQueryData(URL_PRESETS, [{ alias: 'foyer', enabled: true, search: 'timeformat=h:mm a' }]);
+    window.history.replaceState(null, '', '/preset/foyer');
+    expect(formatScheduleTime(time)).toBe('1:05 PM');
+    // a cloud stage serves the views below a prefix
+    window.history.replaceState(null, '', '/client-hash/preset/Foyer');
+    expect(formatScheduleTime(time)).toBe('1:05 PM');
+  });
+
+  it('shows a time before midnight as a time of day', () => {
+    expect(formatScheduleTime(-5 * MILLIS_PER_MINUTE)).toBe('23:55');
+  });
+
+  it.each([
+    ['HH:mm:ss', 'HH:mm'],
+    ['h:mm:ss a', 'h:mm a'],
+    ['HH:mm:ss.S', 'HH:mm'],
+    ['HH:mm', 'HH:mm'],
+  ])('removes the seconds from %s', (format, expected) => {
+    expect(removeSecondsFromFormat(format)).toBe(expected);
+  });
+});
+
+describe('formatDuration()', () => {
+  const [second, minute, hour] = [MILLIS_PER_SECOND, MILLIS_PER_MINUTE, MILLIS_PER_HOUR];
+
+  it.each([
+    [0, '0m'],
+    [-5 * second, '0m'],
+    [45 * second, '45s'],
+    [9 * minute + 5 * second, '9m 05s'],
+    [2 * hour + 6 * minute, '2h 06m'],
+    [2 * hour + 30 * second, '2h 30s'],
+  ])('writes %i as %s', (duration, expected) => {
+    expect(formatDuration(duration, false)).toBe(expected);
+  });
+
+  it('shows the seconds of what is shorter than a minute, also when they are hidden', () => {
+    expect(formatDuration(30 * second)).toBe('30s');
+    expect(formatDuration(6 * minute + 11 * second)).toBe('6m');
+  });
+
+  it('changes with the timer, which rounds up to the second', () => {
+    expect(formatDuration(59.5 * second, false)).toBe('1m');
+  });
+});
+
+describe('formatTimeUntil()', () => {
+  it.each([
+    [60 * MILLIS_PER_MINUTE, '1h 00m'],
+    [10 * MILLIS_PER_MINUTE, '10m'],
+    [9 * MILLIS_PER_MINUTE, '9m 00s'],
+  ])('counts %i as %s, with seconds in the last ten minutes', (time, expected) => {
+    expect(formatTimeUntil(time)).toBe(expected);
   });
 });

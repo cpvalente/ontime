@@ -5,6 +5,7 @@ const path = require('path');
 
 const { version } = require('../package.json');
 
+const { getAppDataPath, getV4DataPath } = require('./dataPaths.js');
 const electronConfig = require('./electron.config.js');
 
 // external links
@@ -12,13 +13,13 @@ const linkToDocs = 'https://docs.getontime.no/';
 const linkToGitHub = 'https://github.com/cpvalente/ontime';
 const linkToDiscord = 'https://discord.com/invite/eje3CSUEXm';
 const apiRepoLatest = 'https://api.github.com/repos/cpvalente/ontime/releases/latest';
+const linkToDownloads = 'https://getontime.no/download';
 
 // environment and platform constants
 const env = process.env.NODE_ENV || 'production';
 const isProduction = env === 'production';
 const isMac = process.platform === 'darwin';
 const isWindows = process.platform === 'win32';
-const isLinux = process.platform === 'linux';
 
 const releaseTag = `v${version}`;
 
@@ -42,45 +43,26 @@ const getClientUrl = (port) =>
  */
 const getServerUrl = (port) => `http://localhost:${port}`;
 
-/** Resolves URL path to download resources */
-const downloadPath = '/data/db/';
+/** Resolves URL path to export the loaded project, with everything it owns */
+const exportPath = '/data/projects/current/export';
 
-/**
- * @description Returns public path depending on OS
- * This is the correct path for the app running in production mode
- */
-function getAppDataPath() {
-  if (isMac) {
-    return path.join(process.env.HOME, 'Library', 'Application Support', 'Ontime');
-  }
-
-  if (isWindows) {
-    return path.join(process.env.APPDATA, 'Ontime');
-  }
-
-  if (isLinux) {
-    return path.join(process.env.HOME, '.Ontime');
-  }
-
-  return '';
-}
-
-const projectsPath = path.join(getAppDataPath(), 'projects');
-const corruptProjectsPath = path.join(getAppDataPath(), 'corrupt files');
-const crashLogPath = path.join(getAppDataPath(), 'crash logs');
-const stylesPath = path.join(getAppDataPath(), 'user', 'styles');
-const externalPath = path.join(getAppDataPath(), 'external');
+const appDataPath = getAppDataPath();
+const projectsPath = path.join(appDataPath, 'projects');
+/** the v4 projects folder, inside the v4 data folder */
+const legacyProjectsPath = path.join(getV4DataPath(), 'projects');
+const crashLogPath = path.join(appDataPath, 'crash logs');
 
 /** path to tray icon */
 const trayIcon = path.join(__dirname, electronConfig.assets.pathToAssets, 'background.png');
 /** path to app icon directory */
-const appIcon = path.join(__dirname, electronConfig.assets.pathToAssets, 'logo.png');
+const appIcon = path.join(__dirname, electronConfig.assets.pathToAssets, 'icon.png');
 
 module.exports = {
   linkToDocs,
   linkToGitHub,
   linkToDiscord,
   apiRepoLatest,
+  linkToDownloads,
   env,
   isProduction,
   isMac,
@@ -91,11 +73,9 @@ module.exports = {
   getClientUrl,
   getServerUrl,
   projectsPath,
-  corruptProjectsPath,
+  legacyProjectsPath,
   crashLogPath,
-  stylesPath,
-  externalPath,
-  downloadPath,
+  exportPath,
   trayIcon,
   appIcon,
 };

@@ -1,11 +1,10 @@
-.growPanel {
-  flex: 1;
-}
+.extracted {
+  // the picture leaves room for the fields below it, whatever the shape of the window
+  --preview-max-height: max(6rem, 100vh - 24rem);
 
-.contentLayout {
-  display: flex;
-  flex-direction: column;
-  gap: $section-spacing;
-  color: $ui-white;
-  padding-top: $panel-top-padding;
+  height: 100%;
+  // clears the navigation button
+  padding-top: 3rem;
+  overflow-y: auto;
+  background-color: $gray-1325;
 }

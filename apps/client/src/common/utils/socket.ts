@@ -9,15 +9,18 @@ import {
   WsPacketToServer,
 } from 'ontime-types';
 
-import { isProduction, websocketUrl } from '../../externals';
+import { baseURI, getWebsocketUrl, isProduction } from '../../externals';
+import { resolveClientPath } from '../../externals.utils';
 import {
   APP_SETTINGS,
   AUTOMATION,
+  CLOUD_WARNING,
   CLIENT_LIST,
   CSS_OVERRIDE,
   CURRENT_RUNDOWN_QUERY_KEY,
   CUSTOM_FIELDS,
   PROJECT_DATA,
+  PROJECT_LIST,
   REPORT,
   RUNDOWN,
   RUNTIME,
@@ -26,6 +29,7 @@ import {
   TRANSLATION,
   URL_PRESETS,
   VIEW_SETTINGS,
+  getRundownMutationKey,
   getRundownQueryKey,
   PROJECT_RUNDOWNS,
 } from '../api/constants';
@@ -54,17 +58,20 @@ let pendingPingSentAt: number | null = null;
 let clockSamples: ClockSample[] = [];
 export const socketConfig = {
   reconnectBaseInterval: 1000,
-  reconnectMaxInterval: 30000,
+  reconnectMaxInterval: 2000,
   reconnectMinInterval: 500,
   reconnectJitter: 0.25,
-  attemptsBeforeNotice: 2,
-  offlineAttemptsThreshold: 2,
-  watchdogInterval: 2000,
-  silenceTimeout: 10000,
-  connectTimeout: 10000,
+  watchdogInterval: 1000,
+  // how long without a message until: commands are held back, the user is told and the socket replaced, the data is called stale
+  commandTimeout: 3000,
+  silenceTimeout: 5000,
+  staleTimeout: 15000,
+  connectTimeout: 5000,
   pingInterval: 1000,
   pingIdleInterval: 30000,
   pingTimeout: 10000,
+  // later than a slow network: the server clock jumped or the client slept
+  publishedClockTolerance: 2000,
 } as const;
 
 export const getConnectionState = () => hasConnected;
@@ -72,6 +79,9 @@ export const getReconnectAttempts = () => reconnectAttempts;
 let hasConnected = false;
 let reconnectAttempts = 0;
 let lastContact = 0;
+let lastAttempt = 0;
+let lastCheck = 0;
+let isWaking = false;
 let hasLoggedConnectionIssue = false;
 
 export const connectSocket = () => {
@@ -84,9 +94,9 @@ export const connectSocket = () => {
     reconnectTimeout = null;
   }
 
-  const socket = new WebSocket(websocketUrl);
+  const socket = new WebSocket(getWebsocketUrl());
   websocket = socket;
-  registerConnectionAttempt();
+  lastAttempt = Date.now();
   startWatchdog();
 
   const preferredClientName = getClientName();
@@ -98,27 +108,18 @@ export const connectSocket = () => {
     if (!isCurrent()) {
       return;
     }
-    const isReconnect = hasConnected;
     if (reconnectTimeout) {
       clearTimeout(reconnectTimeout);
       reconnectTimeout = null;
     }
-    hasConnected = true;
-    reconnectAttempts = 0;
-    registerContact();
 
-    sendSocket(MessageTag.ClientSet, {
+    sendPacket(MessageTag.ClientSet, {
       type: 'ontime',
       origin: window.location.origin,
-      path: window.location.pathname + window.location.search,
+      path: resolveClientPath(window.location, baseURI),
       name: preferredClientName,
     });
 
-    if (isReconnect) {
-      invalidateAllCaches();
-    }
-    setOnlineStatus(true);
-    setConnectionEstablished();
     startPinging();
   };
 
@@ -168,6 +169,12 @@ export const connectSocket = () => {
           break;
         }
         case MessageTag.ClientInit: {
+          // the server opens a socket before it refuses it, eg: a new password, so only this says we are in
+          if (hasConnected) {
+            invalidateAllCaches();
+          }
+          hasConnected = true;
+          reconnectAttempts = 0;
           setClientId(payload.clientId);
           if (!preferredClientName) {
             setClientName(payload.clientName);
@@ -201,17 +208,19 @@ export const connectSocket = () => {
 
         case MessageTag.Dialog: {
           if (payload.dialog === 'welcome') {
-            const { dialog, ...projectStartup } = payload;
-            addDialog(dialog, projectStartup);
+            const { dialog, hasLegacyProjects, ...projectStartup } = payload;
+            addDialog(dialog, projectStartup, hasLegacyProjects);
           }
           break;
         }
 
         case MessageTag.RuntimeData: {
-          if (payload.clock !== undefined && setPublishedClock(payload.clock)) {
+          const age = payload.clock === undefined ? 0 : setPublishedClock(payload.clock);
+          if (Math.abs(age) > socketConfig.publishedClockTolerance) {
             sendPing();
           }
-          patchRuntime(payload);
+          // from ahead, or longer ago than a silence lasts: the measured clock is wrong, eg: it stood still while the client slept
+          patchRuntime(payload, age > 0 && age < socketConfig.silenceTimeout ? age : 0);
           updateDevTools(payload);
           break;
         }
@@ -225,11 +234,17 @@ export const connectSocket = () => {
             case RefetchKey.Automation:
               ontimeQueryClient.invalidateQueries({ queryKey: AUTOMATION });
               break;
+            case RefetchKey.CloudWarning:
+              ontimeQueryClient.invalidateQueries({ queryKey: CLOUD_WARNING });
+              break;
             case RefetchKey.CustomFields:
               ontimeQueryClient.invalidateQueries({ queryKey: CUSTOM_FIELDS });
               break;
             case RefetchKey.ProjectData:
               ontimeQueryClient.invalidateQueries({ queryKey: PROJECT_DATA });
+              break;
+            case RefetchKey.ProjectList:
+              ontimeQueryClient.invalidateQueries({ queryKey: PROJECT_LIST });
               break;
             case RefetchKey.Report:
               ontimeQueryClient.invalidateQueries({ queryKey: REPORT });
@@ -295,16 +310,8 @@ function scheduleReconnect() {
   const jitterOffset = exponentialDelay * socketConfig.reconnectJitter * (Math.random() * 2 - 1);
   const delay = Math.max(socketConfig.reconnectMinInterval, Math.round(exponentialDelay + jitterOffset));
 
-  if (reconnectAttempts >= socketConfig.attemptsBeforeNotice) {
-    setConnectionLost();
-  }
-
   reconnectTimeout = setTimeout(() => {
     reconnectTimeout = null;
-    if (reconnectAttempts > socketConfig.offlineAttemptsThreshold) {
-      setOnlineStatus(false);
-      setConnectionStale();
-    }
     console.warn(`WebSocket: reconnecting now (#${reconnectAttempts + 1}, waited ${delay}ms)`);
     reconnectAttempts += 1;
     connectSocket();
@@ -348,7 +355,7 @@ function sendPing() {
     return;
   }
   pendingPingSentAt = now;
-  sendSocket(MessageTag.Ping, now);
+  sendPacket(MessageTag.Ping, now);
 }
 
 function stopPinging() {
@@ -378,11 +385,9 @@ function scheduleNextPing() {
 
 function registerContact() {
   lastContact = Date.now();
+  isWaking = false;
   hasLoggedConnectionIssue = false;
-}
-
-function registerConnectionAttempt() {
-  lastContact = Date.now();
+  setConnectionEstablished();
 }
 
 /**
@@ -390,18 +395,38 @@ function registerConnectionAttempt() {
  * while paused, so extended silence is evidence of a dropped connection.
  */
 function checkConnection() {
-  const silentFor = Date.now() - lastContact;
+  const now = Date.now();
+  const hasSlept = now - lastCheck > socketConfig.silenceTimeout;
+  lastCheck = now;
+
+  if (hasSlept && !isWaking && now - lastContact > socketConfig.silenceTimeout) {
+    // nothing arrives while the device sleeps, which says nothing about the server
+    // forgiven once, as the checks of a hidden tab are always this late
+    isWaking = true;
+    lastContact = now;
+    reconnectAttempts = 0;
+    detachSocket();
+    connectSocket();
+    return;
+  }
+
+  const silentFor = now - lastContact;
+  if (silentFor > socketConfig.staleTimeout) {
+    setConnectionStale();
+  } else if (silentFor > socketConfig.silenceTimeout) {
+    setConnectionLost();
+  }
 
   if (websocket?.readyState === WebSocket.CONNECTING) {
     // A connection attempt can otherwise hang indefinitely.
-    if (silentFor > socketConfig.connectTimeout) {
+    if (now - lastAttempt > socketConfig.connectTimeout) {
       reconnectWithBackoff('WebSocket: connection attempt timed out');
     }
     return;
   }
 
   if (websocket?.readyState === WebSocket.OPEN) {
-    if (silentFor > socketConfig.silenceTimeout) {
+    if (Math.min(silentFor, now - lastAttempt) > socketConfig.silenceTimeout) {
       reconnectWithBackoff('WebSocket: no data from server, reconnecting');
     }
     return;
@@ -417,6 +442,8 @@ function startWatchdog() {
   if (watchdogInterval) {
     return;
   }
+  lastContact = Date.now();
+  lastCheck = lastContact;
   watchdogInterval = setInterval(checkConnection, socketConfig.watchdogInterval);
 }
 
@@ -478,7 +505,12 @@ export function maybeInvalidateRundownCache(revision: MaybeNumber, rundownId?: s
     return;
   }
 
-  ontimeQueryClient.invalidateQueries({ queryKey, exact: true });
+  // our own changes refetch once the last of them is saved, until then this would undo what is on screen
+  // a refetch under way means they are saved, it starts over since it may predate this change
+  const isSaving = ontimeQueryClient.isMutating({ mutationKey: getRundownMutationKey(rundownId) }) > 0;
+  if (!isSaving || queryState?.fetchStatus === 'fetching') {
+    ontimeQueryClient.invalidateQueries({ queryKey, exact: true });
+  }
 
   // keep current alias in sync with the ID-based cache
   const loadedRundownId = ontimeQueryClient.getQueryData<{ loaded: string }>(PROJECT_RUNDOWNS)?.loaded;
@@ -487,13 +519,28 @@ export function maybeInvalidateRundownCache(revision: MaybeNumber, rundownId?: s
   }
 }
 
-export function sendSocket<T extends MessageTag | ApiActionTag>(
+/** Tells the server about this client */
+export function sendPacket<T extends MessageTag>(
   tag: T,
-  payload: T extends MessageTag ? Pick<WsPacketToServer & { tag: T }, 'payload'>['payload'] : unknown,
+  payload: Pick<WsPacketToServer & { tag: T }, 'payload'>['payload'],
 ): void {
-  if (websocket && websocket.readyState === WebSocket.OPEN) {
+  if (websocket?.readyState === WebSocket.OPEN) {
     websocket.send(JSON.stringify({ tag, payload }));
   }
+}
+
+/**
+ * Sends a command, returns whether it was sent.
+ * The network keeps what is sent on a silent connection and delivers it once it is back, when it would change the show by surprise.
+ */
+export function sendSocket(tag: ApiActionTag, payload: unknown): boolean {
+  const isSilent = Date.now() - lastContact > socketConfig.commandTimeout;
+  if (websocket?.readyState !== WebSocket.OPEN || isSilent) {
+    setConnectionLost();
+    return false;
+  }
+  websocket.send(JSON.stringify({ tag, payload }));
+  return true;
 }
 
 function updateDevTools(newData: Partial<RuntimeStore>) {
@@ -503,16 +550,4 @@ function updateDevTools(newData: Partial<RuntimeStore>) {
       ...newData,
     }));
   }
-}
-
-/**
- * Allows setting the status of the client
- * We leverage the ping as an indication of the client's online status
- * @example ping < 0 - client is offline
- * @example ping > 0 -> client is online
- */
-function setOnlineStatus(status: boolean) {
-  const derivedPing = status ? 1 : -1;
-  patchRuntimeProperty('ping', derivedPing);
-  updateDevTools({ ping: derivedPing });
 }

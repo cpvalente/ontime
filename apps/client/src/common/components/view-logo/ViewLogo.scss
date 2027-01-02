@@ -1,11 +1,11 @@
 .viewLogo {
   max-width: 100%;
-  max-height: 75px;
+  max-height: clamp(75px, calc(75 * var(--viewer-font-unit, 1px)), 150px);
   display: block;
 }
 
 @media screen and (max-width: 768px) {
   .viewLogo {
-    height: min(50px, 10vh);
+    max-height: min(50px, 10vh);
   }
 }

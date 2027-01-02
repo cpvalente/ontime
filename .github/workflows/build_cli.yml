@@ -38,6 +38,7 @@ jobs:
       - name: Build project packages
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         run: pnpm build
 
       - name: Copy server
@@ -45,9 +46,6 @@ jobs:
 
       - name: Copy client
         run: cp -R apps/client/build apps/cli/client
-
-      - name: Copy external
-        run: cp -R apps/server/src/external apps/cli/external
 
       - name: Publish to NPM
         run: pnpm publish --access public --no-git-checks

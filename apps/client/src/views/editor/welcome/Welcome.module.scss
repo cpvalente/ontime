@@ -13,7 +13,7 @@
 
 .about {
   @extend .column;
-  font-size: calc(1rem - 3px);
+  font-size: $text-caption-size;
   padding-inline: 0.25rem;
 }
 
@@ -24,7 +24,7 @@
 }
 
 .header {
-  font-size: 1.5rem;
+  font-size: $text-title-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -45,51 +45,49 @@
   }
 }
 
-.tableContainer {
-  height: 350px;
-  max-height: 350px;
+.projects {
+  // a sunken well, so the list reads as one block inside the dialog
+  // always the same size, only a short window makes it smaller
+  height: clamp(12rem, 90vh - 20rem, 32rem);
   overflow-y: auto;
+  background-color: $gray-1300;
+  border: 1px solid $gray-1100;
+  border-radius: 3px;
 }
 
-.table {
-  width: 100%;
-  font-size: calc(1rem - 2px);
+.row {
+  cursor: pointer;
+  // the header covers the top of the list
+  scroll-margin-top: 2.5rem;
 
-  tbody {
-    background-color: $gray-1300;
-    tr {
-      &:hover:not(.current) {
-        background-color: $gray-1350;
-      }
-      .current {
-        &:hover {
-          background-color: $blue-900;
-        }
-      }
+  &[data-selected='true'] {
+    background-color: $bg-current;
+
+    .go {
+      visibility: visible;
     }
   }
-
-  tr {
-    height: 2rem;
-    cursor: pointer;
-  }
-
-  th,
-  td {
-    padding-inline: 0.5rem;
-  }
-
-  th {
-    text-align: left;
-    font-size: calc(1rem - 3px);
-    color: $label-gray;
-  }
 }
 
-.current {
-  background-color: $blue-700;
+// keeps its space, so the columns stay still while the highlight moves
+.go {
+  visibility: hidden;
+  float: right;
+}
 
-  &:hover {
-    background-color: $blue-900;
+.nameButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: inherit;
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+    outline-offset: 2px;
   }
 }

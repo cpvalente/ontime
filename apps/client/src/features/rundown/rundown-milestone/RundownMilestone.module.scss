@@ -1,40 +1,54 @@
 @use '../blockMixins' as *;
 
 .milestone {
-  @include block-styling;
+  @include row;
+  @include row-outlines;
 
-  margin-block: 0.125rem;
-  padding-right: 0.25rem;
-  background-color: $gray-1050; // to override inline
-  color: $section-white; // to override inline
+  --milestone: #{$violet-400};
 
-  display: grid;
-  grid-template-columns: 2rem 0.4fr 1fr;
-  align-items: center;
-  height: $secondary-block-height;
-  gap: 0.5rem;
+  height: 2.5rem;
+  font-size: $text-body-size;
+  // the same line as below an event
+  box-shadow: inset 0 -1px $white-5;
+  color: $gray-400;
 
-  &.hasCursor {
-    outline: 1px solid $block-cursor-color;
-    outline-offset: -1px;
-  }
-
-  &.copyTarget {
-    outline: 2px dashed $block-cursor-color;
-    outline-offset: -2px;
+  &:hover,
+  &.selected {
+    @include row-handle-shown;
   }
 }
 
-.binder {
-  @include drag-surface;
-
-  height: 100%;
-  display: grid;
-  place-content: center;
-  background-color: $gray-1050; // to override inline
-  color: $section-white; // to override inline
+.handle {
+  @include row-handle;
 }
 
-.drag {
-  @include drag-style;
+// a diamond, in line with the event numbers
+.index {
+  width: 0.625rem;
+  height: 0.625rem;
+  rotate: 45deg;
+  background-color: var(--milestone);
+}
+
+.texts {
+  grid-column: 2 / -1;
+  display: flex;
+  gap: var(--row-gap);
+  min-width: 0;
+  font-weight: 600;
+  // the colour of the user, light enough to read
+  color: color-mix(in srgb, var(--milestone) 60%, $ui-white);
+}
+
+.cue {
+  position: relative;
+  // titles line up with the ones of the events, a longer cue pushes its own
+  min-width: var(--cue-column);
+  max-width: 40%;
+}
+
+.title {
+  position: relative;
+  flex: 1;
+  min-width: 0;
 }

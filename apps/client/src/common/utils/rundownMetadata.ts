@@ -1,5 +1,4 @@
 import {
-  EntryId,
   MaybeString,
   OntimeDelay,
   OntimeEntry,
@@ -11,18 +10,15 @@ import {
   isOntimeGroup,
   isPlayableEvent,
 } from 'ontime-types';
-import { type LinkToLoaded, checkIsNextDay, getLinksToLoaded, isNewLatest } from 'ontime-utils';
 
 export type RundownMetadata = {
   previousEvent: PlayableEvent | null; // The playableEvent from the previous iteration, used by indicators
-  latestEvent: PlayableEvent | null; // The playableEvent most forwards in time processed so far
+  lastEvent: PlayableEvent | null; // The last playableEvent processed so far
   previousEntryId: MaybeString; // previous entry is used to infer position in the rundown for new events
   thisId: MaybeString;
   eventIndex: number;
   isPast: boolean;
   isNextDay: boolean;
-  totalGap: number;
-  isLinkedToLoaded: boolean; // check if the event can link all the way back to the currently playing event
   isLoaded: boolean;
   groupId: MaybeString;
   groupColour: string | undefined;
@@ -43,8 +39,7 @@ export function getRundownMetadata(
   data: Pick<Rundown, 'entries' | 'flatOrder'>,
   selectedEventId: MaybeString,
 ): RundownMetadataObject {
-  const links = getLinksToLoaded(data.entries, data.flatOrder, selectedEventId);
-  const { metadata, process } = initRundownMetadata(selectedEventId, links);
+  const { metadata, process } = initRundownMetadata(selectedEventId);
   // keep a single reference to the metadata which we override for every entry
   let lastSnapshot = metadata;
   const rundownMetadata: RundownMetadataObject = {};
@@ -65,8 +60,7 @@ export function getFlatRundownMetadata(
   data: Pick<Rundown, 'entries' | 'flatOrder'>,
   selectedEventId: MaybeString,
 ): ExtendedEntry[] {
-  const links = getLinksToLoaded(data.entries, data.flatOrder, selectedEventId);
-  const { process } = initRundownMetadata(selectedEventId, links);
+  const { process } = initRundownMetadata(selectedEventId);
   const flatRundown: ExtendedEntry[] = [];
 
   for (const id of data.flatOrder) {
@@ -80,19 +74,16 @@ export function getFlatRundownMetadata(
 
 /**
  * Creates a process function which aggregates the rundown metadata and event metadata
- * @param links - gap and link state of the events from the loaded one, see getLinksToLoaded
  */
-export function initRundownMetadata(selectedEventId: MaybeString, links: ReadonlyMap<EntryId, LinkToLoaded>) {
+export function initRundownMetadata(selectedEventId: MaybeString) {
   let rundownMeta: RundownMetadata = {
     previousEvent: null,
-    latestEvent: null,
+    lastEvent: null,
     previousEntryId: null,
     thisId: null,
     eventIndex: 0,
     isPast: Boolean(selectedEventId), // all events before the current selected are in the past
     isNextDay: false,
-    totalGap: 0,
-    isLinkedToLoaded: false,
     isLoaded: false,
     groupId: null,
     groupColour: undefined,
@@ -101,7 +92,7 @@ export function initRundownMetadata(selectedEventId: MaybeString, links: Readonl
   };
 
   function process(entry: OntimeEntry): Readonly<RundownMetadata> {
-    const processedRundownMetadata = processEntry(rundownMeta, selectedEventId, links, entry);
+    const processedRundownMetadata = processEntry(rundownMeta, selectedEventId, entry);
     rundownMeta = processedRundownMetadata;
     return rundownMeta;
   }
@@ -115,7 +106,6 @@ export function initRundownMetadata(selectedEventId: MaybeString, links: Readonl
 function processEntry(
   rundownMetadata: RundownMetadata,
   selectedEventId: MaybeString,
-  links: ReadonlyMap<EntryId, LinkToLoaded>,
   entry: Readonly<OntimeEntry>,
 ): Readonly<RundownMetadata> {
   const processedData = { ...rundownMetadata };
@@ -125,18 +115,11 @@ function processEntry(
 
   processedData.previousEntryId = processedData.thisId; // thisId comes from the previous iteration
   processedData.thisId = entry.id; // we reassign thisId
-  processedData.previousEvent = processedData.latestEvent;
+  processedData.previousEvent = processedData.lastEvent;
 
   if (entry.id === selectedEventId) {
     processedData.isLoaded = true;
     processedData.isPast = false;
-  }
-
-  // entries outside the walk keep the values of the entry before them
-  const link = links.get(entry.id);
-  if (link) {
-    processedData.totalGap = link.totalGap;
-    processedData.isLinkedToLoaded = link.isLinkedToLoaded;
   }
 
   if (isOntimeGroup(entry)) {
@@ -161,12 +144,9 @@ function processEntry(
       processedData.isFirstAfterGroup = Boolean(processedData.previousEvent?.parent) && entry.parent === null;
 
       if (isPlayableEvent(entry)) {
-        processedData.isNextDay = checkIsNextDay(entry, processedData.previousEvent);
-
-        if (isNewLatest(entry, processedData.latestEvent)) {
-          // this event is the forward most event in rundown, for next iteration
-          processedData.latestEvent = entry;
-        }
+        const { previousEvent } = processedData;
+        processedData.isNextDay = previousEvent !== null && entry.dayOffset > previousEvent.dayOffset;
+        processedData.lastEvent = entry;
       }
     }
   }

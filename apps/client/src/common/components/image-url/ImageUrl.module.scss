@@ -1,0 +1,66 @@
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+
+  &.withImage {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.input {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.preview {
+  all: unset;
+  justify-self: start;
+  max-width: 100%;
+  border-radius: $component-border-radius-md;
+  cursor: zoom-in;
+
+  &:focus-visible {
+    outline: 2px solid $blue-500;
+    outline-offset: 2px;
+  }
+}
+
+// the global reset caps the width at the column, so large images fill it and small ones are not upscaled
+.image {
+  max-height: 20rem;
+  border-radius: inherit;
+}
+
+.error {
+  font-size: $text-caption-size;
+  color: $error-red;
+}
+
+.inspectImage {
+  align-self: center;
+  max-height: 65vh;
+  border-radius: $component-border-radius-md;
+}
+
+.inspectMeta {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: $text-caption-size;
+  color: $label-gray;
+}
+
+.inspectUrl {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.inspectSize {
+  flex-shrink: 0;
+}

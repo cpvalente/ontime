@@ -1,46 +1,41 @@
-import type { Request } from 'express';
-import type { ValidationChain } from 'express-validator';
-import { matchedData, validationResult } from 'express-validator';
+import type { Request, Response } from 'express';
 
-import { validateSettings } from '../settings.validation.js';
+import { validateSettingsPatch } from '../settings.validation.js';
 
-async function validate(body: object) {
+function validate(middleware: typeof validateSettingsPatch, body: unknown) {
   const req = { body } as Request;
-  const chains = validateSettings.slice(0, -1) as ValidationChain[];
-  for (const chain of chains) {
-    await chain.run(req);
-  }
-  const errors = validationResult(req)
-    .array()
-    .map((error) => (error.type === 'field' ? error.path : error.type));
-  return { errors, data: matchedData(req) };
+  const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+  const next = vi.fn();
+  middleware(req, res as unknown as Response, next);
+  return { req, res, next };
 }
 
-const baseSettings = {
-  timeFormat: '24',
-  language: 'en',
-  auxTimerNames: ['', '', ''],
-};
+describe('validateSettingsPatch', () => {
+  function expectRejected(body: unknown) {
+    const { res, next } = validate(validateSettingsPatch, body);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(422);
+  }
 
-describe('validateSettings', () => {
-  it.each(['1234', 'aB9', '', null])('accepts pin %j', async (pin) => {
-    const { errors } = await validate({ ...baseSettings, editorKey: pin, operatorKey: pin });
-    expect(errors).toEqual([]);
+  it.each([{ version: '9.9.9' }, { extra: true }])('refuses %j', expectRejected);
+
+  it.each([null, ''])('stores a cleared pin %j as null', (pin) => {
+    const { req } = validate(validateSettingsPatch, { editorKey: pin });
+    expect(req.body).toEqual({ editorKey: null });
   });
 
-  it('rejects pins with non alphanumeric characters', async () => {
-    const { errors } = await validate({ ...baseSettings, editorKey: '_abc', operatorKey: '1 2' });
-    expect(errors).toEqual(['editorKey', 'operatorKey']);
+  it.each(['_abc', '12345'])('rejects pin %j', (pin) => expectRejected({ editorKey: pin }));
+
+  it('pads aux timer names to three', () => {
+    const { req } = validate(validateSettingsPatch, { auxTimerNames: ['Speaker'] });
+    expect(req.body).toEqual({ auxTimerNames: ['Speaker', '', ''] });
   });
 
-  it.each([1234, true])('rejects non-string pin %j', async (pin) => {
-    const { errors } = await validate({ ...baseSettings, editorKey: pin });
-    expect(errors).toContain('editorKey');
+  it('rejects incomplete phase thresholds', () => {
+    expectRejected({ phaseThresholds: { warning: { unit: 'percent', value: 20 } } });
   });
 
-  it.each([null, ''])('preserves cleared pin %j for saving', async (pin) => {
-    const { errors, data } = await validate({ ...baseSettings, editorKey: pin });
-    expect(errors).toEqual([]);
-    expect(data.editorKey).toBeNull();
+  it('rejects partial rundown defaults', () => {
+    expectRejected({ rundownDefaults: { linkPrevious: false } });
   });
 });

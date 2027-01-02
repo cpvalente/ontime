@@ -15,14 +15,14 @@ export function makeOptionsFromCustomFields(
   const options: SelectOption[] = [...additionalOptions];
 
   // Add custom fields first
-  for (const [key, value] of Object.entries(customFields)) {
-    if (filterImageType && value.type === 'image') {
+  for (const field of customFields) {
+    if (filterImageType && field.type === 'image') {
       continue;
     }
 
     options.push({
-      value: `custom-${key}`,
-      label: `Custom: ${value.label}`,
+      value: `custom-${field.key}`,
+      label: `Custom: ${field.label}`,
     });
   }
 
@@ -37,15 +37,15 @@ export function makeCustomFieldSelectOptions(customFields: CustomFields, filterI
   const options: MultiselectOption[] = [];
 
   // Add custom fields first
-  for (const [key, value] of Object.entries(customFields)) {
-    if (filterImageType && value.type === 'image') {
+  for (const field of customFields) {
+    if (filterImageType && field.type === 'image') {
       continue;
     }
 
     options.push({
-      value: key,
-      label: value.label,
-      colour: value.colour,
+      value: field.key,
+      label: field.label,
+      colour: field.colour,
     });
   }
 
@@ -85,6 +85,8 @@ type FieldMetadata = {
   defaultValues: Record<string, string>;
   colorFields: Set<string>;
   booleanFields: Set<string>;
+  /** hold a list of values, joined with commas in the form */
+  listFields: Set<string>;
   isPersistedField: Set<string>;
   persistedValues: Record<string, string[]>;
 };
@@ -100,6 +102,7 @@ function collectFieldMetadata(paramFields: ViewOption[]): FieldMetadata {
     defaultValues: {},
     colorFields: new Set(),
     booleanFields: new Set(),
+    listFields: new Set(),
     isPersistedField: new Set(),
     persistedValues: {},
   };
@@ -108,6 +111,7 @@ function collectFieldMetadata(paramFields: ViewOption[]): FieldMetadata {
     section.options.forEach((option) => {
       if (option.type === 'persist') {
         metadata.isPersistedField.add(option.id);
+        metadata.listFields.add(option.id);
         if (option.values) {
           metadata.persistedValues[option.id] = option.values;
         }
@@ -119,6 +123,8 @@ function collectFieldMetadata(paramFields: ViewOption[]): FieldMetadata {
         metadata.colorFields.add(option.id);
       } else if (option.type === 'boolean') {
         metadata.booleanFields.add(option.id);
+      } else if (option.type === 'multi-option') {
+        metadata.listFields.add(option.id);
       }
     });
   });
@@ -169,8 +175,9 @@ export function getURLSearchParamsFromObj(paramsObj: ViewParamsObj, paramFields:
         newSearchParams.delete(id);
       }
 
-      // Process and add new values
-      value.split(',').forEach((v) => {
+      // Process and add new values, a comma in any other field is part of its text
+      const values = metadata.listFields.has(id) ? value.split(',') : [value];
+      values.forEach((v) => {
         // some field types need extra processing
         const processedValue = (() => {
           if (metadata.colorFields.has(id)) {
@@ -193,6 +200,7 @@ export function getURLSearchParamsFromObj(paramsObj: ViewParamsObj, paramFields:
 
 /**
  * Extracts search params that are not managed by the view params editor
+ * The preset alias is dropped: once the settings change, the view no longer shows that preset
  * @param currentParams - The current URL search params
  * @param paramFields - The view options that define the managed parameters
  * @returns A new URLSearchParams object with preserved params
@@ -207,7 +215,7 @@ export function getPreservedSearchParams(currentParams: URLSearchParams, paramFi
 
   const preserved = new URLSearchParams();
   currentParams.forEach((value, key) => {
-    if (!managedParamIds.has(key)) {
+    if (!managedParamIds.has(key) && key !== 'alias') {
       preserved.append(key, value);
     }
   });

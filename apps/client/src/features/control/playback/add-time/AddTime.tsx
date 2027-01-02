@@ -1,11 +1,12 @@
 import { useLocalStorage } from '@mantine/hooks';
 import { Playback } from 'ontime-types';
-import { MILLIS_PER_HOUR, parseUserTime } from 'ontime-utils';
+import { MILLIS_PER_HOUR } from 'ontime-utils';
 import { IoAdd, IoRemove } from 'react-icons/io5';
 
+import IconButton from '../../../../common/components/buttons/IconButton';
 import TimeInput from '../../../../common/components/input/time-input/TimeInput';
 import { setPlayback } from '../../../../common/hooks/useSocket';
-import TapButton from '../tap-button/TapButton';
+import { useIsConnected } from '../../../../common/stores/connectionStore';
 
 import style from './AddTime.module.scss';
 
@@ -15,13 +16,8 @@ interface AddTimeProps {
 
 export default function AddTime(props: AddTimeProps) {
   const { playback } = props;
+  const isConnected = useIsConnected();
   const [timeInMs, setTime] = useLocalStorage({ key: 'add-time', defaultValue: 300_000 }); // 5 minutes
-
-  const handleTimeChange = (_field: string, value: string) => {
-    const newTimeInMs = parseUserTime(value);
-    // cap add time to 1 hour
-    setTime(Math.min(newTimeInMs, MILLIS_PER_HOUR));
-  };
 
   const handleAddTime = (direction: 'add' | 'remove') => {
     // API expects input in milliseconds
@@ -33,19 +29,38 @@ export default function AddTime(props: AddTimeProps) {
   };
 
   const canAddTime = playback === Playback.Play || playback === Playback.Pause;
-  const doDisableButtons = !canAddTime || timeInMs === 0;
+  const doDisableButtons = !isConnected || !canAddTime || timeInMs === 0;
 
   return (
     <div className={style.addTime}>
-      <TimeInput name='addtime' submitHandler={handleTimeChange} time={timeInMs} placeholder='Add time' />
-      <div className={style.addButtons}>
-        <TapButton onClick={() => handleAddTime('remove')} disabled={doDisableButtons} className={style.tallButtons}>
-          <IoRemove />
-        </TapButton>
-        <TapButton onClick={() => handleAddTime('add')} disabled={doDisableButtons} className={style.tallButtons}>
-          <IoAdd />
-        </TapButton>
-      </div>
+      <IconButton
+        variant='subtle-white'
+        className={style.step}
+        onClick={() => handleAddTime('remove')}
+        disabled={doDisableButtons}
+        aria-label='Remove time'
+        title='Remove time'
+      >
+        <IoRemove />
+      </IconButton>
+      <TimeInput
+        name='addtime'
+        submitHandler={(_field, value) => setTime(value)}
+        max={MILLIS_PER_HOUR}
+        time={timeInMs}
+        placeholder='Add time'
+        className={style.amount}
+      />
+      <IconButton
+        variant='subtle-white'
+        className={style.step}
+        onClick={() => handleAddTime('add')}
+        disabled={doDisableButtons}
+        aria-label='Add time'
+        title='Add time'
+      >
+        <IoAdd />
+      </IconButton>
     </div>
   );
 }

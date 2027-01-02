@@ -1,34 +1,39 @@
 .quickAdd {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  height: 0;
-  position: relative;
-  z-index: $zindex-floating;
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: $blue-500;
-    transform: translateY(-50%);
-    pointer-events: none;
-  }
-
-  &:hover::before,
-  &:focus-within::before,
-  &:has([data-popup-open])::before {
-    height: 4px;
-  }
+  position: absolute;
+  left: 0.25rem;
+  // half over the next row, so that the middle of the row is left to the drag handle
+  height: 1.25rem;
+  z-index: 3;
 }
 
-.indent {
-  margin-left: 2em;
+.before {
+  top: -0.625rem;
 }
 
-.addButton {
-  position: relative;
+.after {
+  bottom: -0.625rem;
+}
+
+.button {
+  display: grid;
+  place-content: center;
+  // ends before the cue of the row
+  width: 2.5rem;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0.625rem;
+  background-color: $action-blue;
+  color: $ui-white;
+  font-size: $text-body-size;
+  cursor: pointer;
+
+  &:hover,
+  &[data-popup-open] {
+    background-color: $blue-700;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $ui-white;
+  }
 }

@@ -1,46 +1,46 @@
-import { TimeField, TimeStrategy } from 'ontime-types';
+import { MaybeNumber, TimeField, TimeStrategy } from 'ontime-types';
 import { dayInMs } from 'ontime-utils';
 import { memo } from 'react';
-import { IoAlertCircleOutline, IoLink, IoLockClosed, IoLockOpenOutline, IoUnlink } from 'react-icons/io5';
+import { IoLink, IoLockClosed, IoLockOpenOutline, IoUnlink } from 'react-icons/io5';
 
 import IconButton from '../../../common/components/buttons/IconButton';
 import * as Editor from '../../../common/components/editor-utils/EditorUtils';
 import TimeInput from '../../../common/components/input/time-input/TimeInput';
+import { getStrategyNote } from '../../../common/components/input/time-input/timeInput.utils';
 import Tooltip from '../../../common/components/tooltip/Tooltip';
 import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
+import { multipleLabel } from '../entry-editor/entryEditor.utils';
 import TimeInputGroup from './TimeInputGroup';
 
 import style from './TimeInputFlow.module.scss';
 
 interface TimeInputFlowProps {
   eventId: string;
-  timeStart: number;
-  timeEnd: number;
-  duration: number;
-  timeStrategy: TimeStrategy;
-  linkStart: boolean;
-  delay: number;
-  showLabels?: boolean;
-  showWarnings?: boolean;
+  /** values are undefined when they stand for several events which differ */
+  timeStart: number | undefined;
+  timeEnd: number | undefined;
+  duration: number | undefined;
+  timeStrategy: TimeStrategy | undefined;
+  linkStart: boolean | undefined;
+  delay: number | undefined;
 }
 
 export default memo(TimeInputFlow);
-function TimeInputFlow({
-  eventId,
-  timeStart,
-  timeEnd,
-  duration,
-  timeStrategy,
-  linkStart,
-  delay,
-  showLabels,
-  showWarnings = true,
-}: TimeInputFlowProps) {
+function TimeInputFlow({ eventId, timeStart, timeEnd, duration, timeStrategy, linkStart, delay }: TimeInputFlowProps) {
   const { updateEntry, updateTimer } = useEntryActionsContext();
 
-  // In sync with EventEditorTimes
-  const handleSubmit = (field: TimeField, value: string) => {
+  const handleSubmit = (field: TimeField, value: number) => {
     updateTimer(eventId, field, value);
+  };
+
+  const handleClear = (field: TimeField) => {
+    updateTimer(eventId, field, null);
+  };
+
+  // several events which differ cannot be typed in
+  const getNote = (field: TimeField) => (value: MaybeNumber) => {
+    if (timeStart === undefined || duration === undefined || timeStrategy === undefined) return null;
+    return getStrategyNote({ timeStart, duration, timeStrategy }, field, value);
   };
 
   const handleChangeStrategy = (timeStrategy: TimeStrategy) => {
@@ -51,28 +51,25 @@ function TimeInputFlow({
     updateEntry({ id: eventId, linkStart: doLink });
   };
 
-  const warnings = [];
-  if (timeStart + duration > dayInMs) {
-    warnings.push('Over midnight');
-  }
-
-  const hasDelay = delay !== 0;
+  const isOverMidnight = timeStart !== undefined && duration !== undefined && timeStart + duration > dayInMs;
+  const hasDelay = Boolean(delay);
   const isLockedEnd = timeStrategy === TimeStrategy.LockEnd;
   const isLockedDuration = timeStrategy === TimeStrategy.LockDuration;
 
   return (
     <>
       <div className={style.inputWrapper}>
-        {showLabels && <Editor.Label className={style.sectionTitle}>Start time</Editor.Label>}
-        <Editor.Label className={style.hoverLabel}>Start</Editor.Label>
+        <Editor.Label htmlFor='timeStart'>Start</Editor.Label>
         <TimeInputGroup hasDelay={hasDelay}>
           <TimeInput
+            id='timeStart'
             name='timeStart'
             submitHandler={handleSubmit}
-            time={timeStart}
-            placeholder='Start'
+            onClear={handleClear}
+            time={timeStart ?? null}
+            placeholder={multipleLabel}
             align='left'
-            disabled={linkStart}
+            className={linkStart ? style.worked : undefined}
             shouldFormat
           />
           <Tooltip
@@ -86,16 +83,18 @@ function TimeInputFlow({
       </div>
 
       <div className={style.inputWrapper}>
-        {showLabels && <Editor.Label>End time</Editor.Label>}
-        <Editor.Label className={style.hoverLabel}>End</Editor.Label>
+        <Editor.Label htmlFor='timeEnd'>End</Editor.Label>
         <TimeInputGroup hasDelay={hasDelay}>
           <TimeInput
+            id='timeEnd'
             name='timeEnd'
             submitHandler={handleSubmit}
-            time={timeEnd}
-            placeholder='End'
+            onClear={handleClear}
+            getNote={getNote('timeEnd')}
+            time={timeEnd ?? null}
+            placeholder={multipleLabel}
             align='left'
-            disabled={isLockedDuration}
+            className={isLockedDuration ? style.worked : undefined}
             shouldFormat
           />
           <Tooltip
@@ -110,16 +109,18 @@ function TimeInputFlow({
       </div>
 
       <div className={style.inputWrapper}>
-        {showLabels && <Editor.Label>Duration</Editor.Label>}
-        <Editor.Label className={style.hoverLabel}>Duration</Editor.Label>
+        <Editor.Label htmlFor='duration'>Duration</Editor.Label>
         <TimeInputGroup hasDelay={hasDelay}>
           <TimeInput
+            id='duration'
             name='duration'
             submitHandler={handleSubmit}
-            time={duration}
-            placeholder='Duration'
+            onClear={handleClear}
+            getNote={getNote('duration')}
+            time={duration ?? null}
+            placeholder={multipleLabel}
             align='left'
-            disabled={isLockedEnd}
+            className={isLockedEnd ? style.worked : undefined}
           />
           <Tooltip
             text='Lock duration'
@@ -132,19 +133,11 @@ function TimeInputFlow({
         </TimeInputGroup>
       </div>
 
-      {showWarnings &&
-        (warnings.length > 0 ? (
-          <Tooltip
-            text={warnings.join(' - ')}
-            className={style.timerNote}
-            data-testid='event-warning'
-            render={<span />}
-          >
-            <IoAlertCircleOutline />
-          </Tooltip>
-        ) : (
-          <span className={`${style.timerNote} ${style.timerNotePlaceholder}`} aria-hidden='true' />
-        ))}
+      {isOverMidnight && (
+        <span className={style.warningText} data-testid='event-warning'>
+          Over midnight
+        </span>
+      )}
     </>
   );
 }

@@ -1,58 +1,23 @@
-import { Combo, Separator, Shortcut, ShortcutGroup } from '../../../common/components/kbd/KeyboardShortcuts';
+import { Shortcut, ShortcutGroup } from '../../../common/components/kbd/KeyboardShortcuts';
 import { modeLabels } from '../teleprompter.options';
 
 export default function TransportShortcuts({ isController }: { isController: boolean }) {
   return (
     <>
       <ShortcutGroup title='Transport'>
-        <Shortcut label='Play / pause'>
-          <Combo keys={['Space']} />
-        </Shortcut>
-        <Shortcut label='Speed down / up'>
-          <Combo keys={['←']} />
-          <Separator />
-          <Combo keys={['→']} />
-        </Shortcut>
-        <Shortcut label='Larger speed steps'>
-          <Combo keys={['Shift', '←']} />
-          <Separator />
-          <Combo keys={['Shift', '→']} />
-        </Shortcut>
-        <Shortcut label={`${modeLabels.event} / ${modeLabels.script}`}>
-          <Combo keys={['M']} />
-        </Shortcut>
-        {isController && (
-          <Shortcut label='Black out Followers'>
-            <Combo keys={['B']} />
-          </Shortcut>
-        )}
+        <Shortcut label='Play / pause' keys={['Space']} />
+        <Shortcut label='Slower / faster' keys={['←', '→']} />
+        <Shortcut label='Slower / faster, larger steps' hold={['Shift']} keys={['←', '→']} />
+        <Shortcut label={`${modeLabels.event} / ${modeLabels.script}`} keys={['M']} />
+        {isController && <Shortcut label='Black out followers' keys={['B']} />}
       </ShortcutGroup>
 
-      <ShortcutGroup title='Navigation'>
-        <Shortcut label='Scroll a line'>
-          <Combo keys={['↑']} />
-          <Separator />
-          <Combo keys={['↓']} />
-        </Shortcut>
-        <Shortcut label='Scroll a screen'>
-          <Combo keys={['PgUp']} />
-          <Separator />
-          <Combo keys={['PgDn']} />
-        </Shortcut>
-        <Shortcut label='Previous / next event'>
-          <Combo keys={['Shift', '↑']} />
-          <Separator />
-          <Combo keys={['Shift', '↓']} />
-        </Shortcut>
-        <Shortcut label='Top of the script'>
-          <Combo keys={['Home']} />
-        </Shortcut>
-        <Shortcut label='Back to the loaded event'>
-          <Combo keys={['L']} />
-        </Shortcut>
-        <Shortcut label='Scroll'>
-          <Combo keys={['Mouse wheel']} />
-        </Shortcut>
+      <ShortcutGroup title='Move around'>
+        <Shortcut label='Scroll a line' keys={['↑', '↓']} />
+        <Shortcut label='Scroll a screen' keys={['PgUp', 'PgDn']} />
+        <Shortcut label='Previous / next event' hold={['Shift']} keys={['↑', '↓']} />
+        <Shortcut label='Top of the script' keys={['Home']} />
+        <Shortcut label='Loaded event' keys={['L']} />
       </ShortcutGroup>
     </>
   );

@@ -1,15 +1,23 @@
 // @vitest-environment happy-dom
-import { Playback } from 'ontime-types';
+import { Playback, type Rundown as RundownData } from 'ontime-types';
 import { createEvent, createGroup } from 'ontime-utils';
 import { act, type ComponentProps, type Ref, useImperativeHandle } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { VirtuosoHandle } from 'react-virtuoso';
 
-import { type RundownScopeValue } from '../../../common/context/RundownScopeContext';
+import * as entryActions from '../../../common/context/EntryActionsContext';
+import * as rundownScope from '../../../common/context/RundownScopeContext';
+import type { EntryActions } from '../../../common/hooks/useEntryAction';
 import { createEventSelectionStore } from '../../../common/stores/eventSelectionStore';
 import { AppMode } from '../../../ontimeConfig';
+import RundownDndArea from '../dnd/RundownDndArea';
 import Rundown from '../Rundown';
-import { useSelectAndRevealEntry } from '../useSelectAndRevealEntry';
+import * as addEntryHook from '../rundown-context-menu/useAddEntry';
+import * as entryMenuHook from '../rundown-context-menu/useEntryMenu';
+import * as delayFromHereHook from '../rundown-delay/useDelayFromHere';
+import * as editEntryHook from '../useEditEntry';
+import * as followMode from '../useEditorFollowMode';
+import { useEventSelection } from '../useEventSelection';
 
 const { scrollToIndex, scrollIntoView, move } = vi.hoisted(() => ({
   scrollToIndex: vi.fn(),
@@ -21,36 +29,47 @@ const { scrollToIndex, scrollIntoView, move } = vi.hoisted(() => ({
 vi.mock('react-virtuoso', () => ({
   Virtuoso: ({
     data,
+    initialTopMostItemIndex,
     ref,
     scrollerRef,
   }: {
     data: string[];
+    initialTopMostItemIndex: unknown;
     ref: Ref<Pick<VirtuosoHandle, 'scrollToIndex' | 'scrollIntoView'>>;
     scrollerRef: (element: HTMLDivElement | null) => void;
   }) => {
     useImperativeHandle(ref, () => ({ scrollToIndex, scrollIntoView }), []);
-    return <div ref={scrollerRef} data-testid='scroller' data-entries={data.join(',')}></div>;
+    return (
+      <div
+        ref={scrollerRef}
+        data-testid='scroller'
+        data-entries={data.join(',')}
+        data-initial={JSON.stringify(initialTopMostItemIndex)}
+      ></div>
+    );
   },
 }));
-vi.mock('../../../common/context/RundownScopeContext', () => ({ useRundownScope: () => scope }));
-vi.mock('../../../common/context/EntryActionsContext', () => ({ useEntryActionsContext: () => ({ move }) }));
+vi.mock('../../../common/hooks-query/useSettings', () => ({
+  default: () => ({ data: { timeFormat: '24' }, status: 'success' }),
+}));
 vi.mock('../../../common/hooks-query/useAutomationSettings', () => ({
   default: () => ({ data: { enabledAutomations: false }, status: 'success' }),
 }));
-vi.mock('../useEditorFollowMode', () => ({ useEditorFollowMode: () => ({ editorMode: mode }) }));
 
-let scope: RundownScopeValue;
+let scope: rundownScope.RundownScopeValue;
 let mode: AppMode;
 let props: ComponentProps<typeof Rundown>;
 let root: Root;
 let container: HTMLDivElement;
 
 function Harness() {
-  const reveal = useSelectAndRevealEntry();
+  const reveal = useEventSelection((state) => state.selectAndReveal);
   return (
     <>
-      <button onClick={() => reveal({ id: 'inside', index: 1 })}>Reveal</button>
-      <Rundown {...props} />
+      <button onClick={() => reveal('inside')}>Reveal</button>
+      <RundownDndArea>
+        <Rundown {...props} />
+      </RundownDndArea>
     </>
   );
 }
@@ -73,14 +92,30 @@ beforeEach(() => {
   sessionStorage.clear();
   vi.clearAllMocks();
   mode = AppMode.Run;
-  scope = { rundownId: 'test', isLoaded: true, selectionStore: createEventSelectionStore(() => undefined) };
+  // spies rather than module mocks, client test files share their modules
+  vi.spyOn(rundownScope, 'useRundownScope').mockImplementation(() => scope);
+  vi.spyOn(rundownScope, 'useIsActiveRundownScope').mockReturnValue(true);
+  vi.spyOn(entryActions, 'useEntryActionsContext').mockReturnValue({ move } as unknown as EntryActions);
+  vi.spyOn(followMode, 'useEditorFollowMode').mockImplementation(
+    () => ({ editorMode: mode }) as ReturnType<typeof followMode.useEditorFollowMode>,
+  );
+  vi.spyOn(entryMenuHook, 'useEntryMenu').mockReturnValue(vi.fn());
+  vi.spyOn(addEntryHook, 'useAddEntry').mockReturnValue(vi.fn());
+  vi.spyOn(delayFromHereHook, 'useDelayFromHere').mockReturnValue(vi.fn());
+  vi.spyOn(editEntryHook, 'useEditEntry').mockReturnValue(vi.fn());
+  scope = {
+    scopeId: 'scope',
+    rundownId: 'test',
+    isLoaded: true,
+    selectionStore: createEventSelectionStore(() => props as unknown as RundownData),
+  };
   props = {
     id: 'test',
     entries: { first: createEvent({ id: 'first' })!, second: createEvent({ id: 'second' })! },
     order: ['first', 'second'],
     flatOrder: ['first', 'second'],
     rundownMetadata: {},
-    featureData: { playback: Playback.Stop, selectedEventId: 'first', nextEventId: null },
+    featureData: { playback: Playback.Stop, selectedEventId: 'first' },
   };
   container = document.createElement('div');
   document.body.append(container);
@@ -91,6 +126,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   sessionStorage.clear();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -203,6 +239,29 @@ describe('Run mode follow', () => {
 
     props = { ...props, featureData: { ...props.featureData, selectedEventId: 'second' } };
     await render();
+    expect(isFollowShown()).toBe(false);
+  });
+
+  it('leaves the list in place when an event goes live while the user types in a row', async () => {
+    await render();
+    // the rows are not rendered here
+    const row = document.createElement('div');
+    row.dataset.field = 'duration';
+    const field = row.appendChild(document.createElement('input'));
+    scroller().append(row);
+    field.focus();
+    scrollToIndex.mockClear();
+
+    props = { ...props, featureData: { ...props.featureData, selectedEventId: 'second' } };
+    await render();
+    expect(scrollToIndex).not.toHaveBeenCalled();
+    expect(isFollowShown()).toBe(true);
+
+    // the next event follows again
+    field.blur();
+    props = { ...props, featureData: { ...props.featureData, selectedEventId: 'first' } };
+    await render();
+    expect(scrollToIndex).toHaveBeenCalled();
     expect(isFollowShown()).toBe(false);
   });
 
@@ -354,15 +413,42 @@ describe('Edit mode reveals', () => {
     expect(scrollToIndex).not.toHaveBeenCalled();
   });
 
-  it('reveals the latest cursor when entering Edit mode', async () => {
+  it('does not scroll when entering Edit mode', async () => {
     mode = AppMode.Run;
     await render();
     await act(async () => scope.selectionStore.getState().setSingleEntrySelection({ id: 'second' }));
     scrollIntoView.mockClear();
+    scrollToIndex.mockClear();
 
     mode = AppMode.Edit;
     await render();
-    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ index: 1 }));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(scrollToIndex).not.toHaveBeenCalled();
+  });
+});
+
+describe('entering Run mode', () => {
+  beforeEach(async () => {
+    mode = AppMode.Edit;
+    await render();
+    mode = AppMode.Run;
+    await render();
+  });
+
+  it('brings the live event into view, without a scroll if it already is', () => {
+    expect(scrollToIndex).not.toHaveBeenCalled();
+    expect(scrollIntoView).toHaveBeenLastCalledWith(expect.objectContaining({ index: 0 }));
+
+    const { calculateViewLocation } = scrollIntoView.mock.lastCall![0];
+    const view = { viewportTop: 0, viewportBottom: 500, locationParams: {} };
+    expect(calculateViewLocation({ ...view, itemTop: 40, itemBottom: 90 })).toBeNull();
+    expect(calculateViewLocation({ ...view, itemTop: 480, itemBottom: 530 })).toEqual({ align: 'start', offset: -100 });
+  });
+
+  it('pins the next live event', async () => {
+    props = { ...props, featureData: { ...props.featureData, selectedEventId: 'second' } };
+    await render();
+    expect(scrollToIndex).toHaveBeenLastCalledWith(expect.objectContaining({ index: 1, align: 'start' }));
   });
 });
 
@@ -463,6 +549,8 @@ describe('Edit mode keyboard moves', () => {
   });
 
   it('stops following when switching to Run', async () => {
+    // no live event, which Run would follow instead
+    props = { ...props, featureData: { ...props.featureData, selectedEventId: null } };
     await render();
     await act(async () => pressMove('down'));
     scrollIntoView.mockClear();
@@ -487,5 +575,23 @@ describe('Edit mode keyboard moves', () => {
     await render();
     await settleAll();
     expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
+describe('mounting', () => {
+  it('opens at the cursor in Edit, eg: after closing the settings', async () => {
+    mode = AppMode.Edit;
+    scope.selectionStore.getState().setSingleEntrySelection({ id: 'second' });
+    await render();
+
+    expect(JSON.parse(scroller().getAttribute('data-initial')!)).toEqual({ index: 1, align: 'start', offset: -100 });
+  });
+
+  it('opens at the live event in Run, which it then follows', async () => {
+    props = { ...props, featureData: { ...props.featureData, selectedEventId: 'second' } };
+    scope.selectionStore.getState().setSingleEntrySelection({ id: 'first' });
+    await render();
+
+    expect(JSON.parse(scroller().getAttribute('data-initial')!)).toEqual({ index: 1, align: 'start', offset: -100 });
   });
 });

@@ -1,4 +1,4 @@
-ARG NODE_VERSION=24.22.1
+ARG NODE_VERSION=24.24.0
 FROM node:${NODE_VERSION}-alpine
 
 # Set environment variables
@@ -15,7 +15,6 @@ COPY apps/client/build/ ./client/
 
 # Prepare Backend
 COPY apps/server/dist/ ./server/
-COPY apps/server/src/external/ ./external/
 COPY apps/server/src/user/ ./user/
 COPY apps/server/src/html/ ./html/
 

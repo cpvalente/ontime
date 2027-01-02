@@ -1,111 +1,132 @@
 import { useViewportSize } from '@mantine/hooks';
-import { OntimeEntry, PlayableEvent, isOntimeEvent, isPlayableEvent } from 'ontime-types';
-import { MILLIS_PER_HOUR, dayInMs, getLastEvent } from 'ontime-utils';
-import { memo, useMemo, useRef } from 'react';
+import { OntimeEvent } from 'ontime-types';
+import { memo, useEffect, useMemo } from 'react';
 
-import useHorizontalFollowComponent from '../../common/hooks/useHorizontalFollowComponent';
+import FollowButton from '../../common/components/follow-button/FollowButton';
+import { useIsLive } from '../../common/hooks/useSocket';
+import { getEventStatus } from '../../common/utils/eventStatus';
 import { ExtendedEntry } from '../../common/utils/rundownMetadata';
 import { cx } from '../../common/utils/styleUtils';
-import { getPropertyValue } from '../common/viewUtils';
-import TimelineMarkers from './timeline-markers/TimelineMarkers';
+import { formatScheduleTime } from '../../common/utils/time';
+import { getMainText } from '../common/viewUtils';
 import { useTimelineOptions } from './timeline.options';
-import { calculateTimelineLayout, getEndHour, getStartHour } from './timeline.utils';
-import { ProgressStatus, TimelineEntry } from './TimelineEntry';
+import {
+  calculateTimelineLayout,
+  getBlockSize,
+  getFollowSpace,
+  getGroupBands,
+  getLanes,
+  getSchedule,
+  getTimelineEvents,
+} from './timeline.utils';
+import { TimelineEntry } from './TimelineEntry';
+import TimelineGroup from './TimelineGroup';
+import TimelineProgress from './TimelineProgress';
+import { useFollowPosition } from './useFollowPosition';
 
 import style from './Timeline.module.scss';
 
+/** Below this, in either direction, the texts have to be small */
+const smallScreen = 500;
+
+const scrollKeys = ['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'];
+
 interface TimelineProps {
-  firstStart: number;
-  rundown: ExtendedEntry<OntimeEntry>[];
-  selectedEventId: string | null;
-  totalDuration: number;
+  rundown: ExtendedEntry<OntimeEvent>[];
 }
 
 export default memo(Timeline);
-function Timeline({ firstStart, rundown, selectedEventId, totalDuration }: TimelineProps) {
-  const { width: screenWidth } = useViewportSize();
+function Timeline({ rundown }: TimelineProps) {
+  const { width: screenWidth, height: screenHeight } = useViewportSize();
+  const isSmall = Math.min(screenWidth, screenHeight) < smallScreen;
   const { mainSource, hidePast, fixedSize } = useTimelineOptions();
-  const selectedRef = useRef<HTMLDivElement>(null);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const isLive = useIsLive();
 
-  const { lastEvent } = getLastEvent(rundown);
-  const startHour = getStartHour(firstStart);
-  const endHour = getEndHour(firstStart + totalDuration + (lastEvent?.delay ?? 0));
-  const scheduleStart = startHour * MILLIS_PER_HOUR;
-  const scheduleEnd = endHour * MILLIS_PER_HOUR;
+  const { timelineEvents, positions, totalWidth, lanes, groupBands } = useMemo(() => {
+    const timelineEvents = getTimelineEvents(rundown);
+    const { start, end } = getSchedule(timelineEvents);
+    const layout = calculateTimelineLayout(timelineEvents, start, end, screenWidth, !fixedSize, isSmall ? 40 : 48);
+    return {
+      timelineEvents,
+      lanes: getLanes(timelineEvents),
+      groupBands: getGroupBands(timelineEvents, layout.positions),
+      ...layout,
+    };
+  }, [rundown, screenWidth, fixedSize, isSmall]);
 
-  // use horizontal follow when scroll is enabled
-  useHorizontalFollowComponent({
-    followRef: selectedRef,
-    scrollRef: scrollContainerRef,
-    doFollow: !fixedSize,
-    selectedEventId: selectedEventId,
-    // No offset when hiding past events to ensure content starts at 0
-    leftOffset: hidePast ? 0 : screenWidth / 6,
+  const { scrollRef, isPaused, followPosition, follow, pause, handleUserScroll } = useFollowPosition({
+    isEnabled: !fixedSize,
+    leadingSpace: getFollowSpace(screenWidth, hidePast, isSmall),
   });
 
-  const { positions, totalWidth } = useMemo(() => {
-    const playableEvents = rundown
-      .filter((event): event is ExtendedEntry<PlayableEvent> => isOntimeEvent(event) && isPlayableEvent(event))
-      .map((event) => ({
-        start: event.timeStart + (event.dayOffset ?? 0) * dayInMs + (event.delay ?? 0),
-        duration: event.duration,
-      }));
+  const statuses = timelineEvents.map(({ event }) => getEventStatus({ ...event, isLive }));
 
-    return calculateTimelineLayout(playableEvents, scheduleStart, scheduleEnd, screenWidth, !fixedSize);
-  }, [rundown, scheduleStart, scheduleEnd, screenWidth, fixedSize]);
+  const blockSizes = timelineEvents.map(({ event }, index) =>
+    getBlockSize(positions[index].width, getMainText(event, mainSource) ?? '', {
+      isSmall,
+      isLongTime: formatScheduleTime(event.timeStart).length > 5,
+    }),
+  );
 
-  // Pre-calculate event statuses
-  let currentStatus: ProgressStatus = selectedEventId ? 'done' : 'future';
-  const statusMap: Record<string, ProgressStatus> = {};
-  rundown.forEach((event) => {
-    if (isOntimeEvent(event) && isPlayableEvent(event)) {
-      if (currentStatus === 'live') {
-        currentStatus = 'future';
-      }
-      if (event.id === selectedEventId) {
-        currentStatus = 'live';
-      }
-      statusMap[event.id] = currentStatus;
+  // the live event, or its closest neighbour if the live event is not drawn
+  const neighbourIndex = statuses.findIndex((status) => status !== 'done');
+  const followedIndex = neighbourIndex === -1 ? timelineEvents.length - 1 : neighbourIndex;
+  const followedLeft = positions[followedIndex]?.left ?? 0;
+  const isProgressShown = statuses[followedIndex] === 'live';
+
+  // without progress to follow, we stay at the start of the event
+  useEffect(() => {
+    if (!isProgressShown) {
+      followPosition(followedLeft);
     }
-  });
+  }, [isProgressShown, followedLeft, followPosition]);
 
   return (
-    <div ref={scrollContainerRef} className={cx([style.timelineContainer, !fixedSize && style.scroll])}>
-      <div className={style.timeline} style={{ width: totalWidth }}>
-        <TimelineMarkers startHour={startHour} endHour={endHour} />
-        {rundown.map((event, index) => {
-          if (!isOntimeEvent(event) || !isPlayableEvent(event)) {
-            return null;
-          }
-
-          const position = positions[index];
-          if (!position) return null;
-
-          const displayTitle = getPropertyValue(event, mainSource ?? 'title') || event.title;
-
-          return (
-            <TimelineEntry
-              key={event.id}
-              ref={event.id === selectedEventId ? selectedRef : undefined}
-              colour={event.colour}
-              delay={event.delay ?? 0}
-              duration={event.duration}
-              hasLink={Boolean(event.linkStart)}
-              left={position.left}
-              status={statusMap[event.id]}
-              start={event.timeStart + (event.dayOffset ?? 0) * dayInMs}
-              totalGap={event.totalGap}
-              isLinkedToLoaded={event.isLinkedToLoaded}
-              dayOffset={event.dayOffset}
-              title={displayTitle}
-              cue={event.cue}
-              width={position.width}
-              groupColour={event.groupColour}
-            />
-          );
-        })}
+    <div
+      ref={scrollRef}
+      className={cx([style.timelineContainer, !fixedSize && style.scroll])}
+      onWheel={(event) => {
+        // the timeline only scrolls sideways, which a mouse does with shift
+        if (event.deltaX !== 0 || event.shiftKey) handleUserScroll();
+      }}
+      onTouchMove={handleUserScroll}
+      onKeyDown={(event) => {
+        if (scrollKeys.includes(event.key)) handleUserScroll();
+      }}
+      onMouseDown={(event) => {
+        // the timeline covers its container, so this can only be the scrollbar
+        if (event.target === event.currentTarget) pause();
+      }}
+    >
+      <div
+        className={cx([style.timeline, isSmall && style.small, groupBands.length > 0 && style.hasGroups])}
+        style={{ width: totalWidth }}
+      >
+        {groupBands.map((band) => (
+          <TimelineGroup key={`${band.id}-${band.left}`} {...band} />
+        ))}
+        {timelineEvents.map(({ event }, index) => (
+          <TimelineEntry
+            key={event.id}
+            event={event}
+            title={getMainText(event, mainSource) ?? ''}
+            status={statuses[index]}
+            blockSize={blockSizes[index]}
+            position={positions[index]}
+            lane={lanes[index]}
+          />
+        ))}
+        {isProgressShown && (
+          <TimelineProgress
+            position={positions[followedIndex]}
+            lane={lanes[followedIndex]}
+            totalWidth={totalWidth}
+            isTextUpright={['medium', 'full'].includes(blockSizes[followedIndex].size)}
+            onMove={followPosition}
+          />
+        )}
       </div>
+      {!fixedSize && <FollowButton isVisible={isPaused} onClickHandler={follow} />}
     </div>
   );
 }

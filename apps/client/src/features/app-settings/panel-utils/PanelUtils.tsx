@@ -1,12 +1,9 @@
 import { HTMLAttributes, PropsWithChildren, ReactNode } from 'react';
 
+import Button from '../../../common/components/buttons/Button';
 import { cx } from '../../../common/utils/styleUtils';
 
 import style from './PanelUtils.module.scss';
-
-export function Header({ children }: { children: ReactNode }) {
-  return <h2 className={style.header}>{children}</h2>;
-}
 
 export function SubHeader({ children }: { children: ReactNode }) {
   return <h3 className={style.subheader}>{children}</h3>;
@@ -40,10 +37,6 @@ export function Indent<C extends AllowedTags = 'div'>({ as, className, children,
   );
 }
 
-export function Paragraph({ children }: { children: ReactNode }) {
-  return <p className={style.paragraph}>{children}</p>;
-}
-
 export function Card({ children, className, ...props }: { children: ReactNode } & React.JSX.IntrinsicElements['div']) {
   return (
     <div className={cx([style.card, className])} {...props}>
@@ -52,12 +45,8 @@ export function Card({ children, className, ...props }: { children: ReactNode } 
   );
 }
 
-export function Table({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <div className={style.pad}>
-      <table className={cx([style.table, className])}>{children}</table>
-    </div>
-  );
+export function Table({ children }: { children: ReactNode }) {
+  return <table className={style.table}>{children}</table>;
 }
 
 export interface EmptyStateProps {
@@ -88,6 +77,18 @@ export function TableEmpty(props: EmptyStateProps) {
   );
 }
 
+/** Takes the field's entry in react-hook-form dirtyFields, which nests for object and array values */
+export function pendingClass(dirtyField: unknown): string | undefined {
+  return hasDirtyLeaf(dirtyField) ? style.pending : undefined;
+}
+
+function hasDirtyLeaf(dirtyField: unknown): boolean {
+  if (typeof dirtyField === 'object' && dirtyField !== null) {
+    return Object.values(dirtyField).some(hasDirtyLeaf);
+  }
+  return dirtyField === true;
+}
+
 export function ListGroup({ className, children }: { className?: string; children: ReactNode }) {
   return <ul className={cx([style.listGroup, className])}>{children}</ul>;
 }
@@ -103,7 +104,7 @@ export function Field({
   descriptionTone = 'default',
 }: {
   title: ReactNode;
-  description: ReactNode;
+  description?: ReactNode;
   error?: string;
   descriptionTone?: 'default' | 'warning';
 }) {
@@ -124,12 +125,40 @@ export function Highlight({ children }: { children: ReactNode }) {
   return <code className={style.highlight}>{children}</code>;
 }
 
-export function BlockQuote({ children }: { children: ReactNode }) {
-  return <blockquote className={style.blockquote}>{children}</blockquote>;
+export function Error({ children, className }: PropsWithChildren & React.JSX.IntrinsicElements['div']) {
+  if (!children) return null;
+  return <div className={cx([style.fieldError, className])}>{children}</div>;
 }
 
-export function Error({ children, className }: PropsWithChildren & React.JSX.IntrinsicElements['div']) {
-  return <div className={cx([style.fieldError, className])}>{children}</div>;
+interface SaveActionsProps {
+  isDirty: boolean;
+  isSubmitting: boolean;
+  form?: string;
+  onRevert: () => void;
+}
+
+/** Only needs a change: saving validates, and a failed save makes a form invalid but can be tried again */
+export function SaveActions({ isDirty, isSubmitting, form, onRevert }: SaveActionsProps) {
+  return (
+    <InlineElements>
+      <Button variant='ghosted-white' onClick={onRevert} disabled={!isDirty || isSubmitting}>
+        Revert to saved
+      </Button>
+      <Button variant='primary' type='submit' form={form} disabled={!isDirty} loading={isSubmitting}>
+        Save
+      </Button>
+    </InlineElements>
+  );
+}
+
+export function RowActions({ children }: { children: ReactNode }) {
+  return (
+    <td className={style.rowActions}>
+      <InlineElements relation='inner' align='end'>
+        {children}
+      </InlineElements>
+    </td>
+  );
 }
 
 export function Divider() {
@@ -147,30 +176,26 @@ export function Loader({ isLoading }: { isLoading: boolean }) {
   );
 }
 
-type AllowedInlineTags = 'div' | 'td';
-type InlineProps<C extends AllowedInlineTags> = {
-  as?: C;
-  relation?: 'inner' | 'component' | 'section';
+type InlineProps = {
+  relation?: 'inner' | 'component';
   align?: 'start' | 'end' | 'apart';
   wrap?: 'wrap' | 'nowrap';
-} & Omit<React.JSX.IntrinsicElements[C], 'align'>;
+} & Omit<React.JSX.IntrinsicElements['div'], 'align'>;
 
-export function InlineElements<C extends AllowedInlineTags = 'div'>({
+export function InlineElements({
   children,
-  as,
   relation = 'component',
   align = 'start',
   wrap = 'nowrap',
   className,
   ...elementProps
-}: PropsWithChildren<InlineProps<C>>) {
-  const Element = as ?? 'div';
+}: PropsWithChildren<InlineProps>) {
   return (
-    <Element
-      {...(elementProps as HTMLAttributes<HTMLElement>)}
+    <div
+      {...elementProps}
       className={cx([style.inlineElements, style[relation], style[align], style[wrap], className])}
     >
       {children}
-    </Element>
+    </div>
   );
 }

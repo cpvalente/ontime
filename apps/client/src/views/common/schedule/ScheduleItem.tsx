@@ -1,164 +1,50 @@
 import { OntimeEvent } from 'ontime-types';
 
-import { useExpectedScheduleData } from '../../../common/hooks/useSocket';
-import { getOffsetState } from '../../../common/utils/offset';
 import { ExtendedEntry } from '../../../common/utils/rundownMetadata';
 import { cx } from '../../../common/utils/styleUtils';
-import { formatTime, getExpectedScheduleTimes } from '../../../common/utils/time';
-import SuperscriptPeriod from '../superscript-time/SuperscriptPeriod';
+import EventTimes from '../event-times/EventTimes';
+import { getPlannedTimes } from '../event-times/eventTimes.utils';
+import ExpectedEventTimes from '../event-times/ExpectedEventTimes';
 import { useScheduleOptions } from './schedule.options';
 
 import './Schedule.scss';
 
-const formatOptions = {
-  format12: 'h:mm a',
-  format24: 'HH:mm',
-};
-
 type ScheduleItemProps = Pick<
   ExtendedEntry<OntimeEvent>,
+  | 'id'
   | 'timeStart'
+  | 'timeEnd'
   | 'dayOffset'
   | 'delay'
-  | 'totalGap'
-  | 'isLinkedToLoaded'
   | 'countToEnd'
   | 'duration'
   | 'colour'
   | 'skip'
   | 'title'
-  | 'timeEnd'
   | 'cue'
 >;
 
-export default function ScheduleItem({
-  timeStart,
-  dayOffset,
-  delay,
-  totalGap,
-  isLinkedToLoaded,
-  countToEnd,
-  colour,
-  duration,
-  skip,
-  title,
-  timeEnd,
-  cue,
-}: ScheduleItemProps) {
+const timeClassNames = {
+  planned: 'entry-times--planned',
+  delay: 'entry-times--delay',
+  over: 'entry-times--over',
+  under: 'entry-times--under',
+};
+
+export default function ScheduleItem({ colour, skip, title, cue, ...event }: ScheduleItemProps) {
   const { showExpected } = useScheduleOptions();
 
   return (
     <li className={cx(['entry', skip && 'entry--skip'])} data-testid={cue}>
       <div className='entry-times'>
-        {showExpected ? (
-          <ExpectedScheduleItem
-            timeStart={timeStart}
-            dayOffset={dayOffset}
-            delay={delay}
-            totalGap={totalGap}
-            isLinkedToLoaded={isLinkedToLoaded}
-            countToEnd={countToEnd}
-            duration={duration}
-            colour={colour}
-          />
-        ) : delay > 0 ? (
-          <DelayedScheduleItem timeStart={timeStart} delay={delay} colour={colour} timeEnd={timeEnd} />
+        <span className='entry-colour' style={{ backgroundColor: colour }} />
+        {showExpected && !skip ? (
+          <ExpectedEventTimes event={event} status='future' classNames={timeClassNames} />
         ) : (
-          <PlannedScheduleItem timeStart={timeStart} timeEnd={timeEnd} colour={colour} />
+          <EventTimes times={getPlannedTimes(event)} classNames={timeClassNames} />
         )}
       </div>
       <div className='entry-title'>{title}</div>
     </li>
   );
-}
-
-function PlannedScheduleItem({
-  timeStart,
-  timeEnd,
-  colour,
-}: Pick<ScheduleItemProps, 'timeStart' | 'timeEnd' | 'colour'>) {
-  const start = formatTime(timeStart, formatOptions);
-  const end = formatTime(timeEnd, formatOptions);
-
-  return (
-    <>
-      <span className='entry-colour' style={{ backgroundColor: colour }} />
-      <SuperscriptPeriod time={start} />
-      →
-      <SuperscriptPeriod time={end} />
-    </>
-  );
-}
-
-function DelayedScheduleItem({
-  timeStart,
-  timeEnd,
-  colour,
-  delay,
-}: Pick<ScheduleItemProps, 'timeStart' | 'timeEnd' | 'colour' | 'delay'>) {
-  const start = formatTime(timeStart, formatOptions);
-  const end = formatTime(timeEnd, formatOptions);
-  const delayedStart = formatTime(timeStart + delay, formatOptions);
-  const delayedEnd = formatTime(timeEnd + delay, formatOptions);
-
-  return (
-    <>
-      <span className='entry-times--delayed'>
-        <span className='entry-colour' style={{ backgroundColor: colour }} />
-        <SuperscriptPeriod time={start} />
-        →
-        <SuperscriptPeriod time={end} />
-      </span>
-      <span className='entry-times--delay'>
-        <SuperscriptPeriod time={delayedStart} />
-        →
-        <SuperscriptPeriod time={delayedEnd} />
-      </span>
-    </>
-  );
-}
-
-function ExpectedScheduleItem({
-  timeStart,
-  dayOffset,
-  delay,
-  totalGap,
-  isLinkedToLoaded,
-  countToEnd,
-  colour,
-  duration,
-}: Omit<ScheduleItemProps, 'timeEnd' | 'cue' | 'skip' | 'title'>) {
-  const expectedStartData = useExpectedScheduleData();
-  const { expectedStart, expectedEnd, plannedEnd } = getExpectedScheduleTimes(
-    {
-      timeStart,
-      dayOffset,
-      delay,
-      totalGap,
-      isLinkedToLoaded,
-      countToEnd,
-      duration,
-    },
-    expectedStartData,
-  );
-
-  return (
-    <>
-      <span className='entry-colour' style={{ backgroundColor: colour }} />
-      <ExpectedTime expectedTime={expectedStart} plannedTime={timeStart} />
-      →
-      <ExpectedTime expectedTime={expectedEnd} plannedTime={plannedEnd} />
-    </>
-  );
-}
-
-interface ExpectedTimeProps {
-  expectedTime: number;
-  plannedTime: number;
-}
-
-function ExpectedTime({ expectedTime, plannedTime }: ExpectedTimeProps) {
-  const timeDisplay = formatTime(expectedTime);
-  const expectedState = getOffsetState(expectedTime - plannedTime);
-  return <SuperscriptPeriod className={`entry-times--${expectedState}`} time={timeDisplay} />;
 }

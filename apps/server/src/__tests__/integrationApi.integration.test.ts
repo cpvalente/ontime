@@ -64,6 +64,43 @@ describe('HTTP integration API', () => {
     expect((updated.entries[firstEventId] as OntimeEvent).title).toBe('Edited-from-API');
   });
 
+  test('change refuses a value which is not an option of its field', async () => {
+    const field = { label: 'Cue State', type: 'option', colour: '', options: [{ label: 'Ready', colour: '' }] };
+    expect((await server.send('POST', '/data/custom-fields', field)).status).toBe(201);
+
+    expect(await action(`/change/${firstEventId}/custom:Cue_State/Ready`)).toEqual({
+      status: 202,
+      body: { payload: 'success' },
+    });
+    const refused = await action(`/change/${firstEventId}/custom:Cue_State/Nope`);
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(refused.body.message).toContain('"Nope" is not an option of Cue State');
+
+    const updated: Rundown = await (await server.get('/data/rundowns/current')).json();
+    expect((updated.entries[firstEventId] as OntimeEvent).custom.Cue_State).toBe('Ready');
+  });
+
+  test('reads encoded characters in the address', async () => {
+    await action(`/change/${firstEventId}/cue/${encodeURIComponent('Act 1/2')}`);
+    const updated: Rundown = await (await server.get('/data/rundowns/current')).json();
+    expect((updated.entries[firstEventId] as OntimeEvent).cue).toBe('Act 1/2');
+
+    expect(await action(`/load/cue/${encodeURIComponent('Act 1/2')}`)).toEqual({
+      status: 202,
+      body: { payload: 'success' },
+    });
+    expect((await poll()).eventNow?.id).toBe(firstEventId);
+  });
+
+  test.each(['/message/secondary/50%25%20left', '/message/timer?text=50%25%20left'])(
+    'shows a message with a percent sign sent to %s',
+    async (path) => {
+      const { status, body } = await action(path);
+      expect(status).toBe(202);
+      expect([body.payload.secondary, body.payload.timer.text]).toContain('50% left');
+    },
+  );
+
   test('rejects unknown actions and invalid payloads with a message', async () => {
     expect(await action('/not-an-action')).toEqual({
       status: 500,

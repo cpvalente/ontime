@@ -28,8 +28,7 @@ export function measurePong(
     return null;
   }
 
-  // A zero-delay reply still means online: non-positive ping values are status sentinels.
-  const ping = Math.max(1, (receivedAt - sentAt) / 2);
+  const ping = (receivedAt - sentAt) / 2;
   return { ping, ...sampleClockOffset(samples, pong.clock, sentAt, receivedAt) };
 }
 
@@ -81,7 +80,7 @@ function leastDelayedSample(samples: readonly ClockSample[]): ClockSample {
  * Signed difference a - b between times of day, in the range (-12h, 12h].
  * Midnight changes a time of day by a whole day without changing the clock.
  */
-function getClockDifference(a: number, b: number): number {
+export function getClockDifference(a: number, b: number): number {
   const difference = toTimeOfDay(a - b);
   return difference > dayInMs / 2 ? difference - dayInMs : difference;
 }

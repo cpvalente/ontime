@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { DatabaseModel, Rundown } from 'ontime-types';
-import { defaultTeleprompterSettings, generateId } from 'ontime-utils';
+import { defaultPhaseThresholds, defaultRundownDefaults, defaultTeleprompterSettings, generateId } from 'ontime-utils';
 
 import { ONTIME_VERSION } from '../ONTIME_VERSION.js';
 
@@ -16,6 +16,7 @@ const defaultRundown: Rundown = {
 
 /** each project gets its own id when it is made */
 const dbModel: Omit<DatabaseModel, 'projectId'> = {
+  revision: 0,
   rundowns: {
     default: { ...defaultRundown },
   },
@@ -34,15 +35,14 @@ const dbModel: Omit<DatabaseModel, 'projectId'> = {
     timeFormat: '24',
     language: 'en',
     auxTimerNames: ['', '', ''],
+    phaseThresholds: structuredClone(defaultPhaseThresholds),
+    rundownDefaults: { ...defaultRundownDefaults },
   },
   viewSettings: {
     overrideStyles: false,
-    normalColor: '#ffffffcc',
-    warningColor: '#ffa528',
-    dangerColor: '#ff7300',
   },
   urlPresets: [],
-  customFields: {},
+  customFields: [],
   automation: {
     enabledAutomations: true,
     enabledOscIn: false,
@@ -69,6 +69,13 @@ export function makeNewProject(defaultRundownId?: string): DatabaseModel {
 
 export function makeProjectId(): string {
   return randomUUID();
+}
+
+const projectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A project id is a lowercase UUID, it names the project's folder so nothing else is accepted */
+export function isProjectId(value: unknown): value is string {
+  return typeof value === 'string' && projectIdPattern.test(value);
 }
 
 /**

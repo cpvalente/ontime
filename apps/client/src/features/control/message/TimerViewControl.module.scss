@@ -1,11 +1,16 @@
-.previewContainer {
-  display: grid;
-  gap: $element-spacing;
-  grid-template-columns: 3fr 2fr;
+.preview {
+  // the picture scales with its container units
+  container-type: inline-size;
+  width: min(100%, var(--preview-max-height, 100vh) * 16 / 9);
+  margin-inline: auto;
+  border: 1px solid $white-10;
+  border-radius: $component-border-radius-sm;
+  overflow: hidden;
 }
 
-.options {
-  display: flex;
-  flex-direction: column;
+.toggles {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   gap: $element-spacing;
 }

@@ -1,5 +1,5 @@
 import { CustomFields, EndAction, OntimeEntry, TimeStrategy, TimerType, isKeyOfType } from 'ontime-types';
-import { maxDuration } from 'ontime-utils';
+import { findCustomField, maxDuration } from 'ontime-utils';
 
 import { coerceBoolean, coerceColour, coerceEnum, coerceNumber, coerceString } from '../utils/coerceType.js';
 
@@ -15,6 +15,11 @@ function clampDuration(value: number): number {
   return value;
 }
 
+/** an empty value inherits the project threshold */
+function coercePhaseOverride(value: unknown) {
+  return value === null || value === '' ? null : clampDuration(coerceNumber(value));
+}
+
 const propertyConversion: Record<string, (value: unknown) => unknown> = {
   title: coerceString,
   note: coerceString,
@@ -28,8 +33,8 @@ const propertyConversion: Record<string, (value: unknown) => unknown> = {
 
   custom: coerceString,
 
-  timeWarning: (value: unknown) => clampDuration(coerceNumber(value)),
-  timeDanger: (value: unknown) => clampDuration(coerceNumber(value)),
+  timeWarning: coercePhaseOverride,
+  timeDanger: coercePhaseOverride,
 
   endAction: (value: unknown) => coerceEnum<EndAction>(value, EndAction),
   timerType: (value: unknown) => coerceEnum<TimerType>(value, TimerType),
@@ -68,14 +73,14 @@ export function isValidChangeProperty(
   target: OntimeEntry,
   property: string,
   value: unknown,
-  customFields: CustomFields,
+  customFields: Readonly<CustomFields>,
 ): boolean {
   if (typeof property !== 'string') return false;
   if (value === undefined) return false;
   if (property.startsWith('custom:') && Object.hasOwn(target, 'custom')) {
     const customProperty = property.slice('custom:'.length);
     if (!customProperty) return false;
-    return Object.hasOwn(customFields, customProperty);
+    return findCustomField(customFields, customProperty) !== undefined;
   }
   return Object.hasOwn(target, property);
 }

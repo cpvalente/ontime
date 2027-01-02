@@ -1,5 +1,5 @@
 import { OntimeView, URLPreset } from 'ontime-types';
-import { generateId } from 'ontime-utils';
+import { generateId, regex } from 'ontime-utils';
 import { FormEvent, useCallback, useRef, useState } from 'react';
 import { FieldErrors, useForm } from 'react-hook-form';
 import { IoCheckmark, IoCopy, IoQrCodeOutline } from 'react-icons/io5';
@@ -7,17 +7,18 @@ import { IoCheckmark, IoCopy, IoQrCodeOutline } from 'react-icons/io5';
 import { generateUrl } from '../../common/api/session';
 import { maybeAxiosError } from '../../common/api/utils';
 import Button from '../../common/components/buttons/Button';
+import Help from '../../common/components/help/Help';
 import Info from '../../common/components/info/Info';
 import Input from '../../common/components/input/input/Input';
 import QRCode from '../../common/components/qr-code/QrCode';
 import Select from '../../common/components/select/Select';
 import Switch from '../../common/components/switch/Switch';
 import { useUpdateUrlPreset } from '../../common/hooks-query/useUrlPresets';
+import { useCopiedFlag } from '../../common/hooks/useCopiedFlag';
 import { canCopyToClipboard, copyToClipboard, safeCopyPendingToClipboard } from '../../common/utils/copyToClipboard';
 import { isLoopbackAddress } from '../../common/utils/linkUtils';
-import { isUrlSafe } from '../../common/utils/regex';
 import { cx } from '../../common/utils/styleUtils';
-import { isOntimeCloud, serverURL } from '../../externals';
+import { capabilities, serverURL } from '../../externals';
 import * as Panel from '../app-settings/panel-utils/PanelUtils';
 import CuesheetLinkOptions, { CuesheetPermissionValues } from './composite/CuesheetLinkOptions';
 
@@ -63,21 +64,20 @@ function isLoopbackBaseUrl(baseUrl: string) {
 }
 
 function CopyLinkButton({ url }: { url: string }) {
-  const [copied, setCopied] = useState(false);
+  const { copied, flagCopied } = useCopiedFlag();
   const clipboardAvailable = canCopyToClipboard();
 
   const handleCopy = async () => {
     try {
       if (!(await copyToClipboard(url))) return;
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      flagCopied();
     } catch {
       // ignore errors
     }
   };
 
   return (
-    <Button variant='subtle' fluid disabled={!url || !clipboardAvailable} onClick={handleCopy}>
+    <Button variant='subtle-white' fluid disabled={!url || !clipboardAvailable} onClick={handleCopy}>
       {copied ? <IoCheckmark /> : <IoCopy />}
       Copy link
     </Button>
@@ -225,7 +225,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
   return (
     <form onSubmit={handleFormSubmit} className={style.form}>
       {!isLockedToView && (
-        <Info>You can generate a link to share with your team or to use in automation (such as companion).</Info>
+        <Help>You can generate a link to share with your team or to use in automation (such as companion).</Help>
       )}
       <div className={style.layout}>
         <div className={style.options}>
@@ -245,9 +245,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
                 />
               </Panel.ListItem>
             )}
-            {isOntimeCloud ? (
-              <input hidden readOnly name='baseUrl' value={serverURL} />
-            ) : (
+            {capabilities.canListNetworkInterfaces ? (
               <Panel.ListItem>
                 <Panel.Field title='Host IP' description='The network address recipients use to reach Ontime' />
                 <Select
@@ -259,8 +257,10 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
                   }}
                 />
               </Panel.ListItem>
+            ) : (
+              <input hidden readOnly name='baseUrl' value={serverURL} />
             )}
-            {!isOntimeCloud && isLoopbackBaseUrl(watch('baseUrl')) && (
+            {capabilities.canListNetworkInterfaces && isLoopbackBaseUrl(watch('baseUrl')) && (
               <Info type='warning'>This address only works on this computer. Select a network address to share.</Info>
             )}
 
@@ -275,9 +275,10 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
                   <Input
                     defaultValue={generatedAlias.current}
                     {...register('alias', {
+                      setValueAs: (value: string) => value.toLowerCase(),
                       required: 'Alias cannot be empty and must be unique',
                       pattern: {
-                        value: isUrlSafe,
+                        value: regex.isUrlSafe,
                         message: 'Field can only contain URL safe characters (a-z, 0-9, _ and -)',
                       },
                     })}
@@ -348,7 +349,7 @@ export default function GenerateLinkForm({ hostOptions, pathOptions, presets, is
           <CopyLinkButton key={url} url={url} />
           <Button
             type='submit'
-            variant={canSubmit ? 'primary' : 'subtle'}
+            variant={canSubmit ? 'primary' : 'subtle-white'}
             loading={formState === 'loading'}
             disabled={noReadAccess}
             fluid

@@ -1,68 +1,102 @@
 @use '../../theme/ontimeColours' as *;
 @use '../../theme/ontimeStyles' as *;
 
-$block-width: 32rem;
+$row-height: 3.125rem;
+$row-number-width: 1.625rem;
 
-$block-gap: 0.25rem;
-$block-element-spacing: 0.25rem;
-$block-binder-width: 2rem;
-$block-clearance: 0.5rem;
-$block-border-radius: 3px;
-$block-text-color: $gray-50;
-$block-bg: $gray-1250;
-$block-bg2: $gray-1050; // for delay and blocks
-$block-box-shadow: rgba(0, 0, 0, 0.5) 0 0 3px 2px;
-$secondary-block-height: 2.5rem;
-$block-selected-color: $blue-400;
-$block-cursor-color: $orange-400;
-
-@mixin block-styling() {
-  box-sizing: content-box;
-  border: 1px solid $white-7;
-  border-radius: $block-border-radius;
+// The columns come from the rundown, so that the heading and every row line up
+@mixin row() {
   position: relative;
-  color: $block-text-color;
-  overflow: hidden;
-
-  min-width: $block-width;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: var(--row-columns);
+  column-gap: var(--row-gap);
+  align-items: center;
+  padding-inline: 0.5rem;
+  color: $ui-white;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-// Make the binder the drag surface; the icon is only an affordance.
-@mixin drag-surface() {
-  cursor: grab;
-  user-select: none;
-
-  &:active {
-    cursor: grabbing;
+// selection and copy target outlines, shared by every rundown entry
+@mixin row-outlines() {
+  &.selected {
+    outline: 1.5px solid $action-blue;
+    outline-offset: -1.5px;
   }
 
-  &:hover {
-    filter: brightness(1.2);
-
-    .drag {
-      opacity: 1;
-    }
-  }
-
-  &:focus-visible {
-    outline: 2px solid $blue-500;
+  &.copyTarget {
+    outline: 2px dashed $blue-500;
     outline-offset: -2px;
   }
 }
 
-@mixin drag-style() {
-  font-size: 20px;
-  justify-self: center;
-  opacity: 0.3;
-  cursor: grab;
-  transition: opacity 0.3s;
+// The first column holds the number, or a marker, with the flag beside it
+// In Edit it becomes the drag handle when the row is hovered or selected
+@mixin row-handle() {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: $row-number-width auto;
+  align-items: center;
+  justify-items: center;
+  margin-left: -0.5rem;
+  border-radius: $component-border-radius-sm;
+  color: var(--row-muted, #{$gray-600});
+  font-size: $text-caption-size;
+  user-select: none;
 
-  &:hover {
-    opacity: 1;
+  &[role='button'] {
+    cursor: grab;
+    touch-action: none;
+
+    &:active {
+      cursor: grabbing;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $blue-500;
+      outline-offset: -2px;
+    }
   }
 
-  &:focus {
-    box-shadow: none;
-    outline: none;
+  .grip {
+    display: none;
   }
+}
+
+@mixin row-handle-shown() {
+  .handle[role='button'] {
+    .grip {
+      display: block;
+    }
+
+    .index {
+      display: none;
+    }
+  }
+}
+
+// What is between two events is a line from edge to edge, which stops around its texts
+// All of them have the same line and height, only a delay has its own colour
+$between-height: 2.25rem;
+$between-space: 0.75rem;
+
+@mixin between-line($colour) {
+  content: '';
+  flex: 1;
+  border-top: 1px solid $colour;
+}
+
+// Square and as high as the row, so that it does not look like a button
+@mixin cue-cell() {
+  box-sizing: border-box;
+  align-self: stretch;
+  padding-inline: 0.25rem;
+  background-color: var(--cue-bg, #{$gray-1050});
+  color: var(--cue-text, #{$ui-white});
+  text-align: center;
+  font-size: $text-caption-size;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

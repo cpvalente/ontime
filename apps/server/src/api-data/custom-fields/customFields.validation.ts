@@ -1,35 +1,31 @@
 import { body, param } from 'express-validator';
-import { checkRegex } from 'ontime-utils';
+import { customFieldTypes } from 'ontime-utils';
+import { z } from 'zod';
 
-import { requestValidationFunction } from '../../middleware/validation.js';
+import { requestValidationFunction, validateBody } from '../../middleware/validation.js';
 
-export const validateCustomField = [
-  body('label')
-    .isString()
-    .trim()
-    .notEmpty()
-    .custom((value) => {
-      return checkRegex.isAlphanumericWithSpace(value);
-    }),
-  body('type').isIn(['text', 'image']),
-  body('colour').isString().trim(),
-
-  requestValidationFunction,
-];
+// the service checks the label and options rules, they are shared with the MCP tools
+export const validateCustomField = validateBody(
+  z.object({
+    label: z.string(),
+    type: z.enum(customFieldTypes),
+    colour: z.string().trim(),
+    options: z.array(z.unknown()).optional(),
+  }),
+);
 
 export const validateEditCustomField = [
   param('key').isString().trim().notEmpty(),
-  body('label')
-    .isString()
-    .trim()
-    .notEmpty()
-    .custom((value) => {
-      return checkRegex.isAlphanumericWithSpace(value);
-    }),
-  body('type').isIn(['text', 'image']),
-  body('colour').isString().trim(),
+  body('label').optional().isString(),
+  body('colour').optional().isString().trim(),
+  body('options').optional().isArray(),
+  body('renamedOptions').optional().isObject(),
+  body('previousOptions').optional().isArray(),
+  body('previousOptions.*').isString(),
 
   requestValidationFunction,
 ];
 
 export const validateDeleteCustomField = [param('key').isString().notEmpty(), requestValidationFunction];
+
+export const validateReorderCustomFields = validateBody(z.object({ order: z.array(z.string().min(1)) }));

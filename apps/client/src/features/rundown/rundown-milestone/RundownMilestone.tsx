@@ -1,17 +1,11 @@
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { EntryId } from 'ontime-types';
-import { MouseEvent, useCallback, useRef } from 'react';
-import { IoReorderTwo, IoTrash } from 'react-icons/io5';
+import { EntryId, SupportedEntry } from 'ontime-types';
+import { MouseEvent, ReactNode } from 'react';
+import { IoReorderTwo } from 'react-icons/io5';
 
-import Input from '../../../common/components/input/input/Input';
-import useReactiveTextInput from '../../../common/components/input/text-input/useReactiveTextInput';
-import { useEntryActionsContext } from '../../../common/context/EntryActionsContext';
-import { useContextMenu } from '../../../common/hooks/useContextMenu';
 import { useIsEntryCopyTarget } from '../../../common/stores/entryCopyStore';
-import { deviceAlt } from '../../../common/utils/deviceUtils';
-import { cx, getAccessibleColour } from '../../../common/utils/styleUtils';
-import { useEventSelection } from '../useEventSelection';
+import { cx } from '../../../common/utils/styleUtils';
+import RowText from '../common/RowText';
+import { useSingleSelectRow } from '../common/useRundownRow';
 
 import style from './RundownMilestone.module.scss';
 
@@ -20,111 +14,74 @@ interface RundownMilestoneProps {
   cue: string;
   entryId: EntryId;
   hasCursor: boolean;
+  isEditMode: boolean;
   title: string;
+  quickAdd?: ReactNode;
+  onEdit: (id: EntryId) => void;
+  onMenu: (event: MouseEvent<HTMLElement>, id: EntryId) => void;
 }
 
-export default function RundownMilestone({ colour, cue, entryId, hasCursor, title }: RundownMilestoneProps) {
+export default function RundownMilestone({
+  colour,
+  cue,
+  entryId,
+  hasCursor,
+  isEditMode,
+  title,
+  quickAdd,
+  onEdit,
+  onMenu,
+}: RundownMilestoneProps) {
   'use memo';
 
-  const { updateEntry, deleteEntry } = useEntryActionsContext();
-
-  const selectSingleEntry = useEventSelection((state) => state.setSingleEntrySelection);
   const isCopyTarget = useIsEntryCopyTarget(entryId);
-
-  const [onContextMenu] = useContextMenu<HTMLDivElement>(() => [
-    {
-      type: 'item',
-      label: 'Delete',
-      icon: IoTrash,
-      shortcut: `${deviceAlt}+Backspace`,
-      onClick: () => deleteEntry([entryId]),
-    },
-  ]);
-
-  const {
-    attributes: dragAttributes,
-    listeners: dragListeners,
-    setNodeRef,
-    isDragging,
-    transform,
-    transition,
-  } = useSortable({
-    id: entryId,
-    data: {
-      type: 'milestone',
-    },
-    animateLayoutChanges: () => false,
-  });
-
-  const handleFocusClick = (event: MouseEvent) => {
-    event.stopPropagation();
-
-    selectSingleEntry({ id: entryId });
-  };
-
-  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
-    // the menu acts on this entry alone, so the selection should show that
-    selectSingleEntry({ id: entryId });
-    onContextMenu(event);
-  };
-
-  const handleUpdate = (field: 'cue' | 'title', value: string) => {
-    updateEntry({ id: entryId, [field]: value });
-  };
-
-  const dragStyle = {
-    zIndex: isDragging ? 2 : 'inherit',
-    opacity: isDragging ? 0.5 : undefined,
-    transform: CSS.Translate.toString(transform),
-    transition,
-  };
-
-  const binderColours = colour && getAccessibleColour(colour);
+  const { isEditing, setNodeRef, setHandleRef, handleProps, dragStyle, handleClick, handleContextMenu } =
+    useSingleSelectRow({
+      id: entryId,
+      type: SupportedEntry.Milestone,
+      isEditMode,
+      canType: isEditMode,
+      isOnlySelected: hasCursor,
+      onMenu,
+    });
 
   return (
     <div
-      className={cx([style.milestone, hasCursor ? style.hasCursor : null, isCopyTarget ? style.copyTarget : null])}
+      className={cx([style.milestone, hasCursor && style.selected, isCopyTarget && style.copyTarget])}
       ref={setNodeRef}
-      onClick={handleFocusClick}
+      onClick={handleClick}
+      onDoubleClick={() => onEdit(entryId)}
       onContextMenu={handleContextMenu}
-      style={dragStyle}
+      style={{ ...dragStyle, ...(colour ? { '--milestone': colour } : {}) }}
       data-testid='rundown-milestone'
     >
-      <div className={style.binder} style={{ ...binderColours }} {...dragAttributes} {...dragListeners}>
-        <span className={style.drag}>
-          <IoReorderTwo />
-        </span>
+      <div className={style.handle} ref={setHandleRef} {...handleProps}>
+        <span className={style.index} />
+        <IoReorderTwo className={style.grip} />
       </div>
-      <MilestoneTextInput field='cue' initialValue={cue} placeholder='Cue' submitHandler={handleUpdate} />
-      <MilestoneTextInput field='title' initialValue={title} placeholder='Title' submitHandler={handleUpdate} />
+      <div className={style.texts}>
+        <div className={style.cue}>
+          <RowText
+            entryId={entryId}
+            field='cue'
+            value={cue}
+            emptyLabel='Milestone'
+            placeholder='Cue'
+            isEditing={isEditing}
+          />
+        </div>
+        <div className={style.title}>
+          <RowText
+            entryId={entryId}
+            field='title'
+            value={title}
+            emptyLabel='Untitled'
+            placeholder='Title'
+            isEditing={isEditing}
+          />
+        </div>
+      </div>
+      {quickAdd}
     </div>
-  );
-}
-
-interface MilestoneTextInputProps {
-  field: 'cue' | 'title';
-  initialValue: string;
-  placeholder?: string;
-  submitHandler: (field: 'cue' | 'title', value: string) => void;
-}
-
-function MilestoneTextInput({ field, initialValue, placeholder, submitHandler }: MilestoneTextInputProps) {
-  const ref = useRef<HTMLInputElement | null>(null);
-  const submitCallback = useCallback((newValue: string) => submitHandler(field, newValue), [field, submitHandler]);
-  const { value, onChange, onBlur, onKeyDown } = useReactiveTextInput(initialValue, submitCallback, ref, {
-    submitOnEnter: true,
-  });
-
-  return (
-    <Input
-      id={field}
-      ref={ref}
-      fluid
-      value={value}
-      placeholder={placeholder}
-      onChange={onChange}
-      onBlur={onBlur}
-      onKeyDown={onKeyDown}
-    />
   );
 }

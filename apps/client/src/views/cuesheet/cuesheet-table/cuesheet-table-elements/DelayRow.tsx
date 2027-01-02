@@ -1,30 +1,47 @@
+import { EntryId, SupportedEntry } from 'ontime-types';
 import { CSSProperties, memo } from 'react';
 
-import { millisToDelayString } from '../../../../common/utils/dateConfig';
-import { AppMode } from '../../../../ontimeConfig';
-import { usePersistedCuesheetOptions } from '../../cuesheet.options';
+import { useIsEntryCopyTarget } from '../../../../common/stores/entryCopyStore';
+import { cx } from '../../../../common/utils/styleUtils';
+import { formatDelay } from '../../../../features/rundown/rundown-delay/delay.utils';
+import RowMenuCell from '../cuesheet-table-menu/RowMenuCell';
+import type { TableMenu } from '../cuesheet-table-menu/useTableMenu';
 import type { CuesheetColumn, CuesheetTableMeta } from '../cuesheetTable.features';
 
 import style from './DelayRow.module.scss';
 
 interface DelayRowProps {
+  entryId: EntryId;
   duration: number;
+  groupColour: string | undefined;
   injectedStyles?: CSSProperties;
   hasCursor?: boolean;
+  menu: TableMenu;
   options: CuesheetTableMeta['options'];
   visibleColumns: CuesheetColumn[];
 }
 
-function DelayRow({ duration, injectedStyles, hasCursor, options, visibleColumns, ...virtuosoProps }: DelayRowProps) {
-  const hideDelays = usePersistedCuesheetOptions((state) => state.hideDelays);
+function DelayRow({
+  entryId,
+  duration,
+  groupColour,
+  injectedStyles,
+  hasCursor,
+  menu,
+  options,
+  visibleColumns,
+  ...virtuosoProps
+}: DelayRowProps) {
+  const isCopyTarget = useIsEntryCopyTarget(entryId);
+  const rowStyle = { ...injectedStyles, '--user-bg': groupColour ?? 'transparent' };
 
-  if (hideDelays || duration === 0) {
+  if (duration === 0) {
     return (
       <tr
-        className={`${style.delayRow} ${style.delayRowHidden}`}
+        className={cx([style.delayRow, style.delayRowHidden])}
         data-testid='cuesheet-delay-hidden'
         data-hidden-delay
-        style={injectedStyles}
+        style={rowStyle}
         {...virtuosoProps}
       >
         <td />
@@ -32,25 +49,37 @@ function DelayRow({ duration, injectedStyles, hasCursor, options, visibleColumns
     );
   }
 
-  const delayTime = millisToDelayString(duration, 'expanded');
+  // in line with the titles and starts of the events, or in the first column when those are not there
+  const labelColumn = visibleColumns.find(({ id }) => id === 'title') ?? visibleColumns[0];
+  const valueColumn = visibleColumns.find(({ id }) => id === 'timeStart') ?? labelColumn;
 
   return (
     <tr
-      className={style.delayRow}
+      className={cx([style.delayRow, isCopyTarget && style.copyTarget])}
       data-testid='cuesheet-delay'
-      style={injectedStyles}
+      style={rowStyle}
       data-cursor={hasCursor}
+      data-entry-id={entryId}
       {...virtuosoProps}
     >
-      {options.cuesheetMode === AppMode.Edit && <td className={style.actionColumn} tabIndex={-1} />}
-      {!options.hideIndexColumn && <td className={style.indexColumn} tabIndex={-1} />}
-      {visibleColumns.map((column, index) => (
-        <td key={column.id} tabIndex={-1} style={{ width: `calc(var(--col-${column.id}-size) * 1px)` }}>
-          {index === 0 && (
-            <span className={style.label}>
-              <span>{delayTime}</span>
-            </span>
-          )}
+      <RowMenuCell
+        entryId={entryId}
+        type={SupportedEntry.Delay}
+        menu={menu}
+        cuesheetMode={options.cuesheetMode}
+        className={style.actionColumn}
+      />
+      <td className={cx([style.indexColumn, style.line])} tabIndex={-1} role='cell' />
+      {visibleColumns.map((column) => (
+        <td
+          key={column.id}
+          className={style.line}
+          style={{ width: `calc(var(--col-${column.id}-size) * 1px)` }}
+          tabIndex={-1}
+          role='cell'
+        >
+          {column === labelColumn && <span className={style.label}>Delay</span>}
+          {column === valueColumn && <span className={style.value}>{formatDelay(duration)}</span>}
         </td>
       ))}
     </tr>

@@ -23,10 +23,6 @@ describe('measurePong()', () => {
   it('ignores a reply without a valid server clock', () => {
     expect(measurePong({ ...pong, clock: Number.NaN }, sentAt, [], 300)).toBeNull();
   });
-
-  it('keeps zero-delay replies positive, since a non-positive ping means offline', () => {
-    expect(measurePong(pong, sentAt, [], 100)?.ping).toBe(1);
-  });
 });
 
 describe('sampleClockOffset()', () => {
@@ -47,7 +43,7 @@ describe('sampleClockOffset()', () => {
     expect(sampleClockOffset(previous, 12100, 1000, 1200).samples).toHaveLength(2);
   });
 
-  it('starts a new set of samples after a clock jump, eg: a daylight saving change', () => {
+  it('starts a new set of samples after a clock jump, eg: the server clock was set', () => {
     expect(sampleClockOffset(previous, 10900 + 3600000, 1000, 1200).samples).toEqual([
       { offset: 9800 + 3600000, roundTrip: 200 },
     ]);

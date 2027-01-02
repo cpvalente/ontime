@@ -1,7 +1,13 @@
-import { OntimeDelay, OntimeEntry, OntimeEvent, Rundown, SupportedEntry } from 'ontime-types';
-import { createEvent, createGroup } from 'ontime-utils';
+import { OntimeDelay, OntimeEntry, OntimeEvent, Rundown, SupportedEntry, TimeStrategy } from 'ontime-types';
+import { MILLIS_PER_HOUR, MILLIS_PER_SECOND, createEvent, createGroup, dayInMs } from 'ontime-utils';
 
-import { isStaleRundown, optimisticDeleteEntries, patchEntry } from '../entryAction.utils';
+import {
+  getAnnouncedChanges,
+  getTimePatch,
+  isStaleRundown,
+  optimisticDeleteEntries,
+  patchEntry,
+} from '../entryAction.utils';
 
 const makeEvent = (revision: number, patch: Partial<OntimeEvent> = {}) =>
   ({ id: 'event', type: SupportedEntry.Event, title: 'title', revision, ...patch }) as OntimeEvent;
@@ -107,5 +113,45 @@ describe('optimisticDeleteEntries', () => {
     const { entries, order, flatOrder } = rundown;
 
     expect(optimisticDeleteEntries(['missing'], rundown)).toStrictEqual({ entries, order, flatOrder });
+  });
+});
+
+describe('getAnnouncedChanges', () => {
+  const makeRundown = (...events: Partial<OntimeEvent>[]) => {
+    const entries = events.map((event, index) => createEvent({ id: `${index}`, ...event }, `${index}`)!);
+    entries.forEach((entry, index) => (entry.delay = events[index].delay ?? 0));
+    return {
+      entries: Object.fromEntries(entries.map((entry) => [entry.id, entry])),
+      flatOrder: entries.map(({ id }) => id),
+    } as unknown as Rundown;
+  };
+
+  it('finds the events which start at another time than announced', () => {
+    const before = makeRundown({ timeStart: 100, delay: 20 }, { timeStart: 200, delay: -150 });
+    const after = makeRundown({ timeStart: 120 }, { timeStart: 200 });
+    expect(getAnnouncedChanges(before, after).map((change) => change.after.id)).toStrictEqual(['1']);
+  });
+
+  it('ignores skipped events, nobody was told their time, and starts which moved over midnight as announced', () => {
+    const before = makeRundown({ timeStart: 100, skip: true }, { timeStart: 100, delay: -200 });
+    const after = makeRundown({ timeStart: 300, skip: true }, { timeStart: dayInMs - 100 });
+    expect(getAnnouncedChanges(before, after)).toStrictEqual([]);
+  });
+});
+
+describe('getTimePatch()', () => {
+  it.each([
+    ['timeStart', 1000, { linkStart: false, timeStart: 1000 }],
+    ['timeEnd', 1000, { timeStrategy: TimeStrategy.LockEnd, timeEnd: 1000 }],
+    ['duration', 1000, { timeStrategy: TimeStrategy.LockDuration, duration: 1000 }],
+    ['timeStart', null, { linkStart: true }],
+    ['timeEnd', null, { timeStrategy: TimeStrategy.LockDuration }],
+    ['duration', null, { timeStrategy: TimeStrategy.LockEnd }],
+  ] as const)('sets or releases %s with %s', (field, value, expected) => {
+    expect(getTimePatch(field, value)).toStrictEqual(expected);
+  });
+
+  it('keeps times within the day', () => {
+    expect(getTimePatch('duration', 25 * MILLIS_PER_HOUR).duration).toBe(dayInMs - MILLIS_PER_SECOND);
   });
 });

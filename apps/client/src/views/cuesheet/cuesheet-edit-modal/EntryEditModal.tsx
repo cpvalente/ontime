@@ -3,25 +3,36 @@ import { memo, useEffect } from 'react';
 import Modal from '../../../common/components/modal/Modal';
 import { useRundownScope } from '../../../common/context/RundownScopeContext';
 import useRundown from '../../../common/hooks-query/useRundown';
-import CuesheetEntryEditor from '../../../features/rundown/entry-editor/CuesheetEventEditor';
+import EntryEditor from '../../../features/rundown/entry-editor/EntryEditor';
 import { useEditModal } from './useEditModal';
 
 export default memo(EntryEditModal);
 function EntryEditModal() {
-  const { rundownId } = useRundownScope();
+  const { rundownId, scopeId } = useRundownScope();
   const { data: rundown } = useRundown();
   const entryId = useEditModal((state) => state.selectedEntryId);
   const selectedRundownId = useEditModal((state) => state.selectedRundownId);
+  const selectedScopeId = useEditModal((state) => state.selectedScopeId);
   const closeModal = useEditModal((state) => state.clearSelection);
 
-  const isOpen = entryId !== null && selectedRundownId === rundownId;
+  const isOpen = entryId !== null && selectedRundownId === rundownId && selectedScopeId === scopeId;
 
   // the scope moved to another rundown while the modal was open
   useEffect(() => {
-    if (entryId !== null && !isOpen) closeModal();
-  }, [entryId, isOpen, closeModal]);
+    if (entryId !== null && selectedScopeId === scopeId && !isOpen) closeModal();
+  }, [entryId, selectedScopeId, scopeId, isOpen, closeModal]);
 
-  if (!isOpen) {
+  // the split can close under the modal, an entry left behind would keep the rundown shortcuts off
+  useEffect(
+    () => () => {
+      const { selectedScopeId, clearSelection } = useEditModal.getState();
+      if (selectedScopeId === scopeId) clearSelection();
+    },
+    [scopeId],
+  );
+
+  const entry = isOpen ? rundown.entries[entryId] : undefined;
+  if (!entry) {
     return null;
   }
 
@@ -29,9 +40,10 @@ function EntryEditModal() {
     <Modal
       isOpen
       onClose={closeModal}
+      size='compact'
       title='Edit entry'
       showCloseButton
-      bodyElements={<CuesheetEntryEditor entryId={entryId} rundown={rundown} />}
+      bodyElements={<EntryEditor entry={entry} inModal />}
     />
   );
 }

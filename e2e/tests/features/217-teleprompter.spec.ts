@@ -5,12 +5,21 @@ import { expect, test } from '../fixtures/override';
 const remoteUrl = 'teleprompter?role=remote';
 /** the speed the shared transport and a view playing on its own start at */
 const startSpeed = 25;
-/** the first line of the demo project's script, which its Script field holds */
-const firstScriptLine = 'Welcome to Ontime.';
+const firstScriptLine = 'Line 1 of event 2';
 
-/** Restores the demo project and a paused transport at the top, event by event, which the transport outlives */
+/**
+ * Restores the demo project, with scripts long enough to scroll from its second to its fifth event,
+ * and a paused transport at the top, event by event, which the transport outlives
+ */
 async function resetTeleprompter(request: APIRequestContext) {
-  expect((await request.post('data/db/demo')).ok()).toBe(true);
+  expect((await request.post('data/projects/demo')).ok()).toBe(true);
+  const { id: rundownId, entries, flatOrder } = await (await request.get('data/rundowns/current')).json();
+  const eventIds: string[] = flatOrder.filter((id: string) => entries[id].type === 'event');
+  for (const [index, id] of eventIds.slice(1, 5).entries()) {
+    const Script = Array.from({ length: 7 }, (_, line) => `Line ${line + 1} of event ${index + 2}`).join('\n\n');
+    const response = await request.put(`data/rundowns/${rundownId}/entry`, { data: { id, custom: { Script } } });
+    expect(response.ok()).toBe(true);
+  }
   for (const command of ['pause', `speed/${startSpeed}`, 'mode/event', 'top', 'blackout/off']) {
     expect((await request.get(`api/teleprompter/${command}`)).ok()).toBe(true);
   }
@@ -115,6 +124,12 @@ test('a following screen has no control bar and answers only to ?', async ({ pag
 
   await page.keyboard.press('?');
   await expect(page.getByTestId('teleprompter-help')).toBeVisible();
+
+  // a click beside the list closes it, a click in it does not
+  await page.getByTestId('teleprompter-help').click();
+  await expect(page.getByTestId('teleprompter-help')).toBeVisible();
+  await page.mouse.click(10, 500);
+  await expect(page.getByTestId('teleprompter-help')).toBeHidden();
 });
 
 test('a screen which connects late, or reloads, lands on the line the others show', async ({
@@ -201,7 +216,7 @@ test('a screen keeps the line it shows after its window changes size', async ({ 
   await page.evaluate(() => document.fonts.ready);
 
   // reading past the first event draws it, then leaves it out of view
-  for (let step = 0; step < 8; step++) {
+  for (let step = 0; step < 6; step++) {
     expect((await request.get('api/teleprompter/scroll/10')).ok()).toBe(true);
     await settledRow(page);
   }
